@@ -22,19 +22,20 @@ const number = (c: BoardCard) => Number(c.key?.split("-").pop()) || 0;
 /** Projektets tasks som lista. Klicka på en rad för att öppna sidopanelen. */
 export function ProjectTasks({
   projectId,
+  meId,
   cards: serverCards,
   epics: serverEpics,
   people,
 }: {
   projectId: string;
+  meId: string | null;
   cards: BoardCard[];
   epics: Epic[];
   people: Person[];
 }) {
-  const { cards, epics, patch, move, addEpic, error } = useTaskCards(serverCards, serverEpics, people);
+  const { cards, epics, patch, addEpic, error, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const [sort, setSort] = useState<"number" | "epic">("number");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const openCard = cards.find((c) => c.id === openId) ?? null;
+  const openId = panel?.card.id ?? null;
 
   const list = [...cards].sort((a, b) => (sort === "epic" ? byEpic(a, b) : 0) || number(a) - number(b));
 
@@ -111,16 +112,8 @@ export function ProjectTasks({
         })}
       </ul>
 
-      {openCard && (
-        <TaskPanel
-          card={openCard}
-          people={people}
-          epics={epics}
-          onCreateEpic={(name, color) => addEpic(projectId, name, color)}
-          onPatch={(change) => patch(openCard.id, change)}
-          onMove={(column) => move(openCard.id, column)}
-          onClose={() => setOpenId(null)}
-        />
+      {panel && (
+        <TaskPanel {...panel} people={people} epics={epics} meId={meId} onCreateEpic={(name, color) => addEpic(projectId, name, color)} />
       )}
     </>
   );

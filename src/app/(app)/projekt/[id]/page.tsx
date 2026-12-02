@@ -5,8 +5,16 @@ import { ArrowLeft, KanbanSquare } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { getMyRole, getPeople } from "@/lib/data/people";
 import { getBoardView, getProject } from "@/lib/data/projects";
+import { getProjectDocuments, getProjectMembers, getSprintPlan } from "@/lib/data/projectExtras";
+import { getReleases, getReleaseTasks } from "@/lib/data/releases";
+import { getCurrentProfile } from "@/lib/auth";
+import { isoDaysFromToday } from "@/lib/week";
 import { EpicManager } from "./EpicManager";
 import { NewTask } from "./NewTask";
+import { ProjectDocuments } from "./ProjectDocuments";
+import { ProjectMembers } from "./ProjectMembers";
+import { Releases } from "./Releases";
+import { SprintPlanner } from "./SprintPlanner";
 import { ProjectName } from "./ProjectName";
 import { ProjectTasks } from "./ProjectTasks";
 
@@ -28,15 +36,23 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
 
 async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[id]">, "params" | "searchParams">) {
   const [{ id }, { flik }] = await Promise.all([params, searchParams]);
-  const tab = flik === "epics" ? "epics" : "arenden";
-  const [project, view, people, role] = await Promise.all([
+  const TABS = ["arenden", "backlog", "epics", "releaser", "dokument", "anvandare"] as const;
+  const tab = TABS.find((t) => t === flik) ?? "arenden";
+  const [project, view, people, role, me, plan, members, documents, releaseTasks] = await Promise.all([
     getProject(id),
     getBoardView(id, { includeClosedSprints: true }),
     getPeople(),
     getMyRole(),
+    getCurrentProfile(),
+    tab === "backlog" ? getSprintPlan(id) : null,
+    getProjectMembers(id),
+    getProjectDocuments(id),
+    getReleaseTasks(id),
   ]);
   if (!project) notFound();
-  const canEdit = role === "admin" || role === "projektledare";
+  const releases = await getReleases(id, releaseTasks);
+  const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
+  const suggestedEnd = isoDaysFromToday(plan?.active ? 27 : 13); // två veckor (efter den pågående, om det finns en)
 
   return (
     <>
@@ -57,7 +73,11 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
       <nav aria-label="Projekt" className="mb-8 flex max-w-3xl gap-6 border-b border-line">
         {[
           { key: "arenden", label: "Ärenden", count: view.cards.length, href: `/projekt/${project.id}` },
+          { key: "backlog", label: "Backlog", count: null, href: `/projekt/${project.id}?flik=backlog` },
           { key: "epics", label: "Epics", count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
+          { key: "releaser", label: "Releaser", count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
+          { key: "dokument", label: "Dokument", count: documents.length, href: `/projekt/${project.id}?flik=dokument` },
+          { key: "anvandare", label: "Användare", count: members.members.length, href: `/projekt/${project.id}?flik=anvandare` },
         ].map((t) => (
           <Link
             key={t.key}
@@ -67,18 +87,25 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {t.label} <span className="text-xs text-muted">{t.count}</span>
+            {t.label} {t.count != null && <span className="text-xs text-muted">{t.count}</span>}
           </Link>
         ))}
       </nav>
 
       <div className="max-w-3xl">
-        {tab === "arenden" ? (
+        {tab === "arenden" && (
           <>
-            <NewTask projectId={project.id} />
-            <ProjectTasks projectId={project.id} cards={view.cards} epics={view.epics} people={people} />
+            <NewTask projectId={project.id} people={people} meId={me?.id ?? null} />
+            <ProjectTasks projectId={project.id} meId={me?.id ?? null} cards={view.cards} epics={view.epics} people={people} />
           </>
-        ) : (
+        )}
+        {tab === "backlog" && plan && (
+          <SprintPlanner projectId={project.id} plan={plan} people={people} sprintCount={view.sprintCount} suggestedEnd={suggestedEnd} />
+        )}
+        {tab === "releaser" && <Releases projectId={project.id} releases={releases} tasks={releaseTasks} />}
+        {tab === "dokument" && <ProjectDocuments projectId={project.id} documents={documents} />}
+        {tab === "anvandare" && <ProjectMembers projectId={project.id} members={members.members} others={members.others} meId={me?.id ?? null} />}
+        {tab === "epics" && (
           <EpicManager
             projectId={project.id}
             epics={view.epics}

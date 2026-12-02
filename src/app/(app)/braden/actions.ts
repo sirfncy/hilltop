@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { suggestTimeOnDone } from "@/lib/actions/tasks";
 
 type Result = { error?: string };
 
@@ -29,6 +30,7 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
     .single();
 
   const status = column?.task_status ?? null;
+  const { data: before } = await supabase.from("tasks").select("status").eq("id", cardId).maybeSingle();
   const moved = await supabase
     .from("tasks")
     .update({
@@ -46,6 +48,7 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
     orderedIds.map((id, i) => supabase.from("tasks").update({ sort_order: i }).eq("id", id)),
   );
   if (results.some((r) => r.error)) return { error: "Ordningen kunde inte sparas." };
+  if (status === "done" && before?.status !== "done") await suggestTimeOnDone(cardId);
 
   revalidatePath("/braden");
   revalidatePath("/projekt", "layout");
@@ -53,7 +56,11 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
 }
 
 /** Skapar ett nytt kort längst ner i en kolumn. */
-export async function createCard(columnId: string, title: string): Promise<Result & { id?: string; key?: string | null }> {
+export async function createCard(
+  columnId: string,
+  title: string,
+  extra: { assignee_id?: string | null; estimate_hours?: number | null } = {},
+): Promise<Result & { id?: string; key?: string | null }> {
   const clean = title.trim();
   if (!clean) return { error: "Skriv en titel." };
   if (!isSupabaseConfigured) return { id: `demo-${crypto.randomUUID()}`, key: null };
@@ -66,6 +73,10 @@ export async function createCard(columnId: string, title: string): Promise<Resul
     .single();
   if (!column) return { error: "Kolumnen finns inte." };
 
+  const projectId = (column.boards as unknown as { project_id: string | null } | null)?.project_id ?? null;
+  const { data: sprint } = projectId
+    ? await supabase.from("sprints").select("id").eq("project_id", projectId).eq("status", "active").maybeSingle()
+    : { data: null };
   const { count } = await supabase
     .from("tasks")
     .select("id", { count: "exact", head: true })
@@ -76,9 +87,11 @@ export async function createCard(columnId: string, title: string): Promise<Resul
     .insert({
       title: clean,
       board_column_id: columnId,
-      project_id: (column.boards as unknown as { project_id: string | null } | null)?.project_id ?? null,
+      project_id: projectId,
+      sprint_id: sprint?.id ?? null, // nya kort på brädet hamnar i pågående sprint
       status: column.task_status ?? "todo",
-      assignee_id: user.id,
+      assignee_id: extra.assignee_id === undefined ? user.id : extra.assignee_id,
+      estimate_hours: extra.estimate_hours ?? null,
       sort_order: count ?? 0,
     })
     .select("id, number, projects(code)")

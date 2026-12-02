@@ -113,31 +113,49 @@ export async function getBoardView(
       ? supabase
           .from("tasks")
           .select(
-            `id, number, title, project_id, board_column_id, sort_order, status, source, jira_issue_key, estimate_hours, due_date, assignee_id, epic_id, sprint_id, sprints(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
+            `id, number, title, project_id, board_column_id, sort_order, status, source, jira_issue_key, estimate_hours, due_date, assignee_id, epic_id, sprint_id, priority, ai_generated, sprints(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
           )
           .in("board_column_id", realIds)
+          .is("parent_id", null)
           .order("sort_order", { ascending: true })
       : Promise.resolve({ data: [], error: null }),
-    projectId
-      ? supabase.from("sprints").select("id, name, starts_on, ends_on, status").eq("project_id", projectId)
+    projectIds.length
+      ? supabase.from("sprints").select("id, project_id, name, starts_on, ends_on, status").in("project_id", projectIds)
       : Promise.resolve({ data: [] }),
   ]);
   if (taskError) console.error("getBoardView tasks:", taskError.message);
   const epics = (epicRows ?? []) as Epic[];
-  const sprints = (sprintRows ?? []) as (Sprint & { status: string })[];
-  const active = sprints.find((sp) => sp.status === "active");
+  const sprints = (sprintRows ?? []) as (Sprint & { status: string; project_id: string })[];
+  const activeIds = new Set(sprints.filter((sp) => sp.status === "active").map((sp) => sp.id));
+  const projectsInSprint = new Set(sprints.filter((sp) => sp.status === "active").map((sp) => sp.project_id));
+  const active = projectId ? sprints.find((sp) => sp.status === "active" && sp.project_id === projectId) : undefined;
   const activeSprint: Sprint | null = active ? { id: active.id, name: active.name, starts_on: active.starts_on, ends_on: active.ends_on } : null;
 
-  const visibleTasks = (tasks ?? []).filter(
-    (t) => includeClosedSprints || (t.sprints as unknown as { status: string } | null)?.status !== "closed",
-  );
+  // Brädet = den aktiva sprinten. Projekt utan aktiv sprint visar allt som inte är arkiverat.
+  const visibleTasks = (tasks ?? []).filter((t) => {
+    if (includeClosedSprints) return true;
+    if (projectsInSprint.has(t.project_id)) return t.sprint_id != null && activeIds.has(t.sprint_id);
+    return (t.sprints as unknown as { status: string } | null)?.status !== "closed";
+  });
 
-  // Registrerad tid per ärende (summor för alla personer)
+  // Registrerad tid per ärende (summor för alla personer) och deluppgifter – samtidigt
   const timeByTask = new Map<string, number>();
+  const subsByTask = new Map<string, BoardCard["subtasks"]>();
   if (visibleTasks.length) {
-    const { data: totals, error: timeError } = await supabase.rpc("task_time_totals", { task_ids: visibleTasks.map((t) => t.id) });
+    const ids = visibleTasks.map((t) => t.id);
+    const [{ data: totals, error: timeError }, { data: subRows }] = await Promise.all([
+      supabase.rpc("task_time_totals", { task_ids: ids }),
+      supabase.from("tasks").select("parent_id, status, estimate_hours").in("parent_id", ids),
+    ]);
     if (timeError) console.error("task_time_totals:", timeError.message);
     for (const row of (totals ?? []) as { task_id: string; hours: number | string }[]) timeByTask.set(row.task_id, Number(row.hours));
+    for (const sub of subRows ?? []) {
+      const agg = subsByTask.get(sub.parent_id!) ?? { total: 0, done: 0, hours: 0 };
+      agg.total += 1;
+      if (sub.status === "done") agg.done += 1;
+      agg.hours += Number(sub.estimate_hours ?? 0);
+      subsByTask.set(sub.parent_id!, agg);
+    }
   }
 
   const cards: BoardCard[] = visibleTasks.map((t) => ({
@@ -159,9 +177,12 @@ export async function getBoardView(
       (t.task_reads as { user_id: string; seen_at: string }[] | null)?.find((r) => r.user_id === t.assignee_id)?.seen_at ?? null,
     time_spent: timeByTask.get(t.id) ?? 0,
     sprint_id: t.sprint_id,
+    priority: (t.priority ?? "medium") as BoardCard["priority"],
+    ai_generated: Boolean(t.ai_generated),
+    subtasks: subsByTask.get(t.id) ?? { total: 0, done: 0, hours: 0 },
   }));
 
-  return { columns: sorted, cards, epics, activeSprint, sprintCount: sprints.length };
+  return { columns: sorted, cards, epics, activeSprint, sprintCount: projectId ? sprints.filter((sp) => sp.project_id === projectId).length : 0 };
 }
 
 // ---------------------------------------------------------------------
@@ -244,6 +265,9 @@ function demoBoardView(projectId: string | null): BoardView {
       assignee_seen_at: null,
       time_spent: 0,
       sprint_id: null,
+      priority: "medium" as const,
+      ai_generated: false,
+      subtasks: { total: 0, done: 0, hours: 0 },
     })),
   );
   return { columns, cards, epics: [], activeSprint: null, sprintCount: 0 };

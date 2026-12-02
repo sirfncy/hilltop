@@ -26,3 +26,8 @@ export function isoWeekNumber(date: Date) {
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
 }
+
+/** Dagens datum plus ett antal dagar, YYYY-MM-DD i svensk tid. */
+export function isoDaysFromToday(days: number) {
+  return new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
+}

@@ -121,6 +121,7 @@ export async function setPlannerDone(
         description: entry.description,
         task_id: entry.task_id,
         project_id: entry.project_id,
+        status: "approved",
       },
       { onConflict: "user_id,source_key" },
     );
@@ -206,6 +207,47 @@ export async function createTimeEntry(input: {
     console.error("createTimeEntry:", error.message);
     return { error: "Tiden kunde inte sparas." };
   }
+  refresh();
+  return {};
+}
+
+/** Godkänner ett tidsförslag – med ändrad tid och (valfritt) projekt/ärende. */
+export async function approveTime(
+  id: string,
+  input: { hours: number; projectId?: string | null; taskId?: string | null },
+): Promise<Result> {
+  if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return { error: "Fyll i tiden (mellan 0 och 24 timmar)." };
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase, user } = await requireUser();
+  const { data, error } = await supabase
+    .from("time_entries")
+    .update({
+      hours: Math.round(input.hours * 4) / 4,
+      status: "approved",
+      ...(input.projectId !== undefined && { project_id: input.projectId }),
+      ...(input.taskId !== undefined && { task_id: input.taskId }),
+    })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("status", "pending")
+    .select("id");
+  if (error || !data?.length) return { error: "Tiden kunde inte godkännas." };
+  refresh();
+  revalidatePath("/braden");
+  return {};
+}
+
+/** Tackar nej till ett tidsförslag (det föreslås inte igen). */
+export async function dismissTime(id: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase
+    .from("time_entries")
+    .update({ status: "dismissed", hours: 0 })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("status", "pending");
+  if (error) return { error: "Förslaget kunde inte tas bort." };
   refresh();
   return {};
 }

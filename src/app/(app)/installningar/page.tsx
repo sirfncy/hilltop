@@ -5,7 +5,14 @@ import { PageHeader } from "@/components/PageHeader";
 import { getGoogleConnection, googleConfigured } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/auth";
-import { getDailyHours, getReminderSettings } from "@/lib/settings";
+import { getAllUsers, getDailyHours, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
+import { getClaudeConnection } from "@/lib/mcp/tokens";
+import { getAiIntakeSettings } from "@/lib/intake/settings";
+import { serviceConfigured } from "@/lib/supabase/service";
+import { AdminUsers } from "./AdminUsers";
+import { AiIntakeSettings } from "./AiIntakeSettings";
+import { ClaudeConnection } from "./ClaudeConnection";
+import { NotifySettings } from "./NotifySettings";
 import { DailyHoursSetting } from "./DailyHoursSetting";
 import { DisconnectGoogle } from "./DisconnectGoogle";
 import { ReminderSettings } from "./ReminderSettings";
@@ -18,6 +25,14 @@ const MESSAGES: Record<string, { text: string; ok?: boolean }> = {
   "saknar-kalender": { text: "Hilltop fick inte läsa kalendern. Försök igen och kryssa i rutan för kalendern hos Google." },
   "saknar-nycklar": { text: "Google-kopplingen är inte uppsatt än (nycklar saknas i .env.local)." },
   fel: { text: "Något gick fel vid kopplingen. Försök igen." },
+};
+
+const SLACK_MESSAGES: Record<string, { text: string; ok?: boolean }> = {
+  kopplad: { text: "Slack är kopplat. Bjud in appen i kanalerna Claude ska läsa.", ok: true },
+  avbrutet: { text: "Slack-kopplingen avbröts. Inget har sparats." },
+  fel: { text: "Något gick fel vid Slack-kopplingen. Försök igen." },
+  "saknar-nycklar": { text: "Slack är inte uppsatt än (SLACK_CLIENT_ID och SLACK_CLIENT_SECRET saknas)." },
+  "bara-admin": { text: "Bara admin kan koppla Slack." },
 };
 
 const TABS = [
@@ -44,6 +59,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
   const tabs = TABS.filter((t) => !("adminOnly" in t) || isAdmin);
   const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? "integrationer";
   const google = typeof params.google === "string" ? params.google : undefined;
+  const slack = typeof params.slack === "string" ? params.slack : undefined;
 
   return (
     <div className="max-w-2xl">
@@ -62,17 +78,21 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
         ))}
       </nav>
 
-      {tab === "integrationer" && <Integrations google={google} />}
+      {tab === "integrationer" && <Integrations google={google} slack={slack} />}
       {tab === "notiser" && <Notifications />}
-      {tab === "admin" && <AdminSettings />}
+      {tab === "admin" && <AdminSettings meId={profile?.id ?? null} />}
     </div>
   );
 }
 
 async function Notifications() {
-  const [reminder, dailyHours] = await Promise.all([getReminderSettings(), getDailyHours()]);
+  const [reminder, dailyHours, prefs] = await Promise.all([getReminderSettings(), getDailyHours(), getNotifyPrefs()]);
   return (
     <section>
+      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Notiser i Hilltop</h2>
+      <div className="mb-10 mt-3">
+        <NotifySettings prefs={prefs} />
+      </div>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Påminnelser</h2>
       <div className="mt-3">
         <ReminderSettings enabled={reminder.enabled} time={reminder.time} dailyHours={dailyHours} />
@@ -81,9 +101,14 @@ async function Notifications() {
   );
 }
 
-async function AdminSettings() {
+async function AdminSettings({ meId }: { meId: string | null }) {
+  const users = await getAllUsers();
   return (
     <section>
+      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Användare</h2>
+      <div className="mb-10 mt-3">
+        <AdminUsers users={users} meId={meId} canInvite={serviceConfigured} />
+      </div>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Tidrapportering</h2>
       <div className="mt-3">
         <DailyHoursSetting hours={await getDailyHours()} />
@@ -92,9 +117,9 @@ async function AdminSettings() {
   );
 }
 
-async function Integrations({ google }: { google?: string }) {
-  const message = google ? MESSAGES[google] : undefined;
-  const connection = await getGoogleConnection();
+async function Integrations({ google, slack }: { google?: string; slack?: string }) {
+  const message = google ? MESSAGES[google] : slack ? SLACK_MESSAGES[slack] : undefined;
+  const [connection, claude, intake] = await Promise.all([getGoogleConnection(), getClaudeConnection(), getAiIntakeSettings()]);
 
   return (
     <section>
@@ -114,11 +139,11 @@ async function Integrations({ google }: { google?: string }) {
           <CalendarDays size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="font-medium">Google Kalender</h3>
+          <h3 className="font-medium">Google (Kalender och Gmail)</h3>
           <p className="mt-0.5 text-sm text-muted">
             {connection
               ? `Kopplad till ${connection.google_email ?? "ditt Google-konto"} sedan ${new Date(connection.connected_at).toLocaleDateString("sv-SE", { day: "numeric", month: "long" })}.`
-              : "Visa dina möten i veckoplanen. Hilltop läser bara – ingenting ändras i din kalender."}
+              : "Visa dina möten i veckoplanen, skicka mötesinbjudningar och föreslå tid för möten."}
           </p>
           {!isSupabaseConfigured ? (
             <p className="mt-2 text-xs text-muted">Finns när Supabase är kopplat.</p>
@@ -140,6 +165,25 @@ async function Integrations({ google }: { google?: string }) {
             </a>
           )
         )}
+      </div>
+      {connection && (
+        <p className="mt-2 text-xs text-muted">
+          Hilltop kan nu också skicka mötesinbjudningar och (om du slår på det nedan) läsa mejl. Kopplade du innan detta fanns?{" "}
+          <a href="/api/google/connect" className="text-primary hover:underline">
+            Koppla om
+          </a>{" "}
+          så att de nya rättigheterna kommer med.
+        </p>
+      )}
+
+      <h2 className="mt-10 text-xs font-medium uppercase tracking-wider text-muted">Claude</h2>
+      <div className="mt-3">
+        <ClaudeConnection {...claude} />
+      </div>
+
+      <h2 className="mt-10 text-xs font-medium uppercase tracking-wider text-muted">Ärenden från mejl och Slack</h2>
+      <div className="mt-3">
+        <AiIntakeSettings {...intake} />
       </div>
     </section>
   );

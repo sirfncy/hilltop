@@ -5,13 +5,14 @@ export type Profile = {
   full_name: string | null;
   email: string | null;
   role: AppRole;
+  avatar_url?: string | null;
 };
 
 export type Task = {
   id: string;
   title: string;
   status: "inbox" | "todo" | "in_progress" | "done";
-  source: "manual" | "jira" | "gmail" | "calendar" | "severa";
+  source: "manual" | "jira" | "gmail" | "calendar" | "severa" | "slack" | "claude";
   scheduled_date: string | null; // YYYY-MM-DD
   start_at: string | null; // ISO
   end_at: string | null; // ISO
@@ -47,6 +48,8 @@ export type BoardColumn = {
   byProject: Record<string, string>;
 };
 
+export type Priority = "low" | "medium" | "high" | "urgent";
+
 export type BoardCard = {
   id: string;
   key: string | null; // "HIL-3" eller Jira-nyckel
@@ -67,6 +70,10 @@ export type BoardCard = {
   /** Summa registrerad tid (alla personer) i timmar */
   time_spent: number;
   sprint_id: string | null;
+  priority: Priority;
+  ai_generated: boolean;
+  /** Deluppgifter: antal, antal klara och summa estimat */
+  subtasks: { total: number; done: number; hours: number };
 };
 
 export type Sprint = {
@@ -75,6 +82,18 @@ export type Sprint = {
   starts_on: string; // YYYY-MM-DD
   ends_on: string | null;
 };
+
+/** Kort info om ett ärende (deluppgift, länkat ärende, sökträff). */
+export type TaskRef = {
+  id: string;
+  key: string | null;
+  title: string;
+  status: Task["status"];
+  assignee_id?: string | null;
+  estimate_hours?: number | null;
+};
+
+export type ChecklistItem = { id: string; text: string; done: boolean; position: number };
 
 export type Epic = {
   id: string;
@@ -136,6 +155,14 @@ export type TaskDetail = {
   project_id: string | null;
   project_name: string | null;
   created_at: string;
+  priority: Priority;
+  figma_url: string | null;
+  ai_generated: boolean;
+  source: Task["source"];
+  parent: TaskRef | null;
+  subtasks: TaskRef[];
+  checklist: ChecklistItem[];
+  links: TaskRef[];
   comments: Comment[];
   /** Vilka som har öppnat ärendet (inte du själv) */
   reads: TaskRead[];

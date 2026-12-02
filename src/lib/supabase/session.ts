@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "./config";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+// /api/mcp, /api/slack och /api/intake kollar själva nyckel/signatur (ingen inloggning via cookie)
+const PUBLIC_PATHS = ["/login", "/auth", "/api/mcp", "/api/slack", "/api/intake"];
 
 /** Förnyar inloggningen och skickar utloggade användare till /login. */
 export async function updateSession(request: NextRequest) {

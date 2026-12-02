@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
-import type { Comment, Epic, StatusColumn, TaskDetail, TaskRead } from "@/lib/types";
+import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDetail, TaskRead, TaskRef } from "@/lib/types";
 
 type Result = { error?: string };
 
@@ -29,13 +29,39 @@ export type TaskPatch = {
   assignee_id?: string | null;
   estimate_hours?: number | null;
   epic_id?: string | null;
+  priority?: Priority;
+  due_date?: string | null;
+  figma_url?: string | null;
 };
+
+const PRIORITIES: Priority[] = ["low", "medium", "high", "urgent"];
+const FIGMA = /^https:\/\/(www\.)?figma\.com\//;
+
+type RefRow = { id: string; number: number | null; title: string; status: Task["status"]; assignee_id?: string | null; estimate_hours?: number | null; projects?: unknown };
+const toRef = (t: RefRow): TaskRef => {
+  const code = (t.projects as { code: string | null } | null)?.code;
+  return {
+    id: t.id,
+    key: code && t.number ? `${code}-${t.number}` : null,
+    title: t.title,
+    status: t.status,
+    assignee_id: t.assignee_id ?? null,
+    estimate_hours: t.estimate_hours ?? null,
+  };
+};
+const REF = "id, number, title, status, assignee_id, estimate_hours, projects(code)";
 
 /** Ändrar fält på en task. Vem som får ändra styrs av RLS i databasen. */
 export async function updateTask(taskId: string, patch: TaskPatch): Promise<Result> {
   if (patch.title !== undefined && !patch.title.trim()) return { error: "Titeln kan inte vara tom." };
   if (patch.estimate_hours != null && (!Number.isFinite(patch.estimate_hours) || patch.estimate_hours < 0 || patch.estimate_hours > 1000)) {
     return { error: "Estimatet ska vara mellan 0 och 1000 timmar." };
+  }
+  if (patch.priority !== undefined && !PRIORITIES.includes(patch.priority)) return { error: "Okänd prioritet." };
+  if (patch.due_date && !/^\d{4}-\d{2}-\d{2}$/.test(patch.due_date)) return { error: "Välj ett datum." };
+  if (patch.figma_url !== undefined) {
+    patch.figma_url = patch.figma_url?.trim() || null;
+    if (patch.figma_url && !FIGMA.test(patch.figma_url)) return { error: "Klistra in en länk som börjar med https://www.figma.com/" };
   }
   if (!isSupabaseConfigured) return {}; // demoläge: inget sparas
 
@@ -65,14 +91,24 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
   const { data: task } = await supabase
     .from("tasks")
     .select(
-      "id, number, title, description, status, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, created_at, jira_issue_key, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email)",
+      "id, number, title, description, status, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email)",
     )
     .eq("id", taskId)
     .maybeSingle();
   if (!task) return null;
 
   // Kommentarer, läsningar och statuskolumner hämtas samtidigt – och "sedd" sparas
-  const [{ data: comments }, { data: readRows }, { data: columnRows }] = await Promise.all([
+  const [
+    { data: comments },
+    { data: readRows },
+    { data: columnRows },
+    ,
+    { data: subRows },
+    { data: checkRows },
+    { data: linkA },
+    { data: linkB },
+    { data: parentRow },
+  ] = await Promise.all([
     supabase
       .from("task_comments")
       .select(
@@ -94,7 +130,16 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
           .order("position", { ascending: true })
       : Promise.resolve({ data: [] }),
     markSeen ? markTaskSeen(taskId) : Promise.resolve(),
+    supabase.from("tasks").select(REF).eq("parent_id", taskId).order("created_at"),
+    supabase.from("task_checklist_items").select("id, text, done, position").eq("task_id", taskId).order("position").order("created_at"),
+    supabase.from("task_links").select(`task_b, other:tasks!task_links_task_b_fkey(${REF})`).eq("task_a", taskId),
+    supabase.from("task_links").select(`task_a, other:tasks!task_links_task_a_fkey(${REF})`).eq("task_b", taskId),
+    task.parent_id ? supabase.from("tasks").select(REF).eq("id", task.parent_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const links = [...(linkA ?? []), ...(linkB ?? [])]
+    .map((l) => l.other as unknown as RefRow | null)
+    .filter((t): t is RefRow => Boolean(t))
+    .map(toRef);
   const reads: TaskRead[] = (readRows ?? []).map((r) => {
     const p = r.profiles as unknown as { full_name: string | null; email: string | null } | null;
     return { user_id: r.user_id, seen_at: r.seen_at, name: p ? (p.full_name ?? p.email) : null };
@@ -132,6 +177,14 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     project_id: task.project_id,
     project_name: project?.name ?? null,
     created_at: task.created_at,
+    priority: task.priority as Priority,
+    figma_url: task.figma_url,
+    ai_generated: task.ai_generated,
+    source: task.source,
+    parent: parentRow ? toRef(parentRow as unknown as RefRow) : null,
+    subtasks: ((subRows ?? []) as unknown as RefRow[]).map(toRef),
+    checklist: (checkRows ?? []) as ChecklistItem[],
+    links,
     reads,
     columns,
     comments: (comments ?? []).map(
@@ -155,7 +208,7 @@ export type UploadedFile = { path: string; name: string; size: number; mime_type
  * Sparar en kommentar. Filerna har redan laddats upp från webbläsaren till
  * <task-id>/… i bucketen; här kopplas de till kommentaren.
  */
-export async function addComment(taskId: string, body: string, files: UploadedFile[]): Promise<Result> {
+export async function addComment(taskId: string, body: string, files: UploadedFile[], mentionIds: string[] = []): Promise<Result> {
   const text = body.trim();
   if (!text && files.length === 0) return { error: "Skriv något eller bifoga en fil." };
   if (!isSupabaseConfigured) return { error: "Demoläge – kommentarer sparas inte." };
@@ -175,7 +228,16 @@ export async function addComment(taskId: string, body: string, files: UploadedFi
       .insert(files.map((f) => ({ ...f, comment_id: comment.id })));
     if (fileError) return { error: "Kommentaren sparades, men bilagorna kunde inte kopplas." };
   }
+  if (mentionIds.length) await notifyMentions(taskId, mentionIds, "en kommentar");
   return {};
+}
+
+/** Skickar notis till personer som @-nämnts (inte dig själv). */
+export async function notifyMentions(taskId: string, userIds: string[], where: "en kommentar" | "en beskrivning"): Promise<void> {
+  if (!isSupabaseConfigured || userIds.length === 0) return;
+  const { supabase } = await requireUser();
+  const { error } = await supabase.rpc("notify_mentions", { p_task: taskId, p_users: [...new Set(userIds)], p_where: where });
+  if (error) console.error("notify_mentions:", error.message);
 }
 
 /** Skapar en epic i ett projekt (eller returnerar den som redan heter så). */
@@ -220,7 +282,7 @@ export async function updateEpic(epicId: string, change: { name?: string; color?
     .select("id");
   if (error?.code === "23505") return { error: "Det finns redan en epic med det namnet i projektet." };
   if (error) return { error: "Epicen kunde inte sparas." };
-  if (!data?.length) return { error: "Bara admin och projektledare kan ändra epics." };
+  if (!data?.length) return { error: "Bara projektets medlemmar och admin kan ändra epics." };
   refresh();
   return {};
 }
@@ -231,7 +293,7 @@ export async function deleteEpic(epicId: string): Promise<Result> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("epics").delete().eq("id", epicId).select("id");
   if (error) return { error: "Epicen kunde inte tas bort." };
-  if (!data?.length) return { error: "Bara admin och projektledare kan ta bort epics." };
+  if (!data?.length) return { error: "Bara projektets medlemmar och admin kan ta bort epics." };
   refresh();
   return {};
 }
@@ -244,7 +306,10 @@ export async function moveTaskToColumn(taskId: string, columnId: string): Promis
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
 
-  const { data: column } = await supabase.from("board_columns").select("task_status").eq("id", columnId).maybeSingle();
+  const [{ data: column }, { data: before }] = await Promise.all([
+    supabase.from("board_columns").select("task_status").eq("id", columnId).maybeSingle(),
+    supabase.from("tasks").select("status").eq("id", taskId).maybeSingle(),
+  ]);
   if (!column) return { error: "Kolumnen finns inte." };
 
   const { data: last } = await supabase
@@ -267,9 +332,186 @@ export async function moveTaskToColumn(taskId: string, columnId: string): Promis
     .select("id");
   if (error || !data?.length) return { error: "Du har inte behörighet att ändra status på det här ärendet." };
 
+  if (status === "done" && before?.status !== "done") await suggestTimeOnDone(taskId);
+
   refresh();
   revalidatePath("/veckoplan");
   return {};
+}
+
+/**
+ * När ett ärende blir klart: ett tidsförslag för idag (estimat minus redan lagd tid)
+ * som väntar på ditt godkännande i Tidrapportering. Utan estimat: 0 h som du fyller i.
+ * Bara ett förslag per ärende och person.
+ */
+export async function suggestTimeOnDone(taskId: string): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  const { supabase, user } = await requireUser();
+  const [{ data: task }, { data: totals }] = await Promise.all([
+    supabase.from("tasks").select("project_id, title, estimate_hours").eq("id", taskId).maybeSingle(),
+    supabase.rpc("task_time_totals", { task_ids: [taskId] }),
+  ]);
+  if (!task) return;
+  const spent = Number((totals as { hours: number | string }[] | null)?.[0]?.hours ?? 0);
+  const rest = task.estimate_hours != null ? Math.max(0, Number(task.estimate_hours) - spent) : 0;
+  const { error } = await supabase.from("time_entries").upsert(
+    {
+      user_id: user.id,
+      project_id: task.project_id,
+      task_id: taskId,
+      date: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" }),
+      hours: Math.min(24, Math.round(rest * 4) / 4),
+      status: "pending",
+      source_key: `done:${taskId}`,
+    },
+    { onConflict: "user_id,source_key", ignoreDuplicates: true },
+  );
+  if (error) console.error("suggestTimeOnDone:", error.message);
+  revalidatePath("/tidrapportering");
+}
+
+/** Status för en deluppgift (de ligger inte på brädet, så ingen kolumn). */
+export async function setSubtaskDone(taskId: string, done: boolean): Promise<Result> {
+  if (!isSupabaseConfigured) return {};
+  const { supabase } = await requireUser();
+  // Ligger ärendet på ett bräde flyttas det till en kolumn med rätt status
+  const { data: current } = await supabase.from("tasks").select("board_column_id, board_columns(board_id)").eq("id", taskId).maybeSingle();
+  const boardId = (current?.board_columns as unknown as { board_id: string } | null)?.board_id;
+  let columnId: string | undefined;
+  if (boardId) {
+    const { data: col } = await supabase
+      .from("board_columns")
+      .select("id")
+      .eq("board_id", boardId)
+      .eq("task_status", done ? "done" : "todo")
+      .order("position")
+      .limit(1)
+      .maybeSingle();
+    columnId = col?.id;
+  }
+  const { data, error } = await supabase
+    .from("tasks")
+    .update({ status: done ? "done" : "todo", completed_at: done ? new Date().toISOString() : null, ...(columnId && { board_column_id: columnId }) })
+    .eq("id", taskId)
+    .select("id");
+  if (error || !data?.length) return { error: "Deluppgiften kunde inte sparas." };
+  if (done) await suggestTimeOnDone(taskId);
+  refresh();
+  return {};
+}
+
+/** Skapar en deluppgift (ärver projekt och sprint från huvudärendet). */
+export async function createSubtask(
+  parentId: string,
+  input: { title: string; assignee_id: string | null; estimate_hours: number | null },
+): Promise<Result & { task?: TaskRef }> {
+  const title = input.title.trim();
+  if (!title) return { error: "Skriv vad som ska göras." };
+  if (input.estimate_hours != null && (!Number.isFinite(input.estimate_hours) || input.estimate_hours < 0 || input.estimate_hours > 1000)) {
+    return { error: "Estimatet ska vara mellan 0 och 1000 timmar." };
+  }
+  if (!isSupabaseConfigured) {
+    return { task: { id: `demo-${crypto.randomUUID()}`, key: null, title, status: "todo", assignee_id: input.assignee_id, estimate_hours: input.estimate_hours } };
+  }
+  const { supabase, user } = await requireUser();
+  const { data, error } = await supabase
+    .from("tasks")
+    .insert({
+      parent_id: parentId,
+      title,
+      status: "todo",
+      assignee_id: input.assignee_id ?? user.id,
+      estimate_hours: input.estimate_hours,
+      created_by: user.id,
+    })
+    .select(REF)
+    .single();
+  if (error || !data) {
+    console.error("createSubtask:", error?.message);
+    return { error: "Deluppgiften kunde inte skapas." };
+  }
+  refresh();
+  return { task: toRef(data as unknown as RefRow) };
+}
+
+/** Tar bort ett ärende (t.ex. en deluppgift). */
+export async function deleteTask(taskId: string): Promise<Result> {
+  if (!isSupabaseConfigured) return {};
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("tasks").delete().eq("id", taskId).select("id");
+  if (error || !data?.length) return { error: "Du har inte behörighet att ta bort det här." };
+  refresh();
+  return {};
+}
+
+// ---------- Checklista ----------
+export async function addChecklistItem(taskId: string, text: string): Promise<Result & { item?: ChecklistItem }> {
+  const clean = text.trim();
+  if (!clean) return { error: "Skriv något." };
+  if (!isSupabaseConfigured) return { item: { id: `demo-${crypto.randomUUID()}`, text: clean, done: false, position: Date.now() } };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("task_checklist_items")
+    .insert({ task_id: taskId, text: clean, position: Math.floor(Date.now() / 1000) })
+    .select("id, text, done, position")
+    .single();
+  if (error || !data) return { error: "Punkten kunde inte sparas." };
+  return { item: data };
+}
+
+export async function updateChecklistItem(id: string, change: { done?: boolean; text?: string }): Promise<Result> {
+  if (change.text !== undefined && !change.text.trim()) return deleteChecklistItem(id);
+  if (!isSupabaseConfigured) return {};
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("task_checklist_items").update(change).eq("id", id);
+  return error ? { error: "Punkten kunde inte sparas." } : {};
+}
+
+export async function deleteChecklistItem(id: string): Promise<Result> {
+  if (!isSupabaseConfigured) return {};
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("task_checklist_items").delete().eq("id", id);
+  return error ? { error: "Punkten kunde inte tas bort." } : {};
+}
+
+// ---------- Länkade ärenden ----------
+const pair = (a: string, b: string) => (a < b ? { task_a: a, task_b: b } : { task_a: b, task_b: a });
+
+export async function linkTasks(a: string, b: string): Promise<Result> {
+  if (a === b) return { error: "Ett ärende kan inte länkas till sig självt." };
+  if (!isSupabaseConfigured) return {};
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("task_links").upsert(pair(a, b), { ignoreDuplicates: true });
+  return error ? { error: "Länken kunde inte sparas." } : {};
+}
+
+export async function unlinkTasks(a: string, b: string): Promise<Result> {
+  if (!isSupabaseConfigured) return {};
+  const { supabase } = await requireUser();
+  const p = pair(a, b);
+  const { error } = await supabase.from("task_links").delete().eq("task_a", p.task_a).eq("task_b", p.task_b);
+  return error ? { error: "Länken kunde inte tas bort." } : {};
+}
+
+/** Sök ärenden på titel eller nyckel (t.ex. "HIL-12"). */
+export async function searchTasks(query: string, excludeId?: string): Promise<TaskRef[]> {
+  if (!isSupabaseConfigured) return [];
+  const { supabase } = await requireUser();
+  const q = query.trim();
+  let req = supabase.from("tasks").select(REF).eq("is_event", false).order("updated_at", { ascending: false }).limit(12);
+  const key = /^([A-Za-z]+)-(\d+)$/.exec(q);
+  if (key) {
+    const { data: projects } = await supabase.from("projects").select("id").ilike("code", key[1]);
+    req = req.eq("number", Number(key[2])).in("project_id", (projects ?? []).map((p) => p.id));
+  }
+  else if (q) req = req.ilike("title", `%${q.replace(/[%_]/g, "")}%`);
+  if (excludeId) req = req.neq("id", excludeId);
+  const { data, error } = await req;
+  if (error) {
+    console.error("searchTasks:", error.message);
+    return [];
+  }
+  return (data as unknown as RefRow[]).map(toRef);
 }
 
 /**

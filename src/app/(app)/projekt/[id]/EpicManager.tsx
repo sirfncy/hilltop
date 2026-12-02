@@ -55,7 +55,7 @@ export function EpicManager({
         ))}
         <NewEpicRow onCreate={(name, color) => run(() => createEpic(projectId, name, color))} />
       </ul>
-      {!canEdit && <p className="mt-2 text-xs text-muted">Bara admin och projektledare kan ändra eller ta bort epics.</p>}
+      {!canEdit && <p className="mt-2 text-xs text-muted">Bara projektets medlemmar och admin kan ändra eller ta bort epics.</p>}
     </section>
   );
 }

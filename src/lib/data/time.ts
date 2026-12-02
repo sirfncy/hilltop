@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
+import { getRecentMeetings } from "@/lib/google";
 
 export type TimeEntry = {
   id: string;
@@ -24,6 +25,7 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
     .from("time_entries")
     .select("id, date, hours, description, source_key, locked, projects(name, code), tasks(number, title)")
     .eq("user_id", auth.user?.id ?? "")
+    .eq("status", "approved")
     .gte("date", toISODate(weekStart))
     .lte("date", toISODate(addDays(weekStart, 6)))
     .order("date")
@@ -44,7 +46,7 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
       project_code: p?.code ?? null,
       task_key: t && p?.code && t.number ? `${p.code}-${t.number}` : null,
       task_title: t?.title ?? null,
-      auto: Boolean(e.source_key),
+      auto: Boolean(e.source_key) && !e.source_key?.startsWith("done:"), // "done:" = från ett klart ärende, visas som vanlig tid
       locked: e.locked,
     };
   });
@@ -103,4 +105,74 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
         done: t.status === "done",
       })),
   }));
+}
+
+export type PendingTime = {
+  id: string;
+  date: string;
+  hours: number;
+  description: string | null;
+  /** Varifrån förslaget kom */
+  origin: "done" | "meeting" | "other";
+  project_id: string | null;
+  task_id: string | null;
+  task_key: string | null;
+  task_title: string | null;
+  /** Inget estimat fanns – du behöver fylla i tiden */
+  needs_hours: boolean;
+};
+
+/** Tidsförslag som väntar på ditt godkännande. Hämtar först in nya kalendermöten. */
+export async function getPendingTime(): Promise<PendingTime[]> {
+  if (!isSupabaseConfigured) return [];
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return [];
+  await importMeetings(supabase, auth.user.id);
+  const { data, error } = await supabase
+    .from("time_entries")
+    .select("id, date, hours, description, source_key, project_id, task_id, projects(code), tasks(number, title)")
+    .eq("user_id", auth.user.id)
+    .eq("status", "pending")
+    .order("date", { ascending: false })
+    .limit(50);
+  if (error) {
+    console.error("getPendingTime:", error.message);
+    return [];
+  }
+  return data.map((e) => {
+    const p = e.projects as unknown as { code: string | null } | null;
+    const t = e.tasks as unknown as { number: number | null; title: string } | null;
+    return {
+      id: e.id,
+      date: e.date,
+      hours: Number(e.hours),
+      description: e.description,
+      origin: e.source_key?.startsWith("done:") ? "done" : e.source_key?.startsWith("gcal:") ? "meeting" : "other",
+      project_id: e.project_id,
+      task_id: e.task_id,
+      task_key: t && p?.code && t.number ? `${p.code}-${t.number}` : null,
+      task_title: t?.title ?? null,
+      needs_hours: Number(e.hours) === 0,
+    };
+  });
+}
+
+/** Kalendermöten (du + minst en till) de senaste 14 dagarna blir tidsförslag – en gång per möte. */
+async function importMeetings(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  const now = new Date();
+  const meetings = await getRecentMeetings(addDays(now, -14), now);
+  if (!meetings.length) return;
+  const { error } = await supabase.from("time_entries").upsert(
+    meetings.map((m) => ({
+      user_id: userId,
+      date: m.date,
+      hours: m.hours,
+      description: m.title,
+      status: "pending",
+      source_key: `gcal:${m.id}`, // samma nyckel som när du bockar av mötet i veckoplanen
+    })),
+    { onConflict: "user_id,source_key", ignoreDuplicates: true },
+  );
+  if (error) console.error("importMeetings:", error.message);
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, Video, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { createPlannedTask, setPlannerDone } from "@/lib/actions/planner";
-import type { Task } from "@/lib/types";
+import type { Person, Task } from "@/lib/types";
+import { MeetingDialog } from "./MeetingDialog";
 
 const START_HOUR = 8;
 const END_HOUR = 17;
@@ -16,6 +17,8 @@ const SOURCE_LABEL: Record<Task["source"], string> = {
   gmail: "Gmail",
   calendar: "Kalender",
   severa: "Severa",
+  slack: "Slack",
+  claude: "Claude",
 };
 
 type Day = { name: string; iso: string; dayOfMonth: number };
@@ -45,6 +48,7 @@ export function WeekView({
   tasks,
   projects,
   demo,
+  people,
 }: {
   eyebrow: string;
   title: string;
@@ -53,7 +57,9 @@ export function WeekView({
   tasks: Task[];
   projects: ProjectOption[];
   demo: boolean;
+  people: Person[];
 }) {
+  const [meeting, setMeeting] = useState(false);
   // Bockar som ändrats här men inte hunnit komma tillbaka från servern
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [prevTasks, setPrevTasks] = useState(tasks);
@@ -107,6 +113,14 @@ export function WeekView({
           <>
             <button
               type="button"
+              onClick={() => setMeeting(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
+            >
+              <Video size={16} />
+              Nytt möte
+            </button>
+            <button
+              type="button"
               onClick={() => setDraft({ date: days.some((d) => d.iso === todayISO) ? todayISO : days[0].iso, start: null, end: null })}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
             >
@@ -116,6 +130,8 @@ export function WeekView({
           </>
         }
       />
+
+      {meeting && <MeetingDialog people={people} defaultDate={days.some((d) => d.iso === todayISO) ? todayISO : days[0].iso} onClose={() => setMeeting(false)} />}
 
       {error && (
         <p role="alert" className="mb-3 rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">

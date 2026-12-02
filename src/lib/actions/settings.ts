@@ -56,7 +56,7 @@ export async function getReminderStatus(dateISO: string): Promise<{
     return { ...settings, required, logged: 0 };
   }
   const { supabase, user } = await requireUser();
-  const { data } = await supabase.from("time_entries").select("hours").eq("user_id", user.id).eq("date", dateISO);
+  const { data } = await supabase.from("time_entries").select("hours").eq("user_id", user.id).eq("date", dateISO).eq("status", "approved");
   const logged = (data ?? []).reduce((s, e) => s + Number(e.hours), 0);
   return { ...settings, required, logged };
 }

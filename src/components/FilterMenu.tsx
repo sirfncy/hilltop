@@ -17,6 +17,7 @@ export function FilterMenu({
   value,
   onChange,
   searchPlaceholder = "Sök…",
+  variant = "chip",
 }: {
   /** Vad som filtreras, för skärmläsare, t.ex. "Projekt" */
   label: string;
@@ -26,6 +27,8 @@ export function FilterMenu({
   value: string;
   onChange: (value: string) => void;
   searchPlaceholder?: string;
+  /** "chip" = liten filterknapp, "title" = sidans rubrik med pil */
+  variant?: "chip" | "title";
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -66,23 +69,39 @@ export function FilterMenu({
 
   return (
     <div ref={root} className="relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`${label}: ${selected?.label ?? allLabel}`}
-        onClick={toggle}
-        className={`flex max-w-64 items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm transition-colors ${
-          selected ? "border-primary-200 bg-primary-soft text-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink"
-        }`}
-      >
-        {icon}
-        <span className="truncate">{selected?.label ?? allLabel}</span>
-        <ChevronDown size={14} className="shrink-0 opacity-60" aria-hidden />
-      </button>
+      {variant === "title" ? (
+        <h1>
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-label={`${label}: ${selected?.label ?? allLabel}. Byt`}
+            onClick={toggle}
+            className="-ml-2 flex max-w-full items-center gap-2 rounded-lg px-2 py-0.5 font-display text-[28px] font-medium leading-tight tracking-tight transition-colors hover:bg-subtle"
+          >
+            <span className="truncate">{selected?.label ?? allLabel}</span>
+            <ChevronDown size={22} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+        </h1>
+      ) : (
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-label={`${label}: ${selected?.label ?? allLabel}`}
+          onClick={toggle}
+          className={`flex max-w-64 items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm transition-colors ${
+            selected ? "border-primary-200 bg-primary-soft text-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink"
+          }`}
+        >
+          {icon}
+          <span className="truncate">{selected?.label ?? allLabel}</span>
+          <ChevronDown size={14} className="shrink-0 opacity-60" aria-hidden />
+        </button>
+      )}
 
       {open && (
-        <div className="absolute left-0 z-30 mt-1 w-72 rounded-lg border border-line bg-surface shadow-lg">
+        <div className={`absolute left-0 z-30 mt-1 rounded-lg ${variant === "title" ? "w-80" : "w-72"} border border-line bg-surface shadow-lg`}>
           <div className="relative border-b border-line">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
             <input

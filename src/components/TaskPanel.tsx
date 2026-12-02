@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, ChevronDown, FileText, Loader2, Paperclip, X } from "lucide-react";
-import { addComment, getTaskDetail, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
+import { Check, ChevronDown, CornerLeftUp, FileText, Loader2, Paperclip, X } from "lucide-react";
+import { addComment, getTaskDetail, notifyMentions, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { EpicColor } from "@/lib/epicColors";
-import type { BoardCard, Comment, Epic, Person, StatusColumn, TaskDetail } from "@/lib/types";
+import type { BoardCard, Comment, Epic, Person, StatusColumn, TaskDetail, TaskRef } from "@/lib/types";
 import { AssigneeMenu, Avatar } from "./AssigneeMenu";
 import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
+import { AiBadge, MentionTextarea, PriorityMenu, findMentions } from "./TaskBits";
+import { Checklist, DeadlineInput, FigmaLink, LinkedTasks, Subtasks } from "./TaskSections";
 
 const STATUS_LABEL: Record<BoardCard["status"], string> = {
   inbox: "Inkorg",
@@ -32,6 +34,8 @@ export function TaskPanel({
   onPatch,
   onMove,
   onClose,
+  onOpenTask,
+  meId = null,
 }: {
   card: BoardCard;
   people: Person[];
@@ -41,6 +45,10 @@ export function TaskPanel({
   /** Byter status (= kolumn på brädet) */
   onMove: (column: StatusColumn) => Promise<void>;
   onClose: () => void;
+  /** Öppna ett annat ärende i panelen (deluppgift, länkat ärende, huvudärende) */
+  onOpenTask?: (ref: TaskRef) => void;
+  /** Den inloggades id – förvald person på nya deluppgifter */
+  meId?: string | null;
 }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
@@ -82,6 +90,7 @@ export function TaskPanel({
         <header className="flex items-center gap-2 border-b border-line px-6 py-3">
           {card.key && <span className="rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{card.key}</span>}
           <span className="truncate text-xs text-muted">{detail?.project_name}</span>
+          {(detail?.ai_generated ?? card.ai_generated) && <AiBadge withLabel />}
           <button
             type="button"
             onClick={onClose}
@@ -93,7 +102,27 @@ export function TaskPanel({
         </header>
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
+          {detail?.parent && (
+            <button
+              type="button"
+              onClick={() => onOpenTask?.(detail.parent!)}
+              className="mb-1 inline-flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-xs text-muted hover:bg-subtle hover:text-ink"
+            >
+              <CornerLeftUp size={12} className="shrink-0" />
+              <span className="truncate">Deluppgift till {detail.parent.key ? `${detail.parent.key} ` : ""}{detail.parent.title}</span>
+            </button>
+          )}
           <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
+          {detail && (
+            <FigmaLink
+              key={`${card.id}-${detail.figma_url}`}
+              value={detail.figma_url}
+              onSave={async (figma_url) => {
+                setDetail((d) => (d ? { ...d, figma_url } : d));
+                await onPatch({ figma_url });
+              }}
+            />
+          )}
 
           <dl className="mt-5 grid grid-cols-[110px_1fr] items-center gap-y-2 text-sm">
             <dt className="text-muted">Status</dt>
@@ -147,6 +176,16 @@ export function TaskPanel({
               </>
             )}
 
+            <dt className="text-muted">Prioritet</dt>
+            <dd>
+              <PriorityMenu value={card.priority} onChange={(priority) => onPatch({ priority })} />
+            </dd>
+
+            <dt className="text-muted">Deadline</dt>
+            <dd>
+              <DeadlineInput value={card.due_date} onSave={(due_date) => onPatch({ due_date })} />
+            </dd>
+
             <dt className="text-muted">Epic</dt>
             <dd>
               <EpicMenu
@@ -186,12 +225,6 @@ export function TaskPanel({
               )}
             </dd>
 
-            {card.due_date && (
-              <>
-                <dt className="text-muted">Deadline</dt>
-                <dd>{new Date(card.due_date + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long" })}</dd>
-              </>
-            )}
           </dl>
 
           <section className="mt-6">
@@ -203,13 +236,52 @@ export function TaskPanel({
                 key={detail?.id ?? "none"}
                 value={detail?.description ?? ""}
                 disabled={!detail}
+                people={people}
                 onSave={async (description) => {
+                  const before = new Set(findMentions(detail?.description ?? "", people));
                   await onPatch({ description: description || null });
                   setDetail((d) => (d ? { ...d, description } : d));
+                  const added = findMentions(description, people).filter((id) => !before.has(id));
+                  if (added.length) await notifyMentions(card.id, added, "en beskrivning");
                 }}
               />
             )}
           </section>
+
+          {detail && (
+            <>
+              {!detail.parent && (
+                <Subtasks
+                  key={`sub-${detail.id}`}
+                  taskId={detail.id}
+                  items={detail.subtasks}
+                  people={people}
+                  meId={meId}
+                  onChange={(subtasks) => setDetail((d) => (d ? { ...d, subtasks } : d))}
+                  onOpen={(id) => {
+                    const ref = detail.subtasks.find((s) => s.id === id);
+                    if (ref) onOpenTask?.(ref);
+                  }}
+                />
+              )}
+              <Checklist
+                key={`check-${detail.id}`}
+                taskId={detail.id}
+                items={detail.checklist}
+                onChange={(checklist) => setDetail((d) => (d ? { ...d, checklist } : d))}
+              />
+              <LinkedTasks
+                key={`links-${detail.id}`}
+                taskId={detail.id}
+                items={detail.links}
+                onChange={(links) => setDetail((d) => (d ? { ...d, links } : d))}
+                onOpen={(id) => {
+                  const ref = detail.links.find((l) => l.id === id);
+                  if (ref) onOpenTask?.(ref);
+                }}
+              />
+            </>
+          )}
 
           <section className="mt-8">
             <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
@@ -268,7 +340,7 @@ export function TaskPanel({
           </section>
         </div>
 
-        {detail && <CommentForm taskId={card.id} onSaved={reload} />}
+        {detail && <CommentForm taskId={card.id} people={people} onSaved={reload} />}
       </aside>
     </>
   );
@@ -409,27 +481,31 @@ function EstimateInput({ value, onSave }: { value: number | null; onSave: (v: nu
 function Description({
   value,
   disabled,
+  people,
   onSave,
 }: {
   value: string;
   disabled: boolean;
+  people: Person[];
   onSave: (v: string) => Promise<void>;
 }) {
   const [text, setText] = useState(value);
   return (
-    <textarea
+    <MentionTextarea
       value={text}
+      people={people}
+      listBelow
       disabled={disabled}
       aria-label="Beskrivning"
-      placeholder="Lägg till en beskrivning…"
-      onChange={(e) => setText(e.target.value)}
+      placeholder="Lägg till en beskrivning… Skriv @ för att nämna någon"
+      onValueChange={setText}
       onBlur={() => text.trim() !== value.trim() && onSave(text.trim())}
       className="field-sizing-content mt-2 min-h-16 w-full resize-none rounded-lg border border-transparent px-2 py-1.5 text-sm leading-relaxed outline-none placeholder:text-muted hover:border-line focus:border-primary disabled:hover:border-transparent"
     />
   );
 }
 
-function CommentForm({ taskId, onSaved }: { taskId: string; onSaved: () => Promise<void> }) {
+function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Person[]; onSaved: () => Promise<void> }) {
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -463,7 +539,7 @@ function CommentForm({ taskId, onSaved }: { taskId: string; onSaved: () => Promi
         uploaded.push({ path, name: file.name, size: file.size, mime_type: file.type || "application/octet-stream" });
       }
       // 2. Spara kommentaren och koppla filerna
-      const res = await addComment(taskId, body, uploaded);
+      const res = await addComment(taskId, body, uploaded, findMentions(body, people));
       if (res.error) {
         setError(res.error);
         return;
@@ -486,13 +562,14 @@ function CommentForm({ taskId, onSaved }: { taskId: string; onSaved: () => Promi
         addFiles(e.dataTransfer.files);
       }}
     >
-      <textarea
+      <MentionTextarea
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        people={people}
+        onValueChange={setBody}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
         }}
-        placeholder="Skriv en kommentar…"
+        placeholder="Skriv en kommentar… @ nämner någon"
         aria-label="Ny kommentar"
         rows={2}
         className="field-sizing-content max-h-48 min-h-14 w-full resize-none rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"

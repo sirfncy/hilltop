@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { Flag, Play } from "lucide-react";
+import { Avatar } from "@/components/AssigneeMenu";
+import { formatHours } from "@/lib/format";
 import { closeSprint, startSprint } from "@/lib/actions/sprints";
 import type { Sprint } from "@/lib/types";
 
@@ -20,6 +23,8 @@ export function SprintControl({
   openCount,
   doneCount,
   canManage,
+  todayISO,
+  load,
 }: {
   projectId: string;
   sprint: Sprint | null;
@@ -29,6 +34,9 @@ export function SprintControl({
   /** Klara ärenden på brädet */
   doneCount: number;
   canManage: boolean;
+  todayISO: string;
+  /** Estimerade timmar per person för oavslutade ärenden (det som hamnar i sprinten) */
+  load: { id: string; name: string | null; src?: string | null; hours: number }[];
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +64,7 @@ export function SprintControl({
       setOpen(false);
     });
 
-  if (!sprint && !canManage) return null;
+  if (!sprint && !canManage) return <span className="text-sm text-muted">Ingen pågående sprint</span>;
 
   return (
     <div ref={root} className="relative flex items-center gap-2">
@@ -64,9 +72,10 @@ export function SprintControl({
         <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">
           <Flag size={12} aria-hidden />
           {sprint.name}
-          {sprint.ends_on && <span className="font-normal opacity-80">· t.o.m. {shortDate(sprint.ends_on)}</span>}
+          {sprint.ends_on && <span className="font-normal opacity-80">· slutar {shortDate(sprint.ends_on)}</span>}
         </span>
       )}
+      {sprint?.ends_on && <DaysLeft endsOn={sprint.ends_on} todayISO={todayISO} />}
       {canManage && (
         <button
           type="button"
@@ -151,8 +160,23 @@ export function SprintControl({
                 />
               </label>
               <p className="mt-3 text-sm text-ink-2">
-                {openCount} {openCount === 1 ? "oavslutat ärende" : "oavslutade ärenden"} läggs i sprinten. Nya ärenden hamnar också där.
+                {openCount} {openCount === 1 ? "oavslutat ärende" : "oavslutade ärenden"} läggs i sprinten (eller de du planerat i{" "}
+                <Link href={`/projekt/${projectId}?flik=backlog`} className="text-primary hover:underline">
+                  backloggen
+                </Link>
+                ).
               </p>
+              {load.length > 0 && (
+                <ul className="mt-3 space-y-1.5 border-t border-line pt-3" aria-label="Timmar per person">
+                  {load.map((p) => (
+                    <li key={p.id} className="flex items-center gap-2 text-sm">
+                      <Avatar name={p.name} src={p.src} />
+                      <span className="min-w-0 flex-1 truncate text-ink-2">{p.name ?? "Ej tilldelad"}</span>
+                      <span className="tabular-nums">{formatHours(p.hours)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {error && <p className="mt-2 text-sm text-alert">{error}</p>}
               <div className="mt-4 flex justify-end gap-2">
                 <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
@@ -172,4 +196,11 @@ export function SprintControl({
       )}
     </div>
   );
+}
+
+/** "5 dagar kvar" / "Sista dagen" / "2 dagar över". */
+function DaysLeft({ endsOn, todayISO }: { endsOn: string; todayISO: string }) {
+  const days = Math.round((Date.parse(endsOn) - Date.parse(todayISO)) / 86_400_000);
+  const text = days > 1 ? `${days} dagar kvar` : days === 1 ? "1 dag kvar" : days === 0 ? "Sista dagen" : `${-days} ${days === -1 ? "dag" : "dagar"} över`;
+  return <span className={`text-xs ${days < 0 ? "font-medium text-alert" : days <= 2 ? "text-sun-900" : "text-muted"}`}>{text}</span>;
 }

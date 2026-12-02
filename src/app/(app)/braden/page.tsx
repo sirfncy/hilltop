@@ -2,8 +2,11 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getMyRole, getPeople } from "@/lib/data/people";
+import { getCurrentProfile } from "@/lib/auth";
 import { getBoardView, getProjects } from "@/lib/data/projects";
+import { getTaskRef } from "@/lib/data/projectExtras";
 import { KanbanBoard } from "./KanbanBoard";
+import { ProjectSwitcher } from "./ProjectSwitcher";
 
 export const metadata = { title: "Bräden · Hilltop" };
 
@@ -18,7 +21,7 @@ export default function Page({ searchParams }: PageProps<"/braden">) {
 function BoardSkeleton() {
   return (
     <div className="flex h-full flex-col px-10 py-10">
-      <PageHeader eyebrow="Bräden" title="Laddar…" />
+      <PageHeader title="Laddar…" />
       <div className="flex flex-1 gap-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="w-72 shrink-0 animate-pulse rounded-xl bg-subtle" />
@@ -29,14 +32,17 @@ function BoardSkeleton() {
 }
 
 async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchParams">) {
-  const { projekt } = await searchParams;
-  const [projects, people, role] = await Promise.all([getProjects(), getPeople(), getMyRole()]);
+  const { projekt, arende } = await searchParams;
+  const [projects, people, role, me] = await Promise.all([getProjects(), getPeople(), getMyRole(), getCurrentProfile()]);
   const current = projects.find((p) => p.id === projekt) ?? null;
-  const view = await getBoardView(current?.id ?? null);
+  const [view, openRef] = await Promise.all([
+    getBoardView(current?.id ?? null),
+    typeof arende === "string" ? getTaskRef(arende) : Promise.resolve(null),
+  ]);
 
   return (
     <div className="flex h-full flex-col px-10 py-10">
-      <PageHeader eyebrow={current?.code ?? "Bräden"} title={current?.name ?? "Alla projekt"} />
+      <ProjectSwitcher projects={projects} currentId={current?.id ?? null} />
 
 
       {view.columns.length === 0 ? (
@@ -52,7 +58,7 @@ async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchPar
         </div>
       ) : (
         <KanbanBoard
-          key={current?.id ?? "all"}
+          key={`${current?.id ?? "all"}-${openRef?.id ?? ""}`}
           columns={view.columns}
           cards={view.cards}
           projectId={current?.id ?? null}
@@ -61,7 +67,10 @@ async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchPar
           epics={view.epics}
           activeSprint={view.activeSprint}
           sprintCount={view.sprintCount}
-          canManageSprint={role === "admin" || role === "projektledare"}
+          canManageSprint={role === "admin" || role === "projektledare" || role === "medarbetare"}
+          meId={me?.id ?? null}
+          initialOpen={openRef}
+          todayISO={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" })}
         />
       )}
     </div>

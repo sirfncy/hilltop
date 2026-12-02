@@ -8,11 +8,13 @@ import { bottomNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
+import { NotificationBell } from "./NotificationBell";
+import { AvatarUpload } from "./AvatarUpload";
 
 const roleLabel: Record<Profile["role"], string> = {
   admin: "Admin",
-  projektledare: "Projektledare",
-  medarbetare: "Medarbetare",
+  projektledare: "Användare",
+  medarbetare: "Användare",
   ekonomi: "Ekonomi",
 };
 
@@ -67,9 +69,14 @@ export function Sidebar({
 
   return (
     <aside className="flex h-full w-56 shrink-0 flex-col border-r border-line bg-surface">
-      <div className="px-5 pb-6 pt-5">
+      <div className="flex items-center px-5 pb-6 pt-5">
         <span className="font-display text-base font-bold tracking-tight">Hilltop</span>
         {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
+        {!demo && (
+          <span className="-mr-1.5 ml-auto">
+            <NotificationBell />
+          </span>
+        )}
       </div>
 
       <nav className="flex flex-1 flex-col justify-between px-3 pb-3">
@@ -117,9 +124,14 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
         aria-haspopup="menu"
         className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-subtle"
       >
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-medium text-primary">
-          {name.slice(0, 1).toUpperCase()}
-        </span>
+        {profile.avatar_url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- profilbild från Supabase Storage
+          <img src={profile.avatar_url} alt="" className="size-7 shrink-0 rounded-full object-cover" />
+        ) : (
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-medium text-primary">
+            {name.slice(0, 1).toUpperCase()}
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{name}</span>
           <span className="block text-xs text-muted">{roleLabel[profile.role]}</span>
@@ -129,6 +141,12 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
 
       {open && (
         <div role="menu" className="absolute bottom-full left-0 z-30 mb-2 w-full min-w-48 rounded-lg border border-line bg-surface p-1 shadow-lg">
+          {!demo && (
+            <div className="flex items-center gap-2 px-2 pb-2 pt-1">
+              <AvatarUpload userId={profile.id} name={name} src={profile.avatar_url} />
+              <span className="text-xs text-muted">Klicka på bilden för att byta</span>
+            </div>
+          )}
           {profile.email && <p className="truncate px-2 pb-1.5 pt-1 text-xs text-muted">{profile.email}</p>}
           {demo ? (
             <p className="px-2 py-1.5 text-xs text-muted">Demoläge – ingen inloggning.</p>

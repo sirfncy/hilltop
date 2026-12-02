@@ -22,3 +22,28 @@ export async function getDailyHours(): Promise<number> {
   const { data } = await supabase.from("app_settings").select("daily_hours").eq("id", 1).maybeSingle();
   return data ? Number(data.daily_hours) : DEFAULT_DAILY_HOURS;
 }
+
+/** Vilka notistyper du vill ha (true om inget är sparat). */
+export async function getNotifyPrefs(): Promise<Record<string, boolean>> {
+  if (!isSupabaseConfigured) return {};
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_settings").select("notify").maybeSingle();
+  return (data?.notify as Record<string, boolean> | null) ?? {};
+}
+
+export type AdminUser = {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  role: string;
+  active: boolean;
+  avatar_url: string | null;
+};
+
+/** Alla användare (även inaktiva) – för admin. */
+export async function getAllUsers(): Promise<AdminUser[]> {
+  if (!isSupabaseConfigured) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("id, full_name, email, role, active, avatar_url").order("active", { ascending: false }).order("full_name");
+  return (data ?? []) as AdminUser[];
+}

@@ -1,0 +1,128 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+
+type Result = { error?: string };
+const DEMO = { error: "Demoläge – inget sparas." };
+
+function refresh(projectId?: string) {
+  revalidatePath("/braden");
+  revalidatePath(projectId ? `/projekt/${projectId}` : "/projekt", projectId ? "page" : "layout");
+  revalidatePath("/allokering");
+}
+
+// ---------- Sprintplanering ----------
+
+/** Skapar nästa (planerade) sprint, om det inte redan finns en. */
+export async function planNextSprint(projectId: string, name: string, endsOn: string | null): Promise<Result> {
+  if (!name.trim()) return { error: "Ge sprinten ett namn." };
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { error } = await supabase.from("sprints").insert({ project_id: projectId, name: name.trim(), ends_on: endsOn, status: "planned" });
+  if (error?.code === "23505") return { error: "Det finns redan en planerad sprint." };
+  if (error) return { error: "Sprinten kunde inte skapas." };
+  refresh(projectId);
+  return {};
+}
+
+export async function updatePlannedSprint(sprintId: string, change: { name?: string; ends_on?: string | null }): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { error } = await supabase.from("sprints").update(change).eq("id", sprintId).eq("status", "planned");
+  return error ? { error: "Sprinten kunde inte sparas." } : {};
+}
+
+/** Flyttar ett ärende (med deluppgifter) till en sprint, eller tillbaka till backloggen (null). */
+export async function setTaskSprint(projectId: string, taskId: string, sprintId: string | null): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tasks")
+    .update({ sprint_id: sprintId })
+    .or(`id.eq.${taskId},parent_id.eq.${taskId}`)
+    .eq("project_id", projectId)
+    .select("id");
+  if (error || !data?.length) return { error: "Ärendet kunde inte flyttas." };
+  refresh(projectId);
+  return {};
+}
+
+// ---------- Medlemmar ----------
+
+/** Lägger till en befintlig användare i projektet. */
+export async function addProjectMember(projectId: string, userId: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { error } = await supabase.from("project_members").insert({ project_id: projectId, user_id: userId });
+  if (error && error.code !== "23505") return { error: "Personen kunde inte läggas till. Bara projektets medlemmar och admin kan bjuda in." };
+  refresh(projectId);
+  return {};
+}
+
+export async function removeProjectMember(projectId: string, userId: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { count } = await supabase.from("project_members").select("user_id", { count: "exact", head: true }).eq("project_id", projectId);
+  if ((count ?? 0) <= 1) return { error: "Projektet måste ha minst en medlem." };
+  const { data, error } = await supabase.from("project_members").delete().eq("project_id", projectId).eq("user_id", userId).select("user_id");
+  if (error || !data?.length) return { error: "Personen kunde inte tas bort." };
+  refresh(projectId);
+  return {};
+}
+
+// ---------- Dokument ----------
+
+function kindOf(url: string): "doc" | "sheet" | "slides" | "other" {
+  if (/docs\.google\.com\/document/.test(url)) return "doc";
+  if (/docs\.google\.com\/spreadsheets/.test(url)) return "sheet";
+  if (/docs\.google\.com\/presentation/.test(url)) return "slides";
+  return "other";
+}
+
+export async function addProjectDocument(projectId: string, title: string, url: string): Promise<Result> {
+  const cleanUrl = url.trim();
+  if (!/^https:\/\//.test(cleanUrl)) return { error: "Klistra in en länk som börjar med https://" };
+  const cleanTitle = title.trim() || (kindOf(cleanUrl) === "sheet" ? "Kalkylark" : kindOf(cleanUrl) === "doc" ? "Dokument" : "Länk");
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("project_documents")
+    .insert({ project_id: projectId, title: cleanTitle, url: cleanUrl, kind: kindOf(cleanUrl) });
+  if (error) return { error: "Dokumentet kunde inte sparas." };
+  refresh(projectId);
+  return {};
+}
+
+export async function deleteProjectDocument(projectId: string, id: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { error } = await supabase.from("project_documents").delete().eq("id", id);
+  if (error) return { error: "Dokumentet kunde inte tas bort." };
+  refresh(projectId);
+  return {};
+}
+
+// ---------- Nytt ärende från projektsidan ----------
+
+export async function createProjectTask(
+  projectId: string,
+  input: { title: string; assignee_id: string | null; estimate_hours: number | null },
+): Promise<Result> {
+  const title = input.title.trim();
+  if (!title) return { error: "Skriv en titel." };
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  const { error } = await supabase.from("tasks").insert({
+    title,
+    project_id: projectId,
+    assignee_id: input.assignee_id === undefined ? auth.user?.id : input.assignee_id,
+    estimate_hours: input.estimate_hours,
+    status: "inbox", // databasen lägger det i brädets första kolumn och tar dess status
+  });
+  if (error) return { error: "Ärendet kunde inte sparas." };
+  refresh(projectId);
+  return {};
+}

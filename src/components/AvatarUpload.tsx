@@ -1,0 +1,60 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Camera, Loader2 } from "lucide-react";
+import { setAvatarUrl } from "@/lib/actions/users";
+import { createClient } from "@/lib/supabase/client";
+import { Avatar } from "./AssigneeMenu";
+
+const MAX_MB = 5;
+
+/** Profilbild som går att klicka på för att byta. Laddas upp till Supabase Storage (avatars/<användar-id>/…). */
+export function AvatarUpload({ userId, name, src, size = "md" }: { userId: string; name: string | null; src?: string | null; size?: "md" | "lg" }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+
+  async function upload(file: File) {
+    if (!file.type.startsWith("image/")) return setError("Välj en bild.");
+    if (file.size > MAX_MB * 1024 * 1024) return setError(`Bilden får vara högst ${MAX_MB} MB.`);
+    setBusy(true);
+    setError(null);
+    const supabase = createClient();
+    const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+    const { error: upErr } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: false });
+    if (upErr) {
+      setBusy(false);
+      return setError("Bilden kunde inte laddas upp.");
+    }
+    const url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+    const res = await setAvatarUrl(userId, url);
+    setBusy(false);
+    if (res.error) return setError(res.error);
+    router.refresh();
+  }
+
+  const dims = size === "lg" ? "size-14" : "size-9";
+  return (
+    <span className="inline-flex flex-col items-start">
+      <button
+        type="button"
+        onClick={() => picker.current?.click()}
+        aria-label={`Byt profilbild för ${name ?? "användaren"}`}
+        title="Byt profilbild"
+        className={`group relative grid ${dims} shrink-0 place-items-center overflow-hidden rounded-full`}
+      >
+        <span className={`${dims} [&>*]:!size-full`}>
+          <Avatar name={name ?? "?"} src={src} size="md" />
+        </span>
+        <span className="absolute inset-0 grid place-items-center bg-ink/40 text-white opacity-0 transition-opacity group-hover:opacity-100">
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+        </span>
+      </button>
+      <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+      {error && <span role="alert" className="mt-1 text-xs text-alert">{error}</span>}
+    </span>
+  );
+}

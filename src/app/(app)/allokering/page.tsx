@@ -1,17 +1,20 @@
-import { Placeholder } from "@/components/Placeholder";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { getAllocationView } from "@/lib/data/allocation";
+import { AllocationGrid } from "./AllocationGrid";
 
 export const metadata = { title: "Allokering · Hilltop" };
 
 export default function Page() {
   return (
-    <Placeholder
-      title="Allokering"
-      description="Vem jobbar med vad, vecka för vecka."
-      ideas={[
-        "Kapacitet vs. bokade timmar per person",
-        "Över-/underbeläggning markerad",
-        "Planera timmar per projekt och vecka",
-      ]}
-    />
+    <Suspense fallback={<div className="px-10 py-10 text-muted">Laddar allokering…</div>}>
+      <Allocation />
+    </Suspense>
   );
+}
+
+async function Allocation() {
+  await connection(); // "denna vecka" räknas vid varje besök
+  const view = await getAllocationView(new Date());
+  return <AllocationGrid view={view} />;
 }

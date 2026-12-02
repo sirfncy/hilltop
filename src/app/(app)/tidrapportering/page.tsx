@@ -3,7 +3,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ChevronLeft, ChevronRight, CalendarCheck } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { getProjectsWithTasks, getWeekTime, type TimeEntry } from "@/lib/data/time";
+import { getPendingTime, getProjectsWithTasks, getWeekTime, type TimeEntry } from "@/lib/data/time";
+import { PendingTime } from "./PendingTime";
 import { getDailyHours } from "@/lib/settings";
 import { NewTimeEntry } from "./NewTimeEntry";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
@@ -28,7 +29,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : new Date();
   const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? new Date() : picked);
   const todayISO = toISODate(new Date());
-  const [entries, projects, dailyHours] = await Promise.all([getWeekTime(weekStart), getProjectsWithTasks(), getDailyHours()]);
+  const [entries, projects, dailyHours, pending] = await Promise.all([getWeekTime(weekStart), getProjectsWithTasks(), getDailyHours(), getPendingTime()]);
 
   const days = DAY_NAMES.map((name, i) => {
     const date = addDays(weekStart, i);
@@ -64,6 +65,8 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
           </>
         }
       />
+
+      <PendingTime items={pending} projects={projects} />
 
       <ol className="max-w-3xl divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {days.map((d) => {

@@ -1,0 +1,93 @@
+import { createServiceClient } from "@/lib/supabase/service";
+import { hashToken, TOKEN_PREFIX } from "./tokens";
+
+/**
+ * Behörighet för Claude-kopplingen. MCP-routen använder service-klienten
+ * (förbi RLS), så samma regler som RLS-policyerna kontrolleras här i koden:
+ *  · Projekt:   admin eller medlem i projektet (projects_read).
+ *  · Ärenden:   tilldelad, skapare, medlem i projektet, eller admin/projektledare (tasks_read/tasks_update).
+ *  · Tid:       bara egen tid (time_insert/time_read för egen rad).
+ */
+
+export type Db = ReturnType<typeof createServiceClient>;
+
+export type McpContext = {
+  db: Db;
+  userId: string;
+  isAdmin: boolean;
+  /** tasks_read/tasks_update släpper igenom admin och projektledare */
+  seesAllTasks: boolean;
+  memberProjectIds: string[];
+};
+
+export type TaskRow = {
+  id: string;
+  title: string;
+  status: string;
+  number: number | null;
+  estimate_hours: number | null;
+  priority: string | null;
+  project_id: string | null;
+  board_column_id: string | null;
+  assignee_id: string | null;
+  created_by: string | null;
+  due_date: string | null;
+};
+
+export const TASK_COLUMNS =
+  "id, title, status, number, estimate_hours, priority, project_id, board_column_id, assignee_id, created_by, due_date";
+
+/** Slår upp nyckeln (hash) och bygger användarens behörighet. null = ogiltig nyckel. */
+export async function authenticate(token: string): Promise<McpContext | null> {
+  if (!token.startsWith(TOKEN_PREFIX) || token.length < 20 || token.length > 200) return null;
+  const db = createServiceClient();
+
+  const { data: row } = await db
+    .from("api_tokens")
+    .select("id, user_id, last_used_at")
+    .eq("token_hash", hashToken(token))
+    .maybeSingle();
+  if (!row) return null;
+
+  const { data: profile } = await db.from("profiles").select("id, role, active").eq("id", row.user_id).maybeSingle();
+  if (!profile || profile.active === false) return null;
+
+  // Senast använd – högst var femte minut, så att varje anrop inte blir en skrivning
+  const last = row.last_used_at ? new Date(row.last_used_at).getTime() : 0;
+  if (Date.now() - last > 5 * 60 * 1000) {
+    await db.from("api_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", row.id);
+  }
+
+  const { data: members } = await db.from("project_members").select("project_id").eq("user_id", profile.id);
+
+  return {
+    db,
+    userId: profile.id,
+    isAdmin: profile.role === "admin",
+    seesAllTasks: profile.role === "admin" || profile.role === "projektledare",
+    memberProjectIds: (members ?? []).map((m) => m.project_id as string),
+  };
+}
+
+export function canSeeProject(ctx: McpContext, projectId: string) {
+  return ctx.isAdmin || ctx.memberProjectIds.includes(projectId);
+}
+
+/** Samma villkor som tasks_read och tasks_update. */
+export function canSeeTask(ctx: McpContext, t: Pick<TaskRow, "assignee_id" | "created_by" | "project_id">) {
+  return (
+    ctx.seesAllTasks ||
+    t.assignee_id === ctx.userId ||
+    t.created_by === ctx.userId ||
+    (t.project_id !== null && ctx.memberProjectIds.includes(t.project_id))
+  );
+}
+
+/** Ärenden användaren får se (kalenderhändelser räknas inte). */
+export function visibleTasks(ctx: McpContext) {
+  const q = ctx.db.from("tasks").select(TASK_COLUMNS).eq("is_event", false);
+  if (ctx.seesAllTasks) return q;
+  const parts = [`assignee_id.eq.${ctx.userId}`, `created_by.eq.${ctx.userId}`];
+  if (ctx.memberProjectIds.length) parts.push(`project_id.in.(${ctx.memberProjectIds.join(",")})`);
+  return q.or(parts.join(","));
+}

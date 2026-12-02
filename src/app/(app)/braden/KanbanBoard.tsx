@@ -1,16 +1,17 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { CalendarDays, FolderKanban, Layers, Plus } from "lucide-react";
+import { useState, useTransition } from "react";
+import { CalendarDays, ListTree, Layers, Plus } from "lucide-react";
 import { Avatar, AssigneeMenu } from "@/components/AssigneeMenu";
 import { FilterMenu } from "@/components/FilterMenu";
 import { EpicChip } from "@/components/EpicMenu";
 import { SeenIcon, formatSeen } from "@/components/Seen";
 import { TaskPanel } from "@/components/TaskPanel";
+import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
+import { AiBadge, PriorityIcon } from "@/components/TaskBits";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
-import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Sprint } from "@/lib/types";
+import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Sprint, TaskRef } from "@/lib/types";
 import { SprintControl } from "./SprintControl";
 import { createCard, moveCard } from "./actions";
 
@@ -32,6 +33,9 @@ export function KanbanBoard({
   activeSprint,
   sprintCount,
   canManageSprint,
+  meId,
+  todayISO,
+  initialOpen = null,
 }: {
   columns: BoardColumn[];
   cards: BoardCard[];
@@ -42,19 +46,18 @@ export function KanbanBoard({
   activeSprint: Sprint | null;
   sprintCount: number;
   canManageSprint: boolean;
+  meId: string | null;
+  todayISO: string;
+  /** Ärende att öppna direkt (från en notis) */
+  initialOpen?: (TaskRef & { project_id: string | null }) | null;
 }) {
-  const { cards, setCards, epics, patch, move, addEpic, error, setError } = useTaskCards(serverCards, serverEpics, people);
+  const { cards, setCards, epics, patch, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people, initialOpen);
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [epicFilter, setEpicFilter] = useState("");
   // Valda personer. Tom = alla. "none" = ej tilldelade.
   const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
-  const [switching, startSwitch] = useTransition();
-  const router = useRouter();
-  const openCard = cards.find((c) => c.id === openId) ?? null;
-
   // Riktigt kolumn-id → kolumn i vyn
   const keyOf = new Map(columns.flatMap((c) => Object.values(c.byProject).map((id) => [id, c.key] as const)));
 
@@ -144,15 +147,13 @@ export function KanbanBoard({
     setTarget(null);
   }
 
-  async function add(column: BoardColumn, title: string) {
+  async function add(column: BoardColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {
     if (!projectId) return;
     const realColumnId = column.byProject[projectId];
-    const res = await createCard(realColumnId, title);
-    if (res.error || !res.id) {
-      setError(res.error ?? "Kortet kunde inte sparas.");
-      return;
-    }
+    const res = await createCard(realColumnId, title, { assignee_id, estimate_hours });
+    if (res.error || !res.id) return res.error ?? "Kortet kunde inte sparas.";
     setError(null);
+    const assignee = people.find((p) => p.id === assignee_id);
     setCards((prev) => [
       ...prev,
       {
@@ -164,15 +165,18 @@ export function KanbanBoard({
         sort_order: prev.filter((c) => c.board_column_id === realColumnId).length,
         status: column.task_status ?? "todo",
         source: "manual",
-        estimate_hours: null,
+        estimate_hours,
         due_date: null,
-        assignee_id: null,
-        assignee_name: null,
+        assignee_id,
+        assignee_name: assignee ? (assignee.full_name ?? assignee.email) : null,
         epic_id: null,
         epic_name: null,
         assignee_seen_at: null,
         time_spent: 0,
-        sprint_id: null,
+        sprint_id: activeSprint?.id ?? null,
+        priority: "medium",
+        ai_generated: false,
+        subtasks: { total: 0, done: 0, hours: 0 },
       },
     ]);
   }
@@ -185,16 +189,31 @@ export function KanbanBoard({
         </p>
       )}
 
-      <div className={`flex flex-wrap items-center gap-2 ${switching ? "opacity-60" : ""}`}>
-        <FilterMenu
-          label="Projekt"
-          icon={<FolderKanban size={14} className="shrink-0" />}
-          allLabel="Alla projekt"
-          searchPlaceholder="Sök projekt…"
-          value={projectId ?? ""}
-          options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code }))}
-          onChange={(id) => startSwitch(() => router.push(id ? `/braden?projekt=${id}` : "/braden"))}
-        />
+      {/* Sprint och tid – egen grå rad över hela bredden */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-subtle px-4 py-2.5">
+        <p className="text-sm text-ink-2" title="Registrerad tid och estimat för ärendena som syns på brädet">
+          <span className="font-medium text-ink">{formatHours(timeSpent)}</span> lagt
+          {estimate > 0 && <span className="text-muted"> av {formatHours(estimate)} estimerat</span>}
+        </p>
+        <div className="ml-auto">
+          {projectId ? (
+            <SprintControl
+              projectId={projectId}
+              sprint={activeSprint}
+              sprintCount={sprintCount}
+              openCount={cards.filter((c) => c.status !== "done").length}
+              doneCount={cards.filter((c) => c.status === "done").length}
+              canManage={canManageSprint}
+              todayISO={todayISO}
+              load={sprintLoad(cards.filter((c) => c.status !== "done"), people)}
+            />
+          ) : (
+            <span className="text-sm text-muted">Välj ett projekt för att se sprint</span>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
         <FilterMenu
           label="Epic"
           icon={<Layers size={14} className="shrink-0" />}
@@ -232,23 +251,6 @@ export function KanbanBoard({
             )}
           </div>
         )}
-
-        <div className="ml-auto flex items-center gap-4">
-          <p className="text-sm text-ink-2" title="Registrerad tid och estimat för ärendena som syns på brädet">
-            <span className="font-medium text-ink">{formatHours(timeSpent)}</span> lagt
-            {estimate > 0 && <span className="text-muted"> av {formatHours(estimate)} estimerat</span>}
-          </p>
-          {projectId && (
-            <SprintControl
-              projectId={projectId}
-              sprint={activeSprint}
-              sprintCount={sprintCount}
-              openCount={cards.filter((c) => c.status !== "done").length}
-              doneCount={cards.filter((c) => c.status === "done").length}
-              canManage={canManageSprint}
-            />
-          )}
-        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
@@ -316,22 +318,20 @@ export function KanbanBoard({
                 )}
               </ol>
 
-              {projectId && <AddCard onAdd={(title) => add(column, title)} />}
+              {projectId && <AddCard people={people} meId={meId} onAdd={(task) => add(column, task)} />}
             </section>
           );
         })}
       </div>
       {!projectId && <p className="text-xs text-muted">Välj ett projekt ovan för att lägga till kort.</p>}
 
-      {openCard && (
+      {panel && (
         <TaskPanel
-          card={openCard}
+          {...panel}
           people={people}
           epics={epics}
-          onCreateEpic={(name, color) => addEpic(openCard.project_id, name, color)}
-          onPatch={(change) => patch(openCard.id, change)}
-          onMove={(column) => move(openCard.id, column)}
-          onClose={() => setOpenId(null)}
+          meId={meId}
+          onCreateEpic={(name, color) => addEpic(panel.card.project_id, name, color)}
         />
       )}
     </div>
@@ -384,13 +384,31 @@ function Card({
         dragging ? "opacity-40" : ""
       }`}
     >
-      <p className={`text-sm leading-snug ${done ? "text-muted line-through" : ""}`}>{card.title}</p>
-      <div className="mt-2 flex items-center gap-2 text-[11px] text-muted">
+      <p className={`text-sm leading-snug ${done ? "text-muted line-through" : ""}`}>
+        {card.priority !== "medium" && card.priority !== "low" && (
+          <span className="mr-1.5 inline-block align-[-2px]">
+            <PriorityIcon priority={card.priority} size={13} />
+          </span>
+        )}
+        {card.title}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
           {card.key && (
             <span className="rounded bg-leaf-100 px-1.5 py-0.5 font-medium text-leaf-900">{card.key}</span>
           )}
+          {card.ai_generated && <AiBadge />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
           {card.estimate_hours != null && <span>{card.estimate_hours} h</span>}
+          {card.subtasks.total > 0 && (
+            <span
+              className="inline-flex items-center gap-1"
+              title={`${card.subtasks.done} av ${card.subtasks.total} deluppgifter klara${card.subtasks.hours ? ` · ${formatHours(card.subtasks.hours)} estimerat` : ""}`}
+            >
+              <ListTree size={12} />
+              {card.subtasks.done}/{card.subtasks.total}
+              {card.subtasks.hours > 0 && <span>· {formatHours(card.subtasks.hours)}</span>}
+            </span>
+          )}
           {due && (
             <span className="inline-flex items-center gap-1">
               <CalendarDays size={12} />
@@ -439,10 +457,8 @@ function PersonToggle({
   );
 }
 
-function AddCard({ onAdd }: { onAdd: (title: string) => Promise<void> }) {
+function AddCard({ people, meId, onAdd }: { people: Person[]; meId: string | null; onAdd: (task: QuickTask) => Promise<string | void> }) {
   const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
 
   if (!open) {
     return (
@@ -458,31 +474,9 @@ function AddCard({ onAdd }: { onAdd: (title: string) => Promise<void> }) {
   }
 
   return (
-    <form
-      className="mx-2 mb-2"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const title = input.current?.value ?? "";
-        if (!title.trim()) return setOpen(false);
-        setSaving(true);
-        await onAdd(title);
-        setSaving(false);
-        if (input.current) input.current.value = "";
-        input.current?.focus();
-      }}
-    >
-      <input
-        ref={input}
-        autoFocus
-        disabled={saving}
-        placeholder="Vad ska göras?"
-        aria-label="Titel på nytt kort"
-        onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-        onBlur={(e) => !e.currentTarget.value && setOpen(false)}
-        className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
-      />
-      <p className="mt-1 px-1 text-[11px] text-muted">Enter sparar · Esc avbryter</p>
-    </form>
+    <div className="mx-2 mb-2">
+      <QuickCreate compact autoFocus people={people} meId={meId} onCreate={onAdd} onCancel={() => setOpen(false)} />
+    </div>
   );
 }
 
@@ -496,3 +490,15 @@ function DropLine() {
   return <div className="my-0.5 h-0.5 rounded-full bg-primary" aria-hidden />;
 }
 
+
+/** Estimerade timmar per person (störst först). */
+function sprintLoad(list: BoardCard[], people: Person[]) {
+  const hours = new Map<string, number>();
+  for (const c of list) hours.set(c.assignee_id ?? "none", (hours.get(c.assignee_id ?? "none") ?? 0) + (c.estimate_hours ?? 0) + c.subtasks.hours);
+  return [...hours.entries()]
+    .map(([id, h]) => {
+      const p = people.find((x) => x.id === id);
+      return { id, name: p ? (p.full_name ?? p.email) : null, src: p?.avatar_url, hours: h };
+    })
+    .sort((a, b) => b.hours - a.hours);
+}

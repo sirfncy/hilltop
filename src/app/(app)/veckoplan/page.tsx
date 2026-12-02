@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getProjects } from "@/lib/data/projects";
+import { getPeople } from "@/lib/data/people";
 import { getWeekTasks } from "@/lib/data/tasks";
 import { getCalendarEvents } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -23,10 +24,11 @@ async function Week() {
   await connection(); // rendera vid varje besök, så "idag" alltid stämmer
   const today = new Date();
   const weekStart = startOfWeek(today);
-  const [ownTasks, events, projects] = await Promise.all([
+  const [ownTasks, events, projects, people] = await Promise.all([
     getWeekTasks(weekStart),
     getCalendarEvents(weekStart, addDays(weekStart, 5)),
     getProjects(),
+    getPeople(),
   ]);
 
   return (
@@ -41,6 +43,7 @@ async function Week() {
       tasks={[...ownTasks, ...events]}
       projects={projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))}
       demo={!isSupabaseConfigured}
+      people={people}
     />
   );
 }

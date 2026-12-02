@@ -1,0 +1,195 @@
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getDailyHours } from "@/lib/settings";
+import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
+import { DEMO_PEOPLE } from "./people";
+import { getProjects } from "./projects";
+import type { Person } from "@/lib/types";
+
+/** Antal veckor som visas, med början denna vecka. */
+export const ALLOCATION_WEEKS = 8;
+/** Planerade sprintar saknar säkert datum – vi antar två veckor. */
+const SPRINT_DAYS = 14;
+
+export type AllocationWeek = { start: string; number: number; label: string; current: boolean };
+
+/** Planerat för en person, ett projekt och en vecka. */
+export type AllocationItem = {
+  projectId: string;
+  /** Uppskattning från öppna ärenden i aktiva/planerade sprintar, utspridd över sprintens veckor */
+  sprint: number;
+  /** Manuellt blockad tid (tabellen allocations) */
+  block: number;
+};
+
+export type AllocationPerson = Person & { capacity: number };
+
+export type AllocationView = {
+  weeks: AllocationWeek[];
+  people: AllocationPerson[];
+  projects: { id: string; name: string; code: string | null }[];
+  /** cells[personId][veckans måndag] = planerat per projekt */
+  cells: Record<string, Record<string, AllocationItem[]>>;
+};
+
+type SprintRow = { id: string; project_id: string; status: "planned" | "active"; starts_on: string | null; ends_on: string | null };
+
+const parse = (iso: string) => new Date(`${iso}T12:00`);
+
+/** Vardagar (mån–fre) från och med `from` till och med `to`, grupperade per veckans måndag. */
+function weekdaysPerWeek(from: Date, to: Date) {
+  const result = new Map<string, number>();
+  for (let d = new Date(from); d <= to; d = addDays(d, 1)) {
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const key = toISODate(startOfWeek(d));
+    result.set(key, (result.get(key) ?? 0) + 1);
+  }
+  return result;
+}
+
+/** Start/slut för varje sprint. Planerade börjar dagen efter projektets aktiva sprint (annars nästa måndag). */
+function sprintRanges(sprints: SprintRow[], today: Date) {
+  const nextMonday = addDays(startOfWeek(today), 7);
+  const activeEnd = new Map<string, Date>();
+  const ranges = new Map<string, { from: Date; to: Date }>();
+  for (const s of sprints.filter((s) => s.status === "active")) {
+    const from = s.starts_on ? parse(s.starts_on) : startOfWeek(today);
+    const to = s.ends_on ? parse(s.ends_on) : addDays(from, SPRINT_DAYS - 1);
+    activeEnd.set(s.project_id, to);
+    ranges.set(s.id, { from, to });
+  }
+  for (const s of sprints.filter((s) => s.status === "planned")) {
+    const end = activeEnd.get(s.project_id);
+    const from = end ? addDays(end, 1) : nextMonday;
+    ranges.set(s.id, { from, to: addDays(from, SPRINT_DAYS - 1) });
+  }
+  return ranges;
+}
+
+function addTo(cells: AllocationView["cells"], personId: string, week: string, projectId: string, part: "sprint" | "block", hours: number) {
+  const list = ((cells[personId] ??= {})[week] ??= []);
+  let item = list.find((i) => i.projectId === projectId);
+  if (!item) list.push((item = { projectId, sprint: 0, block: 0 }));
+  item[part] += hours;
+}
+
+/** Vad som är planerat per person och vecka, de kommande veckorna. */
+export async function getAllocationView(today: Date): Promise<AllocationView> {
+  const first = startOfWeek(today);
+  const weeks: AllocationWeek[] = Array.from({ length: ALLOCATION_WEEKS }, (_, i) => {
+    const d = addDays(first, i * 7);
+    return {
+      start: toISODate(d),
+      number: isoWeekNumber(d),
+      label: d.toLocaleDateString("sv-SE", { day: "numeric", month: "short" }),
+      current: i === 0,
+    };
+  });
+  const weekSet = new Set(weeks.map((w) => w.start));
+  const lastDay = addDays(first, ALLOCATION_WEEKS * 7 - 1);
+
+  const [projectList, dailyHours] = await Promise.all([getProjects(), getDailyHours()]);
+  const projects = projectList
+    .filter((p) => p.status !== "avslutat")
+    .map((p) => ({ id: p.id, name: p.name, code: p.code }));
+  const defaultCapacity = dailyHours * 5;
+
+  if (!isSupabaseConfigured) return demoView(weeks, projects, defaultCapacity);
+
+  const supabase = await createClient();
+  const [{ data: peopleRows, error: peopleError }, { data: sprintRows }, { data: blockRows, error: blockError }, { data: settingRows }] =
+    await Promise.all([
+      supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).order("full_name"),
+      supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]),
+      supabase
+        .from("allocations")
+        .select("user_id, project_id, week_start, hours")
+        .gte("week_start", weeks[0].start)
+        .lte("week_start", weeks[weeks.length - 1].start),
+      // Egen kapacitet om personen satt den (kolumnen finns kanske inte – då används standard)
+      supabase.from("user_settings").select("user_id, daily_hours"),
+    ]);
+  if (peopleError) console.error("getAllocationView profiles:", peopleError.message);
+  if (blockError) console.error("getAllocationView allocations:", blockError.message);
+
+  const ownHours = new Map<string, number>();
+  for (const row of (settingRows ?? []) as { user_id: string; daily_hours: number | string | null }[]) {
+    const h = Number(row.daily_hours);
+    if (row.daily_hours != null && h > 0) ownHours.set(row.user_id, h * 5);
+  }
+  const people: AllocationPerson[] = ((peopleRows ?? []) as Person[]).map((p) => ({ ...p, capacity: ownHours.get(p.id) ?? defaultCapacity }));
+
+  const cells: AllocationView["cells"] = {};
+
+  // 1) Ärenden i aktiva och planerade sprintar
+  const sprints = (sprintRows ?? []) as SprintRow[];
+  const ranges = sprintRanges(sprints, today);
+  if (sprints.length) {
+    const { data: tasks, error } = await supabase
+      .from("tasks")
+      .select("assignee_id, project_id, sprint_id, estimate_hours")
+      .in(
+        "sprint_id",
+        sprints.map((s) => s.id),
+      )
+      .neq("status", "done")
+      .not("assignee_id", "is", null)
+      .not("estimate_hours", "is", null);
+    if (error) console.error("getAllocationView tasks:", error.message);
+
+    for (const t of (tasks ?? []) as { assignee_id: string; project_id: string; sprint_id: string; estimate_hours: number | string }[]) {
+      const range = ranges.get(t.sprint_id);
+      const hours = Number(t.estimate_hours);
+      if (!range || !(hours > 0)) continue;
+      // Det som är kvar sprids över återstående vardagar (från idag)
+      const from = range.from > today ? range.from : today;
+      const to = range.to < from ? from : range.to;
+      if (from > lastDay) continue;
+      const days = weekdaysPerWeek(from, to);
+      const total = [...days.values()].reduce((s, n) => s + n, 0);
+      if (total === 0) {
+        // Sprinten tar slut en helg – lägg allt i den veckan
+        addTo(cells, t.assignee_id, toISODate(startOfWeek(from)), t.project_id, "sprint", hours);
+        continue;
+      }
+      for (const [week, n] of days) {
+        if (weekSet.has(week)) addTo(cells, t.assignee_id, week, t.project_id, "sprint", (hours * n) / total);
+      }
+    }
+  }
+
+  // 2) Manuellt blockad tid
+  for (const b of (blockRows ?? []) as { user_id: string; project_id: string; week_start: string; hours: number | string }[]) {
+    const hours = Number(b.hours);
+    if (hours > 0 && weekSet.has(b.week_start)) addTo(cells, b.user_id, b.week_start, b.project_id, "block", hours);
+  }
+
+  return { weeks, people, projects, cells };
+}
+
+// ---------------------------------------------------------------------
+// Exempeldata (demoläge)
+// ---------------------------------------------------------------------
+function demoView(weeks: AllocationWeek[], projects: AllocationView["projects"], capacity: number): AllocationView {
+  const [anna, erik, sara] = DEMO_PEOPLE.map((p) => p.id);
+  const w = weeks.map((x) => x.start);
+  const cells: AllocationView["cells"] = {};
+  const put = (person: string, week: number, projectId: string, sprint: number, block: number) => {
+    if (w[week]) {
+      addTo(cells, person, w[week], projectId, "sprint", sprint);
+      addTo(cells, person, w[week], projectId, "block", block);
+    }
+  };
+  put(anna, 0, "webb", 24, 8);
+  put(anna, 0, "internt", 3, 6);
+  put(anna, 1, "webb", 24, 0);
+  put(anna, 2, "webb", 12, 16);
+  put(erik, 0, "webb", 18, 0);
+  put(erik, 1, "webb", 18, 0);
+  put(erik, 1, "internt", 0, 8);
+  put(erik, 3, "internt", 0, 20);
+  put(sara, 0, "internt", 6, 30);
+  put(sara, 1, "internt", 0, 36);
+  put(sara, 2, "webb", 0, 12);
+  return { weeks, people: DEMO_PEOPLE.map((p) => ({ ...p, capacity })), projects, cells };
+}

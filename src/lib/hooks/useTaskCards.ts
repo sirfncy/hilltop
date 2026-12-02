@@ -1,15 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { createEpic, moveTaskToColumn, updateTask, type TaskPatch } from "@/lib/actions/tasks";
+import { createEpic, moveTaskToColumn, setSubtaskDone, updateTask, type TaskPatch } from "@/lib/actions/tasks";
 import type { EpicColor } from "@/lib/epicColors";
-import type { BoardCard, Epic, Person, StatusColumn } from "@/lib/types";
+import type { BoardCard, Epic, Person, StatusColumn, TaskRef } from "@/lib/types";
 
 /**
  * Lokal kopia av tasks och epics som ändras direkt i gränssnittet och sparas i bakgrunden.
  * Går en sparning fel återställs kortet och ett felmeddelande visas.
  */
-export function useTaskCards(serverCards: BoardCard[], serverEpics: Epic[], people: Person[]) {
+export function useTaskCards(
+  serverCards: BoardCard[],
+  serverEpics: Epic[],
+  people: Person[],
+  initialOpen: (TaskRef & { project_id: string | null }) | null = null,
+) {
   const [cards, setCards] = useState(serverCards);
   const [prevServerCards, setPrevServerCards] = useState(serverCards);
   const [epics, setEpics] = useState(serverEpics);
@@ -87,7 +92,69 @@ export function useTaskCards(serverCards: BoardCard[], serverEpics: Epic[], peop
     return epic;
   }
 
-  return { cards, setCards, epics, patch, move, addEpic, error, setError };
+  // ---------- Panelen: vilket ärende som är öppet ----------
+  const [openId, setOpenId] = useState<string | null>(initialOpen?.id ?? null);
+  // Ärende som inte finns i listan (deluppgift, länkat ärende) – öppnas i panelen ändå
+  const [stub, setStub] = useState<BoardCard | null>(() =>
+    initialOpen && !serverCards.some((c) => c.id === initialOpen.id) ? refToCard(initialOpen, initialOpen.project_id ?? "", people) : null,
+  );
+  const openCard = cards.find((c) => c.id === openId) ?? (stub?.id === openId ? stub : null);
+
+  function openTask(ref: TaskRef, fallbackProjectId: string | null = null) {
+    if (!cards.some((c) => c.id === ref.id)) setStub(refToCard(ref, openCard?.project_id ?? fallbackProjectId ?? "", people));
+    setOpenId(ref.id);
+  }
+
+  /** Props till TaskPanel för det öppna ärendet. */
+  const panel = openCard && {
+    card: openCard,
+    onPatch: async (change: TaskPatch) => {
+      if (openCard !== stub) return patch(openCard.id, change);
+      setStub({ ...openCard, ...change } as BoardCard);
+      const res = await updateTask(openCard.id, change);
+      if (res.error) setError(res.error);
+    },
+    onMove: async (column: StatusColumn) => {
+      if (openCard !== stub) return move(openCard.id, column);
+      setStub({ ...openCard, status: column.task_status ?? openCard.status });
+      const res = await setSubtaskDone(openCard.id, column.task_status === "done");
+      if (res.error) setError(res.error);
+    },
+    onOpenTask: (ref: TaskRef) => openTask(ref),
+    onClose: () => {
+      setOpenId(null);
+      setStub(null);
+    },
+  };
+
+  return { cards, setCards, epics, patch, move, addEpic, error, setError, openId, setOpenId, openCard, panel };
+}
+
+/** Ett ärende utanför listan som kort, så att panelen kan visa det. */
+function refToCard(ref: TaskRef, projectId: string, people: Person[]): BoardCard {
+  const person = people.find((p) => p.id === ref.assignee_id);
+  return {
+    id: ref.id,
+    key: ref.key,
+    title: ref.title,
+    project_id: projectId,
+    board_column_id: "",
+    sort_order: 0,
+    status: ref.status,
+    source: "manual",
+    estimate_hours: ref.estimate_hours ?? null,
+    due_date: null,
+    assignee_id: ref.assignee_id ?? null,
+    assignee_name: person ? (person.full_name ?? person.email) : null,
+    epic_id: null,
+    epic_name: null,
+    assignee_seen_at: null,
+    time_spent: 0,
+    sprint_id: null,
+    priority: "medium",
+    ai_generated: false,
+    subtasks: { total: 0, done: 0, hours: 0 },
+  };
 }
 
 /** Sortering: kort med epic först (epicens namn A–Ö), sedan utan epic. */
