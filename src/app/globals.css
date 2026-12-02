@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Designtokens – hämtade från OH Brand Design Library (Figma).
+ * Varumärket används subtilt: neutralt nästan överallt, blått för CTA:er
+ * och aktiva lägen, grönt för tasks i kalendern.
+ */
+@theme {
+  /* Enda typsnittet: Bricolage Grotesque */
+  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Neutraler (N-skalan) */
+  --color-canvas: #fcfcfc;      /* N100 – sidbakgrund */
+  --color-surface: #ffffff;     /* kort, meny */
+  --color-subtle: #f7f7f7;      /* N200 – hover, aktiva menyval */
+  --color-line: #ededed;        /* N300 – linjer */
+  --color-line-strong: #dedede; /* N400 */
+  --color-ink: #0a0a0a;         /* N900 – text */
+  --color-ink-2: #4f4f4f;       /* N800 – sekundär text */
+  --color-muted: #7a7a7a;       /* N700 – hjälptext */
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Primär (Blues) – CTA:er, länkar, aktivt läge */
+  --color-primary: #385b76;      /* B900 */
+  --color-primary-hover: #2c4a61;
+  --color-primary-soft: #e9f1f3; /* B100 */
+  --color-primary-200: #d7e6ea;  /* B200 */
+
+  /* Greens – tasks och händelser */
+  --color-leaf-100: #e5f0ee;
+  --color-leaf-300: #c0ddd6;
+  --color-leaf-700: #7bb5a6;
+  --color-leaf-900: #4b7c75;
+
+  /* Yellows */
+  --color-sun-100: #f8f6ea;
+  --color-sun-700: #e2c369;
+  --color-sun-900: #826727;
+
+  /* Systemfärger */
+  --color-success: #68dec5;
+  --color-focus: #61d3ef;
+  --color-alert: #e26e6e;
+  --color-important: #fbdf7e;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }

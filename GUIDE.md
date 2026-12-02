@@ -1,0 +1,80 @@
+# Guide – kom igång med Workhub
+
+Kort och steg för steg. Du behöver inte kunna koda.
+
+## 1. Installera (en gång)
+
+1. Installera **Node.js** (LTS) från nodejs.org.
+2. Installera **Claude Code** (desktop-appen eller `npm i -g @anthropic-ai/claude-code`).
+3. Skapa ett tomt repo på GitHub, t.ex. `workhub` (privat).
+
+## 2. Kör appen lokalt
+
+Öppna en terminal i projektmappen:
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Öppna http://localhost:3000. Utan Supabase körs appen i **demoläge** med exempeldata.
+
+## 3. Koppla Supabase (databas + inloggning)
+
+1. Skapa ett projekt på supabase.com (region: Stockholm/EU).
+2. **SQL Editor** → klistra in hela `supabase/migrations/20261202000000_init.sql` → **Run**.
+3. **Project Settings → API**: kopiera *Project URL* och *anon/publishable key*.
+4. Kopiera `.env.local.example` till `.env.local` och klistra in värdena.
+5. **Authentication → Users → Add user**: skapa dig själv (e-post + lösenord).
+6. Gör dig till admin – kör i SQL Editor:
+
+```sql
+update profiles set role = 'admin' where email = 'din@epost.se';
+```
+
+7. Starta om `npm run dev` och logga in.
+
+## 4. Roller
+
+| Roll | Ser |
+|---|---|
+| `admin` | Allt, kan ändra roller |
+| `projektledare` | Allt utom att ändra fakturor |
+| `ekonomi` | Tid, fakturering, statistik |
+| `medarbetare` | Sitt eget arbete, projekt, support |
+
+Menyval per roll styrs i `src/lib/navigation.ts`. Dataregler (vem får läsa/ändra) ligger i SQL-filen (”Row Level Security”).
+
+## 5. Var ligger vad?
+
+| Vill du ändra… | Fil |
+|---|---|
+| Färger, typsnitt | `src/app/globals.css` |
+| Sidomenyn | `src/lib/navigation.ts`, `src/components/Sidebar.tsx` |
+| En sida | `src/app/(app)/<sida>/page.tsx` |
+| Veckoplanen | `src/app/(app)/veckoplan/page.tsx` |
+| Databasen | `supabase/migrations/` (ny fil per ändring) |
+
+## 6. Jobba med Claude Code
+
+Be om en sak i taget och beskriv det som du skulle beskriva för en utvecklare. Exempel:
+
+- ”Bygg Projekt-sidan: lista projekt från Supabase med kund, status och budget.”
+- ”Gör så att man kan dra en task från Gör idag till kalendern.”
+- ”Lägg till en Jira-synk som hämtar mina ärenden till Inbox.”
+
+Tips: be Claude ta en skärmdump och visa resultatet. Committa när något fungerar.
+
+## 7. Publicera (senare)
+
+Koppla GitHub-repot till **Vercel**, lägg in samma två miljövariabler där, klart.
+
+## Nästa steg (förslag)
+
+1. Projekt + kunder (CRUD) – grunden för allt annat.
+2. Tidrapportering (veckovy).
+3. Veckoplan med drag-and-drop och riktiga tasks.
+4. Integrationer: Jira (API-token) → Severa (API-nyckel).
