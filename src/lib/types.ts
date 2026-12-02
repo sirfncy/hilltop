@@ -64,6 +64,16 @@ export type BoardCard = {
   epic_name: string | null;
   /** När den tilldelade personen senast öppnade ärendet (null = inte sett) */
   assignee_seen_at: string | null;
+  /** Summa registrerad tid (alla personer) i timmar */
+  time_spent: number;
+  sprint_id: string | null;
+};
+
+export type Sprint = {
+  id: string;
+  name: string;
+  starts_on: string; // YYYY-MM-DD
+  ends_on: string | null;
 };
 
 export type Epic = {
@@ -78,6 +88,10 @@ export type BoardView = {
   columns: BoardColumn[];
   cards: BoardCard[];
   epics: Epic[];
+  /** Pågående sprint (bara när ett projekt är valt) */
+  activeSprint: Sprint | null;
+  /** Antal sprintar projektet haft – för att föreslå namn på nästa */
+  sprintCount: number;
 };
 
 export type Person = {

@@ -7,10 +7,11 @@ import { Avatar, AssigneeMenu } from "@/components/AssigneeMenu";
 import { FilterMenu } from "@/components/FilterMenu";
 import { EpicChip } from "@/components/EpicMenu";
 import { SeenIcon, formatSeen } from "@/components/Seen";
-import { SortToggle } from "@/components/SortToggle";
 import { TaskPanel } from "@/components/TaskPanel";
-import { byEpic, useTaskCards } from "@/lib/hooks/useTaskCards";
-import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary } from "@/lib/types";
+import { useTaskCards } from "@/lib/hooks/useTaskCards";
+import { formatHours } from "@/lib/format";
+import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Sprint } from "@/lib/types";
+import { SprintControl } from "./SprintControl";
 import { createCard, moveCard } from "./actions";
 
 type DropTarget = { columnKey: string; index: number };
@@ -28,6 +29,9 @@ export function KanbanBoard({
   projects,
   people,
   epics: serverEpics,
+  activeSprint,
+  sprintCount,
+  canManageSprint,
 }: {
   columns: BoardColumn[];
   cards: BoardCard[];
@@ -35,12 +39,14 @@ export function KanbanBoard({
   projects: Pick<ProjectSummary, "id" | "name" | "code">[];
   people: Person[];
   epics: Epic[];
+  activeSprint: Sprint | null;
+  sprintCount: number;
+  canManageSprint: boolean;
 }) {
   const { cards, setCards, epics, patch, move, addEpic, error, setError } = useTaskCards(serverCards, serverEpics, people);
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [sort, setSort] = useState<"manual" | "epic">("manual");
   const [epicFilter, setEpicFilter] = useState("");
   // Valda personer. Tom = alla. "none" = ej tilldelade.
   const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
@@ -61,11 +67,13 @@ export function KanbanBoard({
     (!epicFilter || c.epic_id === epicFilter) &&
     (personFilter.size === 0 || personFilter.has(c.assignee_id ?? "none"));
 
-  // Det som visas: filtrerat, i manuell ordning eller grupperat per epic
-  const shown = (columnKey: string) => {
-    const list = inColumn(columnKey).filter(visible);
-    return sort === "epic" ? list.sort(byEpic) : list;
-  };
+  // Det som visas (filtrerat)
+  const shown = (columnKey: string) => inColumn(columnKey).filter(visible);
+
+  // Tid för det som syns på brädet
+  const shownCards = cards.filter(visible);
+  const timeSpent = shownCards.reduce((sum, c) => sum + c.time_spent, 0);
+  const estimate = shownCards.reduce((sum, c) => sum + (c.estimate_hours ?? 0), 0);
 
   // Personer som har ärenden på brädet (+ "Ej tilldelad" om det finns sådana)
   const assigned = new Set(cards.map((c) => c.assignee_id ?? "none"));
@@ -100,17 +108,11 @@ export function KanbanBoard({
     const seen = shown(column.key);
     const anchor = seen[target.index];
     const last = seen[seen.length - 1];
-    const wanted =
-      sort === "epic"
-        ? // Sorterat på epic: ordningen styrs av epicen, så kortet läggs bara i rätt kolumn
-          oldIndex !== -1
-          ? oldIndex
-          : current.length
-        : anchor
-          ? current.findIndex((c) => c.id === anchor.id)
-          : last
-            ? current.findIndex((c) => c.id === last.id) + 1
-            : current.length;
+    const wanted = anchor
+      ? current.findIndex((c) => c.id === anchor.id)
+      : last
+        ? current.findIndex((c) => c.id === last.id) + 1
+        : current.length;
     const index = oldIndex !== -1 && oldIndex < wanted ? wanted - 1 : wanted;
     const destination = current.filter((c) => c.id !== card.id);
     destination.splice(index, 0, {
@@ -169,6 +171,8 @@ export function KanbanBoard({
         epic_id: null,
         epic_name: null,
         assignee_seen_at: null,
+        time_spent: 0,
+        sprint_id: null,
       },
     ]);
   }
@@ -229,8 +233,21 @@ export function KanbanBoard({
           </div>
         )}
 
-        <div className="ml-auto">
-          <SortToggle value={sort} onChange={setSort} />
+        <div className="ml-auto flex items-center gap-4">
+          <p className="text-sm text-ink-2" title="Registrerad tid och estimat för ärendena som syns på brädet">
+            <span className="font-medium text-ink">{formatHours(timeSpent)}</span> lagt
+            {estimate > 0 && <span className="text-muted"> av {formatHours(estimate)} estimerat</span>}
+          </p>
+          {projectId && (
+            <SprintControl
+              projectId={projectId}
+              sprint={activeSprint}
+              sprintCount={sprintCount}
+              openCount={cards.filter((c) => c.status !== "done").length}
+              doneCount={cards.filter((c) => c.status === "done").length}
+              canManage={canManageSprint}
+            />
+          )}
         </div>
       </div>
 
@@ -275,7 +292,7 @@ export function KanbanBoard({
                       setTarget({ columnKey: column.key, index: after ? i + 1 : i });
                     }}
                   >
-                    {isTarget && sort === "manual" && target.index === i && <DropLine />}
+                    {isTarget && target.index === i && <DropLine />}
                     <Card
                       card={card}
                       epic={epics.find((e) => e.id === card.epic_id) ?? null}
@@ -288,7 +305,7 @@ export function KanbanBoard({
                     />
                   </li>
                 ))}
-                {isTarget && (sort === "manual" ? target.index === list.length : true) && <DropLine />}
+                {isTarget && target.index === list.length && <DropLine />}
                 {list.length === 0 && !target && (
                   <li
                     data-dropzone="true"

@@ -33,10 +33,7 @@ export function EpicManager({
     });
 
   return (
-    <section className="mt-12">
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">
-        Epics {epics.length > 0 && <span>· {epics.length}</span>}
-      </h2>
+    <section>
 
       {error && (
         <p role="alert" className="mt-3 rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm text-ink">
@@ -44,7 +41,7 @@ export function EpicManager({
         </p>
       )}
 
-      <ul className={`mt-3 divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
+      <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
         {epics.length === 0 && <li className="px-5 py-4 text-sm text-muted">Inga epics än.</li>}
         {epics.map((epic) => (
           <EpicRow

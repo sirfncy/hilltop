@@ -54,8 +54,11 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
   return {};
 }
 
-/** All info om en task, med kommentarer och bilagor. null i demoläge eller om den inte finns. */
-export async function getTaskDetail(taskId: string): Promise<TaskDetail | null> {
+/**
+ * All info om en task, med kommentarer och bilagor. null i demoläge eller om den inte finns.
+ * markSeen: markera samtidigt att du har sett ärendet (ett anrop i stället för två).
+ */
+export async function getTaskDetail(taskId: string, { markSeen = false }: { markSeen?: boolean } = {}): Promise<TaskDetail | null> {
   if (!isSupabaseConfigured) return null;
   const { supabase, user } = await requireUser();
 
@@ -68,32 +71,34 @@ export async function getTaskDetail(taskId: string): Promise<TaskDetail | null> 
     .maybeSingle();
   if (!task) return null;
 
-  const { data: comments } = await supabase
-    .from("task_comments")
-    .select(
-      "id, body, created_at, author_id, profiles!task_comments_author_id_fkey(full_name), comment_attachments(id, path, name, size, mime_type)",
-    )
-    .eq("task_id", taskId)
-    .order("created_at", { ascending: true });
-
-  const { data: readRows } = await supabase
-    .from("task_reads")
-    .select("user_id, seen_at, profiles!task_reads_user_id_fkey(full_name, email)")
-    .eq("task_id", taskId)
-    .neq("user_id", user.id)
-    .order("seen_at", { ascending: false });
+  // Kommentarer, läsningar och statuskolumner hämtas samtidigt – och "sedd" sparas
+  const [{ data: comments }, { data: readRows }, { data: columnRows }] = await Promise.all([
+    supabase
+      .from("task_comments")
+      .select(
+        "id, body, created_at, author_id, profiles!task_comments_author_id_fkey(full_name), comment_attachments(id, path, name, size, mime_type)",
+      )
+      .eq("task_id", taskId)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("task_reads")
+      .select("user_id, seen_at, profiles!task_reads_user_id_fkey(full_name, email)")
+      .eq("task_id", taskId)
+      .neq("user_id", user.id)
+      .order("seen_at", { ascending: false }),
+    task.project_id
+      ? supabase
+          .from("board_columns")
+          .select("id, name, position, task_status, boards!inner(project_id)")
+          .eq("boards.project_id", task.project_id)
+          .order("position", { ascending: true })
+      : Promise.resolve({ data: [] }),
+    markSeen ? markTaskSeen(taskId) : Promise.resolve(),
+  ]);
   const reads: TaskRead[] = (readRows ?? []).map((r) => {
     const p = r.profiles as unknown as { full_name: string | null; email: string | null } | null;
     return { user_id: r.user_id, seen_at: r.seen_at, name: p ? (p.full_name ?? p.email) : null };
   });
-
-  const { data: columnRows } = task.project_id
-    ? await supabase
-        .from("board_columns")
-        .select("id, name, position, task_status, boards!inner(project_id)")
-        .eq("boards.project_id", task.project_id)
-        .order("position", { ascending: true })
-    : { data: [] };
   const columns: StatusColumn[] = (columnRows ?? []).map((c) => ({ id: c.id, name: c.name, task_status: c.task_status }));
 
   const files = (comments ?? []).flatMap((c) => c.comment_attachments as { path: string }[]);
@@ -267,7 +272,10 @@ export async function moveTaskToColumn(taskId: string, columnId: string): Promis
   return {};
 }
 
-/** Markerar att du har öppnat ärendet nu (visas som "Sedd" för andra). */
+/**
+ * Markerar att du har öppnat ärendet nu (visas som "Sedd" för andra).
+ * Ritar inte om sidan – det syns för andra nästa gång de laddar, och gör att ärendet öppnas snabbare.
+ */
 export async function markTaskSeen(taskId: string): Promise<void> {
   if (!isSupabaseConfigured) return;
   const { supabase, user } = await requireUser();
@@ -275,5 +283,4 @@ export async function markTaskSeen(taskId: string): Promise<void> {
     .from("task_reads")
     .upsert({ task_id: taskId, user_id: user.id, seen_at: new Date().toISOString() }, { onConflict: "task_id,user_id" });
   if (error) console.error("markTaskSeen:", error.message);
-  else refresh();
 }

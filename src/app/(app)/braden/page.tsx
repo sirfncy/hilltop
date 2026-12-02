@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
-import { getPeople } from "@/lib/data/people";
+import { getMyRole, getPeople } from "@/lib/data/people";
 import { getBoardView, getProjects } from "@/lib/data/projects";
 import { KanbanBoard } from "./KanbanBoard";
 
@@ -30,7 +30,7 @@ function BoardSkeleton() {
 
 async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchParams">) {
   const { projekt } = await searchParams;
-  const [projects, people] = await Promise.all([getProjects(), getPeople()]);
+  const [projects, people, role] = await Promise.all([getProjects(), getPeople(), getMyRole()]);
   const current = projects.find((p) => p.id === projekt) ?? null;
   const view = await getBoardView(current?.id ?? null);
 
@@ -59,6 +59,9 @@ async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchPar
           projects={projects}
           people={people}
           epics={view.epics}
+          activeSprint={view.activeSprint}
+          sprintCount={view.sprintCount}
+          canManageSprint={role === "admin" || role === "projektledare"}
         />
       )}
     </div>

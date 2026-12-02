@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { DEMO_PEOPLE } from "./people";
-import type { BoardCard, BoardColumn, BoardView, Epic, Project, ProjectSummary, ProjectTask, Task } from "@/lib/types";
+import type { BoardCard, BoardColumn, BoardView, Epic, Project, ProjectSummary, ProjectTask, Sprint, Task } from "@/lib/types";
 
 const ASSIGNEE = "profiles!tasks_assignee_id_fkey(full_name)";
 
@@ -63,8 +63,12 @@ export async function getProject(id: string): Promise<Project | null> {
 /**
  * Brädvy för ett projekt, eller för alla projekt (projectId = null).
  * I "alla" slås kolumner med samma namn ihop till en.
+ * Ärenden i stängda sprintar visas inte på brädet (men i projektets lista: includeClosedSprints).
  */
-export async function getBoardView(projectId: string | null): Promise<BoardView> {
+export async function getBoardView(
+  projectId: string | null,
+  { includeClosedSprints = false }: { includeClosedSprints?: boolean } = {},
+): Promise<BoardView> {
   if (!isSupabaseConfigured) return demoBoardView(projectId);
 
   const supabase = await createClient();
@@ -77,7 +81,7 @@ export async function getBoardView(projectId: string | null): Promise<BoardView>
   const { data: boards, error } = await query;
   if (error) {
     console.error("getBoardView:", error.message);
-    return { columns: [], cards: [], epics: [] };
+    return { columns: [], cards: [], epics: [], activeSprint: null, sprintCount: 0 };
   }
 
   const columns = new Map<string, BoardColumn & { position: number }>();
@@ -100,22 +104,43 @@ export async function getBoardView(projectId: string | null): Promise<BoardView>
   const sorted = [...columns.values()].sort((a, b) => a.position - b.position).map((c) => ({ key: c.key, name: c.name, task_status: c.task_status, byProject: c.byProject }));
   const realIds = sorted.flatMap((c) => Object.values(c.byProject));
   const projectIds = Object.keys(codeByProject);
-  const { data: epicRows } = projectIds.length
-    ? await supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name")
-    : { data: [] };
-  const epics = (epicRows ?? []) as Epic[];
-  if (realIds.length === 0) return { columns: sorted, cards: [], epics };
-
-  const { data: tasks, error: taskError } = await supabase
-    .from("tasks")
-    .select(
-      `id, number, title, project_id, board_column_id, sort_order, status, source, jira_issue_key, estimate_hours, due_date, assignee_id, epic_id, epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
-    )
-    .in("board_column_id", realIds)
-    .order("sort_order", { ascending: true });
+  // Epics, ärenden och sprintar hämtas samtidigt
+  const [{ data: epicRows }, { data: tasks, error: taskError }, { data: sprintRows }] = await Promise.all([
+    projectIds.length
+      ? supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name")
+      : Promise.resolve({ data: [] }),
+    realIds.length
+      ? supabase
+          .from("tasks")
+          .select(
+            `id, number, title, project_id, board_column_id, sort_order, status, source, jira_issue_key, estimate_hours, due_date, assignee_id, epic_id, sprint_id, sprints(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
+          )
+          .in("board_column_id", realIds)
+          .order("sort_order", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
+    projectId
+      ? supabase.from("sprints").select("id, name, starts_on, ends_on, status").eq("project_id", projectId)
+      : Promise.resolve({ data: [] }),
+  ]);
   if (taskError) console.error("getBoardView tasks:", taskError.message);
+  const epics = (epicRows ?? []) as Epic[];
+  const sprints = (sprintRows ?? []) as (Sprint & { status: string })[];
+  const active = sprints.find((sp) => sp.status === "active");
+  const activeSprint: Sprint | null = active ? { id: active.id, name: active.name, starts_on: active.starts_on, ends_on: active.ends_on } : null;
 
-  const cards: BoardCard[] = (tasks ?? []).map((t) => ({
+  const visibleTasks = (tasks ?? []).filter(
+    (t) => includeClosedSprints || (t.sprints as unknown as { status: string } | null)?.status !== "closed",
+  );
+
+  // Registrerad tid per ärende (summor för alla personer)
+  const timeByTask = new Map<string, number>();
+  if (visibleTasks.length) {
+    const { data: totals, error: timeError } = await supabase.rpc("task_time_totals", { task_ids: visibleTasks.map((t) => t.id) });
+    if (timeError) console.error("task_time_totals:", timeError.message);
+    for (const row of (totals ?? []) as { task_id: string; hours: number | string }[]) timeByTask.set(row.task_id, Number(row.hours));
+  }
+
+  const cards: BoardCard[] = visibleTasks.map((t) => ({
     id: t.id,
     key: taskKey(codeByProject[t.project_id], t.number, t.jira_issue_key),
     title: t.title,
@@ -132,9 +157,11 @@ export async function getBoardView(projectId: string | null): Promise<BoardView>
     epic_name: (t.epics as unknown as { name: string } | null)?.name ?? null,
     assignee_seen_at:
       (t.task_reads as { user_id: string; seen_at: string }[] | null)?.find((r) => r.user_id === t.assignee_id)?.seen_at ?? null,
+    time_spent: timeByTask.get(t.id) ?? 0,
+    sprint_id: t.sprint_id,
   }));
 
-  return { columns: sorted, cards, epics };
+  return { columns: sorted, cards, epics, activeSprint, sprintCount: sprints.length };
 }
 
 // ---------------------------------------------------------------------
@@ -215,7 +242,9 @@ function demoBoardView(projectId: string | null): BoardView {
       epic_id: null,
       epic_name: null,
       assignee_seen_at: null,
+      time_spent: 0,
+      sprint_id: null,
     })),
   );
-  return { columns, cards, epics: [] };
+  return { columns, cards, epics: [], activeSprint: null, sprintCount: 0 };
 }

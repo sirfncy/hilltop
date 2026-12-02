@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, ChevronDown, FileText, Loader2, Paperclip, X } from "lucide-react";
-import { addComment, getTaskDetail, markTaskSeen, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
+import { addComment, getTaskDetail, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Comment, Epic, Person, StatusColumn, TaskDetail } from "@/lib/types";
 import { AssigneeMenu, Avatar } from "./AssigneeMenu";
+import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
 
@@ -49,9 +50,8 @@ export function TaskPanel({
 
   useEffect(() => {
     let alive = true;
-    markTaskSeen(card.id)
-      .then(() => getTaskDetail(card.id))
-      .then((d) => {
+    // Ett anrop: hämtar ärendet och markerar det som sett
+    getTaskDetail(card.id, { markSeen: true }).then((d) => {
       if (!alive) return;
       setDetail(d);
       setLoading(false);
@@ -166,6 +166,24 @@ export function TaskPanel({
                 value={card.estimate_hours}
                 onSave={(estimate_hours) => onPatch({ estimate_hours })}
               />
+            </dd>
+
+            <dt className="text-muted">Tid lagd</dt>
+            <dd className="px-1.5 py-1">
+              <span className={card.estimate_hours != null && card.time_spent > card.estimate_hours ? "font-medium text-alert" : ""}>
+                {formatHours(card.time_spent)}
+              </span>
+              {card.estimate_hours != null && card.estimate_hours > 0 && (
+                <span className="text-muted"> av {formatHours(card.estimate_hours)}</span>
+              )}
+              {card.estimate_hours != null && card.estimate_hours > 0 && (
+                <span className="mt-1.5 block h-1 w-40 overflow-hidden rounded-full bg-subtle" aria-hidden>
+                  <span
+                    className={`block h-full rounded-full ${card.time_spent > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
+                    style={{ width: `${Math.min(100, (card.time_spent / card.estimate_hours) * 100)}%` }}
+                  />
+                </span>
+              )}
             </dd>
 
             {card.due_date && (
