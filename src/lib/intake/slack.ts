@@ -102,19 +102,21 @@ export async function handleSlackEvent(svc: Service, teamId: string, event: Slac
   }
   text = text.replace(/<(https?:[^|>]+)\|([^>]+)>/g, "$2 ($1)").replace(/<(https?:[^>]+)>/g, "$1");
 
-  const [sender, permalink] = await Promise.all([
+  const [sender, permalink, channel] = await Promise.all([
     userLabel(token, event.user!),
     slackApi<{ permalink: string }>(token, "chat.getPermalink", { channel: event.channel!, message_ts: event.ts! }),
+    slackApi<{ channel: { name?: string } }>(token, "conversations.info", { channel: event.channel! }),
   ]);
 
   await processMessage(svc, {
     userId: conn.connected_by,
-    projectId: (conn.project_id as string | null) ?? settings.projectId,
+    fallbackProjectId: (conn.project_id as string | null) ?? settings.projectId,
     message: {
       source: "slack",
       externalId,
       subject: null,
       from: sender?.text ?? null,
+      channel: channel?.channel?.name ?? null,
       body: text,
       link: permalink?.permalink ?? null,
     },

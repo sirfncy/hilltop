@@ -1,3 +1,4 @@
+import { featureOn } from "@/lib/integrations";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Task } from "@/lib/types";
@@ -24,14 +25,17 @@ export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
 ];
 
+/** Läsa organisationens rumskatalog. Kräver att en Google Workspace-admin godkänner (bara för rumsimport). */
+export const DIRECTORY_SCOPE = "https://www.googleapis.com/auth/admin.directory.resource.calendar.readonly";
+
 export const callbackUrl = (origin: string) => `${origin}/api/google/callback`;
 
-export function authUrl(origin: string, state: string) {
+export function authUrl(origin: string, state: string, extraScopes: string[] = []) {
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
     redirect_uri: callbackUrl(origin),
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
+    scope: [...GOOGLE_SCOPES, ...extraScopes].join(" "),
     access_type: "offline", // ger en refresh token så vi kan läsa utan att du loggar in igen
     prompt: "consent",
     include_granted_scopes: "true",
@@ -125,6 +129,7 @@ type GoogleEvent = {
  * så att veckoplanen kan visa dem. Tom lista om inget är kopplat eller om något går fel.
  */
 export async function getCalendarEvents(from: Date, to: Date): Promise<Task[]> {
+  if (!(await featureOn("calendar_week"))) return [];
   if (!isSupabaseConfigured || !googleConfigured) return [];
   const supabase = await createClient();
   const accessToken = await getGoogleAccessToken();
@@ -225,6 +230,8 @@ export type MeetingInvite = {
   start: string; // ISO
   end: string; // ISO
   attendees: string[]; // e-post
+  /** Mötesrum (Google-resurs) som bokas som deltagare */
+  room?: { id: string; name: string } | null;
   description?: string;
   location?: string; // rum eller adress (på plats)
   online: boolean; // true = skapa Google Meet-länk
@@ -237,10 +244,13 @@ export async function createMeeting(invite: MeetingInvite): Promise<{ link?: str
   const body = {
     summary: invite.title,
     description: invite.description || undefined,
-    location: invite.online ? undefined : invite.location || undefined,
+    location: invite.online ? undefined : invite.room?.name || invite.location || undefined,
     start: { dateTime: invite.start, timeZone: "Europe/Stockholm" },
     end: { dateTime: invite.end, timeZone: "Europe/Stockholm" },
-    attendees: invite.attendees.map((email) => ({ email })),
+    attendees: [
+      ...invite.attendees.map((email) => ({ email })),
+      ...(invite.room && !invite.online ? [{ email: invite.room.id, resource: true }] : []),
+    ],
     ...(invite.online && {
       conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } },
     }),
@@ -261,4 +271,66 @@ export async function createMeeting(invite: MeetingInvite): Promise<{ link?: str
   }
   const event = (await res.json()) as { htmlLink?: string; hangoutLink?: string };
   return { link: event.htmlLink, meet: event.hangoutLink };
+}
+
+/** Mötesrum. id = rummets adress i Google Kalender (…@resource.calendar.google.com). */
+export type MeetingRoom = { id: string; name: string; location?: string | null; capacity?: number | null };
+
+/**
+ * Mötesrum som finns i din Google-kalenderlista (rum i organisationen har adresser
+ * som slutar på resource.calendar.google.com). Tom lista om inget är kopplat.
+ */
+export async function getMeetingRooms(): Promise<MeetingRoom[]> {
+  const accessToken = await getGoogleAccessToken();
+  if (!accessToken) return [];
+  const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=freeBusyReader&maxResults=250", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    console.error("Google getMeetingRooms:", res.status);
+    return [];
+  }
+  const data = (await res.json()) as { items?: { id: string; summary?: string; summaryOverride?: string }[] };
+  return (data.items ?? [])
+    .filter((c) => c.id.endsWith("@resource.calendar.google.com"))
+    .map((c) => ({ id: c.id, name: c.summaryOverride || c.summary || "Rum" }))
+    .sort((a, b) => a.name.localeCompare(b.name, "sv"));
+}
+
+export type BusyResult = {
+  /** Kalendrar (e-post/rum) som har något bokat under tiden, med de bokade tiderna */
+  busy: { id: string; periods: { start: string; end: string }[] }[];
+  /** Kalendrar vi inte får se (t.ex. personer utanför organisationen) */
+  unknown: string[];
+};
+
+/**
+ * Ledig/upptagen för personer och rum under en tid. Fungerar för alla i samma
+ * Google Workspace-organisation och för rum. Andra hamnar i `unknown`.
+ */
+export async function getBusy(ids: string[], start: string, end: string): Promise<BusyResult | null> {
+  if (ids.length === 0) return { busy: [], unknown: [] };
+  const accessToken = await getGoogleAccessToken();
+  if (!accessToken) return null;
+  const res = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ timeMin: start, timeMax: end, timeZone: "Europe/Stockholm", items: ids.map((id) => ({ id })) }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    console.error("Google getBusy:", res.status);
+    return null;
+  }
+  const data = (await res.json()) as {
+    calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: unknown[] }>;
+  };
+  const result: BusyResult = { busy: [], unknown: [] };
+  for (const id of ids) {
+    const cal = data.calendars?.[id];
+    if (!cal || cal.errors?.length) result.unknown.push(id);
+    else if (cal.busy?.length) result.busy.push({ id, periods: cal.busy });
+  }
+  return result;
 }

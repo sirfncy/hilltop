@@ -1,0 +1,57 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { PageHeader } from "@/components/PageHeader";
+import { getCurrentProfile } from "@/lib/auth";
+import { getAllUsers } from "@/lib/settings";
+import { serviceConfigured } from "@/lib/supabase/service";
+import { InvitedList, UserList } from "./AdminUsers";
+import { InviteButton } from "./InvitePanel";
+
+export const metadata = { title: "Användare · Hilltop" };
+
+export default function Page({ searchParams }: PageProps<"/anvandare">) {
+  return (
+    <div className="px-10 py-10">
+      <PageHeader title="Användare" actions={<InviteButton canInvite={serviceConfigured} />} />
+      <Suspense fallback={<div className="h-40 max-w-2xl animate-pulse rounded-xl bg-subtle" />}>
+        <Users searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+/** Bara admin: alla användare och väntande inbjudningar i varsin flik. */
+async function Users({ searchParams }: Pick<PageProps<"/anvandare">, "searchParams">) {
+  const [profile, params] = await Promise.all([getCurrentProfile(), searchParams]);
+  if (profile?.role !== "admin") return <p className="text-sm text-muted">Bara admin kan hantera användare.</p>;
+  const users = await getAllUsers();
+  const invited = users.filter((u) => u.invited && u.active);
+  const members = users.filter((u) => !u.invited);
+  const tab = params.flik === "inbjudna" ? "inbjudna" : "anvandare";
+
+  const tabs = [
+    { key: "anvandare", label: "Användare", count: members.filter((u) => u.active).length, href: "/anvandare" },
+    { key: "inbjudna", label: "Inbjudna", count: invited.length, href: "/anvandare?flik=inbjudna" },
+  ];
+
+  return (
+    <div className="max-w-2xl">
+      <nav aria-label="Användare" className="mb-6 flex gap-6 border-b border-line">
+        {tabs.map((t) => (
+          <Link
+            key={t.key}
+            href={t.href}
+            aria-current={t.key === tab ? "page" : undefined}
+            className={`-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 text-sm transition-colors ${
+              t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
+            }`}
+          >
+            {t.label}
+            <span className="rounded-full bg-subtle px-1.5 text-xs font-normal text-muted">{t.count}</span>
+          </Link>
+        ))}
+      </nav>
+      {tab === "inbjudna" ? <InvitedList users={invited} /> : <UserList users={members} meId={profile.id} />}
+    </div>
+  );
+}

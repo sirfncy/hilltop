@@ -10,6 +10,7 @@ import {
   LifeBuoy,
   BarChart3,
   Settings,
+  UserCog,
   type LucideIcon,
 } from "lucide-react";
 import type { AppRole } from "@/lib/types";
@@ -35,11 +36,13 @@ export const mainNav: NavItem[] = [
   { label: "Tidrapportering", href: "/tidrapportering", icon: Clock },
   { label: "Fakturering", href: "/fakturering", icon: Receipt, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
   { label: "Support", href: "/support", icon: LifeBuoy, comingSoon: true },
+  { label: "Inställningar", href: "/installningar", icon: Settings },
 ];
 
-export const bottomNav: NavItem[] = [
+/** Administration – visas under ett streck, bara för dem som har rätt roll. */
+export const adminNav: NavItem[] = [
   { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
-  { label: "Inställningar", href: "/installningar", icon: Settings },
+  { label: "Användare", href: "/anvandare", icon: UserCog, roles: ["admin"] },
 ];
 
 export function canSee(item: NavItem, role: AppRole) {

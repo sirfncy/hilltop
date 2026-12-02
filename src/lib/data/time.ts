@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
 import { getRecentMeetings } from "@/lib/google";
+import { featureOn } from "@/lib/integrations";
 
 export type TimeEntry = {
   id: string;
@@ -160,6 +161,7 @@ export async function getPendingTime(): Promise<PendingTime[]> {
 
 /** Kalendermöten (du + minst en till) de senaste 14 dagarna blir tidsförslag – en gång per möte. */
 async function importMeetings(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  if (!(await featureOn("calendar_time"))) return;
   const now = new Date();
   const meetings = await getRecentMeetings(addDays(now, -14), now);
   if (!meetings.length) return;

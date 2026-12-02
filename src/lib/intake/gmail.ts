@@ -100,7 +100,7 @@ export async function runGmailIntake(
       link: `https://mail.google.com/mail/u/0/#all/${id}`,
     };
 
-    const r = await processMessage(svc, { userId: opts.userId, projectId: opts.projectId, message });
+    const r = await processMessage(svc, { userId: opts.userId, fallbackProjectId: opts.projectId, message });
     if (r.decision === "created") result.created++;
     else if (r.decision === "error") result.errors++;
     else result.skipped++;

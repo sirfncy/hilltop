@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { MapPin, Video, X } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { AlertTriangle, Check, MapPin, Video, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
-import { sendMeetingInvite } from "@/lib/actions/meetings";
+import { SearchSelect } from "@/components/SearchSelect";
+import { checkAvailability, listMeetingRooms, sendMeetingInvite, type Availability } from "@/lib/actions/meetings";
+import type { MeetingRoom } from "@/lib/google";
 import type { Person } from "@/lib/types";
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
@@ -19,6 +21,9 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
   const [online, setOnline] = useState(true);
   const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
+  const [rooms, setRooms] = useState<MeetingRoom[] | null>(null);
+  const [roomId, setRoomId] = useState("");
+  const [availability, setAvailability] = useState<Availability | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ meet?: string; link?: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -33,6 +38,34 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
     setQuery("");
   };
   const personOf = (email: string) => people.find((p) => p.email?.toLowerCase() === email);
+  const room = online ? null : (rooms?.find((r) => r.id === roomId) ?? null);
+  const nameOf = (id: string) => (id === room?.id ? room.name : (personOf(id)?.full_name ?? id));
+
+  // Rummen hämtas först när man väljer "På plats"
+  useEffect(() => {
+    if (online || rooms) return;
+    let alive = true;
+    listMeetingRooms().then((r) => alive && setRooms(r));
+    return () => {
+      alive = false;
+    };
+  }, [online, rooms]);
+
+  // Kolla om deltagare och rum redan är bokade – en kort stund efter senaste ändringen
+  const roomToCheck = room?.id ?? null;
+  const attendeeKey = attendees.join(",");
+  useEffect(() => {
+    let alive = true;
+    const timer = setTimeout(() => {
+      const list = attendeeKey ? attendeeKey.split(",") : [];
+      if (list.length === 0 && !roomToCheck) return setAvailability(null);
+      checkAvailability({ date, start, end, attendees: list, roomId: roomToCheck }).then((a) => alive && setAvailability(a));
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [date, start, end, attendeeKey, roomToCheck]);
 
   // Ny starttid flyttar sluttiden lika mycket
   const moveStart = (next: string) => {
@@ -82,7 +115,17 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
             onSubmit={(e) => {
               e.preventDefault();
               startTransition(async () => {
-                const res = await sendMeetingInvite({ title, date, start, end, attendees: query ? [...attendees, query] : attendees, description, online, location });
+                const res = await sendMeetingInvite({
+                  title,
+                  date,
+                  start,
+                  end,
+                  attendees: query ? [...attendees, query] : attendees,
+                  description,
+                  online,
+                  location,
+                  room,
+                });
                 if (res.error) return setError(res.error);
                 setError(null);
                 setDone(res);
@@ -123,7 +166,14 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
                 })}
                 <input
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => {
+                    // Inklistrade listor ("a@x.se, b@x.se") blir en deltagare var
+                    const parts = e.target.value.split(/[,;\s]+/);
+                    if (parts.length === 1) return setQuery(e.target.value);
+                    const done = parts.slice(0, -1).map((x) => x.trim().toLowerCase()).filter(Boolean);
+                    setAttendees((list) => [...list, ...done.filter((x) => !list.includes(x))]);
+                    setQuery(parts[parts.length - 1]);
+                  }}
                   onKeyDown={(e) => {
                     if ((e.key === "Enter" || e.key === "," || e.key === "Tab") && query.trim()) {
                       e.preventDefault();
@@ -177,7 +227,35 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
                 </button>
               ))}
             </div>
-            {!online && <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Rum, t.ex. Stora rummet" aria-label="Rum" className={field} />}
+            {!online && (
+              <div className="space-y-2">
+                {rooms && rooms.length > 0 && (
+                  <SearchSelect
+                    label="Rum"
+                    placeholder="Välj rum…"
+                    emptyLabel="Inget rum"
+                    options={rooms.map((r) => ({ value: r.id, label: roomHint(r) ? `${r.name} (${roomHint(r)})` : r.name }))}
+                    value={roomId}
+                    onChange={setRoomId}
+                  />
+                )}
+                {room?.capacity != null && attendees.length + 1 > room.capacity && (
+                  <p role="status" className="flex items-center gap-1.5 text-sm text-sun-900">
+                    <AlertTriangle size={14} aria-hidden />
+                    {room.name} har {room.capacity} platser – mötet har {attendees.length + 1} personer med dig.
+                  </p>
+                )}
+                {!room && (
+                  <input
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder={rooms?.length ? "…eller skriv en adress" : "Rum eller adress"}
+                    aria-label="Plats"
+                    className={field}
+                  />
+                )}
+              </div>
+            )}
 
             <textarea
               value={description}
@@ -187,6 +265,8 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
               rows={3}
               className={`${field} resize-none`}
             />
+
+            <AvailabilityNote availability={availability} nameOf={nameOf} />
 
             {error && <p role="alert" className="text-sm text-alert">{error}</p>}
             <div className="flex justify-end gap-2">
@@ -201,5 +281,41 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
         )}
       </div>
     </>
+  );
+}
+
+/** "SH, våning 2 · 4 platser" */
+const roomHint = (r: MeetingRoom) => [r.location, r.capacity ? `${r.capacity} platser` : null].filter(Boolean).join(" · ");
+
+/** Visar vilka deltagare och rum som redan är bokade under mötets tid. */
+function AvailabilityNote({ availability, nameOf }: { availability: Availability | null; nameOf: (id: string) => string }) {
+  if (!availability) return null;
+  const { busy, unknown, checked } = availability;
+  return (
+    <div role="status" aria-live="polite" className="space-y-1.5 text-sm">
+      {busy.length > 0 ? (
+        <div className="rounded-lg bg-sun-100 px-3 py-2 text-sun-900">
+          <p className="flex items-center gap-1.5 font-medium">
+            <AlertTriangle size={14} aria-hidden />
+            Redan bokat under den tiden
+          </p>
+          <ul className="mt-1 space-y-0.5">
+            {busy.map((b) => (
+              <li key={b.id}>
+                {nameOf(b.id)} <span className="opacity-70">· {b.times.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : unknown.length === checked ? null : (
+        <p className="flex items-center gap-1.5 text-ink-2">
+          <Check size={14} className="text-primary" aria-hidden />
+          {unknown.length > 0 ? "De vi kan se är lediga." : "Alla är lediga."}
+        </p>
+      )}
+      {unknown.length > 0 && (
+        <p className="text-xs text-muted">Kan inte se kalendern för {unknown.map(nameOf).join(", ")} (utanför organisationen).</p>
+      )}
+    </div>
   );
 }

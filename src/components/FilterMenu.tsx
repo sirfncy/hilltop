@@ -33,6 +33,8 @@ export function FilterMenu({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  // Öppna åt vänster om listan annars skulle gå utanför skärmen
+  const [alignEnd, setAlignEnd] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const listId = useId();
@@ -52,6 +54,9 @@ export function FilterMenu({
   function toggle() {
     if (open) return setOpen(false);
     setQuery("");
+    const rect = root.current?.getBoundingClientRect();
+    const width = variant === "title" ? 320 : 288;
+    setAlignEnd(Boolean(rect && rect.left + width > window.innerWidth - 16));
     setActive(Math.max(0, [{ value: "" }, ...options].findIndex((o) => o.value === value)));
     setOpen(true);
   }
@@ -101,7 +106,7 @@ export function FilterMenu({
       )}
 
       {open && (
-        <div className={`absolute left-0 z-30 mt-1 rounded-lg ${variant === "title" ? "w-80" : "w-72"} border border-line bg-surface shadow-lg`}>
+        <div className={`absolute ${alignEnd ? "right-0" : "left-0"} z-30 mt-1 rounded-lg ${variant === "title" ? "w-80" : "w-72"} border border-line bg-surface shadow-lg`}>
           <div className="relative border-b border-line">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
             <input

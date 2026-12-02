@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { emailFromIdToken, exchangeCode, revokeToken } from "@/lib/google";
 import { createClient } from "@/lib/supabase/server";
+import { syncRooms } from "@/lib/rooms";
 
 /** Google skickar tillbaka hit efter godkännande. Sparar kopplingen och går till inställningar. */
 export async function GET(request: NextRequest) {
@@ -16,7 +17,8 @@ export async function GET(request: NextRequest) {
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
   if (url.searchParams.get("error")) return done("avbrutet");
-  if (!code || !state || state !== request.cookies.get("google_oauth_state")?.value) return done("fel");
+  const [expected, wanted] = (request.cookies.get("google_oauth_state")?.value ?? "").split("|");
+  if (!code || !state || state !== expected) return done("fel");
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
@@ -42,6 +44,10 @@ export async function GET(request: NextRequest) {
   if (error) {
     console.error("google_connections:", error.message);
     return done("fel");
+  }
+  if (wanted === "rum") {
+    const res = await syncRooms(supabase, auth.user.id);
+    return done(res.error ? (res.error === "no_access" ? "rum-behorighet" : "rum-fel") : "rum-hamtade");
   }
   return done("kopplad");
 }

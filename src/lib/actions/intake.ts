@@ -63,14 +63,13 @@ export async function runGmailIntakeNow(): Promise<Result & { created?: number; 
 
   const { supabase, user } = await requireUser();
   const { data: settings } = await supabase.from("user_settings").select("ai_project_id").eq("user_id", user.id).maybeSingle();
-  if (!settings?.ai_project_id) return { error: "Välj först vilket projekt ärendena ska hamna i." };
 
   const token = await getGoogleAccessToken(supabase);
   if (!token) return { error: "Koppla Google först." };
 
   const r = await runGmailIntake(createServiceClient(), {
     userId: user.id,
-    projectId: settings.ai_project_id,
+    projectId: settings?.ai_project_id ?? null,
     accessToken: token,
   });
   if (r.error === "missing_scope") return { error: "Hilltop får inte läsa din Gmail än. Koppla om Google och godkänn Gmail." };

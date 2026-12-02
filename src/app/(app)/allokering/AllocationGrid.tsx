@@ -14,7 +14,7 @@ const num = (h: number) => String(Math.round(h * 10) / 10).replace(".", ",");
 
 type Open = { person: AllocationPerson; week: AllocationWeek; rect: DOMRect };
 
-export function AllocationGrid({ view }: { view: AllocationView }) {
+export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmin: boolean }) {
   const [projectFilter, setProjectFilter] = useState("");
   const [open, setOpen] = useState<Open | null>(null);
 
@@ -38,12 +38,12 @@ export function AllocationGrid({ view }: { view: AllocationView }) {
         }
       />
       <p className="-mt-5 mb-8 max-w-2xl text-sm text-ink-2">
-        Planerade timmar per person och vecka – uppskattningar från sprintar plus tid du blockat själv. Klicka på en ruta för att se
-        fördelningen eller blockera tid.
+        {isAdmin ? "Planerade timmar per person och vecka" : "Dina planerade timmar per vecka"} – uppskattningar från sprintar plus
+        blockad tid. Klicka på en ruta för att se fördelningen eller blockera tid.
       </p>
 
       {view.people.length === 0 ? (
-        <p className="text-sm text-muted">Inga aktiva personer.</p>
+        <p className="text-sm text-muted">{isAdmin ? "Inga aktiva personer." : "Ingen allokering att visa."}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-surface">
           <table className="w-full border-collapse text-sm">

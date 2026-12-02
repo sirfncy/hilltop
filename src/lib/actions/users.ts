@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import type { NotificationType } from "@/lib/actions/notifications";
+import { FEATURES, type Feature } from "@/lib/integrations";
 
 type Result = { error?: string };
 const DEMO = { error: "Demoläge – inget sparas." };
@@ -45,10 +46,14 @@ export async function setUserRole(userId: string, role: "admin" | "medarbetare")
   return {};
 }
 
-/** Admin: bjuder in en ny användare via e-post (får en länk för att välja lösenord). */
-export async function inviteUser(email: string, fullName: string): Promise<Result> {
-  const clean = email.trim().toLowerCase();
+/** Admin: bjuder in en ny användare via e-post (får en länk för att välja lösenord). Namn, e-post och företag krävs. */
+export async function inviteUser(input: { email: string; fullName: string; company: string; role?: "admin" | "medarbetare" }): Promise<Result> {
+  const clean = input.email.trim().toLowerCase();
+  const fullName = input.fullName.trim().slice(0, 120);
+  const company = input.company.trim().slice(0, 120);
+  if (!fullName) return { error: "Skriv personens namn." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { error: "Skriv en giltig e-postadress." };
+  if (!company) return { error: "Skriv vilket företag personen tillhör." };
   if (!isSupabaseConfigured) return DEMO;
   const { isAdmin } = await me();
   if (!isAdmin) return { error: "Bara admin kan bjuda in." };
@@ -57,14 +62,19 @@ export async function inviteUser(email: string, fullName: string): Promise<Resul
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const admin = createServiceClient();
-  const { error } = await admin.auth.admin.inviteUserByEmail(clean, {
-    data: fullName.trim() ? { full_name: fullName.trim() } : undefined,
+  const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(clean, {
+    data: { full_name: fullName, company },
     redirectTo: `${origin}/login`,
   });
   if (error) {
     if (/already|registered|exists/i.test(error.message)) return { error: "Det finns redan en användare med den adressen." };
     console.error("inviteUser:", error.message);
     return { error: "Inbjudan kunde inte skickas." };
+  }
+  if (invited.user) {
+    const role = input.role === "admin" ? "admin" : "medarbetare";
+    const { error: profileError } = await admin.from("profiles").update({ full_name: fullName, company, role }).eq("id", invited.user.id);
+    if (profileError) console.error("inviteUser profile:", profileError.message);
   }
   refresh();
   return {};
@@ -94,5 +104,38 @@ export async function saveNotifyPrefs(prefs: Partial<Record<NotificationType, bo
   const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, notify: prefs }, { onConflict: "user_id" });
   if (error) return { error: "Inställningen kunde inte sparas." };
   revalidatePath("/installningar");
+  return {};
+}
+
+/** Slår av eller på en integrationsfunktion (t.ex. "Visa möten i veckoplanen"). */
+export async function saveFeaturePref(feature: Feature, on: boolean): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  if (!(FEATURES as readonly string[]).includes(feature)) return { error: "Okänd inställning." };
+  const { supabase, user } = await me();
+  const { data } = await supabase.from("user_settings").select("integrations").eq("user_id", user.id).maybeSingle();
+  const integrations = { ...((data?.integrations as Record<string, boolean> | null) ?? {}), [feature]: on };
+  const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, integrations }, { onConflict: "user_id" });
+  if (error) return { error: "Inställningen kunde inte sparas." };
+  revalidatePath("/installningar");
+  revalidatePath("/veckoplan");
+  return {};
+}
+
+/** Admin: drar tillbaka en inbjudan (bara för den som aldrig har loggat in). */
+export async function revokeInvite(userId: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const { isAdmin } = await me();
+  if (!isAdmin) return { error: "Bara admin kan dra tillbaka inbjudningar." };
+  if (!serviceConfigured) return { error: "SUPABASE_SECRET_KEY saknas i .env.local." };
+  const admin = createServiceClient();
+  const { data, error: getError } = await admin.auth.admin.getUserById(userId);
+  if (getError || !data.user) return { error: "Inbjudan finns inte." };
+  if (data.user.last_sign_in_at) return { error: "Personen har redan loggat in – ta bort användaren i stället." };
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) {
+    console.error("revokeInvite:", error.message);
+    return { error: "Inbjudan kunde inte dras tillbaka." };
+  }
+  refresh();
   return {};
 }

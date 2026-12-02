@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ChevronsUpDown, LogOut } from "lucide-react";
-import { bottomNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
+import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
@@ -30,6 +30,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
 
+  const admin = adminNav.filter((i) => canSee(i, profile.role));
   const renderItem = (item: NavItem) => {
     const active = pathname === item.href || pathname.startsWith(item.href + "/");
     const Icon = item.icon;
@@ -79,9 +80,14 @@ export function Sidebar({
         )}
       </div>
 
-      <nav className="flex flex-1 flex-col justify-between px-3 pb-3">
+      <nav className="flex-1 px-3 pb-3">
         <ul className="space-y-px">{mainNav.filter((i) => canSee(i, profile.role)).map(renderItem)}</ul>
-        <ul className="space-y-px">{bottomNav.filter((i) => canSee(i, profile.role)).map(renderItem)}</ul>
+        {admin.length > 0 && (
+          <>
+            <hr className="mx-2 my-3 border-line" />
+            <ul className="space-y-px">{admin.map(renderItem)}</ul>
+          </>
+        )}
       </nav>
 
       <div className="flex items-center gap-1 border-t border-line px-2 py-2">

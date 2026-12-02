@@ -73,8 +73,11 @@ function addTo(cells: AllocationView["cells"], personId: string, week: string, p
   item[part] += hours;
 }
 
-/** Vad som är planerat per person och vecka, de kommande veckorna. */
-export async function getAllocationView(today: Date): Promise<AllocationView> {
+/**
+ * Vad som är planerat per person och vecka, de kommande veckorna.
+ * Admin ser alla; andra ser bara sin egen rad (`onlyUserId`).
+ */
+export async function getAllocationView(today: Date, onlyUserId: string | null = null): Promise<AllocationView> {
   const first = startOfWeek(today);
   const weeks: AllocationWeek[] = Array.from({ length: ALLOCATION_WEEKS }, (_, i) => {
     const d = addDays(first, i * 7);
@@ -97,15 +100,21 @@ export async function getAllocationView(today: Date): Promise<AllocationView> {
   if (!isSupabaseConfigured) return demoView(weeks, projects, defaultCapacity);
 
   const supabase = await createClient();
+  let peopleQuery = supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).order("full_name");
+  let blockQuery = supabase
+    .from("allocations")
+    .select("user_id, project_id, week_start, hours")
+    .gte("week_start", weeks[0].start)
+    .lte("week_start", weeks[weeks.length - 1].start);
+  if (onlyUserId) {
+    peopleQuery = peopleQuery.eq("id", onlyUserId);
+    blockQuery = blockQuery.eq("user_id", onlyUserId);
+  }
   const [{ data: peopleRows, error: peopleError }, { data: sprintRows }, { data: blockRows, error: blockError }, { data: settingRows }] =
     await Promise.all([
-      supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).order("full_name"),
+      peopleQuery,
       supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]),
-      supabase
-        .from("allocations")
-        .select("user_id, project_id, week_start, hours")
-        .gte("week_start", weeks[0].start)
-        .lte("week_start", weeks[weeks.length - 1].start),
+      blockQuery,
       // Egen kapacitet om personen satt den (kolumnen finns kanske inte – då används standard)
       supabase.from("user_settings").select("user_id, daily_hours"),
     ]);
@@ -125,7 +134,7 @@ export async function getAllocationView(today: Date): Promise<AllocationView> {
   const sprints = (sprintRows ?? []) as SprintRow[];
   const ranges = sprintRanges(sprints, today);
   if (sprints.length) {
-    const { data: tasks, error } = await supabase
+    let taskQuery = supabase
       .from("tasks")
       .select("assignee_id, project_id, sprint_id, estimate_hours")
       .in(
@@ -135,6 +144,8 @@ export async function getAllocationView(today: Date): Promise<AllocationView> {
       .neq("status", "done")
       .not("assignee_id", "is", null)
       .not("estimate_hours", "is", null);
+    if (onlyUserId) taskQuery = taskQuery.eq("assignee_id", onlyUserId);
+    const { data: tasks, error } = await taskQuery;
     if (error) console.error("getAllocationView tasks:", error.message);
 
     for (const t of (tasks ?? []) as { assignee_id: string; project_id: string; sprint_id: string; estimate_hours: number | string }[]) {

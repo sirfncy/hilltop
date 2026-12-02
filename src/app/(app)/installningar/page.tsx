@@ -1,20 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CalendarDays } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { getGoogleConnection, googleConfigured } from "@/lib/google";
+import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, GOOGLE_SCOPES, googleConfigured } from "@/lib/google";
+import { getFeaturePrefs } from "@/lib/integrations";
+import { getRoomSyncStatus } from "@/lib/data/rooms";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/auth";
-import { getAllUsers, getDailyHours, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
+import { getDailyHours, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getAiIntakeSettings } from "@/lib/intake/settings";
-import { serviceConfigured } from "@/lib/supabase/service";
-import { AdminUsers } from "./AdminUsers";
-import { AiIntakeSettings } from "./AiIntakeSettings";
-import { ClaudeConnection } from "./ClaudeConnection";
+import { Integrations as IntegrationList, type GoogleStatus } from "./Integrations";
 import { NotifySettings } from "./NotifySettings";
 import { DailyHoursSetting } from "./DailyHoursSetting";
-import { DisconnectGoogle } from "./DisconnectGoogle";
 import { ReminderSettings } from "./ReminderSettings";
 
 export const metadata = { title: "Inställningar · Hilltop" };
@@ -25,6 +22,11 @@ const MESSAGES: Record<string, { text: string; ok?: boolean }> = {
   "saknar-kalender": { text: "Hilltop fick inte läsa kalendern. Försök igen och kryssa i rutan för kalendern hos Google." },
   "saknar-nycklar": { text: "Google-kopplingen är inte uppsatt än (nycklar saknas i .env.local)." },
   fel: { text: "Något gick fel vid kopplingen. Försök igen." },
+  "rum-hamtade": { text: "Mötesrummen är hämtade från Google och uppdateras automatiskt varje dygn.", ok: true },
+  "rum-behorighet": {
+    text: "Google gav inte tillgång till rummen. Det krävs ett konto som är admin i Google Workspace och att Admin SDK API är påslaget i Google Cloud.",
+  },
+  "rum-fel": { text: "Rummen kunde inte hämtas från Google. Försök igen." },
 };
 
 const SLACK_MESSAGES: Record<string, { text: string; ok?: boolean }> = {
@@ -80,7 +82,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
 
       {tab === "integrationer" && <Integrations google={google} slack={slack} />}
       {tab === "notiser" && <Notifications />}
-      {tab === "admin" && <AdminSettings meId={profile?.id ?? null} />}
+      {tab === "admin" && <AdminSettings />}
     </div>
   );
 }
@@ -101,14 +103,9 @@ async function Notifications() {
   );
 }
 
-async function AdminSettings({ meId }: { meId: string | null }) {
-  const users = await getAllUsers();
+async function AdminSettings() {
   return (
     <section>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Användare</h2>
-      <div className="mb-10 mt-3">
-        <AdminUsers users={users} meId={meId} canInvite={serviceConfigured} />
-      </div>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Tidrapportering</h2>
       <div className="mt-3">
         <DailyHoursSetting hours={await getDailyHours()} />
@@ -118,73 +115,31 @@ async function AdminSettings({ meId }: { meId: string | null }) {
 }
 
 async function Integrations({ google, slack }: { google?: string; slack?: string }) {
-  const message = google ? MESSAGES[google] : slack ? SLACK_MESSAGES[slack] : undefined;
-  const [connection, claude, intake] = await Promise.all([getGoogleConnection(), getClaudeConnection(), getAiIntakeSettings()]);
+  const message = (google ? MESSAGES[google] : slack ? SLACK_MESSAGES[slack] : undefined) ?? null;
+  const [connection, claude, intake, prefs, rooms] = await Promise.all([
+    getGoogleConnection(),
+    getClaudeConnection(),
+    getAiIntakeSettings(),
+    getFeaturePrefs(),
+    getRoomSyncStatus(),
+  ]);
+
+  // Saknar kopplingen någon av rättigheterna vi ber om nu? Då behöver man koppla om.
+  let googleStatus: GoogleStatus = !isSupabaseConfigured || !googleConfigured ? "unavailable" : connection ? "connected" : "disconnected";
+  if (connection && googleConfigured) {
+    const token = await getGoogleAccessToken();
+    const scopes = token ? await getGoogleScopes(token) : [];
+    if (GOOGLE_SCOPES.some((s) => s.startsWith("https://") && !scopes.includes(s))) googleStatus = "reconnect";
+  }
 
   return (
-    <section>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Kalender</h2>
-
-      {message && (
-        <p
-          role="status"
-          className={`mt-3 rounded-md border px-3 py-2 text-sm ${message.ok ? "border-leaf-300 bg-leaf-100 text-leaf-900" : "border-line bg-surface text-ink-2"}`}
-        >
-          {message.text}
-        </p>
-      )}
-
-      <div className="mt-3 flex items-start gap-4 rounded-xl border border-line bg-surface px-5 py-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
-          <CalendarDays size={18} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-medium">Google (Kalender och Gmail)</h3>
-          <p className="mt-0.5 text-sm text-muted">
-            {connection
-              ? `Kopplad till ${connection.google_email ?? "ditt Google-konto"} sedan ${new Date(connection.connected_at).toLocaleDateString("sv-SE", { day: "numeric", month: "long" })}.`
-              : "Visa dina möten i veckoplanen, skicka mötesinbjudningar och föreslå tid för möten."}
-          </p>
-          {!isSupabaseConfigured ? (
-            <p className="mt-2 text-xs text-muted">Finns när Supabase är kopplat.</p>
-          ) : !googleConfigured ? (
-            <p className="mt-2 text-xs text-muted">
-              Inte uppsatt än: lägg in GOOGLE_CLIENT_ID och GOOGLE_CLIENT_SECRET i .env.local (se GUIDE.md).
-            </p>
-          ) : null}
-        </div>
-        {isSupabaseConfigured && googleConfigured && (
-          connection ? (
-            <DisconnectGoogle />
-          ) : (
-            <a
-              href="/api/google/connect"
-              className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
-            >
-              Koppla
-            </a>
-          )
-        )}
-      </div>
-      {connection && (
-        <p className="mt-2 text-xs text-muted">
-          Hilltop kan nu också skicka mötesinbjudningar och (om du slår på det nedan) läsa mejl. Kopplade du innan detta fanns?{" "}
-          <a href="/api/google/connect" className="text-primary hover:underline">
-            Koppla om
-          </a>{" "}
-          så att de nya rättigheterna kommer med.
-        </p>
-      )}
-
-      <h2 className="mt-10 text-xs font-medium uppercase tracking-wider text-muted">Claude</h2>
-      <div className="mt-3">
-        <ClaudeConnection {...claude} />
-      </div>
-
-      <h2 className="mt-10 text-xs font-medium uppercase tracking-wider text-muted">Ärenden från mejl och Slack</h2>
-      <div className="mt-3">
-        <AiIntakeSettings {...intake} />
-      </div>
-    </section>
+    <IntegrationList
+      message={message}
+      prefs={prefs}
+      google={googleStatus}
+      claude={{ status: claude.status, connected: claude.tokens.length > 0 }}
+      intake={intake}
+      rooms={intake.isAdmin ? rooms : null}
+    />
   );
 }

@@ -27,7 +27,7 @@ export async function saveAllocation(userId: string, projectId: string, weekStar
 
   if (error) {
     console.error("saveAllocation:", error.message);
-    return { error: "Det gick inte att spara. Du kan bara planera din egen tid eller projekt du är med i." };
+    return { error: "Det gick inte att spara. Du kan bara planera din egen tid." };
   }
   revalidatePath("/allokering");
   return {};

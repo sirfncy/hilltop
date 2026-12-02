@@ -43,3 +43,13 @@ export async function deleteApiToken(id: string): Promise<Result> {
   revalidatePath("/installningar");
   return {};
 }
+
+/** "Koppla från" Claude: tar bort alla mina nycklar. */
+export async function deleteAllApiTokens(): Promise<Result> {
+  if (!isSupabaseConfigured) return { error: "Demoläge – inget att ta bort." };
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase.from("api_tokens").delete().eq("user_id", user.id);
+  if (error) return { error: "Kopplingen kunde inte tas bort." };
+  revalidatePath("/installningar");
+  return {};
+}

@@ -1,5 +1,5 @@
 import type { createServiceClient } from "@/lib/supabase/service";
-import { anthropicConfigured, decideIntake, type IntakeMessage } from "./claude";
+import { anthropicConfigured, decideIntake, type IntakeMessage, type IntakeProject } from "./claude";
 
 /**
  * Gemensam logik för intaget: ett meddelande in → Claude bedömer → ev. nytt ärende.
@@ -42,66 +42,127 @@ export async function canUseProject(svc: Service, userId: string, projectId: str
   return Boolean(member) || profile.role === "admin";
 }
 
+/** Max antal projekt och ärenden per projekt som Claude får se (håller frågan kort). */
+const MAX_PROJECTS = 40;
+const TASKS_PER_PROJECT = 25;
+
+type Person = { id: string; full_name: string | null; email: string | null; active: boolean };
+
+/** E-postadressen i "Anna Andersson <anna@kund.se>" (eller hela texten). */
+const senderKey = (from: string | null) => (from?.match(/<([^>]+)>/)?.[1] ?? from ?? "").trim().toLowerCase().slice(0, 200) || null;
+
 /**
- * Hanterar ett meddelande för en person. Gör ingenting (skipped) om det redan är hanterat
- * eller om Claude inte är uppsatt. Annars sparas alltid en rad i intake_items.
+ * Projekten personen kan lägga ärenden i, med ledtrådar till Claude: kund, personer,
+ * öppna ärenden och avsändare som tidigare hamnat i projektet.
+ */
+async function candidateProjects(svc: Service, userId: string) {
+  const { data: profile } = await svc.from("profiles").select("role, active").eq("id", userId).maybeSingle();
+  if (!profile?.active) return [];
+  let query = svc.from("projects").select("id, name, code, clients(name)").neq("status", "avslutat").order("name").limit(MAX_PROJECTS);
+  if (profile.role !== "admin") {
+    const { data: own } = await svc.from("project_members").select("project_id").eq("user_id", userId);
+    const ids = (own ?? []).map((m: { project_id: string }) => m.project_id);
+    if (!ids.length) return [];
+    query = query.in("id", ids);
+  }
+  const { data: rows } = await query;
+  type Row = { id: string; name: string; code: string | null; clients: { name: string } | { name: string }[] | null };
+  const projects = (rows ?? []) as unknown as Row[];
+  if (!projects.length) return [];
+  const ids = projects.map((p) => p.id);
+
+  const [{ data: tasks }, { data: members }, { data: senders }] = await Promise.all([
+    svc
+      .from("tasks")
+      .select("title, project_id")
+      .in("project_id", ids)
+      .neq("status", "done")
+      .is("parent_id", null)
+      .order("created_at", { ascending: false })
+      .limit(ids.length * TASKS_PER_PROJECT * 2),
+    svc.from("project_members").select("project_id, profiles(id, full_name, email, active)").in("project_id", ids),
+    svc
+      .from("intake_items")
+      .select("project_id, sender")
+      .in("project_id", ids)
+      .eq("decision", "created")
+      .not("sender", "is", null)
+      .order("processed_at", { ascending: false })
+      .limit(500),
+  ]);
+
+  return projects.map((p, i) => {
+    const people = ((members ?? []) as unknown as { project_id: string; profiles: Person | Person[] | null }[])
+      .filter((m) => m.project_id === p.id)
+      .flatMap((m) => (Array.isArray(m.profiles) ? m.profiles : m.profiles ? [m.profiles] : []))
+      .filter((x) => x.active);
+    const client = Array.isArray(p.clients) ? p.clients[0]?.name : p.clients?.name;
+    return {
+      id: p.id,
+      people,
+      claude: {
+        ref: `P${i + 1}`,
+        name: p.name,
+        code: p.code,
+        client: client ?? null,
+        people: people.map((x) => `${x.full_name ?? "(namn saknas)"} <${x.email ?? "ingen e-post"}>`),
+        openTasks: (tasks ?? [])
+          .filter((t: { project_id: string }) => t.project_id === p.id)
+          .slice(0, TASKS_PER_PROJECT)
+          .map((t: { title: string }) => t.title),
+        knownSenders: [
+          ...new Set((senders ?? []).filter((x: { project_id: string }) => x.project_id === p.id).map((x: { sender: string }) => x.sender)),
+        ].slice(0, 10),
+      } satisfies IntakeProject,
+    };
+  });
+}
+
+/**
+ * Hanterar ett meddelande för en person. Claude väljer själv projekt utifrån sammanhanget;
+ * `fallbackProjectId` används bara när Claude inte är säker. Gör ingenting (skipped) om
+ * meddelandet redan är hanterat eller om Claude inte är uppsatt. Annars sparas alltid en rad i intake_items.
  */
 export async function processMessage(
   svc: Service,
-  opts: { userId: string; projectId: string | null; message: IncomingMessage },
+  opts: { userId: string; fallbackProjectId: string | null; message: IncomingMessage },
 ): Promise<ProcessResult> {
-  const { userId, projectId, message } = opts;
+  const { userId, fallbackProjectId, message } = opts;
   if (!anthropicConfigured()) return { decision: "skipped" };
+  const sender = senderKey(message.from);
 
   // Paxa meddelandet först – unikt per källa, så samma mejl/Slack-meddelande aldrig hanteras två gånger
   const { data: claim, error: claimError } = await svc
     .from("intake_items")
-    .insert({ user_id: userId, source: message.source, external_id: message.externalId, summary: label(message), decision: "processing" })
+    .insert({ user_id: userId, source: message.source, external_id: message.externalId, summary: label(message), decision: "processing", sender })
     .select("id")
     .single();
   if (claimError || !claim) return { decision: "skipped" };
 
-  const finish = async (decision: IntakeDecisionCode, summary: string, taskId: string | null = null) => {
+  const finish = async (decision: IntakeDecisionCode, summary: string, taskId: string | null = null, projectId: string | null = null) => {
     await svc
       .from("intake_items")
-      .update({ decision, summary: clip(summary, 500), task_id: taskId, processed_at: new Date().toISOString() })
+      .update({ decision, summary: clip(summary, 500), task_id: taskId, project_id: projectId, processed_at: new Date().toISOString() })
       .eq("id", claim.id);
     return { decision, taskId: taskId ?? undefined } satisfies ProcessResult;
   };
 
   try {
-    if (!projectId || !(await canUseProject(svc, userId, projectId))) {
-      return await finish("no_project", `${label(message)} – inget projekt valt för Claudes ärenden`);
-    }
+    const candidates = await candidateProjects(svc, userId);
+    if (!candidates.length) return await finish("no_project", `${label(message)} – du är inte med i något projekt`);
 
-    const [{ data: tasks }, { data: recent }, { data: members }] = await Promise.all([
-      svc
-        .from("tasks")
-        .select("title")
-        .eq("project_id", projectId)
-        .neq("status", "done")
-        .order("created_at", { ascending: false })
-        .limit(200),
-      svc
-        .from("intake_items")
-        .select("summary")
-        .eq("user_id", userId)
-        .in("decision", ["created", "duplicate"])
-        .order("processed_at", { ascending: false })
-        .limit(30),
-      svc.from("project_members").select("profiles(id, full_name, email, active)").eq("project_id", projectId),
-    ]);
-
-    type Person = { id: string; full_name: string | null; email: string | null; active: boolean };
-    const people = ((members ?? []) as unknown as { profiles: Person | Person[] | null }[])
-      .flatMap((m) => (Array.isArray(m.profiles) ? m.profiles : m.profiles ? [m.profiles] : []))
-      .filter((p) => p.active);
+    const { data: recent } = await svc
+      .from("intake_items")
+      .select("summary")
+      .eq("user_id", userId)
+      .in("decision", ["created", "duplicate"])
+      .order("processed_at", { ascending: false })
+      .limit(30);
 
     const decision = await decideIntake({
       message,
-      openTaskTitles: (tasks ?? []).map((t: { title: string }) => t.title),
+      projects: candidates.map((c) => c.claude),
       recentSummaries: (recent ?? []).map((r: { summary: string | null }) => r.summary ?? "").filter(Boolean),
-      people: people.map((p) => ({ name: p.full_name, email: p.email })),
     });
 
     if (decision.duplicate_of_task_title) {
@@ -110,6 +171,15 @@ export async function processMessage(
     if (!decision.create || !decision.title) {
       return await finish("ignored", `${label(message)} – ${decision.reason || "inget arbete att göra"}`);
     }
+
+    // Claudes val, annars reservprojektet (om personen får använda det)
+    const chosen =
+      candidates.find((c) => c.claude.ref === decision.project_ref) ?? candidates.find((c) => c.id === fallbackProjectId) ?? null;
+    if (!chosen) {
+      return await finish("no_project", `${label(message)} – Claude hittade inget passande projekt`);
+    }
+    const projectId = chosen.id;
+    const people = chosen.people;
 
     const assignee = decision.assignee_email
       ? (people.find((p) => p.email?.toLowerCase() === decision.assignee_email) ?? null)
@@ -175,7 +245,7 @@ export async function processMessage(
       p_dedupe: `ai_task:${task.id}`,
     });
 
-    return await finish("created", decision.title, task.id);
+    return await finish("created", decision.title, task.id, projectId);
   } catch (e) {
     console.error(`Intag (${message.source}):`, e instanceof Error ? e.message : "okänt fel");
     return await finish("error", `${label(message)} – kunde inte bedömas`);
