@@ -1,0 +1,211 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+
+type Result = { error?: string };
+
+const DEMO: Result = { error: "Demoläge – inget sparas." };
+
+async function requireUser() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("Inte inloggad");
+  return { supabase, user: data.user };
+}
+
+function refresh() {
+  revalidatePath("/veckoplan");
+  revalidatePath("/tidrapportering");
+  revalidatePath("/braden");
+  revalidatePath("/projekt", "layout");
+}
+
+/** Timmar mellan två tidpunkter, avrundat till kvart. null om det inte går att räkna. */
+function hoursBetween(start: string | null, end: string | null) {
+  if (!start || !end) return null;
+  const h = (new Date(end).getTime() - new Date(start).getTime()) / 3600000;
+  if (!Number.isFinite(h) || h <= 0) return null;
+  return Math.min(24, Math.max(0.25, Math.round(h * 4) / 4));
+}
+
+/** En Google-händelse som bockas av. Tiden kommer från kalendern. */
+export type CalendarEventInput = {
+  eventId: string;
+  title: string;
+  date: string; // YYYY-MM-DD, dagen den var planerad
+  start_at: string | null;
+  end_at: string | null;
+};
+
+/**
+ * Bockar av (eller ur) något i veckoplanen.
+ *  · Task: status blir klar. Har den tid i kalendern skapas en tidrapport.
+ *  · Google-händelse: sparas som klar, och tiden rapporteras.
+ * Tas bocken ur tas den automatiska tidrapporten bort (om den inte är låst).
+ */
+export async function setPlannerDone(
+  item: { kind: "task"; taskId: string } | ({ kind: "event" } & CalendarEventInput),
+  done: boolean,
+): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase, user } = await requireUser();
+
+  let entry: { source_key: string; date: string; hours: number | null; description: string; task_id: string | null; project_id: string | null };
+
+  if (item.kind === "task") {
+    const { data: task } = await supabase
+      .from("tasks")
+      .select("id, title, scheduled_date, start_at, end_at, project_id")
+      .eq("id", item.taskId)
+      .maybeSingle();
+    if (!task) return { error: "Hittade inte ärendet." };
+
+    // Ärenden i ett projekt flyttas till "Klart" (eller tillbaka till första "att göra"-kolumnen) på brädet
+    let board_column_id: string | undefined;
+    if (task.project_id) {
+      const { data: cols } = await supabase
+        .from("board_columns")
+        .select("id, task_status, position, boards!inner(project_id)")
+        .eq("boards.project_id", task.project_id)
+        .order("position");
+      const target = done ? cols?.find((c) => c.task_status === "done") : cols?.find((c) => c.task_status !== "done");
+      board_column_id = target?.id;
+    }
+
+    const { data, error } = await supabase
+      .from("tasks")
+      .update({
+        status: done ? "done" : "todo",
+        completed_at: done ? new Date().toISOString() : null,
+        ...(board_column_id && { board_column_id }),
+      })
+      .eq("id", task.id)
+      .select("id");
+    if (error || !data?.length) return { error: "Ärendet kunde inte uppdateras." };
+
+    entry = {
+      source_key: `task:${task.id}`,
+      date: task.scheduled_date ?? new Date().toISOString().slice(0, 10),
+      hours: hoursBetween(task.start_at, task.end_at),
+      description: task.title,
+      task_id: task.id,
+      project_id: task.project_id,
+    };
+  } else {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return { error: "Ogiltigt datum." };
+    const { error } = done
+      ? await supabase.from("calendar_event_done").upsert({ user_id: user.id, event_id: item.eventId })
+      : await supabase.from("calendar_event_done").delete().eq("user_id", user.id).eq("event_id", item.eventId);
+    if (error) return { error: "Händelsen kunde inte sparas." };
+
+    entry = {
+      source_key: `gcal:${item.eventId}`,
+      date: item.date,
+      hours: hoursBetween(item.start_at, item.end_at),
+      description: item.title.slice(0, 500),
+      task_id: null,
+      project_id: null,
+    };
+  }
+
+  // Tidrapporten
+  if (done && entry.hours) {
+    const { error } = await supabase.from("time_entries").upsert(
+      {
+        user_id: user.id,
+        source_key: entry.source_key,
+        date: entry.date,
+        hours: entry.hours,
+        description: entry.description,
+        task_id: entry.task_id,
+        project_id: entry.project_id,
+      },
+      { onConflict: "user_id,source_key" },
+    );
+    if (error) {
+      console.error("time_entries:", error.message);
+      refresh();
+      return { error: "Bocken sparades, men tiden kunde inte rapporteras." };
+    }
+  } else if (!done) {
+    await supabase.from("time_entries").delete().eq("user_id", user.id).eq("source_key", entry.source_key).eq("locked", false);
+  }
+
+  refresh();
+  return {};
+}
+
+/** Skapar ett ärende direkt i veckoplanen, tilldelat dig. */
+export async function createPlannedTask(input: {
+  title: string;
+  projectId: string | null;
+  date: string;
+  start_at: string | null;
+  end_at: string | null;
+}): Promise<Result> {
+  const title = input.title.trim();
+  if (!title) return { error: "Skriv vad som ska göras." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { error: "Välj en dag." };
+  if (input.start_at && input.end_at && new Date(input.end_at) <= new Date(input.start_at)) {
+    return { error: "Sluttiden måste vara efter starttiden." };
+  }
+  if (!isSupabaseConfigured) return DEMO;
+
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase.from("tasks").insert({
+    title,
+    project_id: input.projectId,
+    status: input.projectId ? "inbox" : "todo", // med projekt väljer databasen första kolumnen
+    assignee_id: user.id,
+    scheduled_date: input.date,
+    start_at: input.start_at,
+    end_at: input.start_at ? input.end_at : null,
+  });
+  if (error) {
+    console.error("createPlannedTask:", error.message);
+    return { error: "Ärendet kunde inte sparas." };
+  }
+  refresh();
+  return {};
+}
+
+/** Ny tidspost, inlagd för hand på Tidrapportering. */
+export async function createTimeEntry(input: {
+  date: string;
+  projectId: string;
+  taskId: string | null;
+  hours: number;
+  comment: string;
+}): Promise<Result> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { error: "Välj en dag." };
+  if (!input.projectId) return { error: "Välj ett projekt." };
+  if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) {
+    return { error: "Tiden ska vara mellan 0 och 24 timmar." };
+  }
+  if (Math.abs(input.hours * 4 - Math.round(input.hours * 4)) > 1e-6) {
+    return { error: "Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …" };
+  }
+  if (!isSupabaseConfigured) return DEMO;
+
+  const { supabase, user } = await requireUser();
+  if (input.taskId) {
+    const { data: task } = await supabase.from("tasks").select("project_id").eq("id", input.taskId).maybeSingle();
+    if (!task || task.project_id !== input.projectId) return { error: "Ärendet hör inte till projektet." };
+  }
+  const { error } = await supabase.from("time_entries").insert({
+    user_id: user.id,
+    date: input.date,
+    project_id: input.projectId,
+    task_id: input.taskId,
+    hours: Math.round(input.hours * 4) / 4,
+    description: input.comment.trim() || null,
+  });
+  if (error) {
+    console.error("createTimeEntry:", error.message);
+    return { error: "Tiden kunde inte sparas." };
+  }
+  refresh();
+  return {};
+}

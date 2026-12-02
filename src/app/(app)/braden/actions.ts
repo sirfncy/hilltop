@@ -48,14 +48,15 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
   if (results.some((r) => r.error)) return { error: "Ordningen kunde inte sparas." };
 
   revalidatePath("/braden");
+  revalidatePath("/projekt", "layout");
   return {};
 }
 
 /** Skapar ett nytt kort längst ner i en kolumn. */
-export async function createCard(columnId: string, title: string): Promise<Result & { id?: string }> {
+export async function createCard(columnId: string, title: string): Promise<Result & { id?: string; key?: string | null }> {
   const clean = title.trim();
   if (!clean) return { error: "Skriv en titel." };
-  if (!isSupabaseConfigured) return { id: `demo-${crypto.randomUUID()}` };
+  if (!isSupabaseConfigured) return { id: `demo-${crypto.randomUUID()}`, key: null };
 
   const { supabase, user } = await requireUser();
   const { data: column } = await supabase
@@ -80,10 +81,12 @@ export async function createCard(columnId: string, title: string): Promise<Resul
       assignee_id: user.id,
       sort_order: count ?? 0,
     })
-    .select("id")
+    .select("id, number, projects(code)")
     .single();
 
   if (error) return { error: "Kortet kunde inte sparas." };
   revalidatePath("/braden");
-  return { id: data.id };
+  revalidatePath("/projekt", "layout");
+  const code = (data.projects as unknown as { code: string | null } | null)?.code;
+  return { id: data.id, key: code && data.number ? `${code}-${data.number}` : null };
 }

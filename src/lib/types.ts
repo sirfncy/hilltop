@@ -18,33 +18,113 @@ export type Task = {
   is_event: boolean;
 };
 
-export type BoardSummary = {
+export type ProjectSummary = {
   id: string;
   name: string;
-  project_name: string | null;
+  code: string | null;
+  status: "planerat" | "aktivt" | "pausat" | "avslutat";
+  task_count: number;
+  open_count: number;
 };
 
-export type BoardColumn = {
+export type ProjectTask = {
   id: string;
+  key: string | null; // t.ex. "HIL-3"
+  title: string;
+  status: Task["status"];
+  assignee_name: string | null;
+  due_date: string | null;
+};
+
+export type Project = ProjectSummary;
+
+/** En kolumn i brädvyn. I "alla projekt" slås kolumner med samma namn ihop. */
+export type BoardColumn = {
+  key: string;
   name: string;
-  position: number;
   task_status: Task["status"] | null;
+  /** Riktigt kolumn-id per projekt-id */
+  byProject: Record<string, string>;
 };
 
 export type BoardCard = {
   id: string;
+  key: string | null; // "HIL-3" eller Jira-nyckel
   title: string;
+  project_id: string;
   board_column_id: string;
   sort_order: number;
   status: Task["status"];
   source: Task["source"];
-  jira_issue_key: string | null;
   estimate_hours: number | null;
   due_date: string | null; // YYYY-MM-DD
+  assignee_id: string | null;
   assignee_name: string | null;
+  epic_id: string | null;
+  epic_name: string | null;
+  /** När den tilldelade personen senast öppnade ärendet (null = inte sett) */
+  assignee_seen_at: string | null;
 };
 
-export type Board = BoardSummary & {
+export type Epic = {
+  id: string;
+  project_id: string;
+  name: string;
+};
+
+export type BoardView = {
   columns: BoardColumn[];
   cards: BoardCard[];
+  epics: Epic[];
 };
+
+export type Person = {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  avatar_url?: string | null;
+};
+
+export type Attachment = {
+  id: string;
+  name: string;
+  size: number | null;
+  mime_type: string | null;
+  url: string | null; // tillfällig nedladdningslänk
+};
+
+export type Comment = {
+  id: string;
+  body: string;
+  created_at: string;
+  author_id: string | null;
+  author_name: string | null;
+  attachments: Attachment[];
+};
+
+/** Någon som har öppnat ett ärende, och när senast. */
+export type TaskRead = { user_id: string; name: string | null; seen_at: string };
+
+export type TaskDetail = {
+  id: string;
+  key: string | null;
+  title: string;
+  description: string | null;
+  status: Task["status"];
+  estimate_hours: number | null;
+  due_date: string | null;
+  assignee_id: string | null;
+  assigned_by_name: string | null;
+  assigned_at: string | null;
+  epic_id: string | null;
+  project_id: string | null;
+  project_name: string | null;
+  created_at: string;
+  comments: Comment[];
+  /** Vilka som har öppnat ärendet (inte du själv) */
+  reads: TaskRead[];
+  /** Kolumnerna på projektets bräde – det man kan välja som status */
+  columns: StatusColumn[];
+};
+
+export type StatusColumn = { id: string; name: string; task_status: Task["status"] | null };

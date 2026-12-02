@@ -1,9 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { supabaseAnonKey, supabaseUrl } from "./config";
 
 /** Supabase-klient för serverkomponenter, server actions och route handlers. */
 export async function createClient() {
+  await connection(); // data från databasen hämtas per besök, aldrig vid bygget
   const cookieStore = await cookies();
   return createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {

@@ -38,6 +38,21 @@ update profiles set role = 'admin' where email = 'din@epost.se';
 
 7. Starta om `npm run dev` och logga in.
 
+## 3b. Koppla Google Kalender (valfritt)
+
+Gör det här en gång, så kan alla koppla sin egen kalender under **Inställningar**.
+
+1. Gå till [Google Cloud Console](https://console.cloud.google.com) och skapa ett projekt (t.ex. "Hilltop").
+2. **APIs & Services → Library**: sök på *Google Calendar API* och klicka **Enable**.
+3. **APIs & Services → OAuth consent screen**: välj *Internal* (bara ert Google Workspace) och fyll i appnamn och e-post.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID**, typ *Web application*.
+   Under *Authorized redirect URIs* lägger du till `http://localhost:3000/api/google/callback`
+   (och senare den riktiga adressen, t.ex. `https://hilltop.oddhill.se/api/google/callback`).
+5. Kopiera *Client ID* och *Client secret* in i `.env.local` som `GOOGLE_CLIENT_ID` och `GOOGLE_CLIENT_SECRET`. Starta om appen.
+6. I appen: **Inställningar → Google Kalender → Koppla**. Dina möten syns sedan i **Veckoplan**.
+
+Hilltop läser bara kalendern – ingenting ändras där. Du kan koppla från när du vill.
+
 ## 4. Roller
 
 | Roll | Ser |
@@ -58,6 +73,7 @@ Menyval per roll styrs i `src/lib/navigation.ts`. Dataregler (vem får läsa/än
 | En sida | `src/app/(app)/<sida>/page.tsx` |
 | Veckoplanen | `src/app/(app)/veckoplan/page.tsx` |
 | Kanban-tavlan | `src/app/(app)/braden/KanbanBoard.tsx` |
+| Projekt och tasks | `src/app/(app)/projekt/` |
 | Databasen | `supabase/migrations/` (ny fil per ändring) |
 
 ## 6. Jobba med Claude Code

@@ -1,8 +1,12 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Sidebar } from "@/components/Sidebar";
 import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createClient } from "@/lib/supabase/server";
+import { devSwitcherEnabled } from "@/lib/dev/admin";
+import type { Profile } from "@/lib/types";
 
 /**
  * Gemensam ram för alla inloggade sidor: sidomeny + innehåll.
@@ -22,7 +26,16 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 }
 
 async function SidebarWithProfile() {
+  await connection(); // inloggningen läses per besök, inte vid bygget
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
-  return <Sidebar profile={profile} demo={!isSupabaseConfigured} />;
+  return <Sidebar profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} />;
+}
+
+/** Konton för kontoväxlaren – bara under lokal utveckling. */
+async function getDevAccounts() {
+  if (!devSwitcherEnabled) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("id, full_name, email, role").order("role").order("full_name");
+  return (data ?? []) as Profile[];
 }

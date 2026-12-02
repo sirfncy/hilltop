@@ -1,0 +1,147 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import { Check, Search, X } from "lucide-react";
+
+export type SearchOption = { value: string; label: string; hint?: string };
+
+/**
+ * Rullgardin man kan skriva i för att söka. Piltangenter flyttar, Enter väljer, Esc stänger.
+ * Tomt värde ("") betyder att inget är valt.
+ */
+export function SearchSelect({
+  options,
+  value,
+  onChange,
+  placeholder,
+  emptyLabel,
+  disabled,
+  label,
+}: {
+  options: SearchOption[];
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  /** Text för "inget valt" som går att välja i listan, t.ex. "Inget särskilt ärende" */
+  emptyLabel?: string;
+  disabled?: boolean;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const listId = useId();
+  const selected = options.find((o) => o.value === value);
+  const selectedText = selected ? (selected.hint ? `${selected.hint} · ${selected.label}` : selected.label) : "";
+
+  const q = query.trim().toLowerCase();
+  const matches = q ? options.filter((o) => `${o.label} ${o.hint ?? ""}`.toLowerCase().includes(q)) : options;
+  const items: SearchOption[] = emptyLabel && !q ? [{ value: "", label: emptyLabel }, ...matches] : matches;
+
+  function choose(option: SearchOption) {
+    onChange(option.value);
+    setOpen(false);
+    setQuery("");
+    input.current?.blur();
+  }
+
+  function move(step: number) {
+    const next = Math.max(0, Math.min(items.length - 1, active + step));
+    setActive(next);
+    list.current?.children[next]?.scrollIntoView({ block: "nearest" });
+  }
+
+  return (
+    <div className="relative mt-1">
+      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+      <input
+        ref={input}
+        role="combobox"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && items[active] ? `${listId}-${active}` : undefined}
+        disabled={disabled}
+        value={open ? query : selectedText}
+        placeholder={open && selected ? selectedText : placeholder}
+        onFocus={() => {
+          setOpen(true);
+          setActive(Math.max(0, items.findIndex((o) => o.value === value)));
+        }}
+        onBlur={() => {
+          setOpen(false);
+          setQuery("");
+        }}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            if (!open) setOpen(true);
+            else move(1);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            move(-1);
+          } else if (e.key === "Enter" && open) {
+            e.preventDefault();
+            if (items[active]) choose(items[active]);
+          } else if (e.key === "Escape" && open) {
+            e.stopPropagation();
+            e.nativeEvent.stopImmediatePropagation();
+            setOpen(false);
+            setQuery("");
+          }
+        }}
+        className="w-full truncate rounded-lg border border-line bg-surface py-2 pl-9 pr-9 outline-none placeholder:text-muted focus:border-primary disabled:text-muted"
+      />
+      {value && !disabled && !open && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Rensa valet"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
+        >
+          <X size={14} />
+        </button>
+      )}
+
+      {open && (
+        <ul
+          ref={list}
+          id={listId}
+          role="listbox"
+          className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
+        >
+          {items.length === 0 && <li className="px-3 py-2 text-sm text-muted">Inga träffar</li>}
+          {items.map((o, i) => (
+            <li
+              key={o.value || "empty"}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={o.value === value}
+              // mousedown i stället för click så att valet sker innan fältet tappar fokus
+              onMouseDown={(e) => {
+                e.preventDefault();
+                choose(o);
+              }}
+              onMouseEnter={() => setActive(i)}
+              className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm ${i === active ? "bg-subtle" : ""} ${
+                o.value ? "" : "text-muted"
+              }`}
+            >
+              {o.hint && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{o.hint}</span>}
+              <span className="min-w-0 flex-1 truncate">{o.label}</span>
+              {o.value === value && <Check size={14} className="shrink-0 text-primary" />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

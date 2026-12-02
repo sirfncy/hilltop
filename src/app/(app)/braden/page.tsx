@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
-import { getBoard, getBoards } from "@/lib/data/boards";
+import { getPeople } from "@/lib/data/people";
+import { getBoardView, getProjects } from "@/lib/data/projects";
 import { KanbanBoard } from "./KanbanBoard";
 
 export const metadata = { title: "Bräden · Hilltop" };
@@ -9,7 +10,7 @@ export const metadata = { title: "Bräden · Hilltop" };
 export default function Page({ searchParams }: PageProps<"/braden">) {
   return (
     <Suspense fallback={<BoardSkeleton />}>
-      <BoardView searchParams={searchParams} />
+      <BoardPage searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -27,47 +28,38 @@ function BoardSkeleton() {
   );
 }
 
-async function BoardView({ searchParams }: Pick<PageProps<"/braden">, "searchParams">) {
-  const { board: wanted } = await searchParams;
-  const boards = await getBoards();
-  const current = boards.find((b) => b.id === wanted) ?? boards[0];
-  const board = current ? await getBoard(current.id) : null;
+async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchParams">) {
+  const { projekt } = await searchParams;
+  const [projects, people] = await Promise.all([getProjects(), getPeople()]);
+  const current = projects.find((p) => p.id === projekt) ?? null;
+  const view = await getBoardView(current?.id ?? null);
 
   return (
     <div className="flex h-full flex-col px-10 py-10">
-      <PageHeader
-        eyebrow={board?.project_name ?? "Bräden"}
-        title={board?.name ?? "Bräden"}
-        actions={
-          boards.length > 1 && (
-            <nav className="flex items-center gap-1 rounded-lg border border-line bg-surface p-1" aria-label="Välj bräde">
-              {boards.map((b) => (
-                <Link
-                  key={b.id}
-                  href={`/braden?board=${b.id}`}
-                  aria-current={b.id === board?.id ? "page" : undefined}
-                  className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                    b.id === board?.id ? "bg-primary-soft font-medium text-primary" : "text-ink-2 hover:bg-subtle"
-                  }`}
-                >
-                  {b.name}
-                </Link>
-              ))}
-            </nav>
-          )
-        }
-      />
+      <PageHeader eyebrow={current?.code ?? "Bräden"} title={current?.name ?? "Alla projekt"} />
 
-      {board ? (
-        <KanbanBoard key={board.id} columns={board.columns} cards={board.cards} />
-      ) : (
+
+      {view.columns.length === 0 ? (
         <div className="max-w-xl rounded-xl border border-line bg-surface p-8">
           <p className="text-ink-2">Det finns inga bräden än.</p>
           <p className="mt-2 text-muted">
-            Ett bräde hör till ett projekt. Kör databasfilen <code>supabase/migrations/20261202120000_kanban.sql</code>{" "}
-            så skapas ett första bräde.
+            Varje projekt får ett eget bräde automatiskt.{" "}
+            <Link href="/projekt" className="text-primary hover:underline">
+              Skapa ett projekt
+            </Link>
+            .
           </p>
         </div>
+      ) : (
+        <KanbanBoard
+          key={current?.id ?? "all"}
+          columns={view.columns}
+          cards={view.cards}
+          projectId={current?.id ?? null}
+          projects={projects}
+          people={people}
+          epics={view.epics}
+        />
       )}
     </div>
   );

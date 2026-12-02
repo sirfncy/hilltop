@@ -1,17 +1,115 @@
-import { Placeholder } from "@/components/Placeholder";
+import { Suspense } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
+import { ChevronLeft, ChevronRight, CalendarCheck } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { getProjectsWithTasks, getWeekTime, type TimeEntry } from "@/lib/data/time";
+import { getDailyHours } from "@/lib/settings";
+import { NewTimeEntry } from "./NewTimeEntry";
+import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 
 export const metadata = { title: "Tidrapportering · Hilltop" };
 
-export default function Page() {
+const DAY_NAMES = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"];
+
+const fmt = (h: number) => (h === 0 ? "–" : `${Number.isInteger(h) ? h : h.toFixed(2).replace(/0$/, "").replace(".", ",")} h`);
+
+export default function Page({ searchParams }: PageProps<"/tidrapportering">) {
   return (
-    <Placeholder
-      title="Tidrapportering"
-      description="Rapportera tid – skickas vidare till Severa."
-      ideas={[
-        "Veckovy med timmar per projekt",
-        "Förslag från Veckoplan och Jira-worklogs",
-        "Synkstatus mot Severa",
-      ]}
-    />
+    <Suspense fallback={<div className="px-10 py-10 text-muted">Laddar tid…</div>}>
+      <TimeWeek searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "searchParams">) {
+  await connection();
+  const { vecka } = await searchParams;
+  const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : new Date();
+  const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? new Date() : picked);
+  const todayISO = toISODate(new Date());
+  const [entries, projects, dailyHours] = await Promise.all([getWeekTime(weekStart), getProjectsWithTasks(), getDailyHours()]);
+
+  const days = DAY_NAMES.map((name, i) => {
+    const date = addDays(weekStart, i);
+    const iso = toISODate(date);
+    const list = entries.filter((e) => e.date === iso);
+    return { name, date, iso, list, total: list.reduce((s, e) => s + e.hours, 0), weekend: i >= 5 };
+  });
+  const weekTotal = days.reduce((s, d) => s + d.total, 0);
+  const link = (offset: number) => `/tidrapportering?vecka=${toISODate(addDays(weekStart, offset))}`;
+
+  return (
+    <div className="px-10 py-10">
+      <PageHeader
+        eyebrow={`${weekStart.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} – ${addDays(weekStart, 6).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}`}
+        title={`Vecka ${isoWeekNumber(weekStart)}`}
+        actions={
+          <>
+            <span className="mr-3 text-sm text-ink-2">
+              Totalt <span className="font-medium text-ink">{fmt(weekTotal)}</span>
+            </span>
+            <Link href={link(-7)} aria-label="Förra veckan" className="rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
+              <ChevronLeft size={16} />
+            </Link>
+            <Link href="/tidrapportering" className="rounded-md border border-line bg-surface px-2.5 py-1 text-sm text-ink-2 hover:bg-subtle hover:text-ink">
+              Denna vecka
+            </Link>
+            <Link href={link(7)} aria-label="Nästa vecka" className="rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
+              <ChevronRight size={16} />
+            </Link>
+            <span className="ml-2">
+              <NewTimeEntry projects={projects} todayISO={todayISO} />
+            </span>
+          </>
+        }
+      />
+
+      <ol className="max-w-3xl divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+        {days.map((d) => {
+          const isToday = d.iso === todayISO;
+          return (
+            <li key={d.iso} className={`px-5 py-3.5 ${d.weekend && d.total === 0 ? "bg-subtle/50" : ""}`}>
+              <div className="flex items-center gap-4">
+                <div className="w-36 shrink-0">
+                  <span className={`font-medium ${isToday ? "text-primary" : d.weekend ? "text-muted" : ""}`}>{d.name}</span>{" "}
+                  <span className="text-sm text-muted">{d.date.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}</span>
+                </div>
+                {!d.weekend && (
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
+                    <div className="h-full rounded-full bg-leaf-700" style={{ width: `${Math.min(100, (d.total / dailyHours) * 100)}%` }} />
+                  </div>
+                )}
+                {d.weekend && <div className="flex-1" />}
+                <span className={`w-16 shrink-0 text-right tabular-nums ${d.total ? "font-medium" : "text-muted"}`}>{fmt(d.total)}</span>
+              </div>
+              {d.list.length > 0 && (
+                <ul className="mt-2 space-y-1 pl-40">
+                  {d.list.map((e) => (
+                    <Entry key={e.id} entry={e} />
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function Entry({ entry }: { entry: TimeEntry }) {
+  return (
+    <li className="flex items-center gap-2 text-sm text-ink-2">
+      {entry.auto && <CalendarCheck size={13} className="shrink-0 text-muted" aria-label="Från Veckoplan" />}
+      {(entry.task_key ?? entry.project_code) && (
+        <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-px text-[11px] font-medium text-leaf-900">{entry.task_key ?? entry.project_code}</span>
+      )}
+      <span className="min-w-0 flex-1 truncate">
+        {entry.auto ? entry.description : (entry.task_title ?? entry.project_name)}
+        {!entry.auto && entry.description && <span className="text-muted"> · {entry.description}</span>}
+      </span>
+      <span className="shrink-0 tabular-nums text-muted">{fmt(entry.hours)}</span>
+    </li>
   );
 }

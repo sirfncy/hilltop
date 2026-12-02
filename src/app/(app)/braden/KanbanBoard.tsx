@@ -1,55 +1,135 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { CalendarDays, Plus } from "lucide-react";
-import type { BoardCard, BoardColumn } from "@/lib/types";
+import { useRouter } from "next/navigation";
+import { CalendarDays, FolderKanban, Layers, Plus } from "lucide-react";
+import { Avatar, AssigneeMenu } from "@/components/AssigneeMenu";
+import { FilterMenu } from "@/components/FilterMenu";
+import { EpicChip } from "@/components/EpicMenu";
+import { SeenIcon, formatSeen } from "@/components/Seen";
+import { SortToggle } from "@/components/SortToggle";
+import { TaskPanel } from "@/components/TaskPanel";
+import { byEpic, useTaskCards } from "@/lib/hooks/useTaskCards";
+import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary } from "@/lib/types";
 import { createCard, moveCard } from "./actions";
 
-type DropTarget = { columnId: string; index: number };
+type DropTarget = { columnKey: string; index: number };
 
 /**
- * Kanban-tavla med dra-och-släpp.
- * Flyttar visas direkt (optimistiskt) och sparas sedan i bakgrunden.
- * Går sparandet fel hoppar kortet tillbaka och ett meddelande visas.
+ * Kanban-tavla med dra-och-släpp – för ett projekt eller alla projekt.
+ * I "alla projekt" är kolumnerna ihopslagna per namn; ett kort flyttas
+ * till motsvarande kolumn i sitt eget projekt.
+ * Flyttar visas direkt och sparas i bakgrunden. Går det fel hoppar kortet tillbaka.
  */
-export function KanbanBoard({ columns, cards: serverCards }: { columns: BoardColumn[]; cards: BoardCard[] }) {
-  const [cards, setCards] = useState(serverCards);
-  const [prevServerCards, setPrevServerCards] = useState(serverCards);
+export function KanbanBoard({
+  columns,
+  cards: serverCards,
+  projectId,
+  projects,
+  people,
+  epics: serverEpics,
+}: {
+  columns: BoardColumn[];
+  cards: BoardCard[];
+  projectId: string | null;
+  projects: Pick<ProjectSummary, "id" | "name" | "code">[];
+  people: Person[];
+  epics: Epic[];
+}) {
+  const { cards, setCards, epics, patch, move, addEpic, error, setError } = useTaskCards(serverCards, serverEpics, people);
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [sort, setSort] = useState<"manual" | "epic">("manual");
+  const [epicFilter, setEpicFilter] = useState("");
+  // Valda personer. Tom = alla. "none" = ej tilldelade.
+  const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
+  const [switching, startSwitch] = useTransition();
+  const router = useRouter();
+  const openCard = cards.find((c) => c.id === openId) ?? null;
 
-  // Ny data från servern (efter sparning) ersätter den lokala kopian.
-  if (serverCards !== prevServerCards) {
-    setPrevServerCards(serverCards);
-    setCards(serverCards);
-  }
+  // Riktigt kolumn-id → kolumn i vyn
+  const keyOf = new Map(columns.flatMap((c) => Object.values(c.byProject).map((id) => [id, c.key] as const)));
 
-  const inColumn = (columnId: string, list = cards) =>
-    list.filter((c) => c.board_column_id === columnId).sort((a, b) => a.sort_order - b.sort_order);
+  const inColumn = (columnKey: string, list = cards) =>
+    list
+      .filter((c) => keyOf.get(c.board_column_id) === columnKey)
+      .sort((a, b) => a.sort_order - b.sort_order || (a.key ?? "").localeCompare(b.key ?? ""));
+
+  const visible = (c: BoardCard) =>
+    (!epicFilter || c.epic_id === epicFilter) &&
+    (personFilter.size === 0 || personFilter.has(c.assignee_id ?? "none"));
+
+  // Det som visas: filtrerat, i manuell ordning eller grupperat per epic
+  const shown = (columnKey: string) => {
+    const list = inColumn(columnKey).filter(visible);
+    return sort === "epic" ? list.sort(byEpic) : list;
+  };
+
+  // Personer som har ärenden på brädet (+ "Ej tilldelad" om det finns sådana)
+  const assigned = new Set(cards.map((c) => c.assignee_id ?? "none"));
+  const boardPeople = people.filter((p) => assigned.has(p.id));
+  const togglePerson = (id: string) =>
+    setPersonFilter((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const codeOf = new Map(projects.map((p) => [p.id, p.code]));
+  const epicOptions = epics
+    .filter((e) => !projectId || e.project_id === projectId)
+    .map((e) => ({ value: e.id, label: e.name, hint: projectId ? null : codeOf.get(e.project_id) }));
 
   function drop() {
-    if (!dragId || !target) return reset();
     const card = cards.find((c) => c.id === dragId);
-    if (!card) return reset();
+    if (!card || !target) return reset();
 
-    const column = columns.find((c) => c.id === target.columnId)!;
-    const destination = inColumn(target.columnId).filter((c) => c.id !== dragId);
-    // Justera index om kortet flyttas nedåt i samma kolumn
-    const oldIndex = inColumn(target.columnId).findIndex((c) => c.id === dragId);
-    const index = oldIndex !== -1 && oldIndex < target.index ? target.index - 1 : target.index;
-    destination.splice(index, 0, { ...card, board_column_id: column.id, status: column.task_status ?? card.status });
+    const column = columns.find((c) => c.key === target.columnKey)!;
+    const realColumnId = column.byProject[card.project_id];
+    if (!realColumnId) {
+      setError(`Projektet har ingen kolumn som heter ”${column.name}”.`);
+      return reset();
+    }
+
+    const current = inColumn(column.key);
+    const oldIndex = current.findIndex((c) => c.id === card.id);
+    // target.index gäller det som syns (kan vara filtrerat) – översätt till hela kolumnen
+    const seen = shown(column.key);
+    const anchor = seen[target.index];
+    const last = seen[seen.length - 1];
+    const wanted =
+      sort === "epic"
+        ? // Sorterat på epic: ordningen styrs av epicen, så kortet läggs bara i rätt kolumn
+          oldIndex !== -1
+          ? oldIndex
+          : current.length
+        : anchor
+          ? current.findIndex((c) => c.id === anchor.id)
+          : last
+            ? current.findIndex((c) => c.id === last.id) + 1
+            : current.length;
+    const index = oldIndex !== -1 && oldIndex < wanted ? wanted - 1 : wanted;
+    const destination = current.filter((c) => c.id !== card.id);
+    destination.splice(index, 0, {
+      ...card,
+      board_column_id: realColumnId,
+      status: column.task_status ?? card.status,
+    });
+
+    // Ordningen sparas per riktig kolumn (kort från andra projekt rörs inte)
+    const sameColumn = destination.filter((c) => c.board_column_id === realColumnId);
+    const updated = new Map(sameColumn.map((c, i) => [c.id, { ...c, sort_order: i }]));
 
     const before = cards;
-    const reordered = new Map(destination.map((c, i) => [c.id, { ...c, sort_order: i }]));
-    const next = cards.map((c) => reordered.get(c.id) ?? c);
-    setCards(next);
+    setCards(cards.map((c) => updated.get(c.id) ?? c));
     setError(null);
     reset();
 
     startTransition(async () => {
-      const res = await moveCard(card.id, column.id, destination.map((c) => c.id));
+      const res = await moveCard(card.id, realColumnId, sameColumn.map((c) => c.id));
       if (res.error) {
         setCards(before);
         setError(res.error);
@@ -62,9 +142,10 @@ export function KanbanBoard({ columns, cards: serverCards }: { columns: BoardCol
     setTarget(null);
   }
 
-  async function add(columnId: string, title: string) {
-    const column = columns.find((c) => c.id === columnId)!;
-    const res = await createCard(columnId, title);
+  async function add(column: BoardColumn, title: string) {
+    if (!projectId) return;
+    const realColumnId = column.byProject[projectId];
+    const res = await createCard(realColumnId, title);
     if (res.error || !res.id) {
       setError(res.error ?? "Kortet kunde inte sparas.");
       return;
@@ -74,15 +155,20 @@ export function KanbanBoard({ columns, cards: serverCards }: { columns: BoardCol
       ...prev,
       {
         id: res.id!,
+        key: res.key ?? null,
         title: title.trim(),
-        board_column_id: columnId,
-        sort_order: inColumn(columnId, prev).length,
+        project_id: projectId,
+        board_column_id: realColumnId,
+        sort_order: prev.filter((c) => c.board_column_id === realColumnId).length,
         status: column.task_status ?? "todo",
         source: "manual",
-        jira_issue_key: null,
         estimate_hours: null,
         due_date: null,
+        assignee_id: null,
         assignee_name: null,
+        epic_id: null,
+        epic_name: null,
+        assignee_seen_at: null,
       },
     ]);
   }
@@ -95,12 +181,66 @@ export function KanbanBoard({ columns, cards: serverCards }: { columns: BoardCol
         </p>
       )}
 
+      <div className={`flex flex-wrap items-center gap-2 ${switching ? "opacity-60" : ""}`}>
+        <FilterMenu
+          label="Projekt"
+          icon={<FolderKanban size={14} className="shrink-0" />}
+          allLabel="Alla projekt"
+          searchPlaceholder="Sök projekt…"
+          value={projectId ?? ""}
+          options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code }))}
+          onChange={(id) => startSwitch(() => router.push(id ? `/braden?projekt=${id}` : "/braden"))}
+        />
+        <FilterMenu
+          label="Epic"
+          icon={<Layers size={14} className="shrink-0" />}
+          allLabel="Alla epics"
+          searchPlaceholder="Sök epic…"
+          value={epicFilter}
+          options={epicOptions}
+          onChange={setEpicFilter}
+        />
+
+        {(boardPeople.length > 0 || assigned.has("none")) && (
+          <div role="group" aria-label="Filtrera på person" className="ml-2 flex items-center gap-1">
+            {boardPeople.map((p) => (
+              <PersonToggle
+                key={p.id}
+                name={p.full_name ?? p.email}
+                src={p.avatar_url}
+                on={personFilter.has(p.id)}
+                dimmed={personFilter.size > 0 && !personFilter.has(p.id)}
+                onClick={() => togglePerson(p.id)}
+              />
+            ))}
+            {assigned.has("none") && (
+              <PersonToggle
+                name={null}
+                on={personFilter.has("none")}
+                dimmed={personFilter.size > 0 && !personFilter.has("none")}
+                onClick={() => togglePerson("none")}
+              />
+            )}
+            {personFilter.size > 0 && (
+              <button type="button" onClick={() => setPersonFilter(new Set())} className="ml-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
+                Visa alla
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="ml-auto">
+          <SortToggle value={sort} onChange={setSort} />
+        </div>
+      </div>
+
       <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
         {columns.map((column) => {
-          const list = inColumn(column.id);
+          const list = shown(column.key);
+          const isTarget = target?.columnKey === column.key;
           return (
             <section
-              key={column.id}
+              key={column.key}
               aria-label={column.name}
               className="flex w-72 shrink-0 flex-col rounded-xl bg-subtle"
               onDragOver={(e) => {
@@ -108,7 +248,7 @@ export function KanbanBoard({ columns, cards: serverCards }: { columns: BoardCol
                 e.preventDefault();
                 // Över tom yta i kolumnen = lägg sist
                 if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.dropzone) {
-                  setTarget({ columnId: column.id, index: list.length });
+                  setTarget({ columnKey: column.key, index: list.length });
                 }
               }}
               onDrop={(e) => {
@@ -132,43 +272,68 @@ export function KanbanBoard({ columns, cards: serverCards }: { columns: BoardCol
                       e.stopPropagation();
                       const rect = e.currentTarget.getBoundingClientRect();
                       const after = e.clientY > rect.top + rect.height / 2;
-                      setTarget({ columnId: column.id, index: after ? i + 1 : i });
+                      setTarget({ columnKey: column.key, index: after ? i + 1 : i });
                     }}
                   >
-                    {target?.columnId === column.id && target.index === i && <DropLine />}
+                    {isTarget && sort === "manual" && target.index === i && <DropLine />}
                     <Card
                       card={card}
+                      people={people}
                       dragging={dragId === card.id}
+                      onOpen={() => setOpenId(card.id)}
+                      onAssign={(assignee_id) => patch(card.id, { assignee_id })}
                       onDragStart={() => setDragId(card.id)}
                       onDragEnd={reset}
                     />
                   </li>
                 ))}
-                {target?.columnId === column.id && target.index === list.length && <DropLine />}
+                {isTarget && (sort === "manual" ? target.index === list.length : true) && <DropLine />}
                 {list.length === 0 && !target && (
-                  <li data-dropzone="true" className="rounded-lg border border-dashed border-line-strong px-3 py-6 text-center text-xs text-muted">
+                  <li
+                    data-dropzone="true"
+                    className="rounded-lg border border-dashed border-line-strong px-3 py-6 text-center text-xs text-muted"
+                  >
                     Inga kort
                   </li>
                 )}
               </ol>
 
-              <AddCard onAdd={(title) => add(column.id, title)} />
+              {projectId && <AddCard onAdd={(title) => add(column, title)} />}
             </section>
           );
         })}
       </div>
+      {!projectId && <p className="text-xs text-muted">Välj ett projekt ovan för att lägga till kort.</p>}
+
+      {openCard && (
+        <TaskPanel
+          card={openCard}
+          people={people}
+          epics={epics}
+          onCreateEpic={(name) => addEpic(openCard.project_id, name)}
+          onPatch={(change) => patch(openCard.id, change)}
+          onMove={(column) => move(openCard.id, column)}
+          onClose={() => setOpenId(null)}
+        />
+      )}
     </div>
   );
 }
 
 function Card({
   card,
+  people,
   dragging,
+  onOpen,
+  onAssign,
   onDragStart,
   onDragEnd,
 }: {
   card: BoardCard;
+  people: Person[];
   dragging: boolean;
+  onOpen: () => void;
+  onAssign: (personId: string | null) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
@@ -176,10 +341,18 @@ function Card({
   const due = card.due_date
     ? new Date(card.due_date + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" })
     : null;
-  const hasMeta = card.jira_issue_key || card.estimate_hours || due || card.assignee_name;
-
   return (
     <article
+      role="button"
+      tabIndex={0}
+      aria-label={`${card.key ? card.key + " " : ""}${card.title}. Öppna`}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
@@ -192,11 +365,11 @@ function Card({
       }`}
     >
       <p className={`text-sm leading-snug ${done ? "text-muted line-through" : ""}`}>{card.title}</p>
-      {hasMeta && (
-        <div className="mt-2 flex items-center gap-2 text-[11px] text-muted">
-          {card.jira_issue_key && (
-            <span className="rounded bg-leaf-100 px-1.5 py-0.5 font-medium text-leaf-900">{card.jira_issue_key}</span>
+      <div className="mt-2 flex items-center gap-2 text-[11px] text-muted">
+          {card.key && (
+            <span className="rounded bg-leaf-100 px-1.5 py-0.5 font-medium text-leaf-900">{card.key}</span>
           )}
+          {card.epic_name && <EpicChip name={card.epic_name} />}
           {card.estimate_hours != null && <span>{card.estimate_hours} h</span>}
           {due && (
             <span className="inline-flex items-center gap-1">
@@ -204,10 +377,45 @@ function Card({
               {due}
             </span>
           )}
-          {card.assignee_name && <Avatar name={card.assignee_name} />}
-        </div>
-      )}
+          <span className="ml-auto flex items-center gap-1.5">
+            {card.assignee_id && card.assignee_seen_at && (
+              <SeenIcon label={`Sedd av ${card.assignee_name ?? "tilldelad"} · ${formatSeen(card.assignee_seen_at)}`} />
+            )}
+            <AssigneeMenu people={people} value={card.assignee_id} onChange={onAssign} />
+          </span>
+      </div>
     </article>
+  );
+}
+
+/** Profilbild som slår på/av filtret för en person. */
+function PersonToggle({
+  name,
+  src,
+  on,
+  dimmed,
+  onClick,
+}: {
+  name: string | null;
+  src?: string | null;
+  on: boolean;
+  dimmed: boolean;
+  onClick: () => void;
+}) {
+  const label = name ?? "Ej tilldelad";
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`rounded-full p-0.5 ring-2 transition-opacity ${on ? "ring-primary" : "ring-transparent hover:ring-line-strong"} ${
+        dimmed ? "opacity-35 hover:opacity-70" : ""
+      }`}
+    >
+      <Avatar name={name} src={src} size="md" />
+    </button>
   );
 }
 
@@ -258,23 +466,6 @@ function AddCard({ onAdd }: { onAdd: (title: string) => Promise<void> }) {
   );
 }
 
-function Avatar({ name }: { name: string }) {
-  const initials = name
-    .split(" ")
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
-  return (
-    <span
-      title={name}
-      className="ml-auto grid size-5 place-items-center rounded-full bg-primary-soft text-[10px] font-medium text-primary"
-    >
-      {initials}
-    </span>
-  );
-}
-
 function StatusDot({ status }: { status: BoardColumn["task_status"] }) {
   const tone =
     status === "done" ? "bg-leaf-700" : status === "in_progress" ? "bg-sun-700" : "border border-line-strong bg-surface";
@@ -284,3 +475,4 @@ function StatusDot({ status }: { status: BoardColumn["task_status"] }) {
 function DropLine() {
   return <div className="my-0.5 h-0.5 rounded-full bg-primary" aria-hidden />;
 }
+

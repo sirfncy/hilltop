@@ -1,0 +1,47 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { emailFromIdToken, exchangeCode, revokeToken } from "@/lib/google";
+import { createClient } from "@/lib/supabase/server";
+
+/** Google skickar tillbaka hit efter godkännande. Sparar kopplingen och går till inställningar. */
+export async function GET(request: NextRequest) {
+  const url = request.nextUrl;
+  const done = (result: string) => {
+    const back = new URL("/installningar", request.url);
+    back.searchParams.set("google", result);
+    const res = NextResponse.redirect(back);
+    res.cookies.delete({ name: "google_oauth_state", path: "/api/google" });
+    return res;
+  };
+
+  const state = url.searchParams.get("state");
+  const code = url.searchParams.get("code");
+  if (url.searchParams.get("error")) return done("avbrutet");
+  if (!code || !state || state !== request.cookies.get("google_oauth_state")?.value) return done("fel");
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return NextResponse.redirect(new URL("/login", request.url));
+
+  const token = await exchangeCode(code, url.origin);
+  if (!token.refresh_token) {
+    if (token.access_token) await revokeToken(token.access_token);
+    return done("fel");
+  }
+  if (!token.scope?.includes("calendar.readonly")) {
+    await revokeToken(token.refresh_token);
+    return done("saknar-kalender");
+  }
+
+  const { error } = await supabase.from("google_connections").upsert({
+    user_id: auth.user.id,
+    google_email: emailFromIdToken(token.id_token),
+    refresh_token: token.refresh_token,
+    scopes: token.scope,
+    connected_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.error("google_connections:", error.message);
+    return done("fel");
+  }
+  return done("kopplad");
+}

@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronsUpDown, LogOut } from "lucide-react";
 import { bottomNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
+import { DevAccountSwitcher } from "./DevAccountSwitcher";
+import { TimeReminder } from "./TimeReminder";
 
 const roleLabel: Record<Profile["role"], string> = {
   admin: "Admin",
@@ -13,12 +16,39 @@ const roleLabel: Record<Profile["role"], string> = {
   ekonomi: "Ekonomi",
 };
 
-export function Sidebar({ profile, demo }: { profile: Profile; demo: boolean }) {
+export function Sidebar({
+  profile,
+  demo,
+  devAccounts,
+}: {
+  profile: Profile;
+  demo: boolean;
+  /** Bara under lokal utveckling: konton att växla mellan. */
+  devAccounts?: Profile[] | null;
+}) {
   const pathname = usePathname();
 
   const renderItem = (item: NavItem) => {
     const active = pathname === item.href || pathname.startsWith(item.href + "/");
     const Icon = item.icon;
+
+    // Sidor som inte är byggda än: nedtonade och inte klickbara
+    if (item.comingSoon) {
+      return (
+        <li key={item.href}>
+          <span
+            aria-disabled="true"
+            title="Kommer snart"
+            className="flex cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-muted/70"
+          >
+            <Icon size={16} strokeWidth={1.8} className="text-line-strong" />
+            {item.label}
+            <span className="sr-only"> (kommer snart)</span>
+          </span>
+        </li>
+      );
+    }
+
     return (
       <li key={item.href}>
         <Link
@@ -47,22 +77,74 @@ export function Sidebar({ profile, demo }: { profile: Profile; demo: boolean }) 
         <ul className="space-y-px">{bottomNav.filter((i) => canSee(i, profile.role)).map(renderItem)}</ul>
       </nav>
 
-      <div className="flex items-center gap-3 border-t border-line px-4 py-3">
-        <div className="grid size-7 place-items-center rounded-full bg-primary-soft text-xs font-medium text-primary">
-          {(profile.full_name ?? profile.email ?? "?").slice(0, 1).toUpperCase()}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{profile.full_name ?? profile.email}</div>
-          <div className="text-xs text-muted">{roleLabel[profile.role]}</div>
-        </div>
-        {!demo && (
-          <form action="/auth/signout" method="post">
-            <button className="text-muted hover:text-ink" title="Logga ut" aria-label="Logga ut">
-              <LogOut size={16} />
-            </button>
-          </form>
+      <div className="flex items-center gap-1 border-t border-line px-2 py-2">
+        <ProfileMenu profile={profile} demo={demo} />
+        {devAccounts && (
+          <span className="pr-2">
+            <DevAccountSwitcher accounts={devAccounts} currentId={profile.id} />
+          </span>
         )}
       </div>
+      {!demo && <TimeReminder />}
     </aside>
+  );
+}
+
+/** Profilen längst ner: klicka för att logga ut. */
+function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const name = profile.full_name ?? profile.email ?? "?";
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative min-w-0 flex-1">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-subtle"
+      >
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-medium text-primary">
+          {name.slice(0, 1).toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{name}</span>
+          <span className="block text-xs text-muted">{roleLabel[profile.role]}</span>
+        </span>
+        <ChevronsUpDown size={14} className="shrink-0 text-muted" />
+      </button>
+
+      {open && (
+        <div role="menu" className="absolute bottom-full left-0 z-30 mb-2 w-full min-w-48 rounded-lg border border-line bg-surface p-1 shadow-lg">
+          {profile.email && <p className="truncate px-2 pb-1.5 pt-1 text-xs text-muted">{profile.email}</p>}
+          {demo ? (
+            <p className="px-2 py-1.5 text-xs text-muted">Demoläge – ingen inloggning.</p>
+          ) : (
+            <form action="/auth/signout" method="post">
+              <button
+                role="menuitem"
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-ink-2 hover:bg-subtle hover:text-ink"
+              >
+                <LogOut size={16} className="text-muted" />
+                Logga ut
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

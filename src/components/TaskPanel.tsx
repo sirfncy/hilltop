@@ -1,0 +1,543 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Check, ChevronDown, FileText, Loader2, Paperclip, X } from "lucide-react";
+import { addComment, getTaskDetail, markTaskSeen, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import type { BoardCard, Comment, Epic, Person, StatusColumn, TaskDetail } from "@/lib/types";
+import { AssigneeMenu, Avatar } from "./AssigneeMenu";
+import { EpicMenu } from "./EpicMenu";
+import { SeenIcon, formatSeen } from "./Seen";
+
+const STATUS_LABEL: Record<BoardCard["status"], string> = {
+  inbox: "Inkorg",
+  todo: "Att göra",
+  in_progress: "Pågår",
+  done: "Klart",
+};
+const MAX_FILE_MB = 25;
+
+/**
+ * Sidopanel för en task: titel, person, epic, estimat, beskrivning och kommentarer med bilagor.
+ * `onPatch` uppdaterar kortet på brädet direkt; panelen sparar sedan i databasen.
+ */
+export function TaskPanel({
+  card,
+  people,
+  epics,
+  onCreateEpic,
+  onPatch,
+  onMove,
+  onClose,
+}: {
+  card: BoardCard;
+  people: Person[];
+  epics: Epic[];
+  onCreateEpic: (name: string) => Promise<Epic | null>;
+  onPatch: (patch: TaskPatch) => Promise<void>;
+  /** Byter status (= kolumn på brädet) */
+  onMove: (column: StatusColumn) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [detail, setDetail] = useState<TaskDetail | null>(null);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const panel = useRef<HTMLElement>(null);
+
+  const reload = async () => setDetail(await getTaskDetail(card.id));
+
+  useEffect(() => {
+    let alive = true;
+    markTaskSeen(card.id)
+      .then(() => getTaskDetail(card.id))
+      .then((d) => {
+      if (!alive) return;
+      setDetail(d);
+      setLoading(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [card.id]);
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", esc);
+    panel.current?.focus();
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+
+  return (
+    <>
+      <div className="fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <aside
+        ref={panel}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={card.title}
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface shadow-2xl outline-none"
+      >
+        <header className="flex items-center gap-2 border-b border-line px-6 py-3">
+          {card.key && <span className="rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{card.key}</span>}
+          <span className="truncate text-xs text-muted">{detail?.project_name}</span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Stäng"
+            className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
+          >
+            <X size={18} />
+          </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
+
+          <dl className="mt-5 grid grid-cols-[110px_1fr] items-center gap-y-2 text-sm">
+            <dt className="text-muted">Status</dt>
+            <dd>
+              <StatusMenu
+                columns={detail?.columns ?? []}
+                columnId={card.board_column_id}
+                status={card.status}
+                onChange={onMove}
+              />
+            </dd>
+
+            <dt className="text-muted">Tilldelad</dt>
+            <dd>
+              <AssigneeMenu
+                people={people}
+                value={card.assignee_id}
+                onChange={async (assignee_id) => {
+                  await onPatch({ assignee_id });
+                  await reload();
+                }}
+                showName
+              />
+              {card.assignee_id && detail?.assigned_by_name && detail.assignee_id === card.assignee_id && (
+                <p className="px-1.5 text-xs text-muted">
+                  av {detail.assigned_by_name}
+                  {detail.assigned_at && ` · ${formatTime(detail.assigned_at)}`}
+                </p>
+              )}
+            </dd>
+
+            {detail && (
+              <>
+                <dt className="text-muted">Sedd av</dt>
+                <dd className="px-1.5 py-1">
+                  {detail.reads.length === 0 ? (
+                    <span className="text-muted">Ingen annan ännu</span>
+                  ) : (
+                    <ul className="flex flex-wrap items-center gap-1">
+                      {detail.reads.map((r) => (
+                        <li key={r.user_id} title={`${r.name ?? "Okänd"} · ${formatSeen(r.seen_at)}`}>
+                          <Avatar name={r.name} />
+                          <span className="sr-only">
+                            {r.name} {formatSeen(r.seen_at)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </dd>
+              </>
+            )}
+
+            <dt className="text-muted">Epic</dt>
+            <dd>
+              <EpicMenu
+                epics={epics.filter((e) => e.project_id === card.project_id)}
+                value={card.epic_id}
+                onChange={(epic_id) => onPatch({ epic_id })}
+                onCreate={onCreateEpic}
+              />
+            </dd>
+
+            <dt className="text-muted">
+              <label htmlFor="estimate">Estimat</label>
+            </dt>
+            <dd>
+              <EstimateInput
+                key={`${card.id}-${card.estimate_hours}`}
+                value={card.estimate_hours}
+                onSave={(estimate_hours) => onPatch({ estimate_hours })}
+              />
+            </dd>
+
+            {card.due_date && (
+              <>
+                <dt className="text-muted">Deadline</dt>
+                <dd>{new Date(card.due_date + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "long" })}</dd>
+              </>
+            )}
+          </dl>
+
+          <section className="mt-6">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">Beskrivning</h3>
+            {loading ? (
+              <div className="mt-2 h-16 animate-pulse rounded-lg bg-subtle" />
+            ) : (
+              <Description
+                key={detail?.id ?? "none"}
+                value={detail?.description ?? ""}
+                disabled={!detail}
+                onSave={async (description) => {
+                  await onPatch({ description: description || null });
+                  setDetail((d) => (d ? { ...d, description } : d));
+                }}
+              />
+            )}
+          </section>
+
+          <section className="mt-8">
+            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
+              Kommentarer {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
+            </h3>
+            {loading ? (
+              <Loader2 size={16} className="mt-4 animate-spin text-muted" />
+            ) : !detail ? (
+              <p className="mt-3 text-sm text-muted">Kommentarer finns när Supabase är kopplat.</p>
+            ) : detail.comments.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">Inga kommentarer än.</p>
+            ) : (
+              <ol className="mt-4 space-y-5">
+                {detail.comments.map((c) => (
+                  <li key={c.id} className="flex gap-3">
+                    <Avatar name={c.author_name} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-sm font-medium">{c.author_name ?? "Okänd"}</span>
+                        <time className="text-xs text-muted" dateTime={c.created_at}>
+                          {formatTime(c.created_at)}
+                        </time>
+                        <CommentSeen comment={c} detail={detail} />
+                      </div>
+                      {c.body && <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{c.body}</p>}
+                      {c.attachments.length > 0 && (
+                        <ul className="mt-2 flex flex-wrap gap-2">
+                          {c.attachments.map((a) => (
+                            <li key={a.id}>
+                              <a
+                                href={a.url ?? undefined}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="group flex max-w-56 items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-xs hover:border-line-strong"
+                              >
+                                {a.mime_type?.startsWith("image/") && a.url ? (
+                                  // eslint-disable-next-line @next/next/no-img-element -- tillfällig länk från Supabase
+                                  <img src={a.url} alt="" className="size-8 rounded object-cover" />
+                                ) : (
+                                  <FileText size={16} className="shrink-0 text-muted" />
+                                )}
+                                <span className="min-w-0">
+                                  <span className="block truncate group-hover:underline">{a.name}</span>
+                                  {a.size != null && <span className="text-muted">{formatSize(a.size)}</span>}
+                                </span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+
+        {detail && <CommentForm taskId={card.id} onSaved={reload} />}
+      </aside>
+    </>
+  );
+}
+
+function EditableTitle({ value, onSave }: { value: string; onSave: (v: string) => Promise<void> }) {
+  const [text, setText] = useState(value);
+  return (
+    <textarea
+      value={text}
+      rows={1}
+      aria-label="Titel"
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={() => {
+        const t = text.trim();
+        if (!t) return setText(value);
+        if (t !== value) onSave(t);
+      }}
+      className="field-sizing-content w-full resize-none rounded-md font-display text-xl font-medium leading-snug outline-none hover:bg-subtle focus:bg-subtle"
+    />
+  );
+}
+
+const TONE: Record<BoardCard["status"], { tag: string; dot: string }> = {
+  inbox: { tag: "border-line bg-subtle text-ink-2", dot: "border border-line-strong bg-surface" },
+  todo: { tag: "border-line bg-subtle text-ink-2", dot: "border border-line-strong bg-surface" },
+  in_progress: { tag: "border-sun-700/30 bg-sun-100 text-sun-900", dot: "bg-sun-700" },
+  done: { tag: "border-leaf-300 bg-leaf-100 text-leaf-900", dot: "bg-leaf-700" },
+};
+
+/** Status som tagg. Klick öppnar projektets kolumner; ett val flyttar ärendet dit. */
+function StatusMenu({
+  columns,
+  columnId,
+  status,
+  onChange,
+}: {
+  columns: StatusColumn[];
+  columnId: string | null;
+  status: BoardCard["status"];
+  onChange: (column: StatusColumn) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const current = columns.find((c) => c.id === columnId);
+  const tone = TONE[current?.task_status ?? status];
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  return (
+    <div
+      ref={root}
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`Status: ${current?.name ?? STATUS_LABEL[status]}. Byt status`}
+        disabled={columns.length === 0}
+        onClick={() => setOpen((o) => !o)}
+        className={`ml-1.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow enabled:hover:shadow-sm ${tone.tag}`}
+      >
+        <span className={`size-2 rounded-full ${tone.dot}`} aria-hidden />
+        {current?.name ?? STATUS_LABEL[status]}
+        {columns.length > 0 && <ChevronDown size={12} className="opacity-60" aria-hidden />}
+      </button>
+
+      {open && (
+        <ul role="listbox" aria-label="Välj status" className="absolute left-0 z-30 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
+          {columns.map((c) => {
+            const t = TONE[c.task_status ?? "todo"];
+            return (
+              <li key={c.id} role="option" aria-selected={c.id === columnId}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    if (c.id !== columnId) onChange(c);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle"
+                >
+                  <span className={`size-2 shrink-0 rounded-full ${t.dot}`} aria-hidden />
+                  <span className="flex-1 truncate">{c.name}</span>
+                  {c.id === columnId && <Check size={14} className="text-primary" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function EstimateInput({ value, onSave }: { value: number | null; onSave: (v: number | null) => Promise<void> }) {
+  const [text, setText] = useState(value == null ? "" : String(value));
+  const save = () => {
+    const clean = text.replace(",", ".").trim();
+    const next = clean === "" ? null : Number(clean);
+    if (next !== null && (!Number.isFinite(next) || next < 0)) return setText(value == null ? "" : String(value));
+    if (next !== value) onSave(next);
+  };
+  return (
+    <span className="inline-flex items-baseline gap-1 rounded-md border border-transparent px-1.5 py-1 focus-within:border-primary hover:border-line">
+      <input
+        id="estimate"
+        inputMode="decimal"
+        value={text}
+        placeholder="–"
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        className="field-sizing-content min-w-[1ch] max-w-16 bg-transparent outline-none placeholder:text-muted"
+      />
+      <span className="text-muted">timmar</span>
+    </span>
+  );
+}
+
+function Description({
+  value,
+  disabled,
+  onSave,
+}: {
+  value: string;
+  disabled: boolean;
+  onSave: (v: string) => Promise<void>;
+}) {
+  const [text, setText] = useState(value);
+  return (
+    <textarea
+      value={text}
+      disabled={disabled}
+      aria-label="Beskrivning"
+      placeholder="Lägg till en beskrivning…"
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => text.trim() !== value.trim() && onSave(text.trim())}
+      className="field-sizing-content mt-2 min-h-16 w-full resize-none rounded-lg border border-transparent px-2 py-1.5 text-sm leading-relaxed outline-none placeholder:text-muted hover:border-line focus:border-primary disabled:hover:border-transparent"
+    />
+  );
+}
+
+function CommentForm({ taskId, onSaved }: { taskId: string; onSaved: () => Promise<void> }) {
+  const [body, setBody] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const picker = useRef<HTMLInputElement>(null);
+
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const picked = [...list];
+    const tooBig = picked.find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
+    if (tooBig) setError(`${tooBig.name} är större än ${MAX_FILE_MB} MB.`);
+    setFiles((prev) => [...prev, ...picked.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024)]);
+  };
+
+  const submit = () =>
+    startTransition(async () => {
+      setError(null);
+      // 1. Ladda upp filerna direkt till Supabase Storage
+      const supabase = createClient();
+      const uploaded: UploadedFile[] = [];
+      for (const file of files) {
+        const safe = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
+        const path = `${taskId}/${crypto.randomUUID()}/${safe}`;
+        const { error: upErr } = await supabase.storage.from("attachments").upload(path, file, {
+          contentType: file.type || undefined,
+        });
+        if (upErr) {
+          setError(`${file.name} kunde inte laddas upp.`);
+          return;
+        }
+        uploaded.push({ path, name: file.name, size: file.size, mime_type: file.type || "application/octet-stream" });
+      }
+      // 2. Spara kommentaren och koppla filerna
+      const res = await addComment(taskId, body, uploaded);
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      setBody("");
+      setFiles([]);
+      await onSaved();
+    });
+
+  return (
+    <form
+      className="border-t border-line px-6 py-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        addFiles(e.dataTransfer.files);
+      }}
+    >
+      <textarea
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+        }}
+        placeholder="Skriv en kommentar…"
+        aria-label="Ny kommentar"
+        rows={2}
+        className="field-sizing-content max-h-48 min-h-14 w-full resize-none rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
+      />
+
+      {files.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1.5">
+          {files.map((f, i) => (
+            <li key={`${f.name}-${i}`} className="flex items-center gap-1 rounded-md bg-subtle py-0.5 pl-2 pr-1 text-xs">
+              <span className="max-w-40 truncate">{f.name}</span>
+              <button
+                type="button"
+                aria-label={`Ta bort ${f.name}`}
+                onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
+                className="rounded p-0.5 text-muted hover:text-ink"
+              >
+                <X size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-alert">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-2 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => picker.current?.click()}
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
+        >
+          <Paperclip size={14} />
+          Bifoga fil
+        </button>
+        <input ref={picker} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+        <button
+          type="submit"
+          disabled={pending || (!body.trim() && files.length === 0)}
+          className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover disabled:opacity-50"
+        >
+          {pending ? "Sparar…" : "Kommentera"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} kB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** Öga vid en kommentar om någon (förutom den som skrev) har öppnat ärendet efter att den skrevs. */
+function CommentSeen({ comment, detail }: { comment: Comment; detail: TaskDetail }) {
+  const seenBy = detail.reads.filter((r) => r.user_id !== comment.author_id && r.seen_at >= comment.created_at);
+  if (seenBy.length === 0) return null;
+  return <SeenIcon label={`Sedd av ${seenBy.map((r) => r.name ?? "okänd").join(", ")}`} />;
+}
