@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# Workhub – instruktioner för Claude
+# Hilltop – instruktioner för Claude
 
 Ägaren är UX-designer, inte utvecklare: förklara kort, på svenska, utan jargong.
 

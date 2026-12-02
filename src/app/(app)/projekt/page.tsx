@@ -1,6 +1,6 @@
 import { Placeholder } from "@/components/Placeholder";
 
-export const metadata = { title: "Projekt · Workhub" };
+export const metadata = { title: "Projekt · Hilltop" };
 
 export default function Page() {
   return (

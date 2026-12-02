@@ -38,7 +38,7 @@ export function Sidebar({ profile, demo }: { profile: Profile; demo: boolean }) 
   return (
     <aside className="flex h-full w-56 shrink-0 flex-col border-r border-line bg-surface">
       <div className="px-5 pb-6 pt-5">
-        <span className="font-display text-base font-bold tracking-tight">Workhub</span>
+        <span className="font-display text-base font-bold tracking-tight">Hilltop</span>
         {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
       </div>
 

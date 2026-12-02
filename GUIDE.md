@@ -1,4 +1,4 @@
-# Guide – kom igång med Workhub
+# Guide – kom igång med Hilltop
 
 Kort och steg för steg. Du behöver inte kunna koda.
 
@@ -6,7 +6,7 @@ Kort och steg för steg. Du behöver inte kunna koda.
 
 1. Installera **Node.js** (LTS) från nodejs.org.
 2. Installera **Claude Code** (desktop-appen eller `npm i -g @anthropic-ai/claude-code`).
-3. Skapa ett tomt repo på GitHub, t.ex. `workhub` (privat).
+3. Skapa ett tomt repo på GitHub, t.ex. `hilltop` (privat).
 
 ## 2. Kör appen lokalt
 
@@ -26,6 +26,7 @@ npm run dev
 
 1. Skapa ett projekt på supabase.com (region: Stockholm/EU).
 2. **SQL Editor** → klistra in hela `supabase/migrations/20261202000000_init.sql` → **Run**.
+   Gör sedan samma sak med övriga filer i mappen, i namnordning.
 3. **Project Settings → API**: kopiera *Project URL* och *anon/publishable key*.
 4. Kopiera `.env.local.example` till `.env.local` och klistra in värdena.
 5. **Authentication → Users → Add user**: skapa dig själv (e-post + lösenord).
@@ -56,6 +57,7 @@ Menyval per roll styrs i `src/lib/navigation.ts`. Dataregler (vem får läsa/än
 | Sidomenyn | `src/lib/navigation.ts`, `src/components/Sidebar.tsx` |
 | En sida | `src/app/(app)/<sida>/page.tsx` |
 | Veckoplanen | `src/app/(app)/veckoplan/page.tsx` |
+| Kanban-tavlan | `src/app/(app)/braden/KanbanBoard.tsx` |
 | Databasen | `supabase/migrations/` (ny fil per ändring) |
 
 ## 6. Jobba med Claude Code

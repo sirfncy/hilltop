@@ -5,7 +5,7 @@ import { getWeekTasks } from "@/lib/data/tasks";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import type { Task } from "@/lib/types";
 
-export const metadata = { title: "Veckoplan · Workhub" };
+export const metadata = { title: "Veckoplan · Hilltop" };
 
 const START_HOUR = 8;
 const END_HOUR = 17;

@@ -5,7 +5,7 @@ import "./globals.css";
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Workhub",
+  title: "Hilltop",
   description: "Planering, tid och fakturering – Jira och Severa på ett ställe.",
 };
 

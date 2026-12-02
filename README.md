@@ -1,4 +1,4 @@
-# Workhub
+# Hilltop
 
 Planering, tid och fakturering för byrån – Jira och Severa på ett ställe.
 
