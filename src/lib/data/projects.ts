@@ -101,7 +101,7 @@ export async function getBoardView(projectId: string | null): Promise<BoardView>
   const realIds = sorted.flatMap((c) => Object.values(c.byProject));
   const projectIds = Object.keys(codeByProject);
   const { data: epicRows } = projectIds.length
-    ? await supabase.from("epics").select("id, project_id, name").in("project_id", projectIds).order("name")
+    ? await supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name")
     : { data: [] };
   const epics = (epicRows ?? []) as Epic[];
   if (realIds.length === 0) return { columns: sorted, cards: [], epics };

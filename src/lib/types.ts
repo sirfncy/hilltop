@@ -70,6 +70,8 @@ export type Epic = {
   id: string;
   project_id: string;
   name: string;
+  /** Nyckel ur EPIC_COLORS, t.ex. "blue" */
+  color: string;
 };
 
 export type BoardView = {

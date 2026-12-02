@@ -82,11 +82,16 @@ export function ProjectTasks({
             >
               <span className="w-16 shrink-0 text-xs text-muted">{t.key}</span>
               <span className={`min-w-0 flex-1 truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
-              {t.epic_name && (
-                <span className="text-[11px]">
-                  <EpicChip name={t.epic_name} />
-                </span>
-              )}
+              {(() => {
+                const epic = epics.find((e) => e.id === t.epic_id);
+                return (
+                  epic && (
+                    <span className="text-[11px]">
+                      <EpicChip name={epic.name} color={epic.color} />
+                    </span>
+                  )
+                );
+              })()}
               {t.estimate_hours != null && <span className="text-xs text-muted">{t.estimate_hours} h</span>}
               {t.due_date && (
                 <span className="inline-flex items-center gap-1 text-xs text-muted">
@@ -111,7 +116,7 @@ export function ProjectTasks({
           card={openCard}
           people={people}
           epics={epics}
-          onCreateEpic={(name) => addEpic(projectId, name)}
+          onCreateEpic={(name, color) => addEpic(projectId, name, color)}
           onPatch={(change) => patch(openCard.id, change)}
           onMove={(column) => move(openCard.id, column)}
           onClose={() => setOpenId(null)}

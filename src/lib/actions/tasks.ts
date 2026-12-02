@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
 import type { Comment, Epic, StatusColumn, TaskDetail, TaskRead } from "@/lib/types";
 
 type Result = { error?: string };
@@ -173,22 +174,23 @@ export async function addComment(taskId: string, body: string, files: UploadedFi
 }
 
 /** Skapar en epic i ett projekt (eller returnerar den som redan heter så). */
-export async function createEpic(projectId: string, name: string): Promise<Result & { epic?: Epic }> {
+export async function createEpic(projectId: string, name: string, color: EpicColor = "yellow"): Promise<Result & { epic?: Epic }> {
   const clean = name.trim();
   if (!clean) return { error: "Ge epicen ett namn." };
-  if (!isSupabaseConfigured) return { epic: { id: `demo-${crypto.randomUUID()}`, project_id: projectId, name: clean } };
+  if (!EPIC_COLOR_KEYS.includes(color)) return { error: "Okänd färg." };
+  if (!isSupabaseConfigured) return { epic: { id: `demo-${crypto.randomUUID()}`, project_id: projectId, name: clean, color } };
 
   const { supabase, user } = await requireUser();
   const { data, error } = await supabase
     .from("epics")
-    .insert({ project_id: projectId, name: clean, created_by: user.id })
-    .select("id, project_id, name")
+    .insert({ project_id: projectId, name: clean, color, created_by: user.id })
+    .select("id, project_id, name, color")
     .single();
 
   if (error?.code === "23505") {
     const { data: existing } = await supabase
       .from("epics")
-      .select("id, project_id, name")
+      .select("id, project_id, name, color")
       .eq("project_id", projectId)
       .eq("name", clean)
       .single();
@@ -197,6 +199,36 @@ export async function createEpic(projectId: string, name: string): Promise<Resul
   if (error || !data) return { error: "Epicen kunde inte skapas." };
   refresh();
   return { epic: data };
+}
+
+/** Byter namn och/eller färg på en epic. Bara admin och projektledare (styrs av RLS). */
+export async function updateEpic(epicId: string, change: { name?: string; color?: EpicColor }): Promise<Result> {
+  if (change.name !== undefined && !change.name.trim()) return { error: "Epicen måste ha ett namn." };
+  if (change.color !== undefined && !EPIC_COLOR_KEYS.includes(change.color)) return { error: "Okänd färg." };
+  if (!isSupabaseConfigured) return {};
+
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("epics")
+    .update({ ...change, ...(change.name !== undefined && { name: change.name.trim() }) })
+    .eq("id", epicId)
+    .select("id");
+  if (error?.code === "23505") return { error: "Det finns redan en epic med det namnet i projektet." };
+  if (error) return { error: "Epicen kunde inte sparas." };
+  if (!data?.length) return { error: "Bara admin och projektledare kan ändra epics." };
+  refresh();
+  return {};
+}
+
+/** Tar bort en epic. Ärendena finns kvar men blir utan epic. */
+export async function deleteEpic(epicId: string): Promise<Result> {
+  if (!isSupabaseConfigured) return {};
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("epics").delete().eq("id", epicId).select("id");
+  if (error) return { error: "Epicen kunde inte tas bort." };
+  if (!data?.length) return { error: "Bara admin och projektledare kan ta bort epics." };
+  refresh();
+  return {};
 }
 
 /**

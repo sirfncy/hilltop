@@ -5,6 +5,7 @@ import { ArrowLeft, KanbanSquare } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { getMyRole, getPeople } from "@/lib/data/people";
 import { getBoardView, getProject } from "@/lib/data/projects";
+import { EpicManager } from "./EpicManager";
 import { NewTask } from "./NewTask";
 import { ProjectName } from "./ProjectName";
 import { ProjectTasks } from "./ProjectTasks";
@@ -50,6 +51,15 @@ async function ProjectView({ params }: Pick<PageProps<"/projekt/[id]">, "params"
       <div className="max-w-3xl">
         <NewTask projectId={project.id} />
         <ProjectTasks projectId={project.id} cards={view.cards} epics={view.epics} people={people} />
+        <EpicManager
+          projectId={project.id}
+          epics={view.epics}
+          counts={view.cards.reduce<Record<string, number>>((acc, c) => {
+            if (c.epic_id) acc[c.epic_id] = (acc[c.epic_id] ?? 0) + 1;
+            return acc;
+          }, {})}
+          canEdit={canEdit}
+        />
       </div>
     </>
   );

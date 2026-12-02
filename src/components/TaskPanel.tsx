@@ -5,6 +5,7 @@ import { Check, ChevronDown, FileText, Loader2, Paperclip, X } from "lucide-reac
 import { addComment, getTaskDetail, markTaskSeen, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Comment, Epic, Person, StatusColumn, TaskDetail } from "@/lib/types";
 import { AssigneeMenu, Avatar } from "./AssigneeMenu";
 import { EpicMenu } from "./EpicMenu";
@@ -34,7 +35,7 @@ export function TaskPanel({
   card: BoardCard;
   people: Person[];
   epics: Epic[];
-  onCreateEpic: (name: string) => Promise<Epic | null>;
+  onCreateEpic: (name: string, color: EpicColor) => Promise<Epic | null>;
   onPatch: (patch: TaskPatch) => Promise<void>;
   /** Byter status (= kolumn på brädet) */
   onMove: (column: StatusColumn) => Promise<void>;

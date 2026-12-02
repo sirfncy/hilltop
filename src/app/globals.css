@@ -37,6 +37,17 @@
   --color-sun-700: #e2c369;
   --color-sun-900: #826727;
 
+  /* Epic-färger (förval man väljer mellan). bg = tagg, fg = text, dot = färgprov */
+  --color-epic-gray-bg: #f1f1f1;   --color-epic-gray-fg: #4f4f4f;   --color-epic-gray-dot: #9a9a9a;
+  --color-epic-blue-bg: #e9f1f3;   --color-epic-blue-fg: #385b76;   --color-epic-blue-dot: #6f98b8;
+  --color-epic-teal-bg: #e3f3f5;   --color-epic-teal-fg: #2f6f78;   --color-epic-teal-dot: #5fb3bf;
+  --color-epic-green-bg: #e5f0ee;  --color-epic-green-fg: #4b7c75;  --color-epic-green-dot: #7bb5a6;
+  --color-epic-yellow-bg: #f8f6ea; --color-epic-yellow-fg: #826727; --color-epic-yellow-dot: #e2c369;
+  --color-epic-orange-bg: #fbefe4; --color-epic-orange-fg: #95562a; --color-epic-orange-dot: #e59a5c;
+  --color-epic-red-bg: #fbeaea;    --color-epic-red-fg: #9c3d3d;    --color-epic-red-dot: #e26e6e;
+  --color-epic-pink-bg: #f9ebf2;   --color-epic-pink-fg: #8e3f66;   --color-epic-pink-dot: #d983ad;
+  --color-epic-purple-bg: #efebf8; --color-epic-purple-fg: #5b4691; --color-epic-purple-dot: #9a85d1;
+
   /* Systemfärger */
   --color-success: #68dec5;
   --color-focus: #61d3ef;

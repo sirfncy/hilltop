@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createEpic, moveTaskToColumn, updateTask, type TaskPatch } from "@/lib/actions/tasks";
+import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Epic, Person, StatusColumn } from "@/lib/types";
 
 /**
@@ -73,8 +74,8 @@ export function useTaskCards(serverCards: BoardCard[], serverEpics: Epic[], peop
     }
   }
 
-  async function addEpic(projectId: string, name: string): Promise<Epic | null> {
-    const res = await createEpic(projectId, name);
+  async function addEpic(projectId: string, name: string, color?: EpicColor): Promise<Epic | null> {
+    const res = await createEpic(projectId, name, color);
     if (res.error || !res.epic) {
       setError(res.error ?? "Epicen kunde inte skapas.");
       return null;

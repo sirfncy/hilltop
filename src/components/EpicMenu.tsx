@@ -2,18 +2,43 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Layers, Plus, Search } from "lucide-react";
+import { DEFAULT_EPIC_COLOR, EPIC_COLORS, EPIC_COLOR_KEYS, epicColor, type EpicColor } from "@/lib/epicColors";
 import type { Epic } from "@/lib/types";
 
-/** Liten etikett med epicens namn. */
-export function EpicChip({ name }: { name: string }) {
+/** Liten etikett med epicens namn i epicens färg. */
+export function EpicChip({ name, color }: { name: string; color?: string | null }) {
   return (
-    <span className="max-w-32 truncate rounded bg-sun-100 px-1.5 py-0.5 font-medium text-sun-900" title={`Epic: ${name}`}>
+    <span className={`max-w-32 truncate rounded border px-1.5 py-0.5 font-medium ${epicColor(color).chip}`} title={`Epic: ${name}`}>
       {name}
     </span>
   );
 }
 
-/** Välj epic för en task, eller skapa en ny direkt i listan. */
+/** Rad med färgprover att välja bland. */
+export function ColorSwatches({ value, onChange }: { value: string; onChange: (color: EpicColor) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Färg" className="flex flex-wrap gap-1.5">
+      {EPIC_COLOR_KEYS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={value === key}
+          aria-label={EPIC_COLORS[key].label}
+          title={EPIC_COLORS[key].label}
+          onClick={() => onChange(key)}
+          className={`grid size-5 place-items-center rounded-full ring-offset-2 ring-offset-surface ${EPIC_COLORS[key].dot} ${
+            value === key ? "ring-2 ring-ink" : "hover:ring-2 hover:ring-line-strong"
+          }`}
+        >
+          {value === key && <Check size={11} className="text-surface" strokeWidth={3} aria-hidden />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Välj epic för en task, eller skapa en ny (med färg) direkt i listan. */
 export function EpicMenu({
   epics,
   value,
@@ -23,10 +48,11 @@ export function EpicMenu({
   epics: Epic[];
   value: string | null;
   onChange: (epicId: string | null) => void;
-  onCreate: (name: string) => Promise<Epic | null>;
+  onCreate: (name: string, color: EpicColor) => Promise<Epic | null>;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [color, setColor] = useState<EpicColor>(DEFAULT_EPIC_COLOR);
   const [saving, setSaving] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const current = epics.find((e) => e.id === value) ?? null;
@@ -51,7 +77,7 @@ export function EpicMenu({
   const create = async () => {
     if (!query.trim()) return;
     setSaving(true);
-    const epic = await onCreate(query);
+    const epic = await onCreate(query, color);
     setSaving(false);
     if (epic) pick(epic.id);
   };
@@ -73,11 +99,12 @@ export function EpicMenu({
         aria-expanded={open}
         onClick={() => {
           setQuery("");
+          setColor(DEFAULT_EPIC_COLOR);
           setOpen((o) => !o);
         }}
         aria-label={`Epic: ${current?.name ?? "ingen"}. Byt epic`}
         className={`ml-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow hover:shadow-sm ${
-          current ? "border-sun-700/30 bg-sun-100 text-sun-900" : "border-dashed border-line-strong text-muted hover:text-ink"
+          current ? epicColor(current.color).chip : "border-dashed border-line-strong text-muted hover:text-ink"
         }`}
       >
         {current ? <Layers size={12} className="shrink-0" aria-hidden /> : <Plus size={12} className="shrink-0" aria-hidden />}
@@ -106,30 +133,39 @@ export function EpicMenu({
             />
           </div>
           <ul role="listbox" aria-label="Välj epic" className="max-h-56 overflow-y-auto p-1">
-            {(q ? matches : [{ id: null, name: "Ingen" }, ...epics]).map((e) => (
-              <li key={e.id ?? "none"} role="option" aria-selected={e.id === value}>
+            {(q ? matches : [null, ...epics]).map((e) => (
+              <li key={e?.id ?? "none"} role="option" aria-selected={(e?.id ?? null) === value}>
                 <button
                   type="button"
-                  onClick={() => pick(e.id)}
+                  onClick={() => pick(e?.id ?? null)}
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle"
                 >
-                  <span className={`flex-1 truncate ${e.id ? "" : "text-muted"}`}>{e.name}</span>
-                  {e.id === value && <Check size={14} className="text-primary" />}
+                  {e ? (
+                    <span className={`size-2.5 shrink-0 rounded-full ${epicColor(e.color).dot}`} aria-hidden />
+                  ) : (
+                    <span className="size-2.5 shrink-0 rounded-full border border-dashed border-line-strong" aria-hidden />
+                  )}
+                  <span className={`flex-1 truncate ${e ? "" : "text-muted"}`}>{e?.name ?? "Ingen"}</span>
+                  {(e?.id ?? null) === value && <Check size={14} className="text-primary" />}
                 </button>
               </li>
             ))}
             {q && matches.length === 0 && !canCreate && <li className="px-2 py-1.5 text-sm text-muted">Inga träffar</li>}
           </ul>
           {canCreate && (
-            <div className="border-t border-line p-1">
+            <div className="space-y-2.5 border-t border-line p-2">
+              <ColorSwatches value={color} onChange={setColor} />
               <button
                 type="button"
                 disabled={saving}
                 onClick={create}
-                className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink"
+                className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink"
               >
-                <Plus size={14} />
-                <span className="truncate">{saving ? "Skapar…" : `Skapa epic ”${query.trim()}”`}</span>
+                <Plus size={14} className="shrink-0" />
+                <span className="truncate">{saving ? "Skapar…" : "Skapa epic"}</span>
+                <span className="min-w-0 text-xs">
+                  <EpicChip name={query.trim()} color={color} />
+                </span>
               </button>
             </div>
           )}

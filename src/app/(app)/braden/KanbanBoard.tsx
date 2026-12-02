@@ -278,6 +278,7 @@ export function KanbanBoard({
                     {isTarget && sort === "manual" && target.index === i && <DropLine />}
                     <Card
                       card={card}
+                      epic={epics.find((e) => e.id === card.epic_id) ?? null}
                       people={people}
                       dragging={dragId === card.id}
                       onOpen={() => setOpenId(card.id)}
@@ -310,7 +311,7 @@ export function KanbanBoard({
           card={openCard}
           people={people}
           epics={epics}
-          onCreateEpic={(name) => addEpic(openCard.project_id, name)}
+          onCreateEpic={(name, color) => addEpic(openCard.project_id, name, color)}
           onPatch={(change) => patch(openCard.id, change)}
           onMove={(column) => move(openCard.id, column)}
           onClose={() => setOpenId(null)}
@@ -322,6 +323,7 @@ export function KanbanBoard({
 
 function Card({
   card,
+  epic,
   people,
   dragging,
   onOpen,
@@ -330,6 +332,7 @@ function Card({
   onDragEnd,
 }: {
   card: BoardCard;
+  epic: Epic | null;
   people: Person[];
   dragging: boolean;
   onOpen: () => void;
@@ -369,7 +372,7 @@ function Card({
           {card.key && (
             <span className="rounded bg-leaf-100 px-1.5 py-0.5 font-medium text-leaf-900">{card.key}</span>
           )}
-          {card.epic_name && <EpicChip name={card.epic_name} />}
+          {epic && <EpicChip name={epic.name} color={epic.color} />}
           {card.estimate_hours != null && <span>{card.estimate_hours} h</span>}
           {due && (
             <span className="inline-flex items-center gap-1">
