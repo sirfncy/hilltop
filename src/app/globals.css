@@ -10,12 +10,14 @@
   --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 
-  /* Neutraler (N-skalan) */
-  --color-canvas: #fcfcfc;      /* N100 – sidbakgrund */
+  /* Ytor – tonade efter vald färg (förval: blå). Se teman längre ner. */
+  --color-canvas: #e9f1f3;      /* B100 – sidbakgrund */
+  --color-nav: #d7e6ea;         /* B200 – sidomeny */
+  --color-nav-active: #f4f8f9;  /* aktivt val i sidomenyn */
   --color-surface: #ffffff;     /* kort, meny */
-  --color-subtle: #f7f7f7;      /* N200 – hover, aktiva menyval */
-  --color-line: #ededed;        /* N300 – linjer */
-  --color-line-strong: #dedede; /* N400 */
+  --color-subtle: #f1f6f7;      /* hover, aktiva menyval */
+  --color-line: #dfe9ec;        /* linjer */
+  --color-line-strong: #cadee2; /* B300 */
   --color-ink: #0a0a0a;         /* N900 – text */
   --color-ink-2: #4f4f4f;       /* N800 – sekundär text */
   --color-muted: #7a7a7a;       /* N700 – hjälptext */
@@ -25,6 +27,11 @@
   --color-primary-hover: #2c4a61;
   --color-primary-soft: #e9f1f3; /* B100 */
   --color-primary-200: #d7e6ea;  /* B200 */
+
+  /* Färgprover för temaväljaren (Inställningar → Design) */
+  --color-swatch-blue: #385b76;
+  --color-swatch-green: #4b7c75;
+  --color-swatch-yellow: #cba343; /* Y800 */
 
   /* Greens – tasks och händelser */
   --color-leaf-100: #e5f0ee;
@@ -55,9 +62,97 @@
   --color-important: #fbdf7e;
 }
 
+/* ---------- Färgteman (Inställningar → Design) ---------- */
+
+/* Grön */
+html[data-accent="green"] {
+  --color-canvas: #e5f0ee;      /* G100 */
+  --color-nav: #d3e7e2;
+  --color-nav-active: #f3f8f7;
+  --color-subtle: #eff6f4;
+  --color-line: #dce9e5;
+  --color-line-strong: #c0ddd6; /* G300 */
+  --color-primary: #4b7c75;     /* G900 */
+  --color-primary-hover: #3d6660;
+  --color-primary-soft: #e5f0ee;
+  --color-primary-200: #c0ddd6;
+}
+
+/* Gul */
+html[data-accent="yellow"] {
+  --color-canvas: #f8f6ea;      /* Y100 */
+  --color-nav: #f3eed3;         /* Y200 */
+  --color-nav-active: #fcfbf5;
+  --color-subtle: #faf8ef;
+  --color-line: #ede8d3;
+  --color-line-strong: #e2dab8;
+  --color-primary: #826727;     /* Y900 */
+  --color-primary-hover: #6b5520;
+  --color-primary-soft: #f8f6ea;
+  --color-primary-200: #f3eed3;
+}
+
+/* Mörkt läge, i huvudsak gråskala. data-theme="dark" sätts av lib/theme.ts:
+   alltid i läget Mörkt, och i läget Automatiskt när systemet är mörkt. */
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --color-canvas: #141414;
+    --color-nav: #1b1b1b;
+    --color-nav-active: #2a2a2a;
+    --color-surface: #1f1f1f;
+    --color-subtle: #272727;
+    --color-line: #2e2e2e;
+    --color-line-strong: #3d3d3d;
+    --color-ink: #f2f2f2;
+    --color-ink-2: #c8c8c8;
+    --color-muted: #8f8f8f;
+
+    --color-primary: #5b87a3;
+    --color-primary-hover: #6b96b1;
+    --color-primary-soft: #263139;
+    --color-primary-200: #30404b;
+
+    --color-leaf-100: #1f2d2a;
+    --color-leaf-300: #2f4741;
+    --color-leaf-900: #9dcdc0;
+    --color-sun-100: #2d2a1d;
+    --color-sun-900: #e2c369;
+
+    --color-epic-gray-bg: #2a2a2a;   --color-epic-gray-fg: #c8c8c8;
+    --color-epic-blue-bg: #243039;   --color-epic-blue-fg: #9dbfd6;
+    --color-epic-teal-bg: #1f3235;   --color-epic-teal-fg: #8fd0d9;
+    --color-epic-green-bg: #1f2d2a;  --color-epic-green-fg: #9dcdc0;
+    --color-epic-yellow-bg: #2d2a1d; --color-epic-yellow-fg: #e2c369;
+    --color-epic-orange-bg: #33261c; --color-epic-orange-fg: #ebb084;
+    --color-epic-red-bg: #352222;    --color-epic-red-fg: #ec9a9a;
+    --color-epic-pink-bg: #33232c;   --color-epic-pink-fg: #e3a6c4;
+    --color-epic-purple-bg: #29253a; --color-epic-purple-fg: #b9a8e3;
+  }
+  /* Automatiskt läge behåller en svag ton av vald färg även i mörkt */
+  html[data-theme="dark"][data-mode="auto"][data-accent="green"] {
+    --color-primary: #5f958c;
+    --color-primary-hover: #6fa59c;
+    --color-primary-soft: #22302d;
+    --color-primary-200: #2c3f3b;
+  }
+  html[data-theme="dark"][data-mode="auto"][data-accent="yellow"] {
+    --color-primary: #9c7f35;
+    --color-primary-hover: #ad8f43;
+    --color-primary-soft: #2f2a1c;
+    --color-primary-200: #3b3424;
+  }
+
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
+}
+
+/* Grain på bakgrunderna (sidan och sidomenyn) – public/grain.png blandas in i bakgrundsfärgen. */
+body,
+.grain {
+  background-image: url("/grain.png");
+  background-size: 256px;
+  background-blend-mode: soft-light;
 }
 
 :focus-visible {

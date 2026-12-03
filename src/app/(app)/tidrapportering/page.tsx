@@ -7,6 +7,8 @@ import { getPendingTime, getProjectsWithTasks, getWeekTime, type TimeEntry } fro
 import { PendingTime } from "./PendingTime";
 import { getDailyHours } from "@/lib/settings";
 import { NewTimeEntry } from "./NewTimeEntry";
+import { TimeSettings } from "./TimeSettings";
+import { getCurrentProfile } from "@/lib/auth";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, getAbsenceToDecide, getMyAbsence, type Absence } from "@/lib/data/absence";
 import { daySummaryEnabled } from "@/lib/daySummary";
@@ -33,15 +35,17 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : new Date();
   const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? new Date() : picked);
   const todayISO = toISODate(new Date());
-  const [entries, projects, dailyHours, pending, absence, toDecide, summaryOn] = await Promise.all([
+  const [entries, projects, dailyHours, pending, profile, absence, toDecide, summaryOn] = await Promise.all([
     getWeekTime(weekStart),
     getProjectsWithTasks(),
     getDailyHours(),
     getPendingTime(),
+    getCurrentProfile(),
     getMyAbsence(weekStart),
     getAbsenceToDecide(),
     daySummaryEnabled(),
   ]);
+  const isAdmin = profile?.role === "admin";
 
   const days = DAY_NAMES.map((name, i) => {
     const date = addDays(weekStart, i);
@@ -74,6 +78,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
             <Link href={link(7)} aria-label="Nästa vecka" className="rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
               <ChevronRight size={16} />
             </Link>
+            {isAdmin && <TimeSettings dailyHours={dailyHours} />}
             <span className="ml-2 flex gap-2">
               <AbsenceRequest todayISO={todayISO} dailyHours={dailyHours} />
               <NewTimeEntry projects={projects} todayISO={todayISO} summaryOn={summaryOn} />

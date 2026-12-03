@@ -15,7 +15,7 @@ import type { Profile } from "@/lib/types";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex h-full">
-      <Suspense fallback={<aside className="w-56 shrink-0 border-r border-line bg-surface" />}>
+      <Suspense fallback={<aside className="grain w-56 shrink-0 border-r border-line bg-nav" />}>
         <SidebarWithProfile />
       </Suspense>
       <main className="min-w-0 flex-1 overflow-auto">

@@ -44,7 +44,7 @@ export function Sidebar({
             title="Kommer snart"
             className="flex cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-muted/70"
           >
-            <Icon size={16} strokeWidth={1.8} className="text-line-strong" />
+            <Icon size={16} strokeWidth={1.8} className="text-muted/50" />
             {item.label}
             <span className="sr-only"> (kommer snart)</span>
           </span>
@@ -58,7 +58,7 @@ export function Sidebar({
           href={item.href}
           aria-current={active ? "page" : undefined}
           className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 transition-colors ${
-            active ? "bg-subtle font-medium text-ink" : "text-ink-2 hover:bg-subtle hover:text-ink"
+            active ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
           }`}
         >
           <Icon size={16} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
@@ -69,9 +69,9 @@ export function Sidebar({
   };
 
   return (
-    <aside className="flex h-full w-56 shrink-0 flex-col border-r border-line bg-surface">
+    <aside className="grain flex h-full w-56 shrink-0 flex-col border-r border-line bg-nav">
       <div className="flex items-center px-5 pb-6 pt-5">
-        <span className="font-display text-base font-bold tracking-tight">Hilltop</span>
+        <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
         {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
         {!demo && (
           <span className="-mr-1.5 ml-auto">
@@ -128,7 +128,7 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-subtle"
+        className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-nav-active/60"
       >
         {profile.avatar_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- profilbild från Supabase Storage

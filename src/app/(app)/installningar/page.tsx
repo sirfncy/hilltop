@@ -5,14 +5,13 @@ import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, GOOGLE_SCOP
 import { getFeaturePrefs } from "@/lib/integrations";
 import { getRoomSyncStatus } from "@/lib/data/rooms";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getCurrentProfile } from "@/lib/auth";
 import { getDailyHours, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getAiIntakeSettings } from "@/lib/intake/settings";
 import { Integrations as IntegrationList, type GoogleStatus } from "./Integrations";
 import { NotifySettings } from "./NotifySettings";
-import { DailyHoursSetting } from "./DailyHoursSetting";
 import { ReminderSettings } from "./ReminderSettings";
+import { DesignSettings } from "./DesignSettings";
 
 export const metadata = { title: "Inställningar · Hilltop" };
 
@@ -40,7 +39,7 @@ const SLACK_MESSAGES: Record<string, { text: string; ok?: boolean }> = {
 const TABS = [
   { key: "integrationer", label: "Integrationer" },
   { key: "notiser", label: "Notiser" },
-  { key: "admin", label: "Admin", adminOnly: true },
+  { key: "design", label: "Design" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -56,9 +55,8 @@ export default function Page({ searchParams }: PageProps<"/installningar">) {
 }
 
 async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "searchParams">) {
-  const [params, profile] = await Promise.all([searchParams, getCurrentProfile()]);
-  const isAdmin = profile?.role === "admin";
-  const tabs = TABS.filter((t) => !("adminOnly" in t) || isAdmin);
+  const params = await searchParams;
+  const tabs = TABS;
   const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? "integrationer";
   const google = typeof params.google === "string" ? params.google : undefined;
   const slack = typeof params.slack === "string" ? params.slack : undefined;
@@ -82,7 +80,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
 
       {tab === "integrationer" && <Integrations google={google} slack={slack} />}
       {tab === "notiser" && <Notifications />}
-      {tab === "admin" && <AdminSettings />}
+      {tab === "design" && <DesignSettings />}
     </div>
   );
 }
@@ -98,17 +96,6 @@ async function Notifications() {
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Påminnelser</h2>
       <div className="mt-3">
         <ReminderSettings enabled={reminder.enabled} time={reminder.time} dailyHours={dailyHours} />
-      </div>
-    </section>
-  );
-}
-
-async function AdminSettings() {
-  return (
-    <section>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Tidrapportering</h2>
-      <div className="mt-3">
-        <DailyHoursSetting hours={await getDailyHours()} />
       </div>
     </section>
   );
