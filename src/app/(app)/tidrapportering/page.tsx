@@ -1,13 +1,17 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ChevronLeft, ChevronRight, CalendarCheck } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarCheck, Palmtree } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { getPendingTime, getProjectsWithTasks, getWeekTime, type TimeEntry } from "@/lib/data/time";
 import { PendingTime } from "./PendingTime";
 import { getDailyHours } from "@/lib/settings";
 import { NewTimeEntry } from "./NewTimeEntry";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
+import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, getAbsenceToDecide, getMyAbsence, type Absence } from "@/lib/data/absence";
+import { daySummaryEnabled } from "@/lib/daySummary";
+import { AbsenceRequest } from "./AbsenceRequest";
+import { AbsenceList } from "./AbsenceList";
 
 export const metadata = { title: "Tidrapportering · Hilltop" };
 
@@ -29,13 +33,24 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : new Date();
   const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? new Date() : picked);
   const todayISO = toISODate(new Date());
-  const [entries, projects, dailyHours, pending] = await Promise.all([getWeekTime(weekStart), getProjectsWithTasks(), getDailyHours(), getPendingTime()]);
+  const [entries, projects, dailyHours, pending, absence, toDecide, summaryOn] = await Promise.all([
+    getWeekTime(weekStart),
+    getProjectsWithTasks(),
+    getDailyHours(),
+    getPendingTime(),
+    getMyAbsence(weekStart),
+    getAbsenceToDecide(),
+    daySummaryEnabled(),
+  ]);
 
   const days = DAY_NAMES.map((name, i) => {
     const date = addDays(weekStart, i);
     const iso = toISODate(date);
     const list = entries.filter((e) => e.date === iso);
-    return { name, date, iso, list, total: list.reduce((s, e) => s + e.hours, 0), weekend: i >= 5 };
+    const weekend = i >= 5;
+    const away = weekend ? [] : absence.week.filter((a) => a.start_date <= iso && a.end_date >= iso);
+    const awayHours = Math.min(dailyHours, away.reduce((s, a) => s + (a.hours_per_day ?? dailyHours), 0));
+    return { name, date, iso, list, away, awayHours, total: list.reduce((s, e) => s + e.hours, 0), weekend };
   });
   const weekTotal = days.reduce((s, d) => s + d.total, 0);
   const link = (offset: number) => `/tidrapportering?vecka=${toISODate(addDays(weekStart, offset))}`;
@@ -59,8 +74,9 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
             <Link href={link(7)} aria-label="Nästa vecka" className="rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
               <ChevronRight size={16} />
             </Link>
-            <span className="ml-2">
-              <NewTimeEntry projects={projects} todayISO={todayISO} />
+            <span className="ml-2 flex gap-2">
+              <AbsenceRequest todayISO={todayISO} dailyHours={dailyHours} />
+              <NewTimeEntry projects={projects} todayISO={todayISO} summaryOn={summaryOn} />
             </span>
           </>
         }
@@ -79,15 +95,19 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
                   <span className="text-sm text-muted">{d.date.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}</span>
                 </div>
                 {!d.weekend && (
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
-                    <div className="h-full rounded-full bg-leaf-700" style={{ width: `${Math.min(100, (d.total / dailyHours) * 100)}%` }} />
+                  <div className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
+                    <div className="h-full bg-leaf-700" style={{ width: `${Math.min(100, (d.total / dailyHours) * 100)}%` }} />
+                    <div className="h-full bg-line-strong" style={{ width: `${Math.min(100, (d.awayHours / dailyHours) * 100)}%` }} />
                   </div>
                 )}
                 {d.weekend && <div className="flex-1" />}
                 <span className={`w-16 shrink-0 text-right tabular-nums ${d.total ? "font-medium" : "text-muted"}`}>{fmt(d.total)}</span>
               </div>
-              {d.list.length > 0 && (
+              {(d.list.length > 0 || d.away.length > 0) && (
                 <ul className="mt-2 space-y-1 pl-40">
+                  {d.away.map((a) => (
+                    <Away key={a.id} item={a} dailyHours={dailyHours} />
+                  ))}
                   {d.list.map((e) => (
                     <Entry key={e.id} entry={e} />
                   ))}
@@ -97,7 +117,22 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
           );
         })}
       </ol>
+
+      <AbsenceList mine={absence.upcoming} toDecide={toDecide} />
     </div>
+  );
+}
+
+function Away({ item, dailyHours }: { item: Absence; dailyHours: number }) {
+  return (
+    <li className="flex items-center gap-2 text-sm text-ink-2">
+      <Palmtree size={13} className="shrink-0 text-muted" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">
+        {ABSENCE_LABEL[item.kind]}
+        {item.status !== "approved" && <span className="text-muted"> · {ABSENCE_STATUS_LABEL[item.status].toLowerCase()}</span>}
+      </span>
+      <span className="shrink-0 tabular-nums text-muted">{fmt(item.hours_per_day ?? dailyHours)}</span>
+    </li>
   );
 }
 

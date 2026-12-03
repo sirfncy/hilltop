@@ -76,6 +76,7 @@ export function Integrations({
       <ClaudeCard status={claude.status} connected={claude.connected}>
         <Toggle label="Rapportera tid" disabled={!claude.connected} {...feature("claude_time")} />
         <Toggle label="Skapa och flytta ärenden" disabled={!claude.connected} {...feature("claude_tasks")} />
+        <Toggle label="Sammanfatta min dag vid tidrapportering" disabled={!claude.connected} {...feature("claude_day_summary")} />
       </ClaudeCard>
 
       {intake.slack && <SlackCard intake={intake} />}

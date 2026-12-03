@@ -118,6 +118,7 @@ export async function saveFeaturePref(feature: Feature, on: boolean): Promise<Re
   if (error) return { error: "Inställningen kunde inte sparas." };
   revalidatePath("/installningar");
   revalidatePath("/veckoplan");
+  revalidatePath("/tidrapportering");
   return {};
 }
 

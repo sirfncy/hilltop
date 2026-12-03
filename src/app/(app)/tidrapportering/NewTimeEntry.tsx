@@ -5,6 +5,7 @@ import { Plus, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
 import { createTimeEntry } from "@/lib/actions/planner";
 import type { ProjectWithTasks } from "@/lib/data/time";
+import { DaySummary } from "./DaySummary";
 
 /** "1,5", "1.5", "1:30" eller "90m" → timmar. null om det inte går att tolka. */
 function parseHours(text: string) {
@@ -19,7 +20,7 @@ function parseHours(text: string) {
 }
 
 /** Knapp + sidopanel för att lägga till tid för hand. */
-export function NewTimeEntry({ projects, todayISO }: { projects: ProjectWithTasks[]; todayISO: string }) {
+export function NewTimeEntry({ projects, todayISO, summaryOn }: { projects: ProjectWithTasks[]; todayISO: string; summaryOn: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -31,12 +32,23 @@ export function NewTimeEntry({ projects, todayISO }: { projects: ProjectWithTask
         <Plus size={16} />
         Ny tidspost
       </button>
-      {open && <Panel projects={projects} todayISO={todayISO} onClose={() => setOpen(false)} />}
+      {open && <Panel projects={projects} todayISO={todayISO} summaryOn={summaryOn} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function Panel({ projects, todayISO, onClose }: { projects: ProjectWithTasks[]; todayISO: string; onClose: () => void }) {
+function Panel({
+  projects,
+  todayISO,
+  summaryOn,
+  onClose,
+}: {
+  projects: ProjectWithTasks[];
+  todayISO: string;
+  summaryOn: boolean;
+  onClose: () => void;
+}) {
+  const [date, setDate] = useState(todayISO);
   const [projectId, setProjectId] = useState("");
   const [taskId, setTaskId] = useState("");
   const [time, setTime] = useState("");
@@ -100,10 +112,13 @@ function Panel({ projects, todayISO, onClose }: { projects: ProjectWithTasks[]; 
                 name="date"
                 type="date"
                 required
-                defaultValue={todayISO}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
               />
             </label>
+
+            {summaryOn && <DaySummary key={date} dateISO={date} />}
 
             <label className="block">
               <span className="block text-xs text-ink-2">Projekt</span>

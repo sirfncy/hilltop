@@ -1,0 +1,78 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import type { AbsenceKind } from "@/lib/absence";
+
+type Result = { error?: string };
+const DEMO: Result = { error: "Demoläge – inget sparas." };
+const KINDS: AbsenceKind[] = ["semester", "ledighet", "vab"];
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+async function requireUser() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("Inte inloggad");
+  return { supabase, user: data.user };
+}
+
+/** Ansök om semester, ledighet eller VAB. hoursPerDay = null betyder hela dagar. */
+export async function requestAbsence(input: {
+  kind: AbsenceKind;
+  startDate: string;
+  endDate: string;
+  hoursPerDay: number | null;
+  note: string;
+}): Promise<Result> {
+  if (!KINDS.includes(input.kind)) return { error: "Välj typ av frånvaro." };
+  if (!isDate(input.startDate) || !isDate(input.endDate)) return { error: "Välj från- och till-datum." };
+  if (input.endDate < input.startDate) return { error: "Till-datum kan inte vara före från-datum." };
+  if (input.hoursPerDay != null) {
+    const h = input.hoursPerDay;
+    if (!Number.isFinite(h) || h <= 0 || h > 24) return { error: "Ange timmar per dag, t.ex. 4." };
+    if (Math.abs(h * 4 - Math.round(h * 4)) > 1e-6) return { error: "Ange timmar i kvartar, t.ex. 2,5 eller 4." };
+  }
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase.from("absence_requests").insert({
+    user_id: user.id,
+    kind: input.kind,
+    start_date: input.startDate,
+    end_date: input.endDate,
+    hours_per_day: input.hoursPerDay,
+    note: input.note.trim().slice(0, 500) || null,
+  });
+  if (error) {
+    console.error("requestAbsence:", error.message);
+    return { error: "Ansökan kunde inte skickas." };
+  }
+  revalidatePath("/tidrapportering");
+  return {};
+}
+
+/** Ta tillbaka en egen ansökan som inte är beslutad. */
+export async function cancelAbsence(id: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("absence_requests").delete().eq("id", id).select("id");
+  if (error || !data?.length) return { error: "Ansökan kunde inte tas bort – den kan redan vara beslutad." };
+  revalidatePath("/tidrapportering");
+  return {};
+}
+
+/** Admin/ekonomi: godkänn eller neka. */
+export async function decideAbsence(id: string, approve: boolean): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase, user } = await requireUser();
+  const { data, error } = await supabase
+    .from("absence_requests")
+    .update({ status: approve ? "approved" : "rejected", decided_by: user.id, decided_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id");
+  if (error) return { error: "Beslutet kunde inte sparas." };
+  if (!data?.length) return { error: "Bara admin och ekonomi kan besluta om ledighet." };
+  revalidatePath("/tidrapportering");
+  return {};
+}
