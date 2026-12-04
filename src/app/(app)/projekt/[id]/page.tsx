@@ -39,7 +39,7 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
 
 async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[id]">, "params" | "searchParams">) {
   const [{ id }, { flik }] = await Promise.all([params, searchParams, connection()]);
-  const TABS = ["arenden", "avslutade", "epics", "releaser", "dokument", "anvandare"] as const;
+  const TABS = ["arenden", "epics", "releaser", "dokument", "anvandare"] as const;
   const tab = TABS.find((t) => t === flik) ?? "arenden";
   const [project, view, people, role, me, sprints, members, documents, releaseTasks, subprojects] = await Promise.all([
     getProject(id),
@@ -67,10 +67,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
     const p = people.find((x) => x.id === pid);
     return p ? (p.full_name ?? p.email) : null;
   };
-  const owner = nameOf(project.owner_id);
   const manager = nameOf(project.project_manager_id);
   const openCount = view.cards.filter((c) => c.status !== "done").length;
-  const closedCount = view.cards.length - openCount;
 
   return (
     <>
@@ -81,13 +79,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             {paused && <PausedBadge />}
           </div>
           <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
-          {(owner || manager || !project.billable || project.work_mode === "continuous") && (
+          {(manager || !project.billable || project.work_mode === "continuous") && (
             <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-              {owner && (
-                <span>
-                  Projektägare <span className="text-ink-2">{owner}</span>
-                </span>
-              )}
               {manager && (
                 <span>
                   Projektledare <span className="text-ink-2">{manager}</span>
@@ -119,7 +112,6 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
       <nav aria-label="Projekt" className="mb-8 flex max-w-6xl gap-6 border-b border-line">
         {[
           { key: "arenden", label: "Ärenden", count: openCount, href: `/projekt/${project.id}` },
-          { key: "avslutade", label: "Avslutade ärenden", count: closedCount, href: `/projekt/${project.id}?flik=avslutade` },
           { key: "epics", label: "Epics", count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
           { key: "releaser", label: "Releaser", count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
           { key: "dokument", label: "Dokument", count: documents.length || null, href: `/projekt/${project.id}?flik=dokument` },
@@ -139,12 +131,10 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
       </nav>
 
       <div className="max-w-6xl">
-        {(tab === "arenden" || tab === "avslutade") && (
+        {tab === "arenden" && (
           <>
-            {tab === "arenden" && <NewTask projectId={project.id} people={people} meId={me?.id ?? null} />}
+            <NewTask projectId={project.id} people={people} meId={me?.id ?? null} />
             <ProjectTasks
-              key={tab}
-              mode={tab === "avslutade" ? "closed" : "open"}
               projectId={project.id}
               meId={me?.id ?? null}
               cards={view.cards}

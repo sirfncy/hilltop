@@ -197,7 +197,7 @@ function WeekStats({
           )}
         </div>
         <div className={tile}>
-          <dt className="text-xs text-muted">Flex tillgodo</dt>
+          <dt className="text-xs text-muted">Flexsaldo</dt>
           <dd className={`mt-0.5 text-xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-leaf-900" : ""}`}>
             {flex ? signed(flex.balance) : "–"}
           </dd>

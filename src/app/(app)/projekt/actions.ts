@@ -94,9 +94,9 @@ function refreshProject(projectId: string) {
   revalidatePath("/allokering");
 }
 
-type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "owner_id" | "project_manager_id" | "work_mode">>;
+type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "project_manager_id" | "work_mode">>;
 
-/** Admin: debiterbart, aktivt/pausat, projektägare, projektledare och sprintar/löpande. */
+/** Admin: debiterbart, aktivt/pausat, projektledare och sprintar/löpande. */
 export async function updateProjectSettings(projectId: string, patch: SettingsPatch): Promise<{ error?: string }> {
   if (patch.status && !["aktivt", "pausat"].includes(patch.status)) return { error: "Okänd status." };
   if (patch.work_mode && !["sprint", "continuous"].includes(patch.work_mode)) return { error: "Okänt arbetssätt." };

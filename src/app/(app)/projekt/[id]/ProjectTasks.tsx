@@ -25,17 +25,20 @@ const STATUS: Record<BoardCard["status"], { label: string; tone: string }> = {
 };
 
 const BACKLOG = "backlog";
+const CLOSED = "closed";
+
+type Show = "" | "todo" | "done";
 const number = (c: BoardCard) => Number(c.key?.split("-").pop()) || 0;
 const byOrder = (a: BoardCard, b: BoardCard) => (a.list_order ?? 1e9) - (b.list_order ?? 1e9) || number(a) - number(b);
 const shortDate = (d: string) => new Date(d + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
 const hoursOf = (list: BoardCard[]) => list.reduce((s, c) => s + (c.estimate_hours ?? 0) + c.subtasks.hours, 0);
 
-type Section = { key: string; sprint: Sprint | null; kind: "active" | "planned" | "backlog"; cards: BoardCard[] };
+type Section = { key: string; sprint: Sprint | null; kind: "active" | "planned" | "backlog" | "closed"; cards: BoardCard[] };
 
 /**
  * Projektets ärenden som backlog (som i Jira): pågående sprint, kommande sprintar och backloggen.
  * Dra ärenden upp och ner för att ändra ordning, eller in i en sprint för att planera.
- * mode="closed" visar avslutade ärenden.
+ * Filtret "Visa" väljer mellan ärenden att göra, avslutade eller alla.
  */
 export function ProjectTasks({
   projectId,
@@ -47,7 +50,6 @@ export function ProjectTasks({
   workMode,
   sprintCount,
   suggestedEnd,
-  mode = "open",
 }: {
   projectId: string;
   meId: string | null;
@@ -58,9 +60,9 @@ export function ProjectTasks({
   workMode: "sprint" | "continuous";
   sprintCount: number;
   suggestedEnd: string;
-  mode?: "open" | "closed";
 }) {
   const { cards, setCards, epics, patch, setSprint, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
+  const [show, setShow] = useState<Show>("todo");
   const [query, setQuery] = useState("");
   const [epicFilter, setEpicFilter] = useState("");
   const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
@@ -69,24 +71,29 @@ export function ProjectTasks({
   const [pending, startTransition] = useTransition();
   const openId = panel?.card.id ?? null;
 
-  const usesSprints = workMode === "sprint" && mode === "open";
-  const relevant = cards.filter((c) => (mode === "closed" ? c.status === "done" : c.status !== "done"));
+  const usesSprints = workMode === "sprint";
+  const relevant = cards.filter((c) => (show === "todo" ? c.status !== "done" : show === "done" ? c.status === "done" : true));
   const visible = (c: BoardCard) =>
     matchesSearch(c, query) && (!epicFilter || c.epic_id === epicFilter) && (personFilter.size === 0 || personFilter.has(c.assignee_id ?? "none"));
   const assigned = new Set(relevant.map((c) => c.assignee_id ?? "none"));
 
   // Sektioner: pågående sprint, kommande sprintar, backlog
   const sprintIds = new Set([sprints.active?.id, ...sprints.planned.map((s) => s.id)].filter(Boolean) as string[]);
-  const ordered = [...relevant].sort(mode === "closed" ? (a, b) => number(b) - number(a) : byOrder);
-  const sections: Section[] = usesSprints
+  const ordered = cards.filter((c) => c.status !== "done").sort(byOrder);
+  const closed = cards.filter((c) => c.status === "done").sort((a, b) => number(b) - number(a));
+  const openSections: Section[] = usesSprints
     ? [
         ...(sprints.active ? [{ key: sprints.active.id, sprint: sprints.active, kind: "active" as const, cards: ordered.filter((c) => c.sprint_id === sprints.active!.id) }] : []),
         ...sprints.planned.map((s) => ({ key: s.id, sprint: s, kind: "planned" as const, cards: ordered.filter((c) => c.sprint_id === s.id) })),
         { key: BACKLOG, sprint: null, kind: "backlog", cards: ordered.filter((c) => !c.sprint_id || !sprintIds.has(c.sprint_id)) },
       ]
     : [{ key: BACKLOG, sprint: null, kind: "backlog", cards: ordered }];
+  const sections: Section[] = [
+    ...(show !== "done" ? openSections : []),
+    ...(show !== "todo" ? [{ key: CLOSED, sprint: null, kind: "closed" as const, cards: closed }] : []),
+  ];
   const sectionOf = (c: BoardCard) => sections.find((s) => s.cards.some((x) => x.id === c.id))?.key ?? BACKLOG;
-  const sprintFor = (key: string) => (key === BACKLOG ? null : key);
+  const sprintFor = (key: string) => (key === BACKLOG || key === CLOSED ? null : key);
 
   /** Flytta ärendet till en sprint/backloggen och/eller ny plats i listan. */
   function drop() {
@@ -145,6 +152,17 @@ export function ProjectTasks({
       <div className="mt-6 mb-3 flex flex-wrap items-center gap-2">
         <TaskSearch value={query} onChange={setQuery} />
         <FilterMenu
+          label="Visa"
+          allLabel="Visa alla"
+          searchPlaceholder="Sök…"
+          value={show}
+          options={[
+            { value: "todo", label: "Att göra" },
+            { value: "done", label: "Avslutade" },
+          ]}
+          onChange={(v) => setShow(v as Show)}
+        />
+        <FilterMenu
           label="Epic"
           icon={<Layers size={14} className="shrink-0" />}
           allLabel="Alla epics"
@@ -156,7 +174,7 @@ export function ProjectTasks({
         <div className="ml-1">
           <PersonFilter people={people} assigned={assigned} value={personFilter} onChange={setPersonFilter} />
         </div>
-        {usesSprints && (
+        {usesSprints && show !== "done" && (
           <span className="ml-auto">
             <NewSprint
               defaultName={`Sprint ${sprintCount + 1}`}
@@ -187,7 +205,7 @@ export function ProjectTasks({
               key={section.key}
               aria-label={section.sprint?.name ?? "Backlog"}
               onDragOver={(e) => {
-                if (!dragId || mode === "closed") return;
+                if (!dragId || section.kind === "closed") return;
                 e.preventDefault();
                 if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.dropzone) setTarget({ section: section.key, index: shown.length });
               }}
@@ -198,7 +216,6 @@ export function ProjectTasks({
             >
               <SectionHeader
                 section={section}
-                mode={mode}
                 total={section.cards.length}
                 hours={hoursOf(section.cards)}
                 projectId={projectId}
@@ -221,7 +238,7 @@ export function ProjectTasks({
                   <li data-dropzone="true" className="px-5 py-3 text-sm text-muted">
                     {section.cards.length > 0
                       ? "Inga ärenden matchar filtret."
-                      : mode === "closed"
+                      : section.kind === "closed"
                         ? "Inga avslutade ärenden än."
                         : section.kind === "backlog"
                           ? "Backloggen är tom. Skriv ett ärende ovan och tryck Enter."
@@ -232,7 +249,7 @@ export function ProjectTasks({
                   <li
                     key={t.id}
                     onDragOver={(e) => {
-                      if (!dragId || mode === "closed") return;
+                      if (!dragId || section.kind === "closed") return;
                       e.preventDefault();
                       e.stopPropagation();
                       const rect = e.currentTarget.getBoundingClientRect();
@@ -246,7 +263,7 @@ export function ProjectTasks({
                       epic={epics.find((e) => e.id === t.epic_id) ?? null}
                       people={people}
                       open={openId === t.id}
-                      draggable={mode === "open"}
+                      draggable={section.kind !== "closed"}
                       dragging={dragId === t.id}
                       onOpen={() => setOpenId(t.id)}
                       onAssign={(assignee_id) => patch(t.id, { assignee_id })}
@@ -255,7 +272,7 @@ export function ProjectTasks({
                         setDragId(null);
                         setTarget(null);
                       }}
-                      moveTargets={moveTargets.filter((m) => m.id !== sprintFor(section.key))}
+                      moveTargets={section.kind === "closed" ? [] : moveTargets.filter((m) => m.id !== sprintFor(section.key))}
                       onMove={(sprintId) => setSprint(t.id, sprintId)}
                     />
                     {isTarget && target.index === shown.length && i === shown.length - 1 && <DropLine bottom />}
@@ -276,27 +293,25 @@ export function ProjectTasks({
 
 function SectionHeader({
   section,
-  mode,
   total,
   hours,
   projectId,
   onDelete,
 }: {
   section: Section;
-  mode: "open" | "closed";
   total: number;
   hours: number;
   projectId: string;
   onDelete: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
-  if (section.kind === "backlog") {
+  if (section.kind === "backlog" || section.kind === "closed") {
     return (
       <div className="flex items-baseline gap-2">
         <h2 className="font-medium">
-          {mode === "closed" ? "Avslutade" : "Backlog"} <span className="font-normal text-muted">({total})</span>
+          {section.kind === "closed" ? "Avslutade" : "Backlog"} <span className="font-normal text-muted">({total})</span>
         </h2>
-        {hours > 0 && mode === "open" && <span className="text-xs text-muted">{formatHours(hours)} estimerat</span>}
+        {hours > 0 && section.kind === "backlog" && <span className="text-xs text-muted">{formatHours(hours)} estimerat</span>}
       </div>
     );
   }

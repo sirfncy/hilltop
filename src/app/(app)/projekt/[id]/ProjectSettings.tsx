@@ -137,17 +137,6 @@ function SettingsPanel({
             />
           </label>
 
-          <Field label="Projektägare">
-            <SearchSelect
-              label="Projektägare"
-              placeholder="Välj person…"
-              emptyLabel="Ingen projektägare"
-              options={personOptions}
-              value={project.owner_id ?? ""}
-              onChange={(id) => run(() => updateProjectSettings(project.id, { owner_id: id || null }))}
-            />
-          </Field>
-
           <Field label="Projektledare">
             <SearchSelect
               label="Projektledare"
