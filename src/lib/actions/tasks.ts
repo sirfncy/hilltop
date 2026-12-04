@@ -114,7 +114,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     supabase
       .from("task_comments")
       .select(
-        "id, body, created_at, author_id, profiles!task_comments_author_id_fkey(full_name), comment_attachments(id, path, name, size, mime_type)",
+        "id, body, created_at, author_id, profiles!task_comments_author_id_fkey(full_name), comment_attachments(id, path, name, size, mime_type), comment_reactions(user_id, emoji, profiles(full_name))",
       )
       .eq("task_id", taskId)
       .order("created_at", { ascending: true }),
@@ -206,9 +206,35 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
         attachments: (c.comment_attachments as { id: string; path: string; name: string; size: number | null; mime_type: string | null }[]).map(
           (a) => ({ id: a.id, name: a.name, size: a.size, mime_type: a.mime_type, url: urls.get(a.path) ?? null }),
         ),
+        reactions: toReactions(
+          (c.comment_reactions ?? []) as unknown as { user_id: string; emoji: string; profiles: { full_name: string | null } | null }[],
+          user.id,
+        ),
       }),
     ),
   };
+}
+
+function toReactions(rows: { user_id: string; emoji: string; profiles: { full_name: string | null } | null }[], me: string) {
+  const byEmoji = new Map<string, { count: number; mine: boolean; names: string[] }>();
+  for (const r of rows) {
+    const e = byEmoji.get(r.emoji) ?? { count: 0, mine: false, names: [] };
+    e.count += 1;
+    e.mine ||= r.user_id === me;
+    if (r.profiles?.full_name) e.names.push(r.profiles.full_name);
+    byEmoji.set(r.emoji, e);
+  }
+  return [...byEmoji.entries()].map(([emoji, v]) => ({ emoji, ...v }));
+}
+
+/** Sätter eller tar bort din reaktion på en kommentar. */
+export async function toggleReaction(commentId: string, emoji: string, on: boolean): Promise<Result> {
+  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  const { supabase, user } = await requireUser();
+  const { error } = on
+    ? await supabase.from("comment_reactions").upsert({ comment_id: commentId, user_id: user.id, emoji }, { onConflict: "comment_id,user_id,emoji", ignoreDuplicates: true })
+    : await supabase.from("comment_reactions").delete().eq("comment_id", commentId).eq("user_id", user.id).eq("emoji", emoji);
+  return error ? { error: "Reaktionen kunde inte sparas." } : {};
 }
 
 export type UploadedFile = { path: string; name: string; size: number; mime_type: string };

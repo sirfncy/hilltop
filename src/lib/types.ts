@@ -93,6 +93,9 @@ export type BoardCard = {
   ai_generated: boolean;
   /** Deluppgifter: antal, antal klara och summa estimat */
   subtasks: { total: number; done: number; hours: number };
+  /** När ärendet skapades (ISO) och antal kommentarer – visas i tabellvyn */
+  created_at?: string;
+  comment_count?: number;
 };
 
 export type Sprint = {
@@ -128,6 +131,8 @@ export type BoardView = {
   epics: Epic[];
   /** Pågående sprint (bara när ett projekt är valt) */
   activeSprint: Sprint | null;
+  /** Kommande sprint som ligger först (visas på brädet tills den startas) */
+  plannedSprint?: Sprint | null;
   /** Antal sprintar projektet haft – för att föreslå namn på nästa */
   sprintCount: number;
 };
@@ -154,7 +159,11 @@ export type Comment = {
   author_id: string | null;
   author_name: string | null;
   attachments: Attachment[];
+  reactions: Reaction[];
 };
+
+export const REACTION_EMOJIS = ["👍", "❤️", "🔥", "🎉"] as const;
+export type Reaction = { emoji: string; count: number; mine: boolean; names: string[] };
 
 /** Någon som har öppnat ett ärende, och när senast. */
 export type TaskRead = { user_id: string; name: string | null; seen_at: string };

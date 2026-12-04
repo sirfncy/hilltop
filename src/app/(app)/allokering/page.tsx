@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { GridSkeleton } from "@/components/Skeletons";
 import { connection } from "next/server";
 import { getCurrentProfile } from "@/lib/auth";
 import { getAllocationView } from "@/lib/data/allocation";
@@ -8,7 +9,7 @@ export const metadata = { title: "Allokering · Hilltop" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="page text-muted">Laddar allokering…</div>}>
+    <Suspense fallback={<div className="page"><GridSkeleton /></div>}>
       <Allocation />
     </Suspense>
   );

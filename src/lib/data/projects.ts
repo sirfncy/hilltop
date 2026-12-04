@@ -109,7 +109,7 @@ export async function getBoardView(
   const supabase = await createClient();
   let query = supabase
     .from("boards")
-    .select("id, project_id, projects!inner(code, status), board_columns(id, name, position, task_status)")
+    .select("id, project_id, projects!inner(code, status, work_mode), board_columns(id, name, position, task_status)")
     .order("created_at", { ascending: true });
   if (projectId) query = query.eq("project_id", projectId);
   else query = query.neq("projects.status", "pausat"); // pausade projekt syns inte på "Alla projekt"
@@ -122,8 +122,10 @@ export async function getBoardView(
 
   const columns = new Map<string, BoardColumn & { position: number }>();
   const codeByProject: Record<string, string | null> = {};
+  const continuous = new Set<string>();
   for (const board of boards) {
     if (!board.project_id) continue;
+    if ((board.projects as unknown as { work_mode?: string } | null)?.work_mode === "continuous") continuous.add(board.project_id);
     codeByProject[board.project_id] = (board.projects as unknown as { code: string | null } | null)?.code ?? null;
     for (const c of board.board_columns as { id: string; name: string; position: number; task_status: Task["status"] | null }[]) {
       const key = c.name.trim().toLowerCase();
@@ -157,7 +159,7 @@ export async function getBoardView(
           .order("sort_order", { ascending: true })
       : Promise.resolve({ data: [], error: null }),
     projectIds.length
-      ? supabase.from("sprints").select("id, project_id, name, starts_on, ends_on, status").in("project_id", projectIds)
+      ? supabase.from("sprints").select("id, project_id, name, starts_on, ends_on, status").in("project_id", projectIds).order("starts_on", { ascending: true, nullsFirst: false })
       : Promise.resolve({ data: [] }),
   ]);
   if (taskError) console.error("getBoardView tasks:", taskError.message);
@@ -168,22 +170,38 @@ export async function getBoardView(
   const active = projectId ? sprints.find((sp) => sp.status === "active" && sp.project_id === projectId) : undefined;
   const activeSprint: Sprint | null = active ? { id: active.id, name: active.name, starts_on: active.starts_on, ends_on: active.ends_on } : null;
 
-  // Brädet = den aktiva sprinten. Projekt utan aktiv sprint visar allt som inte är arkiverat.
+  // Förberedd sprint som ligger först – visas på brädet tills den startas
+  const planned = projectId ? sprints.find((sp) => sp.status === "planned" && sp.project_id === projectId) : undefined;
+  const plannedSprint: Sprint | null = planned ? { id: planned.id, name: planned.name, starts_on: planned.starts_on, ends_on: planned.ends_on } : null;
+  const firstPlanned = new Map<string, string>();
+  for (const sp of sprints) if (sp.status === "planned" && !firstPlanned.has(sp.project_id)) firstPlanned.set(sp.project_id, sp.id);
+  const projectsWithSprints = new Set(sprints.map((sp) => sp.project_id));
+  const dayAgo = Date.now() - 24 * 3600 * 1000;
+
+  // Brädet = aktiv sprint, annars den förberedda. Löpande projekt visar allt, men klart försvinner efter ett dygn.
   const visibleTasks = (tasks ?? []).filter((t) => {
     if (includeClosedSprints) return true;
+    if (continuous.has(t.project_id)) {
+      if ((t.sprints as unknown as { status: string } | null)?.status === "closed") return false;
+      return !(t.status === "done" && t.completed_at && Date.parse(t.completed_at) < dayAgo);
+    }
     if (projectsInSprint.has(t.project_id)) return t.sprint_id != null && activeIds.has(t.sprint_id);
+    if (projectsWithSprints.has(t.project_id)) return t.sprint_id != null && t.sprint_id === firstPlanned.get(t.project_id);
     return (t.sprints as unknown as { status: string } | null)?.status !== "closed";
   });
 
   // Registrerad tid per ärende (summor för alla personer) och deluppgifter – samtidigt
   const timeByTask = new Map<string, number>();
   const subsByTask = new Map<string, BoardCard["subtasks"]>();
+  const commentsByTask = new Map<string, number>();
   if (visibleTasks.length) {
     const ids = visibleTasks.map((t) => t.id);
-    const [{ data: totals, error: timeError }, { data: subRows }] = await Promise.all([
+    const [{ data: totals, error: timeError }, { data: subRows }, { data: commentRows }] = await Promise.all([
       supabase.rpc("task_time_totals", { task_ids: ids }),
       supabase.from("tasks").select("parent_id, status, estimate_hours").in("parent_id", ids),
+      supabase.from("task_comments").select("task_id").in("task_id", ids),
     ]);
+    for (const row of commentRows ?? []) commentsByTask.set(row.task_id, (commentsByTask.get(row.task_id) ?? 0) + 1);
     if (timeError) console.error("task_time_totals:", timeError.message);
     for (const row of (totals ?? []) as { task_id: string; hours: number | string }[]) timeByTask.set(row.task_id, Number(row.hours));
     for (const sub of subRows ?? []) {
@@ -218,9 +236,11 @@ export async function getBoardView(
     priority: (t.priority === "urgent" ? "high" : (t.priority ?? "medium")) as BoardCard["priority"],
     ai_generated: Boolean(t.ai_generated),
     subtasks: subsByTask.get(t.id) ?? { total: 0, done: 0, hours: 0 },
+    created_at: t.created_at,
+    comment_count: commentsByTask.get(t.id) ?? 0,
   }));
 
-  return { columns: sorted, cards, epics, activeSprint, sprintCount: projectId ? sprints.filter((sp) => sp.project_id === projectId).length : 0 };
+  return { columns: sorted, cards, epics, activeSprint, plannedSprint, sprintCount: projectId ? sprints.filter((sp) => sp.project_id === projectId).length : 0 };
 }
 
 // ---------------------------------------------------------------------

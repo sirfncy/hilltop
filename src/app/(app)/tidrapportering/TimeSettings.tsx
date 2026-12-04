@@ -37,14 +37,14 @@ export function TimeSettings({ weeklyHours }: { weeklyHours: number }) {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40 bg-ink/10" onClick={() => setOpen(false)} aria-hidden />
+          <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={() => setOpen(false)} aria-hidden />
           <aside
             ref={panel}
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="time-settings-title"
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface text-left shadow-2xl outline-none"
+            className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface text-left shadow-2xl outline-none"
           >
             <header className="flex items-center gap-2 border-b border-line px-6 py-3">
               <h2 id="time-settings-title" className="font-medium">

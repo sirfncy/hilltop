@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { CloudDecoration } from "@/components/CloudDecoration";
+import { ListSkeleton } from "@/components/Skeletons";
 import { Sidebar } from "@/components/Sidebar";
 import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -14,12 +16,13 @@ import type { Profile } from "@/lib/types";
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex h-full flex-col md:flex-row">
+    <div className="relative isolate flex h-full flex-col overflow-hidden md:flex-row">
+      <CloudDecoration className="pointer-events-none absolute bottom-0 right-[-8%] -z-10 w-[120%] text-[var(--color-cloud)]" />
       <Suspense fallback={<aside className="grain hidden w-60 shrink-0 border-r border-line bg-nav md:block xl:w-64" />}>
         <SidebarWithProfile />
       </Suspense>
-      <main className="min-w-0 flex-1 overflow-auto">
-        <Suspense fallback={<div className="page text-muted">Laddar…</div>}>{children}</Suspense>
+      <main className="relative z-10 min-w-0 flex-1 overflow-auto">
+        <Suspense fallback={<div className="page"><ListSkeleton /></div>}>{children}</Suspense>
       </main>
     </div>
   );

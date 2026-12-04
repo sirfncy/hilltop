@@ -1,28 +1,29 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { CalendarDays, ListTree, Layers, Plus } from "lucide-react";
-import { AssigneeMenu } from "@/components/AssigneeMenu";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { CalendarDays, Columns3, Download, ExternalLink, Layers, ListTree, MessageSquare, Plus, Table2, Undo2 } from "lucide-react";
+import { AssigneeMenu, Avatar } from "@/components/AssigneeMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { FilterMenu } from "@/components/FilterMenu";
 import { EpicChip } from "@/components/EpicMenu";
 import { SeenIcon, formatSeen } from "@/components/Seen";
 import { TaskPanel } from "@/components/TaskPanel";
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
-import { AiBadge, PriorityIcon } from "@/components/TaskBits";
+import { AiBadge, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Sprint, TaskRef } from "@/lib/types";
 import { SprintControl } from "./SprintControl";
+import { SprintPrepPanel } from "./SprintPrepPanel";
+import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
+import { setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { Notice } from "@/components/Notice";
 
 type DropTarget = { columnKey: string; index: number };
 
 /**
- * Kanban-tavla med dra-och-släpp – för ett projekt eller alla projekt.
- * I "alla projekt" är kolumnerna ihopslagna per namn; ett kort flyttas
- * till motsvarande kolumn i sitt eget projekt.
+ * Brädet för ett projekt: kanban med dra-och-släpp, eller en tabell. Samma sökning och filter i båda.
  * Flyttar visas direkt och sparas i bakgrunden. Går det fel hoppar kortet tillbaka.
  */
 export function KanbanBoard({
@@ -33,6 +34,7 @@ export function KanbanBoard({
   people,
   epics: serverEpics,
   activeSprint,
+  plannedSprint = null,
   sprintCount,
   canManageSprint,
   workMode = "sprint",
@@ -42,11 +44,12 @@ export function KanbanBoard({
 }: {
   columns: BoardColumn[];
   cards: BoardCard[];
-  projectId: string | null;
+  projectId: string;
   projects: Pick<ProjectSummary, "id" | "name" | "code">[];
   people: Person[];
   epics: Epic[];
   activeSprint: Sprint | null;
+  plannedSprint?: Sprint | null;
   sprintCount: number;
   canManageSprint: boolean;
   /** Löpande arbete = inga sprintar */
@@ -64,6 +67,22 @@ export function KanbanBoard({
   // Valda personer. Tom = alla. "none" = ej tilldelade.
   const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
+  const [view, setView] = useState<"board" | "table">("board");
+  const [prepOpen, setPrepOpen] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; card: BoardCard } | null>(null);
+
+  // Kom ihåg vald vy (läses efter första rendern så att servern och webbläsaren visar samma sak)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (localStorage.getItem("braden-vy") === "table") setView("table");
+  }, []);
+  const chooseView = (v: "board" | "table") => {
+    setView(v);
+    localStorage.setItem("braden-vy", v);
+  };
+  const sprintMode = workMode === "sprint";
+  // Sprinten som ärenden importeras till: pågående, annars den förberedda
+  const importTarget = sprintMode ? (activeSprint ?? plannedSprint) : null;
   // Riktigt kolumn-id → kolumn i vyn
   const keyOf = new Map(columns.flatMap((c) => Object.values(c.byProject).map((id) => [id, c.key] as const)));
 
@@ -146,9 +165,14 @@ export function KanbanBoard({
     setTarget(null);
   }
 
-  async function add(column: BoardColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {
-    if (!projectId) return;
-    const realColumnId = column.byProject[projectId];
+  async function sendToBacklog(card: BoardCard) {
+    const res = await setTaskSprint(card.project_id, card.id, null);
+    if (res.error) return setError(res.error);
+    setError(null);
+    setCards((prev) => prev.filter((c) => c.id !== card.id));
+  }
+
+  async function add(column: BoardColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {    const realColumnId = column.byProject[projectId];
     const res = await createCard(realColumnId, title, { assignee_id, estimate_hours });
     if (res.error || !res.id) return res.error ?? "Kortet kunde inte sparas.";
     setError(null);
@@ -173,10 +197,12 @@ export function KanbanBoard({
         epic_name: null,
         assignee_seen_at: null,
         time_spent: 0,
-        sprint_id: activeSprint?.id ?? null,
+        sprint_id: importTarget?.id ?? null,
         priority: "medium",
         ai_generated: false,
         subtasks: { total: 0, done: 0, hours: 0 },
+        created_at: new Date().toISOString(),
+        comment_count: 0,
       },
     ]);
   }
@@ -193,22 +219,29 @@ export function KanbanBoard({
           <span className="font-medium text-ink">{formatHours(timeSpent)}</span> registrerat
           {estimate > 0 && <span className="text-muted"> av {formatHours(estimate)} estimerat</span>}
         </p>
-        <div className="ml-auto">
-          {projectId && workMode === "continuous" ? (
-            <span className="text-sm text-muted">Löpande arbete – inga sprintar</span>
-          ) : projectId ? (
-            <SprintControl
-              projectId={projectId}
-              sprint={activeSprint}
-              sprintCount={sprintCount}
-              openCount={cards.filter((c) => c.status !== "done").length}
-              doneCount={cards.filter((c) => c.status === "done").length}
-              canManage={canManageSprint}
-              todayISO={todayISO}
-              load={sprintLoad(cards.filter((c) => c.status !== "done"), people)}
-            />
+        <div className="ml-auto flex items-center gap-2">
+          {sprintMode ? (
+            <>
+              {canManageSprint && (
+                <button
+                  type="button"
+                  onClick={() => setPrepOpen(true)}
+                  className="rounded-md border border-line bg-surface px-2.5 py-1 text-sm text-ink-2 hover:border-line-strong hover:text-ink"
+                >
+                  Förbered sprint
+                </button>
+              )}
+              <SprintControl
+                projectId={projectId}
+                sprint={activeSprint}
+                plannedSprint={plannedSprint}
+                sprintCount={sprintCount}
+                canManage={canManageSprint}
+                todayISO={todayISO}
+              />
+            </>
           ) : (
-            <span className="text-sm text-muted">Välj ett projekt för att se sprint</span>
+            <span className="text-sm text-muted">Löpande arbete – inga sprintar</span>
           )}
         </div>
       </div>
@@ -227,9 +260,30 @@ export function KanbanBoard({
         <div className="ml-2">
           <PersonFilter people={people} assigned={assigned} value={personFilter} onChange={setPersonFilter} />
         </div>
+        <div role="group" aria-label="Vy" className="ml-auto inline-flex rounded-md border border-line bg-surface p-0.5">
+          <ViewButton active={view === "board"} label="Kanban" onClick={() => chooseView("board")}>
+            <Columns3 size={15} />
+          </ViewButton>
+          <ViewButton active={view === "table"} label="Tabell" onClick={() => chooseView("table")}>
+            <Table2 size={15} />
+          </ViewButton>
+        </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
+      {view === "table" && (
+        <BoardTable
+          cards={shownCards}
+          columns={columns}
+          keyOf={keyOf}
+          onOpen={(id) => setOpenId(id)}
+          onContext={(e, card) => {
+            e.preventDefault();
+            setMenu({ x: e.clientX, y: e.clientY, card });
+          }}
+        />
+      )}
+
+      {view === "board" && <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
         {columns.map((column) => {
           const list = shown(column.key);
           const isTarget = target?.columnKey === column.key;
@@ -277,6 +331,10 @@ export function KanbanBoard({
                       people={people}
                       dragging={dragId === card.id}
                       onOpen={() => setOpenId(card.id)}
+                      onContext={(e) => {
+                        e.preventDefault();
+                        setMenu({ x: e.clientX, y: e.clientY, card });
+                      }}
                       onAssign={(assignee_id) => patch(card.id, { assignee_id })}
                       onDragStart={() => setDragId(card.id)}
                       onDragEnd={reset}
@@ -289,17 +347,81 @@ export function KanbanBoard({
                     data-dropzone="true"
                     className="rounded-lg border border-dashed border-line-strong px-3 py-6 text-center text-xs text-muted"
                   >
-                    Inga kort
+                    Inga ärenden
                   </li>
                 )}
               </ol>
 
-              {projectId && <AddCard people={people} meId={meId} onAdd={(task) => add(column, task)} />}
+              {column.task_status === "todo" && importTarget && (
+                <ImportTask
+                  projectId={projectId}
+                  sprint={importTarget}
+                  onImported={(task) => {
+                    // Kortet kommer in från servern när sidan uppdateras; visa det direkt också
+                    const realColumnId = column.byProject[projectId];
+                    const assignee = people.find((p) => p.id === task.assignee_id);
+                    setCards((prev) =>
+                      prev.some((c) => c.id === task.id)
+                        ? prev
+                        : [
+                            ...prev,
+                            {
+                              id: task.id,
+                              key: task.key,
+                              title: task.title,
+                              project_id: projectId,
+                              board_column_id: realColumnId,
+                              sort_order: prev.filter((c) => c.board_column_id === realColumnId).length,
+                              list_order: null,
+                              status: "todo",
+                              source: "manual",
+                              estimate_hours: task.hours || null,
+                              due_date: null,
+                              assignee_id: task.assignee_id,
+                              assignee_name: assignee ? (assignee.full_name ?? assignee.email) : null,
+                              epic_id: task.epic_id,
+                              epic_name: task.epic_name,
+                              assignee_seen_at: null,
+                              time_spent: 0,
+                              sprint_id: importTarget.id,
+                              priority: "medium",
+                              ai_generated: false,
+                              subtasks: { total: 0, done: 0, hours: 0 },
+                            },
+                          ],
+                    );
+                  }}
+                  onError={setError}
+                />
+              )}
+              <AddCard people={people} meId={meId} onAdd={(task) => add(column, task)} />
             </section>
           );
         })}
-      </div>
-      {!projectId && <p className="text-xs text-muted">Välj ett projekt ovan för att lägga till kort.</p>}
+      </div>}
+
+      {menu && (
+        <CardMenu
+          x={menu.x}
+          y={menu.y}
+          canBacklog={sprintMode && menu.card.sprint_id != null}
+          onClose={() => setMenu(null)}
+          onOpen={() => setOpenId(menu.card.id)}
+          onBacklog={() => sendToBacklog(menu.card)}
+        />
+      )}
+
+      {prepOpen && (
+        <SprintPrepPanel
+          projectId={projectId}
+          people={people}
+          activeSprint={activeSprint}
+          plannedSprint={plannedSprint}
+          boardCards={cards}
+          sprintCount={sprintCount}
+          onClose={() => setPrepOpen(false)}
+        />
+      )}
 
       {panel && (
         <TaskPanel
@@ -320,6 +442,7 @@ function Card({
   people,
   dragging,
   onOpen,
+  onContext,
   onAssign,
   onDragStart,
   onDragEnd,
@@ -329,6 +452,7 @@ function Card({
   people: Person[];
   dragging: boolean;
   onOpen: () => void;
+  onContext: (e: React.MouseEvent) => void;
   onAssign: (personId: string | null) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
@@ -343,6 +467,7 @@ function Card({
       tabIndex={0}
       aria-label={`${card.key ? card.key + " " : ""}${card.title}. Öppna`}
       onClick={onOpen}
+      onContextMenu={onContext}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -413,7 +538,7 @@ function AddCard({ people, meId, onAdd }: { people: Person[]; meId: string | nul
         className="mx-2 mb-2 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-ink"
       >
         <Plus size={14} />
-        Lägg till kort
+        Lägg till ärende
       </button>
     );
   }
@@ -435,15 +560,235 @@ function DropLine() {
   return <div className="my-0.5 h-0.5 rounded-full bg-primary" aria-hidden />;
 }
 
-
-/** Estimerade timmar per person (störst först). */
-function sprintLoad(list: BoardCard[], people: Person[]) {
-  const hours = new Map<string, number>();
-  for (const c of list) hours.set(c.assignee_id ?? "none", (hours.get(c.assignee_id ?? "none") ?? 0) + (c.estimate_hours ?? 0) + c.subtasks.hours);
-  return [...hours.entries()]
-    .map(([id, h]) => {
-      const p = people.find((x) => x.id === id);
-      return { id, name: p ? (p.full_name ?? p.email) : null, src: p?.avatar_url, hours: h };
-    })
-    .sort((a, b) => b.hours - a.hours);
+function ViewButton({ active, label, onClick, children }: { active: boolean; label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`grid size-7 place-items-center rounded ${active ? "bg-subtle text-ink" : "text-muted hover:text-ink"}`}
+    >
+      {children}
+    </button>
+  );
 }
+
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric" });
+
+/** Brädet som tabell: ett ärende per rad. */
+function BoardTable({
+  cards,
+  columns,
+  keyOf,
+  onOpen,
+  onContext,
+}: {
+  cards: BoardCard[];
+  columns: BoardColumn[];
+  keyOf: Map<string, string>;
+  onOpen: (id: string) => void;
+  onContext: (e: React.MouseEvent, card: BoardCard) => void;
+}) {
+  const order = new Map(columns.map((c, i) => [c.key, i]));
+  const rows = [...cards].sort(
+    (a, b) =>
+      (order.get(keyOf.get(a.board_column_id) ?? "") ?? 0) - (order.get(keyOf.get(b.board_column_id) ?? "") ?? 0) ||
+      a.sort_order - b.sort_order,
+  );
+  const th = "px-3 py-2 text-left text-xs font-medium text-muted";
+  return (
+    <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-line bg-surface">
+      <table className="w-full min-w-[820px] border-collapse text-sm">
+        <thead className="sticky top-0 bg-surface">
+          <tr className="border-b border-line">
+            <th className={th}>Ärende</th>
+            <th className={`${th} w-20`}>Kommentarer</th>
+            <th className={`${th} w-44`}>Tilldelad</th>
+            <th className={`${th} w-32`}>Skapad</th>
+            <th className={`${th} w-24`}>Prio</th>
+            <th className={`${th} w-32`}>Status</th>
+            <th className={`${th} w-24 text-right`}>Estimat</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={7} className="px-3 py-10 text-center text-muted">
+                Inga ärenden.
+              </td>
+            </tr>
+          )}
+          {rows.map((c) => {
+            const column = columns.find((col) => col.key === keyOf.get(c.board_column_id));
+            return (
+              <tr
+                key={c.id}
+                tabIndex={0}
+                onClick={() => onOpen(c.id)}
+                onContextMenu={(e) => onContext(e, c)}
+                onKeyDown={(e) => e.key === "Enter" && onOpen(c.id)}
+                className="cursor-pointer border-b border-line last:border-0 hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none"
+              >
+                <td className="px-3 py-2.5">
+                  <span className="flex items-center gap-2">
+                    {c.key && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{c.key}</span>}
+                    <span className={`truncate ${c.status === "done" ? "text-muted line-through" : ""}`}>{c.title}</span>
+                    {c.ai_generated && <AiBadge />}
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 text-muted">
+                  {(c.comment_count ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-1">
+                      <MessageSquare size={13} aria-hidden />
+                      {c.comment_count}
+                      <span className="sr-only"> kommentarer</span>
+                    </span>
+                  )}
+                </td>
+                <td className="px-3 py-2.5">
+                  <span className="flex items-center gap-2">
+                    <Avatar name={c.assignee_name} />
+                    <span className={`truncate ${c.assignee_name ? "" : "text-muted"}`}>{c.assignee_name ?? "Ej tilldelad"}</span>
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 text-muted">{c.created_at ? shortDate(c.created_at) : ""}</td>
+                <td className="px-3 py-2.5">
+                  <span className="inline-flex items-center gap-1.5 text-ink-2">
+                    <PriorityIcon priority={c.priority} size={13} />
+                    {PRIORITY_LABEL[c.priority]}
+                  </span>
+                </td>
+                <td className="px-3 py-2.5">
+                  <span className="inline-flex items-center gap-1.5">
+                    <StatusDot status={column?.task_status ?? c.status} />
+                    {column?.name ?? ""}
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-ink-2">{c.estimate_hours != null ? formatHours(c.estimate_hours) : ""}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Högerklicksmeny för ett ärende. */
+function CardMenu({
+  x,
+  y,
+  canBacklog,
+  onClose,
+  onOpen,
+  onBacklog,
+}: {
+  x: number;
+  y: number;
+  canBacklog: boolean;
+  onClose: () => void;
+  onOpen: () => void;
+  onBacklog: () => void;
+}) {
+  const root = useRef<HTMLUListElement>(null);
+  useClickOutside(root, true, onClose);
+  const item = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle";
+  return (
+    <ul
+      ref={root}
+      role="menu"
+      style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 100) }}
+      className="fixed z-50 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg"
+    >
+      <li role="none">
+        <button type="button" role="menuitem" className={item} onClick={() => (onClose(), onOpen())}>
+          <ExternalLink size={14} className="text-muted" /> Öppna
+        </button>
+      </li>
+      {canBacklog && (
+        <li role="none">
+          <button type="button" role="menuitem" className={item} onClick={() => (onClose(), onBacklog())}>
+            <Undo2 size={14} className="text-muted" /> Skicka till backlog
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** "Importera ärende" i Att göra: lägg ett ärende från projektets backlog på brädet. */
+function ImportTask({
+  projectId,
+  sprint,
+  onImported,
+  onError,
+}: {
+  projectId: string;
+  sprint: Sprint;
+  onImported: (task: PrepTask) => void;
+  onError: (message: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<PrepTask[] | null>(null);
+  const [query, setQuery] = useState("");
+  const root = useRef<HTMLDivElement>(null);
+  useClickOutside(root, open, () => setOpen(false));
+
+  async function show() {
+    setOpen(true);
+    setQuery("");
+    setList((await getSprintPrep(projectId)).backlog.filter((t) => !t.sprint_id));
+  }
+
+  async function pick(task: PrepTask) {
+    setOpen(false);
+    const res = await setTaskSprint(projectId, task.id, sprint.id);
+    if (res.error) return onError(res.error);
+    onImported(task);
+  }
+
+  return (
+    <div ref={root} className="relative mx-2">
+      <button
+        type="button"
+        onClick={() => (open ? setOpen(false) : show())}
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-ink"
+      >
+        <Download size={14} />
+        Importera ärende
+      </button>
+      {open && (
+        <div className="absolute bottom-full left-0 z-30 mb-1 w-72 rounded-lg border border-line bg-surface shadow-lg">
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Sök i backloggen…"
+            aria-label="Sök i backloggen"
+            className="w-full rounded-t-lg border-b border-line bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted"
+          />
+          <ul className="max-h-60 overflow-y-auto p-1">
+            {!list && <li className="px-2 py-1.5 text-sm text-muted">Hämtar…</li>}
+            {list && matchesNone(list, query) && <li className="px-2 py-1.5 text-sm text-muted">{list.length ? "Inga träffar" : "Backloggen är tom"}</li>}
+            {list
+              ?.filter((t) => matchesSearch(t, query))
+              .map((t) => (
+                <li key={t.id}>
+                  <button type="button" onClick={() => pick(t)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle">
+                    {t.key && <span className="shrink-0 text-xs text-muted">{t.key}</span>}
+                    <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                    {t.hours > 0 && <span className="shrink-0 text-xs text-muted">{formatHours(t.hours)}</span>}
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const matchesNone = (list: PrepTask[], q: string) => !list.some((t) => matchesSearch(t, q));

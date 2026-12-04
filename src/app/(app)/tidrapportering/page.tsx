@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { GridSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { connection } from "next/server";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
@@ -34,7 +35,7 @@ const signed = (h: number) => `${h > 0 ? "+" : h < 0 ? "−" : ""}${fmtHours(Mat
 
 export default function Page({ searchParams }: PageProps<"/tidrapportering">) {
   return (
-    <Suspense fallback={<div className="page text-muted">Laddar tid…</div>}>
+    <Suspense fallback={<div className="page"><GridSkeleton /></div>}>
       <TimeWeek searchParams={searchParams} />
     </Suspense>
   );

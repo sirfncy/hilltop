@@ -79,7 +79,7 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label="Nytt möte" className="fixed left-1/2 top-16 z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-medium">Nytt möte</h2>

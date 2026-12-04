@@ -18,6 +18,7 @@ export function FilterMenu({
   onChange,
   searchPlaceholder = "Sök…",
   variant = "chip",
+  required = false,
 }: {
   /** Vad som filtreras, för skärmläsare, t.ex. "Projekt" */
   label: string;
@@ -29,6 +30,8 @@ export function FilterMenu({
   searchPlaceholder?: string;
   /** "chip" = liten filterknapp, "title" = sidans rubrik med pil */
   variant?: "chip" | "title";
+  /** Ett val måste göras – ingen "alla"-rad */
+  required?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -42,7 +45,7 @@ export function FilterMenu({
 
   const q = query.trim().toLowerCase();
   const matches = q ? options.filter((o) => `${o.label} ${o.hint ?? ""}`.toLowerCase().includes(q)) : options;
-  const items: FilterOption[] = q ? matches : [{ value: "", label: allLabel }, ...matches];
+  const items: FilterOption[] = q || required ? matches : [{ value: "", label: allLabel }, ...matches];
 
   useEffect(() => {
     if (!open) return;
@@ -57,7 +60,7 @@ export function FilterMenu({
     const rect = root.current?.getBoundingClientRect();
     const width = variant === "title" ? 320 : 288;
     setAlignEnd(Boolean(rect && rect.left + width > window.innerWidth - 16));
-    setActive(Math.max(0, [{ value: "" }, ...options].findIndex((o) => o.value === value)));
+    setActive(Math.max(0, (required ? options : [{ value: "" }, ...options]).findIndex((o) => o.value === value)));
     setOpen(true);
   }
 

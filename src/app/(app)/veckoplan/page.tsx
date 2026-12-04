@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { GridSkeleton } from "@/components/Skeletons";
 import { connection } from "next/server";
 import { getProjects } from "@/lib/data/projects";
 import { getPeople } from "@/lib/data/people";
@@ -14,7 +15,7 @@ const DAY_NAMES = ["Mån", "Tis", "Ons", "Tor", "Fre"];
 
 export default function VeckoplanPage() {
   return (
-    <Suspense fallback={<div className="page text-muted">Laddar veckan…</div>}>
+    <Suspense fallback={<div className="page"><GridSkeleton /></div>}>
       <Week />
     </Suspense>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUpRight, Check, Link2, Plus, Search, X } from "lucide-react";
+import { ArrowUpRight, Check, Link2, Search, X } from "lucide-react";
 import {
   addChecklistItem,
   createSubtask,
@@ -47,6 +47,8 @@ export function Subtasks({
   meId,
   onChange,
   onOpen,
+  adding,
+  onAddingChange,
 }: {
   taskId: string;
   items: TaskRef[];
@@ -54,11 +56,15 @@ export function Subtasks({
   meId: string | null;
   onChange: (items: TaskRef[]) => void;
   onOpen: (id: string) => void;
+  adding: boolean;
+  onAddingChange: (v: boolean) => void;
 }) {
-  const [adding, setAdding] = useState(false);
+  const setAdding = onAddingChange;
   const [error, setError] = useState<string | null>(null);
   const done = items.filter((s) => s.status === "done").length;
   const hours = items.reduce((s, t) => s + (t.estimate_hours ?? 0), 0);
+
+  if (items.length === 0 && !adding) return null;
 
   const toggle = async (s: TaskRef) => {
     const next = s.status === "done" ? "todo" : "done";
@@ -129,19 +135,30 @@ export function Subtasks({
             }}
           />
         </div>
-      ) : (
-        <AddButton onClick={() => setAdding(true)}>Lägg till deluppgift</AddButton>
-      )}
+      ) : null}
       {error && <p role="alert" className="mt-1 text-xs text-alert">{error}</p>}
     </section>
   );
 }
 
 // ---------- Checklista ----------
-export function Checklist({ taskId, items, onChange }: { taskId: string; items: ChecklistItem[]; onChange: (items: ChecklistItem[]) => void }) {
+export function Checklist({
+  taskId,
+  items,
+  onChange,
+  adding,
+  onAddingChange,
+}: {
+  taskId: string;
+  items: ChecklistItem[];
+  onChange: (items: ChecklistItem[]) => void;
+  adding: boolean;
+  onAddingChange: (v: boolean) => void;
+}) {
   const [text, setText] = useState("");
-  const [adding, setAdding] = useState(false);
+  const setAdding = onAddingChange;
   const done = items.filter((i) => i.done).length;
+  if (items.length === 0 && !adding) return null;
 
   const add = async () => {
     const clean = text.trim();
@@ -209,9 +226,7 @@ export function Checklist({ taskId, items, onChange }: { taskId: string; items: 
           aria-label="Ny punkt i checklistan"
           className="mt-2 w-full rounded-lg border border-line px-3 py-1.5 text-sm outline-none focus:border-primary"
         />
-      ) : (
-        <AddButton onClick={() => setAdding(true)}>Lägg till punkt</AddButton>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -223,6 +238,8 @@ export function LinkedTasks({
   items,
   onChange,
   onOpen,
+  picking,
+  onPickingChange,
 }: {
   taskId: string;
   /** Länkade ärenden ligger alltid i samma projekt */
@@ -230,8 +247,11 @@ export function LinkedTasks({
   items: TaskRef[];
   onChange: (items: TaskRef[]) => void;
   onOpen: (id: string) => void;
+  picking: boolean;
+  onPickingChange: (v: boolean) => void;
 }) {
-  const [picking, setPicking] = useState(false);
+  const setPicking = onPickingChange;
+  if (items.length === 0 && !picking) return null;
 
   return (
     <section className="mt-6">
@@ -277,9 +297,7 @@ export function LinkedTasks({
             if (res.error) onChange(items);
           }}
         />
-      ) : (
-        <AddButton onClick={() => setPicking(true)}>Länka ärende</AddButton>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -375,18 +393,5 @@ export function DeadlineInput({ value, onSave }: { value: string | null; onSave:
         </button>
       )}
     </span>
-  );
-}
-
-function AddButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="mt-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
-    >
-      <Plus size={13} />
-      {children}
-    </button>
   );
 }

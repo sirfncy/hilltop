@@ -74,9 +74,11 @@ export async function createCard(
   if (!column) return { error: "Kolumnen finns inte." };
 
   const projectId = (column.boards as unknown as { project_id: string | null } | null)?.project_id ?? null;
-  const { data: sprint } = projectId
-    ? await supabase.from("sprints").select("id").eq("project_id", projectId).eq("status", "active").maybeSingle()
+  // Nya ärenden hamnar i pågående sprint – annars i den förberedda
+  const { data: sprints } = projectId
+    ? await supabase.from("sprints").select("id, status").eq("project_id", projectId).in("status", ["active", "planned"]).order("starts_on", { ascending: true, nullsFirst: false })
     : { data: null };
+  const sprint = sprints?.find((s) => s.status === "active") ?? sprints?.[0] ?? null;
   const { count } = await supabase
     .from("tasks")
     .select("id", { count: "exact", head: true })
@@ -88,7 +90,7 @@ export async function createCard(
       title: clean,
       board_column_id: columnId,
       project_id: projectId,
-      sprint_id: sprint?.id ?? null, // nya kort på brädet hamnar i pågående sprint
+      sprint_id: sprint?.id ?? null, // nya ärenden på brädet hamnar i sprinten som visas
       status: column.task_status ?? "todo",
       assignee_id: extra.assignee_id === undefined ? user.id : extra.assignee_id,
       estimate_hours: extra.estimate_hours ?? null,

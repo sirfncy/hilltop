@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -31,7 +32,7 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
         <ArrowLeft size={14} />
         Alla projekt
       </Link>
-      <Suspense fallback={<PageHeader title="Laddar…" />}>
+      <Suspense fallback={<ListSkeleton header={false} />}>
         <ProjectView params={params} searchParams={searchParams} />
       </Suspense>
     </div>

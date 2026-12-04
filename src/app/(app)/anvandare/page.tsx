@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getCurrentProfile } from "@/lib/auth";
@@ -13,7 +14,7 @@ export default function Page({ searchParams }: PageProps<"/anvandare">) {
   return (
     <div className="page">
       <PageHeader title="Användare" actions={<InviteButton canInvite={serviceConfigured} />} />
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-subtle" />}>
+      <Suspense fallback={<ListSkeleton header={false} rows={4} />}>
         <Users searchParams={searchParams} />
       </Suspense>
     </div>

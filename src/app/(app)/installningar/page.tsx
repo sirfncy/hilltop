@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, GOOGLE_SCOPES, googleConfigured } from "@/lib/google";
@@ -50,7 +51,7 @@ export default function Page({ searchParams }: PageProps<"/installningar">) {
   return (
     <div className="page">
       <PageHeader title="Inställningar" />
-      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-subtle" />}>
+      <Suspense fallback={<ListSkeleton header={false} rows={4} />}>
         <Settings searchParams={searchParams} />
       </Suspense>
     </div>

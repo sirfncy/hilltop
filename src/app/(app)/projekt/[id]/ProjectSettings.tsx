@@ -66,14 +66,14 @@ function SettingsPanel({
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
       <aside
         ref={panel}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Projektinställningar"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface shadow-2xl outline-none"
+        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface shadow-2xl outline-none"
       >
         <header className="flex items-center gap-2 border-b border-line px-6 py-3">
           <Settings size={16} className="text-muted" />

@@ -1,19 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, ChevronDown, CornerLeftUp, FileText, KanbanSquare, Loader2, Paperclip, Pencil, X } from "lucide-react";
-import { addComment, getTaskDetail, notifyMentions, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
+import { ArrowDownUp, Check, ChevronDown, CornerLeftUp, FileText, KanbanSquare, Paperclip, Pencil, SmilePlus, X } from "lucide-react";
+import { addComment, getTaskDetail, notifyMentions, toggleReaction, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { EpicColor } from "@/lib/epicColors";
-import type { BoardCard, Comment, Epic, Person, StatusColumn, TaskDetail, TaskRef } from "@/lib/types";
-import { AssigneeMenu, Avatar } from "./AssigneeMenu";
+import { REACTION_EMOJIS, type BoardCard, type Comment, type Epic, type Person, type StatusColumn, type TaskDetail, type TaskRef } from "@/lib/types";
+import { AssigneeMenu, Avatar, AvatarStack } from "./AssigneeMenu";
+import { HoursField } from "./HoursField";
 import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
-import { AiBadge, Lightbox, MentionText, MentionTextarea, PriorityMenu, findMentions } from "./TaskBits";
+import { AiBadge, Lightbox, MentionText, MentionTextarea, PriorityMenu, findMentions, useClickOutside } from "./TaskBits";
 import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
-import { TaskLinks } from "./TaskLinks";
+import { PanelSkeleton } from "./Skeletons";
+import { AddMenu, TaskLinks, type AddKind } from "./TaskLinks";
 
 const STATUS_LABEL: Record<BoardCard["status"], string> = {
   inbox: "Inkorg",
@@ -58,6 +60,11 @@ export function TaskPanel({
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [image, setImage] = useState<{ src: string; name: string } | null>(null);
   const panel = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  // Vad plus-menyn håller på att lägga till (deluppgift, checklista, länk …)
+  const [adding, setAdding] = useState<AddKind | null>(null);
+  const [newestFirst, setNewestFirst] = useState(false);
+  const scrollToNew = useRef(false);
 
   const reload = async () => setDetail(await getTaskDetail(card.id));
 
@@ -74,6 +81,17 @@ export function TaskPanel({
     };
   }, [card.id]);
 
+  // Efter en ny kommentar: scrolla ner (eller upp) till den
+  useEffect(() => {
+    if (!scrollToNew.current || !detail) return;
+    scrollToNew.current = false;
+    requestAnimationFrame(() => {
+      const list = scroller.current?.querySelectorAll("[data-comment]");
+      const target = newestFirst ? list?.[0] : list?.[list.length - 1];
+      target?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  }, [detail, newestFirst]);
+
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", esc);
@@ -83,14 +101,14 @@ export function TaskPanel({
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
       <aside
         ref={panel}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={card.title}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface shadow-2xl outline-none"
+        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface shadow-2xl outline-none"
       >
         <header className="flex items-center gap-2 border-b border-line px-6 py-3">
           {card.key && <span className="rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{card.key}</span>}
@@ -106,7 +124,7 @@ export function TaskPanel({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div ref={scroller} className="flex-1 overflow-y-auto px-6 py-5">
           {detail?.parent && (
             <button
               type="button"
@@ -117,13 +135,22 @@ export function TaskPanel({
               <span className="truncate">Deluppgift till {detail.parent.key ? `${detail.parent.key} ` : ""}{detail.parent.title}</span>
             </button>
           )}
-          <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
+            </div>
+            <div className="mt-0.5">
+              <AddMenu figmaUrl={detail?.figma_url ?? null} canSubtask={!detail?.parent} onPick={setAdding} />
+            </div>
+          </div>
           {detail && (
             <TaskLinks
               key={card.id}
               taskId={card.id}
               figmaUrl={detail.figma_url}
               documents={detail.documents}
+              adding={adding === "figma" || adding === "doc" ? adding : null}
+              onAddingChange={() => setAdding(null)}
               onFigmaChange={async (figma_url) => {
                 setDetail((d) => (d ? { ...d, figma_url } : d));
                 await onPatch({ figma_url });
@@ -177,16 +204,10 @@ export function TaskPanel({
                   {detail.reads.length === 0 ? (
                     <span className="text-muted">Ingen annan ännu</span>
                   ) : (
-                    <ul className="flex flex-wrap items-center gap-1">
-                      {detail.reads.map((r) => (
-                        <li key={r.user_id} title={`${r.name ?? "Okänd"} · ${formatSeen(r.seen_at)}`}>
-                          <Avatar name={r.name} />
-                          <span className="sr-only">
-                            {r.name} {formatSeen(r.seen_at)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <span title={detail.reads.map((r) => `${r.name ?? "Okänd"} · ${formatSeen(r.seen_at)}`).join("\n")}>
+                      <AvatarStack people={detail.reads.map((r) => ({ name: r.name }))} />
+                      <span className="sr-only">{detail.reads.map((r) => `${r.name} ${formatSeen(r.seen_at)}`).join(", ")}</span>
+                    </span>
                   )}
                 </dd>
               </>
@@ -216,10 +237,13 @@ export function TaskPanel({
               <label htmlFor="estimate">Estimat</label>
             </dt>
             <dd>
-              <EstimateInput
+              <HoursField
+                id="estimate"
                 key={`${card.id}-${card.estimate_hours}`}
-                value={card.estimate_hours}
-                onSave={(estimate_hours) => onPatch({ estimate_hours })}
+                initial={card.estimate_hours}
+                onCommit={(estimate_hours) => onPatch({ estimate_hours })}
+                placeholder="t.ex. 1,5 eller 1:15"
+                className="w-36"
               />
             </dd>
 
@@ -273,6 +297,8 @@ export function TaskPanel({
                   items={detail.subtasks}
                   people={people}
                   meId={meId}
+                  adding={adding === "subtask"}
+                  onAddingChange={(v) => setAdding(v ? "subtask" : null)}
                   onChange={(subtasks) => setDetail((d) => (d ? { ...d, subtasks } : d))}
                   onOpen={(id) => {
                     const ref = detail.subtasks.find((s) => s.id === id);
@@ -284,6 +310,8 @@ export function TaskPanel({
                 key={`check-${detail.id}`}
                 taskId={detail.id}
                 items={detail.checklist}
+                adding={adding === "checklist"}
+                onAddingChange={(v) => setAdding(v ? "checklist" : null)}
                 onChange={(checklist) => setDetail((d) => (d ? { ...d, checklist } : d))}
               />
               <LinkedTasks
@@ -291,6 +319,8 @@ export function TaskPanel({
                 taskId={detail.id}
                 projectId={detail.project_id}
                 items={detail.links}
+                picking={adding === "link"}
+                onPickingChange={(v) => setAdding(v ? "link" : null)}
                 onChange={(links) => setDetail((d) => (d ? { ...d, links } : d))}
                 onOpen={(id) => {
                   const ref = detail.links.find((l) => l.id === id);
@@ -301,19 +331,31 @@ export function TaskPanel({
           )}
 
           <section className="mt-8">
-            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
-              Kommentarer {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
+                Kommentarer {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
+              </h3>
+              {detail && detail.comments.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setNewestFirst((v) => !v)}
+                  className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
+                >
+                  <ArrowDownUp size={12} aria-hidden />
+                  {newestFirst ? "Senaste först" : "Senaste sist"}
+                </button>
+              )}
+            </div>
             {loading ? (
-              <Loader2 size={16} className="mt-4 animate-spin text-muted" />
+              <div className="mt-4"><PanelSkeleton /></div>
             ) : !detail ? (
               <p className="mt-3 text-sm text-muted">Kommentarer finns när Supabase är kopplat.</p>
             ) : detail.comments.length === 0 ? (
               <p className="mt-3 text-sm text-muted">Inga kommentarer än.</p>
             ) : (
-              <ol className="mt-4 space-y-5">
-                {detail.comments.map((c) => (
-                  <li key={c.id} className="flex gap-3">
+              <ol className="mt-3 space-y-3">
+                {(newestFirst ? [...detail.comments].reverse() : detail.comments).map((c) => (
+                  <li key={c.id} data-comment className="flex gap-3 rounded-xl border border-line p-3.5">
                     <Avatar name={c.author_name} size="md" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
@@ -359,6 +401,12 @@ export function TaskPanel({
                           ))}
                         </ul>
                       )}
+                      <Reactions
+                        comment={c}
+                        onChange={(reactions) =>
+                          setDetail((d) => (d ? { ...d, comments: d.comments.map((x) => (x.id === c.id ? { ...x, reactions } : x)) } : d))
+                        }
+                      />
                     </div>
                   </li>
                 ))}
@@ -367,7 +415,16 @@ export function TaskPanel({
           </section>
         </div>
 
-        {detail && <CommentForm taskId={card.id} people={people} onSaved={reload} />}
+        {detail && (
+          <CommentForm
+            taskId={card.id}
+            people={people}
+            onSaved={async () => {
+              scrollToNew.current = true;
+              await reload();
+            }}
+          />
+        )}
       </aside>
       {image && <Lightbox src={image.src} name={image.name} onClose={() => setImage(null)} />}
     </>
@@ -481,31 +538,6 @@ function StatusMenu({
   );
 }
 
-function EstimateInput({ value, onSave }: { value: number | null; onSave: (v: number | null) => Promise<void> }) {
-  const [text, setText] = useState(value == null ? "" : String(value));
-  const save = () => {
-    const clean = text.replace(",", ".").trim();
-    const next = clean === "" ? null : Number(clean);
-    if (next !== null && (!Number.isFinite(next) || next < 0)) return setText(value == null ? "" : String(value));
-    if (next !== value) onSave(next);
-  };
-  return (
-    <span className="inline-flex items-baseline gap-1 rounded-md border border-transparent px-1.5 py-1 focus-within:border-primary hover:border-line">
-      <input
-        id="estimate"
-        inputMode="decimal"
-        value={text}
-        placeholder="–"
-        onChange={(e) => setText(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        className="field-sizing-content min-w-[1ch] max-w-16 bg-transparent outline-none placeholder:text-muted"
-      />
-      <span className="text-muted">timmar</span>
-    </span>
-  );
-}
-
 /**
  * Beskrivningen i en egen ruta. Visas som text (med @-taggar i blått);
  * klick på rutan gör den redigerbar.
@@ -532,14 +564,14 @@ function Description({
         disabled={disabled}
         onClick={() => setEditing(true)}
         aria-label="Redigera beskrivning"
-        className={`group relative block min-h-20 text-left transition-colors enabled:hover:border-line-strong ${box}`}
+        className={`group relative flex min-h-20 items-start text-left transition-colors enabled:hover:border-line-strong ${box}`}
       >
         {text.trim() ? (
           <span className="block whitespace-pre-wrap text-ink-2">
             <MentionText text={text} people={people} />
           </span>
         ) : (
-          <span className="text-muted">Lägg till en beskrivning… Skriv @ för att nämna någon</span>
+          <span className="block text-muted">Lägg till en beskrivning… Skriv @ för att nämna någon</span>
         )}
         {!disabled && <Pencil size={13} className="absolute right-2.5 top-2.5 text-muted opacity-0 group-hover:opacity-100" aria-hidden />}
       </button>
@@ -701,4 +733,72 @@ function CommentSeen({ comment, detail }: { comment: Comment; detail: TaskDetail
   const seenBy = detail.reads.filter((r) => r.user_id !== comment.author_id && r.seen_at >= comment.created_at);
   if (seenBy.length === 0) return null;
   return <SeenIcon label={`Sedd av ${seenBy.map((r) => r.name ?? "okänd").join(", ")}`} />;
+}
+
+/** Reaktioner under en kommentar: de som finns som små piller, plus en knapp för att lägga till. */
+function Reactions({ comment, onChange }: { comment: Comment; onChange: (r: Comment["reactions"]) => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useClickOutside(root, open, () => setOpen(false));
+
+  const toggle = async (emoji: string) => {
+    setOpen(false);
+    const before = comment.reactions;
+    const existing = before.find((r) => r.emoji === emoji);
+    const on = !existing?.mine;
+    const next = existing
+      ? before
+          .map((r) => (r.emoji === emoji ? { ...r, count: r.count + (on ? 1 : -1), mine: on } : r))
+          .filter((r) => r.count > 0)
+      : [...before, { emoji, count: 1, mine: true, names: [] }];
+    onChange(next);
+    const res = await toggleReaction(comment.id, emoji, on);
+    if (res.error) onChange(before);
+  };
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      {comment.reactions.map((r) => (
+        <button
+          key={r.emoji}
+          type="button"
+          aria-pressed={r.mine}
+          title={r.names.join(", ") || undefined}
+          onClick={() => toggle(r.emoji)}
+          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${
+            r.mine ? "border-primary-200 bg-primary-soft text-primary" : "border-line text-ink-2 hover:border-line-strong"
+          }`}
+        >
+          <span aria-hidden>{r.emoji}</span>
+          {r.count}
+        </button>
+      ))}
+      <div ref={root} className="relative">
+        <button
+          type="button"
+          aria-label="Reagera"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="grid size-6 place-items-center rounded-full text-muted hover:bg-subtle hover:text-ink"
+        >
+          <SmilePlus size={14} />
+        </button>
+        {open && (
+          <div role="menu" aria-label="Välj reaktion" className="absolute bottom-full left-0 z-20 mb-1 flex gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg">
+            {REACTION_EMOJIS.map((e) => (
+              <button
+                key={e}
+                type="button"
+                role="menuitem"
+                onClick={() => toggle(e)}
+                className="grid size-7 place-items-center rounded-full text-base hover:bg-subtle"
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

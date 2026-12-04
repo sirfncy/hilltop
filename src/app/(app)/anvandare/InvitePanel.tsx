@@ -43,12 +43,12 @@ function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () =
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Bjud in användare"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-line bg-surface shadow-2xl"
+        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-line bg-surface shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <h2 className="font-display text-lg font-medium">Bjud in användare</h2>

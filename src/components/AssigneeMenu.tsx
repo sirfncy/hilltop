@@ -22,12 +22,25 @@ export function Avatar({ name, src, size = "sm" }: { name: string | null; src?: 
     return <img src={src} alt="" className={`shrink-0 rounded-full object-cover ${dims}`} />;
   }
   return name ? (
-    <span className={`grid shrink-0 place-items-center rounded-full bg-primary-soft font-medium text-primary ${dims}`}>
+    <span className={`grid shrink-0 place-items-center rounded-full bg-surface font-medium text-ink-2 shadow-sm ring-1 ring-line ${dims}`}>
       {initials(name)}
     </span>
   ) : (
     <span className={`grid shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-muted ${dims}`}>
       <UserRound size={size === "sm" ? 11 : 14} />
+    </span>
+  );
+}
+
+/** Flera avatarer som överlappar lite. Vit ring runt varje gör att de syns mot alla bakgrunder. */
+export function AvatarStack({ people, size = "sm" }: { people: { name: string | null; src?: string | null }[]; size?: "sm" | "md" }) {
+  return (
+    <span className="inline-flex items-center">
+      {people.map((p, i) => (
+        <span key={i} className="-ml-1.5 rounded-full ring-2 ring-surface first:ml-0">
+          <Avatar name={p.name} src={p.src} size={size} />
+        </span>
+      ))}
     </span>
   );
 }

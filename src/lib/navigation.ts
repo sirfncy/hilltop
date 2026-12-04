@@ -27,7 +27,7 @@ export type NavItem = {
 /** Sidomenyn. (Inställningar ligger i användarmenyn längst ner.) Ändra ordning, namn eller rättigheter här. */
 export const mainNav: NavItem[] = [
   { label: "Inbox", href: "/inbox", icon: Inbox, comingSoon: true },
-  { label: "Mitt arbete", href: "/mitt-arbete", icon: UserRound, comingSoon: true },
+  { label: "Mitt arbete", href: "/mitt-arbete", icon: UserRound },
   { label: "Veckoplan", href: "/veckoplan", icon: CalendarDays },
   { label: "Projekt", href: "/projekt", icon: FolderKanban },
   { label: "Bräden", href: "/braden", icon: KanbanSquare },

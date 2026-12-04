@@ -80,13 +80,13 @@ function Panel({ todayISO, dailyHours, vacation, onClose }: { todayISO: string; 
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
       <aside
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby="absence-title"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-line bg-surface shadow-2xl"
+        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-line bg-surface shadow-2xl"
       >
         <header className="flex items-center border-b border-line px-6 py-3">
           <h2 id="absence-title" className="font-display text-lg font-medium">

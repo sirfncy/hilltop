@@ -1,42 +1,79 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUpRight, FileSpreadsheet, FileText, Link2, PenTool as Figma, Plus, Presentation, X } from "lucide-react";
+import { ArrowUpRight, CheckSquare, FileSpreadsheet, FileText, Link2, ListTree, PenTool as Figma, Plus, Presentation, X } from "lucide-react";
 import { addTaskDocument, deleteTaskDocument } from "@/lib/actions/tasks";
 import type { TaskDocument } from "@/lib/types";
 import { useClickOutside } from "./TaskBits";
 
 const DOC_ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
 
-type Adding = null | "figma" | "doc";
+export type AddKind = "figma" | "doc" | "subtask" | "checklist" | "link";
 
 /**
- * Länkar på ett ärende: Figma och Google Docs/Sheets. En diskret plus-ikon
- * öppnar en meny för att lägga till; länkarna visas som rader under titeln.
+ * Plus-knappen i ärendets övre högra hörn: lägg till deluppgift, checklista,
+ * länkat ärende, Figma-länk eller Google Docs/Sheets.
  */
+export function AddMenu({ figmaUrl, canSubtask, onPick }: { figmaUrl: string | null; canSubtask: boolean; onPick: (kind: AddKind) => void }) {
+  const [menu, setMenu] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useClickOutside(root, menu, () => setMenu(false));
+  const pick = (kind: AddKind) => {
+    setMenu(false);
+    onPick(kind);
+  };
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={menu}
+        aria-label="Lägg till"
+        title="Lägg till"
+        onClick={() => setMenu((m) => !m)}
+        className="grid size-7 place-items-center rounded-md border border-line text-muted transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink"
+      >
+        <Plus size={15} />
+      </button>
+      {menu && (
+        <ul role="menu" aria-label="Lägg till" className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-line bg-surface p-1 shadow-lg">
+          {canSubtask && <MenuItem icon={<ListTree size={14} />} label="Deluppgift" onClick={() => pick("subtask")} />}
+          <MenuItem icon={<CheckSquare size={14} />} label="Checklista" onClick={() => pick("checklist")} />
+          <MenuItem icon={<Link2 size={14} />} label="Länkat ärende" onClick={() => pick("link")} />
+          <li role="separator" className="my-1 border-t border-line" />
+          <MenuItem icon={<Figma size={14} />} label={figmaUrl ? "Byt Figma-länk" : "Figma-länk"} onClick={() => pick("figma")} />
+          <MenuItem icon={<FileText size={14} />} label="Google Docs eller Sheets" onClick={() => pick("doc")} />
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Länkarna på ett ärende (Figma och Google Docs/Sheets) som rader under titeln. */
 export function TaskLinks({
   taskId,
   figmaUrl,
   documents,
   onFigmaChange,
   onDocumentsChange,
+  adding,
+  onAddingChange,
 }: {
   taskId: string;
   figmaUrl: string | null;
   documents: TaskDocument[];
   onFigmaChange: (url: string | null) => Promise<void>;
   onDocumentsChange: (docs: TaskDocument[]) => void;
+  /** Vilken länk som läggs till just nu (styrs av plus-menyn) */
+  adding: "figma" | "doc" | null;
+  onAddingChange: (v: null) => void;
 }) {
-  const [menu, setMenu] = useState(false);
-  const [adding, setAdding] = useState<Adding>(null);
   const [error, setError] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  useClickOutside(root, menu, () => setMenu(false));
 
   const hasLinks = Boolean(figmaUrl) || documents.length > 0;
 
   return (
-    <div className="mt-2">
+    <div className={hasLinks || adding || error ? "mt-2" : ""}>
       {hasLinks && (
         <ul className="mb-1 space-y-1">
           {figmaUrl && (
@@ -70,12 +107,12 @@ export function TaskLinks({
         </ul>
       )}
 
-      {adding ? (
+      {adding && (
         <LinkInput
           kind={adding}
-          onCancel={() => setAdding(null)}
+          onCancel={() => onAddingChange(null)}
           onSave={async (url) => {
-            setAdding(null);
+            onAddingChange(null);
             setError(null);
             if (adding === "figma") return onFigmaChange(url);
             const res = await addTaskDocument(taskId, url);
@@ -83,40 +120,6 @@ export function TaskLinks({
             onDocumentsChange([...documents, res.document]);
           }}
         />
-      ) : (
-        <div ref={root} className="relative inline-block">
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={menu}
-            aria-label="Lägg till länk"
-            title="Lägg till länk"
-            onClick={() => setMenu((m) => !m)}
-            className="grid size-6 place-items-center rounded-md text-muted transition-colors hover:bg-subtle hover:text-ink"
-          >
-            <Plus size={15} />
-          </button>
-          {menu && (
-            <ul role="menu" aria-label="Lägg till länk" className="absolute left-0 z-30 mt-1 w-56 rounded-lg border border-line bg-surface p-1 shadow-lg">
-              <MenuItem
-                icon={<Figma size={14} />}
-                label={figmaUrl ? "Byt Figma-länk" : "Figma-länk"}
-                onClick={() => {
-                  setMenu(false);
-                  setAdding("figma");
-                }}
-              />
-              <MenuItem
-                icon={<FileText size={14} />}
-                label="Google Docs eller Sheets"
-                onClick={() => {
-                  setMenu(false);
-                  setAdding("doc");
-                }}
-              />
-            </ul>
-          )}
-        </div>
       )}
       {error && (
         <p role="alert" className="mt-1 text-xs text-alert">

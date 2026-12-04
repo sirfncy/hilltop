@@ -3,24 +3,11 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { MessageSquare, Plus, Trash2, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
+import { HoursField, hoursText, isQuarter, parseHours } from "@/components/HoursField";
 import { createTimeEntry, deleteTimeEntry, updateTimeEntry } from "@/lib/actions/planner";
 import type { ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
 import { DaySummary } from "./DaySummary";
 import { Notice } from "@/components/Notice";
-
-/** "1,5", "1.5", "1:30" eller "90m" → timmar. null om det inte går att tolka. */
-function parseHours(text: string) {
-  const t = text.trim().toLowerCase().replace(",", ".");
-  if (!t) return null;
-  const clock = t.match(/^(\d{1,2}):(\d{2})$/);
-  if (clock) return Number(clock[1]) + Number(clock[2]) / 60;
-  const minutes = t.match(/^(\d+)\s*m(in)?$/);
-  if (minutes) return Number(minutes[1]) / 60;
-  const n = Number(t.replace(/\s*h$/, ""));
-  return Number.isFinite(n) ? n : null;
-}
-
-const hoursText = (h: number) => String(h).replace(".", ",");
 
 export type PanelStart = {
   date: string;
@@ -63,7 +50,7 @@ export function TimeEntryPanel({
   const tasks = project?.tasks ?? [];
   const subprojects = project?.subprojects ?? [];
   const hours = parseHours(time);
-  const quarterOk = hours != null && hours > 0 && Number.isInteger(Math.round(hours * 4 * 1000) / 1000);
+  const quarterOk = hours != null && hours > 0 && isQuarter(hours);
   const locked = Boolean(editing?.locked);
   const daySuggestions = editing ? [] : suggestions.filter((s) => s.date === date);
   const weekday = new Date(`${date}T12:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" });
@@ -108,13 +95,13 @@ export function TimeEntryPanel({
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
       <aside
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby="time-entry-title"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-line bg-surface shadow-2xl"
+        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-line bg-surface shadow-2xl"
       >
         <header className="flex items-center border-b border-line px-6 py-3">
           <div>
@@ -250,23 +237,8 @@ export function TimeEntryPanel({
 
             <label className="block">
               <span className="block text-xs text-ink-2">Tid</span>
-              <span className="mt-1 flex items-center gap-2">
-                <input
-                  ref={hoursInput}
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  inputMode="decimal"
-                  required
-                  placeholder="t.ex. 1,5 eller 1:15"
-                  className="w-40 rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
-                />
-                <span className={`text-sm ${hours != null && hours > 0 && !quarterOk ? "text-alert" : "text-muted"}`}>
-                  {hours == null || hours <= 0
-                    ? "timmar"
-                    : quarterOk
-                      ? `= ${Math.floor(hours)} h ${Math.round((hours % 1) * 60)} min`
-                      : "Bara hela kvartar"}
-                </span>
+              <span className="mt-1 block">
+                <HoursField value={time} onChange={setTime} inputRef={hoursInput} required requireQuarters />
               </span>
             </label>
 
