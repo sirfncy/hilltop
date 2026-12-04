@@ -177,6 +177,8 @@ export type TimeEntryInput = {
   date: string;
   projectId: string;
   taskId: string | null;
+  /** Krävs om projektet har subprojekt */
+  subprojectId?: string | null;
   hours: number;
   comment: string;
   /** Ignoreras om projektet inte är debiterbart */
@@ -193,18 +195,24 @@ function checkTimeInput(input: TimeEntryInput): string | null {
 
 /** Kollar ärendet och räknar ut om tiden blir debiterbar (aldrig på ej debiterbara projekt). */
 async function timeRow(supabase: Awaited<ReturnType<typeof createClient>>, input: TimeEntryInput) {
-  const [{ data: project }, task] = await Promise.all([
+  const [{ data: project }, task, { data: subs }] = await Promise.all([
     supabase.from("projects").select("*").eq("id", input.projectId).maybeSingle(),
     input.taskId ? supabase.from("tasks").select("project_id").eq("id", input.taskId).maybeSingle() : null,
+    supabase.from("subprojects").select("id").eq("project_id", input.projectId).eq("active", true),
   ]);
   if (!project) return { error: "Hittade inte projektet." };
   if (task && (!task.data || task.data.project_id !== input.projectId)) return { error: "Ärendet hör inte till projektet." };
+  // Projekt med subprojekt: tiden måste läggas på ett av dem (för faktureringen)
+  const subIds = (subs ?? []).map((s) => s.id);
+  if (subIds.length && !input.subprojectId) return { error: "Välj vilket subprojekt tiden gäller." };
+  if (input.subprojectId && !subIds.includes(input.subprojectId)) return { error: "Subprojektet hör inte till projektet." };
   const projectBillable = (project as { billable?: boolean }).billable !== false;
   return {
     row: {
       date: input.date,
       project_id: input.projectId,
       task_id: input.taskId,
+      ...(subIds.length > 0 && { subproject_id: input.subprojectId }),
       hours: Math.round(input.hours * 4) / 4,
       description: input.comment.trim() || null,
       billable: projectBillable && input.billable,

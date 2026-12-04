@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, ChevronDown, CornerLeftUp, FileText, Loader2, Paperclip, X } from "lucide-react";
+import { Check, ChevronDown, CornerLeftUp, FileText, KanbanSquare, Loader2, Paperclip, Pencil, X } from "lucide-react";
 import { addComment, getTaskDetail, notifyMentions, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -11,8 +11,9 @@ import { AssigneeMenu, Avatar } from "./AssigneeMenu";
 import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
-import { AiBadge, MentionTextarea, PriorityMenu, findMentions } from "./TaskBits";
-import { Checklist, DeadlineInput, FigmaLink, LinkedTasks, Subtasks } from "./TaskSections";
+import { AiBadge, Lightbox, MentionText, MentionTextarea, PriorityMenu, findMentions } from "./TaskBits";
+import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
+import { TaskLinks } from "./TaskLinks";
 
 const STATUS_LABEL: Record<BoardCard["status"], string> = {
   inbox: "Inkorg",
@@ -35,6 +36,7 @@ export function TaskPanel({
   onMove,
   onClose,
   onOpenTask,
+  onSetSprint,
   meId = null,
 }: {
   card: BoardCard;
@@ -47,11 +49,14 @@ export function TaskPanel({
   onClose: () => void;
   /** Öppna ett annat ärende i panelen (deluppgift, länkat ärende, huvudärende) */
   onOpenTask?: (ref: TaskRef) => void;
+  /** Flytta ärendet till en sprint (aktiv sprint = brädet) */
+  onSetSprint?: (sprintId: string | null) => Promise<void>;
   /** Den inloggades id – förvald person på nya deluppgifter */
   meId?: string | null;
 }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [image, setImage] = useState<{ src: string; name: string } | null>(null);
   const panel = useRef<HTMLElement>(null);
 
   const reload = async () => setDetail(await getTaskDetail(card.id));
@@ -114,14 +119,31 @@ export function TaskPanel({
           )}
           <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
           {detail && (
-            <FigmaLink
-              key={`${card.id}-${detail.figma_url}`}
-              value={detail.figma_url}
-              onSave={async (figma_url) => {
+            <TaskLinks
+              key={card.id}
+              taskId={card.id}
+              figmaUrl={detail.figma_url}
+              documents={detail.documents}
+              onFigmaChange={async (figma_url) => {
                 setDetail((d) => (d ? { ...d, figma_url } : d));
                 await onPatch({ figma_url });
               }}
+              onDocumentsChange={(documents) => setDetail((d) => (d ? { ...d, documents } : d))}
             />
+          )}
+          {detail && onSetSprint && !detail.parent && card.status !== "done" && detail.active_sprint_id && detail.sprint_id !== detail.active_sprint_id && (
+            <button
+              type="button"
+              onClick={async () => {
+                const sprint = detail.active_sprint_id;
+                setDetail((d) => (d ? { ...d, sprint_id: sprint } : d));
+                await onSetSprint(sprint);
+              }}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle hover:text-ink"
+            >
+              <KanbanSquare size={13} />
+              Skicka till aktivt bräde
+            </button>
           )}
 
           <dl className="mt-5 grid grid-cols-[110px_1fr] items-center gap-y-2 text-sm">
@@ -146,12 +168,6 @@ export function TaskPanel({
                 }}
                 showName
               />
-              {card.assignee_id && detail?.assigned_by_name && detail.assignee_id === card.assignee_id && (
-                <p className="px-1.5 text-xs text-muted">
-                  av {detail.assigned_by_name}
-                  {detail.assigned_at && ` · ${formatTime(detail.assigned_at)}`}
-                </p>
-              )}
             </dd>
 
             {detail && (
@@ -207,7 +223,7 @@ export function TaskPanel({
               />
             </dd>
 
-            <dt className="text-muted">Tid lagd</dt>
+            <dt className="text-muted">Tid registrerad</dt>
             <dd className="px-1.5 py-1">
               <span className={card.estimate_hours != null && card.time_spent > card.estimate_hours ? "font-medium text-alert" : ""}>
                 {formatHours(card.time_spent)}
@@ -273,6 +289,7 @@ export function TaskPanel({
               <LinkedTasks
                 key={`links-${detail.id}`}
                 taskId={detail.id}
+                projectId={detail.project_id}
                 items={detail.links}
                 onChange={(links) => setDetail((d) => (d ? { ...d, links } : d))}
                 onOpen={(id) => {
@@ -306,7 +323,11 @@ export function TaskPanel({
                         </time>
                         <CommentSeen comment={c} detail={detail} />
                       </div>
-                      {c.body && <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{c.body}</p>}
+                      {c.body && (
+                        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">
+                          <MentionText text={c.body} people={people} />
+                        </p>
+                      )}
                       {c.attachments.length > 0 && (
                         <ul className="mt-2 flex flex-wrap gap-2">
                           {c.attachments.map((a) => (
@@ -315,6 +336,12 @@ export function TaskPanel({
                                 href={a.url ?? undefined}
                                 target="_blank"
                                 rel="noreferrer"
+                                onClick={(e) => {
+                                  // Bilder öppnas stort här i stället för i en ny flik
+                                  if (!a.url || !a.mime_type?.startsWith("image/")) return;
+                                  e.preventDefault();
+                                  setImage({ src: a.url, name: a.name });
+                                }}
                                 className="group flex max-w-56 items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-xs hover:border-line-strong"
                               >
                                 {a.mime_type?.startsWith("image/") && a.url ? (
@@ -342,6 +369,7 @@ export function TaskPanel({
 
         {detail && <CommentForm taskId={card.id} people={people} onSaved={reload} />}
       </aside>
+      {image && <Lightbox src={image.src} name={image.name} onClose={() => setImage(null)} />}
     </>
   );
 }
@@ -478,6 +506,10 @@ function EstimateInput({ value, onSave }: { value: number | null; onSave: (v: nu
   );
 }
 
+/**
+ * Beskrivningen i en egen ruta. Visas som text (med @-taggar i blått);
+ * klick på rutan gör den redigerbar.
+ */
 function Description({
   value,
   disabled,
@@ -490,17 +522,50 @@ function Description({
   onSave: (v: string) => Promise<void>;
 }) {
   const [text, setText] = useState(value);
+  const [editing, setEditing] = useState(false);
+  const box = "mt-2 w-full rounded-lg border border-line bg-subtle/50 px-3 py-2.5 text-sm leading-relaxed";
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setEditing(true)}
+        aria-label="Redigera beskrivning"
+        className={`group relative block min-h-20 text-left transition-colors enabled:hover:border-line-strong ${box}`}
+      >
+        {text.trim() ? (
+          <span className="block whitespace-pre-wrap text-ink-2">
+            <MentionText text={text} people={people} />
+          </span>
+        ) : (
+          <span className="text-muted">Lägg till en beskrivning… Skriv @ för att nämna någon</span>
+        )}
+        {!disabled && <Pencil size={13} className="absolute right-2.5 top-2.5 text-muted opacity-0 group-hover:opacity-100" aria-hidden />}
+      </button>
+    );
+  }
+
   return (
     <MentionTextarea
       value={text}
       people={people}
       listBelow
-      disabled={disabled}
+      autoFocus
       aria-label="Beskrivning"
       placeholder="Lägg till en beskrivning… Skriv @ för att nämna någon"
       onValueChange={setText}
-      onBlur={() => text.trim() !== value.trim() && onSave(text.trim())}
-      className="field-sizing-content mt-2 min-h-16 w-full resize-none rounded-lg border border-transparent px-2 py-1.5 text-sm leading-relaxed outline-none placeholder:text-muted hover:border-line focus:border-primary disabled:hover:border-transparent"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={() => {
+        setEditing(false);
+        if (text.trim() !== value.trim()) onSave(text.trim());
+      }}
+      className={`field-sizing-content min-h-20 resize-none bg-surface outline-none placeholder:text-muted focus:border-primary ${box}`}
     />
   );
 }

@@ -253,7 +253,7 @@ export const TOOLS: Tool[] = [
     description: "Listar projekten i Hilltop som användaren har tillgång till (id, namn och nyckel, t.ex. HIL).",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     async run(ctx) {
-      let q = ctx.db.from("projects").select("id, name, code, status").order("name");
+      let q = ctx.db.from("projects").select("id, name, code, status").neq("status", "pausat").order("name");
       if (!ctx.isAdmin) {
         if (!ctx.memberProjectIds.length) return ok("Du är inte medlem i något projekt än.");
         q = q.in("id", ctx.memberProjectIds);
@@ -363,7 +363,7 @@ export const TOOLS: Tool[] = [
         description: { type: "string", description: "Beskrivning (valfri)" },
         assignee: { type: "string", description: "Ansvarig: namn eller e-post. Standard: jag." },
         estimate_hours: { type: "number", description: "Estimat i timmar (valfritt)" },
-        priority: { type: "string", enum: ["low", "medium", "high", "urgent"], description: "Prioritet (standard: medium)" },
+        priority: { type: "string", enum: ["low", "medium", "high"], description: "Prioritet (standard: medium)" },
       },
       required: ["title", "project"],
       additionalProperties: false,
@@ -375,7 +375,7 @@ export const TOOLS: Tool[] = [
       if (!projectInput) return fail("Ange vilket projekt ärendet hör till.");
 
       const priority = str(args.priority) ?? "medium";
-      if (!["low", "medium", "high", "urgent"].includes(priority)) return fail("Prioritet ska vara low, medium, high eller urgent.");
+      if (!["low", "medium", "high"].includes(priority)) return fail("Prioritet ska vara low, medium eller high.");
 
       let estimate: number | null = null;
       if (args.estimate_hours !== undefined && args.estimate_hours !== null) {

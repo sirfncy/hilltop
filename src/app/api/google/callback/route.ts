@@ -45,6 +45,13 @@ export async function GET(request: NextRequest) {
     console.error("google_connections:", error.message);
     return done("fel");
   }
+  if (wanted?.startsWith("drive:")) {
+    const projectId = wanted.slice(6);
+    const back = new URL(/^[0-9a-f-]{36}$/.test(projectId) ? `/projekt/${projectId}?flik=dokument` : "/installningar", request.url);
+    const res = NextResponse.redirect(back);
+    res.cookies.delete({ name: "google_oauth_state", path: "/api/google" });
+    return res;
+  }
   if (wanted === "rum") {
     const res = await syncRooms(supabase, auth.user.id);
     return done(res.error ? (res.error === "no_access" ? "rum-behorighet" : "rum-fel") : "rum-hamtade");

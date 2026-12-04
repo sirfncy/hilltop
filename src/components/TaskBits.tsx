@@ -1,32 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Sparkles, X } from "lucide-react";
 import type { Person, Priority } from "@/lib/types";
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
-  urgent: "Akut",
   high: "Hög",
   medium: "Normal",
   low: "Låg",
 };
-const ORDER: Priority[] = ["urgent", "high", "medium", "low"];
+const ORDER: Priority[] = ["high", "medium", "low"];
 
 /** Prio som staplar (som i Linear). Normal visas inte på korten – bara det som sticker ut. */
 export function PriorityIcon({ priority, size = 14 }: { priority: Priority; size?: number }) {
-  if (priority === "urgent") {
-    return (
-      <span
-        role="img"
-        aria-label="Prio: Akut"
-        title="Akut"
-        className="grid shrink-0 place-items-center rounded-[3px] bg-alert font-bold leading-none text-white"
-        style={{ width: size, height: size, fontSize: size * 0.72 }}
-      >
-        !
-      </span>
-    );
-  }
   const filled = priority === "high" ? 3 : priority === "medium" ? 2 : 1;
   return (
     <svg role="img" aria-label={`Prio: ${PRIORITY_LABEL[priority]}`} width={size} height={size} viewBox="0 0 16 16" className="shrink-0">
@@ -227,6 +213,57 @@ export function MentionTextarea({
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Text där @Namn (personer i listan) visas i blått. */
+export function MentionText({ text, people }: { text: string; people: Person[] }) {
+  const names = people.map(nameOf).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!names.length || !text.includes("@")) return <>{text}</>;
+  const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(@(?:${escaped.join("|")}))`, "g"));
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="rounded bg-epic-blue-bg px-0.5 font-medium text-epic-blue-fg">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
+/** Visar en bild stort ovanpå allt. Esc, krysset eller klick utanför stänger (bara bilden, inte panelen). */
+export function Lightbox({ src, name, onClose }: { src: string; name: string; onClose: () => void }) {
+  useEffect(() => {
+    // Fångas före panelens egen Esc-lyssnare så att bara bilden stängs
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [onClose]);
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-[60] grid place-items-center bg-ink/70 p-8" onClick={onClose}>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Stäng bilden"
+        className="absolute right-5 top-5 grid size-9 place-items-center rounded-full bg-surface text-ink shadow-lg hover:bg-subtle"
+      >
+        <X size={18} />
+      </button>
+      {/* eslint-disable-next-line @next/next/no-img-element -- tillfällig länk från Supabase */}
+      <img src={src} alt={name} onClick={(e) => e.stopPropagation()} className="max-h-full max-w-full rounded-lg object-contain shadow-2xl" />
+      <p className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-md bg-surface/90 px-2 py-1 text-xs text-ink-2">{name}</p>
     </div>
   );
 }

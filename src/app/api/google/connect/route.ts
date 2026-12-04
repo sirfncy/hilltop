@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { authUrl, DIRECTORY_SCOPE, googleConfigured } from "@/lib/google";
+import { authUrl, DIRECTORY_SCOPE, DRIVE_SCOPE, googleConfigured } from "@/lib/google";
 import { createClient } from "@/lib/supabase/server";
 
 /** Startar kopplingen: skickar användaren till Googles godkännandesida. */
@@ -15,9 +15,13 @@ export async function GET(request: NextRequest) {
 
   // ?rum=1: be även om att få läsa organisationens rumskatalog (admin) och hämta rummen direkt efteråt
   const rooms = request.nextUrl.searchParams.get("rum") === "1";
+  // ?drive=<projekt-id>: be även om att få läsa Google Drive och gå tillbaka till projektets dokument
+  const driveProject = request.nextUrl.searchParams.get("drive");
+  const drive = driveProject && /^[0-9a-f-]{36}$/.test(driveProject) ? driveProject : null;
   const state = crypto.randomUUID();
-  const res = NextResponse.redirect(authUrl(request.nextUrl.origin, state, rooms ? [DIRECTORY_SCOPE] : []));
-  res.cookies.set("google_oauth_state", rooms ? `${state}|rum` : state, {
+  const scopes = rooms ? [DIRECTORY_SCOPE] : drive ? [DRIVE_SCOPE] : [];
+  const res = NextResponse.redirect(authUrl(request.nextUrl.origin, state, scopes));
+  res.cookies.set("google_oauth_state", rooms ? `${state}|rum` : drive ? `${state}|drive:${drive}` : state, {
     httpOnly: true,
     sameSite: "lax",
     secure: request.nextUrl.protocol === "https:",

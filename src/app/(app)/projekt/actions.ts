@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { driveFolderId, getDriveFolderName, getGoogleAccessToken } from "@/lib/google";
+import type { ProjectSettings } from "@/lib/types";
 
 export type FormState = { error?: string } | undefined;
 
@@ -74,14 +76,104 @@ export async function renameProject(projectId: string, name: string): Promise<{ 
   return {};
 }
 
-/** Admin/projektledare: om tid på projektet kan debiteras. Ej debiterbart = valet syns inte vid tidrapportering. */
-export async function setProjectBillable(projectId: string, billable: boolean): Promise<{ error?: string }> {
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
-  const { supabase } = await requireUser();
-  const { data, error } = await supabase.from("projects").update({ billable }).eq("id", projectId).select("id");
-  if (error) return { error: "Inställningen kunde inte sparas." };
-  if (!data?.length) return { error: "Du kan inte ändra det här projektet." };
+// ---------- Inställningar (kugghjulet – bara admin) ----------
+
+async function requireAdmin() {
+  const { supabase, user } = await requireUser();
+  const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (data?.role !== "admin") return null;
+  return { supabase, user };
+}
+
+function refreshProject(projectId: string) {
   revalidatePath("/projekt", "layout");
+  revalidatePath(`/projekt/${projectId}`);
+  revalidatePath("/braden");
   revalidatePath("/tidrapportering");
+  revalidatePath("/veckoplan");
+  revalidatePath("/allokering");
+}
+
+type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "owner_id" | "project_manager_id" | "work_mode">>;
+
+/** Admin: debiterbart, aktivt/pausat, projektägare, projektledare och sprintar/löpande. */
+export async function updateProjectSettings(projectId: string, patch: SettingsPatch): Promise<{ error?: string }> {
+  if (patch.status && !["aktivt", "pausat"].includes(patch.status)) return { error: "Okänd status." };
+  if (patch.work_mode && !["sprint", "continuous"].includes(patch.work_mode)) return { error: "Okänt arbetssätt." };
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const admin = await requireAdmin();
+  if (!admin) return { error: "Bara admin kan ändra projektets inställningar." };
+  const { data, error } = await admin.supabase.from("projects").update(patch).eq("id", projectId).select("id");
+  if (error) {
+    console.error("updateProjectSettings:", error.message);
+    return { error: "Inställningen kunde inte sparas." };
+  }
+  if (!data?.length) return { error: "Projektet hittades inte." };
+  refreshProject(projectId);
+  return {};
+}
+
+/**
+ * Admin: kopplar en Google Drive-mapp till projektet (länk eller id). Tom text tar bort kopplingen.
+ * Mappens namn hämtas om ditt Google-konto får läsa Drive.
+ */
+export async function setProjectDriveFolder(projectId: string, input: string): Promise<{ error?: string }> {
+  const clean = input.trim();
+  const id = clean ? driveFolderId(clean) : null;
+  if (clean && !id) return { error: "Klistra in länken till mappen, t.ex. https://drive.google.com/drive/folders/…" };
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const admin = await requireAdmin();
+  if (!admin) return { error: "Bara admin kan koppla en Drive-mapp." };
+  const token = id ? await getGoogleAccessToken(admin.supabase) : null;
+  const name = token && id ? await getDriveFolderName(token, id) : null;
+  const { error } = await admin.supabase
+    .from("projects")
+    .update({ drive_folder_id: id, drive_folder_name: id ? (name ?? "Google Drive-mapp") : null })
+    .eq("id", projectId);
+  if (error) {
+    console.error("setProjectDriveFolder:", error.message);
+    return { error: "Mappen kunde inte sparas." };
+  }
+  refreshProject(projectId);
+  return {};
+}
+
+// ---------- Subprojekt (fakturering och tidrapportering) ----------
+
+export async function createSubproject(projectId: string, name: string): Promise<{ error?: string }> {
+  const clean = name.trim();
+  if (!clean) return { error: "Ge subprojektet ett namn." };
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const admin = await requireAdmin();
+  if (!admin) return { error: "Bara admin kan skapa subprojekt." };
+  const { error } = await admin.supabase.from("subprojects").insert({ project_id: projectId, name: clean });
+  if (error) return { error: error.code === "23505" ? "Det finns redan ett subprojekt med det namnet." : "Subprojektet kunde inte skapas." };
+  refreshProject(projectId);
+  return {};
+}
+
+export async function updateSubproject(projectId: string, id: string, change: { name?: string; active?: boolean }): Promise<{ error?: string }> {
+  if (change.name !== undefined && !change.name.trim()) return { error: "Subprojektet måste ha ett namn." };
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const admin = await requireAdmin();
+  if (!admin) return { error: "Bara admin kan ändra subprojekt." };
+  const { error } = await admin.supabase
+    .from("subprojects")
+    .update({ ...change, ...(change.name !== undefined && { name: change.name.trim() }) })
+    .eq("id", id)
+    .eq("project_id", projectId);
+  if (error) return { error: error.code === "23505" ? "Det finns redan ett subprojekt med det namnet." : "Subprojektet kunde inte sparas." };
+  refreshProject(projectId);
+  return {};
+}
+
+/** Tar bort ett subprojekt. Tid som redan registrerats på det ligger kvar på projektet. */
+export async function deleteSubproject(projectId: string, id: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const admin = await requireAdmin();
+  if (!admin) return { error: "Bara admin kan ta bort subprojekt." };
+  const { error } = await admin.supabase.from("subprojects").delete().eq("id", id).eq("project_id", projectId);
+  if (error) return { error: "Subprojektet kunde inte tas bort." };
+  refreshProject(projectId);
   return {};
 }

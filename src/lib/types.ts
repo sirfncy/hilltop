@@ -30,6 +30,21 @@ export type ProjectSummary = {
   billable?: boolean;
 };
 
+/** Ett projekt med inställningarna i kugghjulet (bara admin ändrar dem). */
+export type ProjectSettings = {
+  billable: boolean;
+  status: ProjectSummary["status"];
+  owner_id: string | null;
+  project_manager_id: string | null;
+  /** Sprintar eller löpande arbete */
+  work_mode: "sprint" | "continuous";
+  drive_folder_id: string | null;
+  drive_folder_name: string | null;
+};
+
+/** Underprojekt för fakturering och tidrapportering, t.ex. "Bolån" och "Retainer". */
+export type Subproject = { id: string; project_id: string; name: string; active: boolean };
+
 export type ProjectTask = {
   id: string;
   key: string | null; // t.ex. "HIL-3"
@@ -39,7 +54,7 @@ export type ProjectTask = {
   due_date: string | null;
 };
 
-export type Project = ProjectSummary;
+export type Project = ProjectSummary & ProjectSettings;
 
 /** En kolumn i brädvyn. I "alla projekt" slås kolumner med samma namn ihop. */
 export type BoardColumn = {
@@ -50,7 +65,7 @@ export type BoardColumn = {
   byProject: Record<string, string>;
 };
 
-export type Priority = "low" | "medium" | "high" | "urgent";
+export type Priority = "low" | "medium" | "high";
 
 export type BoardCard = {
   id: string;
@@ -59,6 +74,8 @@ export type BoardCard = {
   project_id: string;
   board_column_id: string;
   sort_order: number;
+  /** Ordning i projektets ärendelista (dra upp/ner) */
+  list_order: number | null;
   status: Task["status"];
   source: Task["source"];
   estimate_hours: number | null;
@@ -166,6 +183,11 @@ export type TaskDetail = {
   checklist: ChecklistItem[];
   links: TaskRef[];
   comments: Comment[];
+  /** Länkade Google Docs/Sheets */
+  documents: TaskDocument[];
+  sprint_id: string | null;
+  /** Projektets aktiva sprint (för "Skicka till aktivt bräde") */
+  active_sprint_id: string | null;
   /** Vilka som har öppnat ärendet (inte du själv) */
   reads: TaskRead[];
   /** Kolumnerna på projektets bräde – det man kan välja som status */
@@ -173,3 +195,5 @@ export type TaskDetail = {
 };
 
 export type StatusColumn = { id: string; name: string; task_status: Task["status"] | null };
+
+export type TaskDocument = { id: string; title: string; url: string; kind: "doc" | "sheet" | "slides" | "other" };

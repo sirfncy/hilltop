@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { PageHeader } from "@/components/PageHeader";
 import { getMyRole, getPeople } from "@/lib/data/people";
 import { getCurrentProfile } from "@/lib/auth";
-import { getBoardView, getProjects } from "@/lib/data/projects";
+import { getBoardView, getProject, getProjects } from "@/lib/data/projects";
 import { getTaskRef } from "@/lib/data/projectExtras";
 import { KanbanBoard } from "./KanbanBoard";
 import { ProjectSwitcher } from "./ProjectSwitcher";
@@ -32,12 +33,13 @@ function BoardSkeleton() {
 }
 
 async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchParams">) {
-  const { projekt, arende } = await searchParams;
+  const [{ projekt, arende }] = await Promise.all([searchParams, connection()]);
   const [projects, people, role, me] = await Promise.all([getProjects(), getPeople(), getMyRole(), getCurrentProfile()]);
   const current = projects.find((p) => p.id === projekt) ?? null;
-  const [view, openRef] = await Promise.all([
+  const [view, openRef, settings] = await Promise.all([
     getBoardView(current?.id ?? null),
     typeof arende === "string" ? getTaskRef(arende) : Promise.resolve(null),
+    current ? getProject(current.id) : Promise.resolve(null),
   ]);
 
   return (
@@ -68,6 +70,7 @@ async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchPar
           activeSprint={view.activeSprint}
           sprintCount={view.sprintCount}
           canManageSprint={role === "admin" || role === "projektledare" || role === "medarbetare"}
+          workMode={settings?.work_mode ?? "sprint"}
           meId={me?.id ?? null}
           initialOpen={openRef}
           todayISO={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" })}

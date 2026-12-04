@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { draftReleaseNotes } from "@/lib/releaseNotes";
 
 type Result = { error?: string };
 
@@ -15,10 +16,10 @@ function refresh() {
 
 const nameTaken = (error: { code?: string }) => error.code === "23505";
 
-/** Skapar en ny release i projektet. */
+/** Skapar en ny release i projektet, med kommentar (release notes) och valda ärenden. */
 export async function createRelease(
   projectId: string,
-  input: { name: string; release_date?: string | null; description?: string | null },
+  input: { name: string; release_date?: string | null; description?: string | null; notes?: string | null; taskIds?: string[] },
 ): Promise<Result> {
   const name = input.name.trim();
   if (!name) return { error: "Ge releasen ett namn." };
@@ -26,18 +27,36 @@ export async function createRelease(
   if (!isSupabaseConfigured) return DEMO;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("releases").insert({
-    project_id: projectId,
-    name,
-    release_date: input.release_date || null,
-    description: input.description?.trim() || null,
-  });
-  if (error) {
-    console.error("createRelease:", error.message);
-    return { error: nameTaken(error) ? "Det finns redan en release med det namnet." : "Releasen kunde inte skapas." };
+  const { data, error } = await supabase
+    .from("releases")
+    .insert({
+      project_id: projectId,
+      name,
+      release_date: input.release_date || null,
+      description: input.description?.trim() || null,
+      notes: input.notes?.trim() ? input.notes : null,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    console.error("createRelease:", error?.message);
+    return { error: error && nameTaken(error) ? "Det finns redan en release med det namnet." : "Releasen kunde inte skapas." };
+  }
+  if (input.taskIds?.length) {
+    const { error: taskError } = await supabase.from("tasks").update({ release_id: data.id }).in("id", input.taskIds).eq("project_id", projectId);
+    if (taskError) {
+      console.error("createRelease tasks:", taskError.message);
+      refresh();
+      return { error: "Releasen skapades, men ärendena kunde inte läggas till." };
+    }
   }
   refresh();
   return {};
+}
+
+/** Claude föreslår en kommentar utifrån valda ärenden. */
+export async function suggestReleaseNotes(name: string, taskIds: string[]): Promise<Result & { text?: string }> {
+  return draftReleaseNotes(name, taskIds);
 }
 
 /** Ändrar namn, datum, beskrivning, release notes eller status. */

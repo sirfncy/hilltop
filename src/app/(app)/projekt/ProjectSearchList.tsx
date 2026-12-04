@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Pause, Search } from "lucide-react";
 import type { ProjectSummary } from "@/lib/types";
 
 /** Projektlistan med sökfält – filtrerar på namn och nyckel medan du skriver. */
 export function ProjectSearchList({ projects }: { projects: ProjectSummary[] }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const shown = q ? projects.filter((p) => `${p.name} ${p.code ?? ""}`.toLowerCase().includes(q)) : projects;
+  const matches = q ? projects.filter((p) => `${p.name} ${p.code ?? ""}`.toLowerCase().includes(q)) : projects;
+  // Pausade projekt sist
+  const shown = [...matches].sort((a, b) => Number(a.status === "pausat") - Number(b.status === "pausat"));
 
   return (
     <div className="max-w-6xl">
@@ -27,17 +29,31 @@ export function ProjectSearchList({ projects }: { projects: ProjectSummary[] }) 
       </label>
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {shown.length === 0 && <li className="px-5 py-4 text-sm text-muted">Inga projekt matchar ”{query}”.</li>}
-        {shown.map((p) => (
+        {shown.map((p) => {
+          const paused = p.status === "pausat";
+          return (
           <li key={p.id}>
-            <Link href={`/projekt/${p.id}`} className="flex items-center gap-4 px-5 py-4 transition-colors hover:bg-subtle">
+            <Link href={`/projekt/${p.id}`} className={`flex items-center gap-4 px-5 py-4 transition-colors hover:bg-subtle ${paused ? "bg-subtle/60" : ""}`}>
               <span className="w-16 shrink-0 text-xs font-medium tracking-wide text-muted">{p.code ?? "–"}</span>
-              <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
+              <span className={`min-w-0 flex-1 truncate font-medium ${paused ? "text-muted" : ""}`}>{p.name}</span>
+              {paused && <PausedBadge />}
               <span className="shrink-0 text-xs text-muted">{p.open_count} öppna</span>
               <ChevronRight size={16} className="text-line-strong" />
             </Link>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
+  );
+}
+
+/** Tydlig markering att ett projekt är pausat (det syns då bara här). */
+export function PausedBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sun-700/30 bg-sun-100 px-2 py-0.5 text-[11px] font-medium text-sun-900">
+      <Pause size={10} aria-hidden />
+      Pausat
+    </span>
   );
 }

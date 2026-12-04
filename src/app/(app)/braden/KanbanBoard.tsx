@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { CalendarDays, ListTree, Layers, Plus } from "lucide-react";
-import { Avatar, AssigneeMenu } from "@/components/AssigneeMenu";
+import { AssigneeMenu } from "@/components/AssigneeMenu";
+import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { FilterMenu } from "@/components/FilterMenu";
 import { EpicChip } from "@/components/EpicMenu";
 import { SeenIcon, formatSeen } from "@/components/Seen";
@@ -33,6 +34,7 @@ export function KanbanBoard({
   activeSprint,
   sprintCount,
   canManageSprint,
+  workMode = "sprint",
   meId,
   todayISO,
   initialOpen = null,
@@ -46,12 +48,15 @@ export function KanbanBoard({
   activeSprint: Sprint | null;
   sprintCount: number;
   canManageSprint: boolean;
+  /** Löpande arbete = inga sprintar */
+  workMode?: "sprint" | "continuous";
   meId: string | null;
   todayISO: string;
   /** Ärende att öppna direkt (från en notis) */
   initialOpen?: (TaskRef & { project_id: string | null }) | null;
 }) {
   const { cards, setCards, epics, patch, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people, initialOpen);
+  const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [epicFilter, setEpicFilter] = useState("");
@@ -67,6 +72,7 @@ export function KanbanBoard({
       .sort((a, b) => a.sort_order - b.sort_order || (a.key ?? "").localeCompare(b.key ?? ""));
 
   const visible = (c: BoardCard) =>
+    matchesSearch(c, query) &&
     (!epicFilter || c.epic_id === epicFilter) &&
     (personFilter.size === 0 || personFilter.has(c.assignee_id ?? "none"));
 
@@ -80,14 +86,6 @@ export function KanbanBoard({
 
   // Personer som har ärenden på brädet (+ "Ej tilldelad" om det finns sådana)
   const assigned = new Set(cards.map((c) => c.assignee_id ?? "none"));
-  const boardPeople = people.filter((p) => assigned.has(p.id));
-  const togglePerson = (id: string) =>
-    setPersonFilter((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   const codeOf = new Map(projects.map((p) => [p.id, p.code]));
   const epicOptions = epics
@@ -163,6 +161,7 @@ export function KanbanBoard({
         project_id: projectId,
         board_column_id: realColumnId,
         sort_order: prev.filter((c) => c.board_column_id === realColumnId).length,
+        list_order: null,
         status: column.task_status ?? "todo",
         source: "manual",
         estimate_hours,
@@ -192,11 +191,13 @@ export function KanbanBoard({
       {/* Sprint och tid – egen grå rad över hela bredden */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-subtle px-4 py-2.5">
         <p className="text-sm text-ink-2" title="Registrerad tid och estimat för ärendena som syns på brädet">
-          <span className="font-medium text-ink">{formatHours(timeSpent)}</span> lagt
+          <span className="font-medium text-ink">{formatHours(timeSpent)}</span> registrerat
           {estimate > 0 && <span className="text-muted"> av {formatHours(estimate)} estimerat</span>}
         </p>
         <div className="ml-auto">
-          {projectId ? (
+          {projectId && workMode === "continuous" ? (
+            <span className="text-sm text-muted">Löpande arbete – inga sprintar</span>
+          ) : projectId ? (
             <SprintControl
               projectId={projectId}
               sprint={activeSprint}
@@ -214,6 +215,7 @@ export function KanbanBoard({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <TaskSearch value={query} onChange={setQuery} />
         <FilterMenu
           label="Epic"
           icon={<Layers size={14} className="shrink-0" />}
@@ -223,34 +225,9 @@ export function KanbanBoard({
           options={epicOptions}
           onChange={setEpicFilter}
         />
-
-        {(boardPeople.length > 0 || assigned.has("none")) && (
-          <div role="group" aria-label="Filtrera på person" className="ml-2 flex items-center gap-1">
-            {boardPeople.map((p) => (
-              <PersonToggle
-                key={p.id}
-                name={p.full_name ?? p.email}
-                src={p.avatar_url}
-                on={personFilter.has(p.id)}
-                dimmed={personFilter.size > 0 && !personFilter.has(p.id)}
-                onClick={() => togglePerson(p.id)}
-              />
-            ))}
-            {assigned.has("none") && (
-              <PersonToggle
-                name={null}
-                on={personFilter.has("none")}
-                dimmed={personFilter.size > 0 && !personFilter.has("none")}
-                onClick={() => togglePerson("none")}
-              />
-            )}
-            {personFilter.size > 0 && (
-              <button type="button" onClick={() => setPersonFilter(new Set())} className="ml-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
-                Visa alla
-              </button>
-            )}
-          </div>
-        )}
+        <div className="ml-2">
+          <PersonFilter people={people} assigned={assigned} value={personFilter} onChange={setPersonFilter} />
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
@@ -423,37 +400,6 @@ function Card({
           </span>
       </div>
     </article>
-  );
-}
-
-/** Profilbild som slår på/av filtret för en person. */
-function PersonToggle({
-  name,
-  src,
-  on,
-  dimmed,
-  onClick,
-}: {
-  name: string | null;
-  src?: string | null;
-  on: boolean;
-  dimmed: boolean;
-  onClick: () => void;
-}) {
-  const label = name ?? "Ej tilldelad";
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={`rounded-full p-0.5 ring-2 transition-opacity ${on ? "ring-primary" : "ring-transparent hover:ring-line-strong"} ${
-        dimmed ? "opacity-35 hover:opacity-70" : ""
-      }`}
-    >
-      <Avatar name={name} src={src} size="md" />
-    </button>
   );
 }
 

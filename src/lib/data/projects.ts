@@ -10,15 +10,26 @@ const taskKey = (code: string | null | undefined, number: number | null, jiraKey
 
 const nameOf = (profiles: unknown) => (profiles as { full_name: string | null } | null)?.full_name ?? null;
 
-/** Alla projekt med antal tasks. */
-export async function getProjects(): Promise<ProjectSummary[]> {
-  if (!isSupabaseConfigured) return DEMO_PROJECTS.map((p) => ({ id: p.id, name: p.name, code: p.code, status: p.status, task_count: p.task_count, open_count: p.open_count }));
+/**
+ * Alla projekt med antal tasks. Pausade projekt syns ingenstans utom i projektlistan
+ * (includePaused), där de är tydligt markerade.
+ */
+export async function getProjects({ includePaused = false }: { includePaused?: boolean } = {}): Promise<ProjectSummary[]> {
+  if (!isSupabaseConfigured) {
+    return DEMO_PROJECTS.filter((p) => includePaused || (p.status as ProjectSummary["status"]) !== "pausat").map((p) => ({
+      id: p.id,
+      name: p.name,
+      code: p.code,
+      status: p.status,
+      task_count: p.task_count,
+      open_count: p.open_count,
+    }));
+  }
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("projects")
-    .select("id, name, code, status, tasks(status)")
-    .order("name", { ascending: true });
+  let query = supabase.from("projects").select("id, name, code, status, tasks(status)").order("name", { ascending: true });
+  if (!includePaused) query = query.neq("status", "pausat");
+  const { data, error } = await query;
 
   if (error) {
     console.error("getProjects:", error.message);
@@ -34,11 +45,26 @@ export async function getProjects(): Promise<ProjectSummary[]> {
   });
 }
 
-/** Ett projekt (namn, nyckel, antal tasks). Tasks hämtas med getBoardView(projektId). */
+/** Ett projekt med inställningar. Tasks hämtas med getBoardView(projektId). */
 export async function getProject(id: string): Promise<Project | null> {
   if (!isSupabaseConfigured) {
     const p = DEMO_PROJECTS.find((d) => d.id === id);
-    return p ? { id: p.id, name: p.name, code: p.code, status: p.status, task_count: p.task_count, open_count: p.open_count } : null;
+    return p
+      ? {
+          id: p.id,
+          name: p.name,
+          code: p.code,
+          status: p.status,
+          task_count: p.task_count,
+          open_count: p.open_count,
+          billable: p.id !== "internt",
+          owner_id: null,
+          project_manager_id: null,
+          work_mode: "sprint",
+          drive_folder_id: null,
+          drive_folder_name: null,
+        }
+      : null;
   }
 
   const supabase = await createClient();
@@ -51,11 +77,19 @@ export async function getProject(id: string): Promise<Project | null> {
     if (error) console.error("getProject:", error.message);
     return null;
   }
-  const { tasks, id: pid, name, code, status, billable } = data as Record<string, unknown>;
-  const list = (tasks ?? []) as { status: Task["status"] }[];
+  const row = data as Record<string, unknown>;
+  const list = (row.tasks ?? []) as { status: Task["status"] }[];
   return {
-    ...({ id: pid, name, code, status } as Omit<ProjectSummary, "task_count" | "open_count">),
-    billable: billable !== false,
+    id: row.id as string,
+    name: row.name as string,
+    code: (row.code as string | null) ?? null,
+    status: row.status as ProjectSummary["status"],
+    billable: row.billable !== false,
+    owner_id: (row.owner_id as string | null) ?? null,
+    project_manager_id: (row.project_manager_id as string | null) ?? null,
+    work_mode: row.work_mode === "continuous" ? "continuous" : "sprint",
+    drive_folder_id: (row.drive_folder_id as string | null) ?? null,
+    drive_folder_name: (row.drive_folder_name as string | null) ?? null,
     task_count: list.length,
     open_count: list.filter((t) => t.status !== "done").length,
   };
@@ -75,9 +109,10 @@ export async function getBoardView(
   const supabase = await createClient();
   let query = supabase
     .from("boards")
-    .select("id, project_id, projects(code), board_columns(id, name, position, task_status)")
+    .select("id, project_id, projects!inner(code, status), board_columns(id, name, position, task_status)")
     .order("created_at", { ascending: true });
   if (projectId) query = query.eq("project_id", projectId);
+  else query = query.neq("projects.status", "pausat"); // pausade projekt syns inte på "Alla projekt"
 
   const { data: boards, error } = await query;
   if (error) {
@@ -114,7 +149,8 @@ export async function getBoardView(
       ? supabase
           .from("tasks")
           .select(
-            `id, number, title, project_id, board_column_id, sort_order, status, source, jira_issue_key, estimate_hours, due_date, assignee_id, epic_id, sprint_id, priority, ai_generated, sprints(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
+            // "*" så att sidan fungerar även innan nya kolumner (t.ex. list_order) finns
+            `*, sprints(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
           )
           .in("board_column_id", realIds)
           .is("parent_id", null)
@@ -166,6 +202,7 @@ export async function getBoardView(
     project_id: t.project_id,
     board_column_id: t.board_column_id,
     sort_order: t.sort_order,
+    list_order: t.list_order ?? t.number ?? null,
     status: t.status,
     source: t.source,
     estimate_hours: t.estimate_hours,
@@ -178,7 +215,7 @@ export async function getBoardView(
       (t.task_reads as { user_id: string; seen_at: string }[] | null)?.find((r) => r.user_id === t.assignee_id)?.seen_at ?? null,
     time_spent: timeByTask.get(t.id) ?? 0,
     sprint_id: t.sprint_id,
-    priority: (t.priority ?? "medium") as BoardCard["priority"],
+    priority: (t.priority === "urgent" ? "high" : (t.priority ?? "medium")) as BoardCard["priority"],
     ai_generated: Boolean(t.ai_generated),
     subtasks: subsByTask.get(t.id) ?? { total: 0, done: 0, hours: 0 },
   }));
@@ -255,6 +292,7 @@ function demoBoardView(projectId: string | null): BoardView {
       project_id: p.id,
       board_column_id: `${p.id}-col${task.column}`,
       sort_order: i,
+      list_order: i + 1,
       status: task.status,
       source: "manual" as const,
       estimate_hours: task.estimate_hours ?? null,

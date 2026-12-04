@@ -1,64 +1,35 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import type { Person, Priority, Sprint, Task } from "@/lib/types";
+import { getGoogleAccessToken, listDriveFolder, type DriveFile } from "@/lib/google";
+import type { Person, Sprint, Subproject } from "@/lib/types";
 
-export type PlanTask = {
-  id: string;
-  key: string | null;
-  title: string;
-  status: Task["status"];
-  priority: Priority;
-  assignee_id: string | null;
-  estimate_hours: number | null;
-  sprint_id: string | null;
-};
-
-export type SprintPlan = {
+export type ProjectSprints = {
   active: Sprint | null;
-  planned: Sprint | null;
-  /** Ärenden i pågående sprint, nästa sprint och backloggen (inga deluppgifter, inget klart) */
-  activeTasks: PlanTask[];
-  plannedTasks: PlanTask[];
-  backlog: PlanTask[];
+  /** Kommande sprintar, i den ordning de ska köras */
+  planned: Sprint[];
 };
 
-const EMPTY: SprintPlan = { active: null, planned: null, activeTasks: [], plannedTasks: [], backlog: [] };
-
-/** Underlag för att planera nästa sprint i ett projekt. */
-export async function getSprintPlan(projectId: string): Promise<SprintPlan> {
-  if (!isSupabaseConfigured) return EMPTY;
+/** Projektets pågående och planerade sprintar. */
+export async function getProjectSprints(projectId: string): Promise<ProjectSprints> {
+  if (!isSupabaseConfigured) return { active: null, planned: [] };
   const supabase = await createClient();
-  const [{ data: sprints }, { data: tasks }, { data: project }] = await Promise.all([
-    supabase.from("sprints").select("id, name, starts_on, ends_on, status").eq("project_id", projectId).in("status", ["active", "planned"]),
-    supabase
-      .from("tasks")
-      .select("id, number, title, status, priority, assignee_id, estimate_hours, sprint_id, sort_order")
-      .eq("project_id", projectId)
-      .is("parent_id", null)
-      .neq("status", "done")
-      .order("sort_order"),
-    supabase.from("projects").select("code").eq("id", projectId).maybeSingle(),
-  ]);
-  const active = (sprints ?? []).find((s) => s.status === "active") ?? null;
-  const planned = (sprints ?? []).find((s) => s.status === "planned") ?? null;
-  const list: PlanTask[] = (tasks ?? []).map((t) => ({
-    id: t.id,
-    key: project?.code && t.number ? `${project.code}-${t.number}` : null,
-    title: t.title,
-    status: t.status,
-    priority: (t.priority ?? "medium") as Priority,
-    assignee_id: t.assignee_id,
-    estimate_hours: t.estimate_hours == null ? null : Number(t.estimate_hours),
-    sprint_id: t.sprint_id,
-  }));
-  const strip = (s: typeof active): Sprint | null => (s ? { id: s.id, name: s.name, starts_on: s.starts_on, ends_on: s.ends_on } : null);
-  return {
-    active: strip(active),
-    planned: strip(planned),
-    activeTasks: active ? list.filter((t) => t.sprint_id === active.id) : [],
-    plannedTasks: planned ? list.filter((t) => t.sprint_id === planned.id) : [],
-    backlog: list.filter((t) => !t.sprint_id || (t.sprint_id !== active?.id && t.sprint_id !== planned?.id)),
-  };
+  const { data, error } = await supabase
+    .from("sprints")
+    .select("id, name, starts_on, ends_on, status, started_at")
+    .eq("project_id", projectId)
+    .in("status", ["active", "planned"])
+    .order("starts_on")
+    .order("started_at");
+  if (error) console.error("getProjectSprints:", error.message);
+  const strip = (s: { id: string; name: string; starts_on: string; ends_on: string | null }): Sprint => ({
+    id: s.id,
+    name: s.name,
+    starts_on: s.starts_on,
+    ends_on: s.ends_on,
+  });
+  const rows = data ?? [];
+  const active = rows.find((s) => s.status === "active");
+  return { active: active ? strip(active) : null, planned: rows.filter((s) => s.status === "planned").map(strip) };
 }
 
 export type ProjectMember = Person;
@@ -112,4 +83,28 @@ export async function getTaskRef(id: string): Promise<(import("@/lib/types").Tas
     estimate_hours: data.estimate_hours == null ? null : Number(data.estimate_hours),
     project_id: data.project_id,
   };
+}
+
+/** Projektets subprojekt (för fakturering och tidrapportering). */
+export async function getSubprojects(projectId: string): Promise<Subproject[]> {
+  if (!isSupabaseConfigured) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("subprojects").select("id, project_id, name, active").eq("project_id", projectId).order("name");
+  if (error) console.error("getSubprojects:", error.message);
+  return (data ?? []) as Subproject[];
+}
+
+export type DriveListing = {
+  files: DriveFile[];
+  /** Varför filerna inte kunde läsas */
+  problem: null | "not_connected" | "no_access" | "not_found" | "failed";
+};
+
+/** Filerna i projektets Drive-mapp (och undermappar), lästa med ditt eget Google-konto. */
+export async function getProjectDriveFiles(folderId: string | null): Promise<DriveListing | null> {
+  if (!folderId || !isSupabaseConfigured) return null;
+  const token = await getGoogleAccessToken();
+  if (!token) return { files: [], problem: "not_connected" };
+  const res = await listDriveFolder(token, folderId);
+  return { files: res.files, problem: res.error ?? null };
 }

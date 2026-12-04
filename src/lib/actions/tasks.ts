@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
-import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDetail, TaskRead, TaskRef } from "@/lib/types";
+import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
 
 type Result = { error?: string };
 
@@ -34,7 +34,7 @@ export type TaskPatch = {
   figma_url?: string | null;
 };
 
-const PRIORITIES: Priority[] = ["low", "medium", "high", "urgent"];
+const PRIORITIES: Priority[] = ["low", "medium", "high"];
 const FIGMA = /^https:\/\/(www\.)?figma\.com\//;
 
 type RefRow = { id: string; number: number | null; title: string; status: Task["status"]; assignee_id?: string | null; estimate_hours?: number | null; projects?: unknown };
@@ -91,7 +91,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
   const { data: task } = await supabase
     .from("tasks")
     .select(
-      "id, number, title, description, status, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email)",
+      "id, number, title, description, status, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, sprint_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email)",
     )
     .eq("id", taskId)
     .maybeSingle();
@@ -108,6 +108,8 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     { data: linkA },
     { data: linkB },
     { data: parentRow },
+    { data: docRows },
+    { data: activeSprint },
   ] = await Promise.all([
     supabase
       .from("task_comments")
@@ -135,6 +137,10 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     supabase.from("task_links").select(`task_b, other:tasks!task_links_task_b_fkey(${REF})`).eq("task_a", taskId),
     supabase.from("task_links").select(`task_a, other:tasks!task_links_task_a_fkey(${REF})`).eq("task_b", taskId),
     task.parent_id ? supabase.from("tasks").select(REF).eq("id", task.parent_id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("task_documents").select("id, title, url, kind").eq("task_id", taskId).order("created_at"),
+    task.project_id
+      ? supabase.from("sprints").select("id").eq("project_id", task.project_id).eq("status", "active").maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   const links = [...(linkA ?? []), ...(linkB ?? [])]
     .map((l) => l.other as unknown as RefRow | null)
@@ -177,7 +183,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     project_id: task.project_id,
     project_name: project?.name ?? null,
     created_at: task.created_at,
-    priority: task.priority as Priority,
+    priority: (task.priority === "urgent" ? "high" : task.priority) as Priority,
     figma_url: task.figma_url,
     ai_generated: task.ai_generated,
     source: task.source,
@@ -185,6 +191,9 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     subtasks: ((subRows ?? []) as unknown as RefRow[]).map(toRef),
     checklist: (checkRows ?? []) as ChecklistItem[],
     links,
+    documents: (docRows ?? []) as TaskDocument[],
+    sprint_id: task.sprint_id,
+    active_sprint_id: activeSprint?.id ?? null,
     reads,
     columns,
     comments: (comments ?? []).map(
@@ -481,6 +490,8 @@ export async function linkTasks(a: string, b: string): Promise<Result> {
   if (a === b) return { error: "Ett ärende kan inte länkas till sig självt." };
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
+  const { data: rows } = await supabase.from("tasks").select("project_id").in("id", [a, b]);
+  if (rows?.length === 2 && rows[0].project_id !== rows[1].project_id) return { error: "Länkade ärenden måste ligga i samma projekt." };
   const { error } = await supabase.from("task_links").upsert(pair(a, b), { ignoreDuplicates: true });
   return error ? { error: "Länken kunde inte sparas." } : {};
 }
@@ -493,12 +504,13 @@ export async function unlinkTasks(a: string, b: string): Promise<Result> {
   return error ? { error: "Länken kunde inte tas bort." } : {};
 }
 
-/** Sök ärenden på titel eller nyckel (t.ex. "HIL-12"). */
-export async function searchTasks(query: string, excludeId?: string): Promise<TaskRef[]> {
+/** Sök ärenden på titel eller nyckel (t.ex. "HIL-12"). Med projectId: bara i det projektet. */
+export async function searchTasks(query: string, excludeId?: string, projectId?: string | null): Promise<TaskRef[]> {
   if (!isSupabaseConfigured) return [];
   const { supabase } = await requireUser();
   const q = query.trim();
   let req = supabase.from("tasks").select(REF).eq("is_event", false).order("updated_at", { ascending: false }).limit(12);
+  if (projectId) req = req.eq("project_id", projectId);
   const key = /^([A-Za-z]+)-(\d+)$/.exec(q);
   if (key) {
     const { data: projects } = await supabase.from("projects").select("id").ilike("code", key[1]);
@@ -525,4 +537,52 @@ export async function markTaskSeen(taskId: string): Promise<void> {
     .from("task_reads")
     .upsert({ task_id: taskId, user_id: user.id, seen_at: new Date().toISOString() }, { onConflict: "task_id,user_id" });
   if (error) console.error("markTaskSeen:", error.message);
+}
+
+// ---------- Ordning i projektets ärendelista ----------
+
+/** Sparar ny ordning (dra upp/ner). Skicka bara ärendena vars plats ändrats. */
+export async function reorderTasks(projectId: string, changes: { id: string; list_order: number }[]): Promise<Result> {
+  if (!isSupabaseConfigured || changes.length === 0) return {};
+  const { supabase } = await requireUser();
+  const results = await Promise.all(
+    changes.map((c) => supabase.from("tasks").update({ list_order: c.list_order }).eq("id", c.id).eq("project_id", projectId)),
+  );
+  if (results.some((r) => r.error)) return { error: "Ordningen kunde inte sparas." };
+  revalidatePath(`/projekt/${projectId}`);
+  return {};
+}
+
+// ---------- Google Docs/Sheets på ett ärende ----------
+
+const docKind = (url: string): TaskDocument["kind"] =>
+  /docs\.google\.com\/document/.test(url)
+    ? "doc"
+    : /docs\.google\.com\/spreadsheets/.test(url)
+      ? "sheet"
+      : /docs\.google\.com\/presentation/.test(url)
+        ? "slides"
+        : "other";
+
+export async function addTaskDocument(taskId: string, url: string, title = ""): Promise<Result & { document?: TaskDocument }> {
+  const clean = url.trim();
+  if (!/^https:\/\//.test(clean)) return { error: "Klistra in en länk som börjar med https://" };
+  const kind = docKind(clean);
+  const name = title.trim() || (kind === "sheet" ? "Google Sheets" : kind === "doc" ? "Google Docs" : kind === "slides" ? "Google Slides" : "Länk");
+  if (!isSupabaseConfigured) return { document: { id: `demo-${crypto.randomUUID()}`, title: name, url: clean, kind } };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("task_documents")
+    .insert({ task_id: taskId, title: name, url: clean, kind })
+    .select("id, title, url, kind")
+    .single();
+  if (error || !data) return { error: "Länken kunde inte sparas." };
+  return { document: data as TaskDocument };
+}
+
+export async function deleteTaskDocument(id: string): Promise<Result> {
+  if (!isSupabaseConfigured) return {};
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("task_documents").delete().eq("id", id);
+  return error ? { error: "Länken kunde inte tas bort." } : {};
 }

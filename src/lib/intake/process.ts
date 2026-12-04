@@ -58,7 +58,7 @@ const senderKey = (from: string | null) => (from?.match(/<([^>]+)>/)?.[1] ?? fro
 async function candidateProjects(svc: Service, userId: string) {
   const { data: profile } = await svc.from("profiles").select("role, active").eq("id", userId).maybeSingle();
   if (!profile?.active) return [];
-  let query = svc.from("projects").select("id, name, code, clients(name)").neq("status", "avslutat").order("name").limit(MAX_PROJECTS);
+  let query = svc.from("projects").select("id, name, code, clients(name)").not("status", "in", "(avslutat,pausat)").order("name").limit(MAX_PROJECTS);
   if (profile.role !== "admin") {
     const { data: own } = await svc.from("project_members").select("project_id").eq("user_id", userId);
     const ids = (own ?? []).map((m: { project_id: string }) => m.project_id);

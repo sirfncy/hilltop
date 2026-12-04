@@ -57,7 +57,7 @@ export async function getAiIntakeSettings(): Promise<AiIntakeSettingsProps> {
 
   const [{ data: settings }, { data: projects }, { data: recent }, connection, slackRow] = await Promise.all([
     supabase.from("user_settings").select("ai_gmail, ai_slack, ai_project_id").eq("user_id", profile.id).maybeSingle(),
-    supabase.from("projects").select("id, name, code, status").neq("status", "avslutat").order("name"),
+    supabase.from("projects").select("id, name, code, status").not("status", "in", "(avslutat,pausat)").order("name"),
     supabase
       .from("intake_items")
       .select("id, source, summary, decision, processed_at, task_id, task:tasks(number, project:projects(code))")

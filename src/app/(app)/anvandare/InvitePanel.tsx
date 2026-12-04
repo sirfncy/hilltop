@@ -112,7 +112,6 @@ function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () =
                 ))}
               </div>
             </fieldset>
-            <p className="text-xs text-muted">Personen får ett mejl med en länk för att välja lösenord.</p>
             {!canInvite && <p className="text-xs text-muted">Inbjudningar kräver SUPABASE_SECRET_KEY i .env.local.</p>}
             {error && (
               <p role="alert" className="rounded-md border border-alert/40 px-3 py-2 text-sm">

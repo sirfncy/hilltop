@@ -12,6 +12,7 @@ export type TimeEntry = {
   description: string | null;
   project_id: string | null;
   task_id: string | null;
+  subproject_id: string | null;
   billable: boolean;
   project_name: string | null;
   project_code: string | null;
@@ -28,7 +29,8 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
   const { data: auth } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from("time_entries")
-    .select("id, date, hours, description, source_key, locked, billable, project_id, task_id, projects(name, code), tasks(number, title)")
+    // "*" så att sidan fungerar även innan subproject_id finns
+    .select("*, projects(name, code), tasks(number, title)")
     .eq("user_id", auth.user?.id ?? "")
     .eq("status", "approved")
     .gte("date", toISODate(weekStart))
@@ -49,6 +51,7 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
       description: e.description,
       project_id: e.project_id,
       task_id: e.task_id,
+      subproject_id: (e as { subproject_id?: string | null }).subproject_id ?? null,
       billable: e.billable,
       project_name: p?.name ?? null,
       project_code: p?.code ?? null,
@@ -68,6 +71,7 @@ function demo(weekStart: Date): TimeEntry[] {
     description: web ? "Startsidans bildformat" : description,
     project_id: web ? "demo-web" : "demo-int",
     task_id: null,
+    subproject_id: null,
     billable: web,
     project_name: web ? "Ny webbplats – Kund AB" : "Internt",
     project_code: web ? "WEB" : "INT",
@@ -92,6 +96,8 @@ export type ProjectWithTasks = {
   code: string | null;
   /** false = tid på projektet är aldrig debiterbar (då visas inte valet) */
   billable: boolean;
+  /** Finns subprojekt måste tiden läggas på ett av dem */
+  subprojects: { id: string; name: string }[];
   tasks: { id: string; key: string | null; title: string; done: boolean }[];
 };
 
@@ -99,12 +105,16 @@ export type ProjectWithTasks = {
 export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   if (!isSupabaseConfigured) {
     return [
-      { id: "demo-int", name: "Internt", code: "INT", billable: false, tasks: [] },
+      { id: "demo-int", name: "Internt", code: "INT", billable: false, subprojects: [], tasks: [] },
       {
         id: "demo-web",
         name: "Ny webbplats – Kund AB",
         code: "WEB",
         billable: true,
+        subprojects: [
+          { id: "demo-sub-1", name: "Bolån" },
+          { id: "demo-sub-2", name: "Retainer" },
+        ],
         tasks: [
           { id: "demo-t12", key: "WEB-12", title: "Ny startsida", done: false },
           { id: "demo-t14", key: "WEB-14", title: "Bildformat i hero", done: false },
@@ -114,7 +124,11 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   }
   const supabase = await createClient();
   // "*" så att sidan fungerar även innan kolumnen billable finns
-  const { data, error } = await supabase.from("projects").select("*, tasks(id, number, title, status)").order("name");
+  const [{ data, error }, { data: subRows }] = await Promise.all([
+    // Pausade projekt går inte att registrera tid på
+    supabase.from("projects").select("*, tasks(id, number, title, status)").neq("status", "pausat").order("name"),
+    supabase.from("subprojects").select("id, project_id, name").eq("active", true).order("name"),
+  ]);
   if (error || !data) {
     console.error("getProjectsWithTasks:", error?.message);
     return [];
@@ -124,6 +138,7 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
     name: p.name,
     code: p.code,
     billable: (p as { billable?: boolean }).billable !== false,
+    subprojects: (subRows ?? []).filter((sp) => sp.project_id === p.id).map((sp) => ({ id: sp.id, name: sp.name })),
     tasks: ((p.tasks ?? []) as { id: string; number: number | null; title: string; status: string }[])
       .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
       .map((t) => ({

@@ -18,7 +18,7 @@ export default function Page() {
 }
 
 async function ProjectList() {
-  const [projects, profile] = await Promise.all([getProjects(), getCurrentProfile()]);
+  const [projects, profile] = await Promise.all([getProjects({ includePaused: true }), getCurrentProfile()]);
   const canCreate = Boolean(profile); // alla kan skapa projekt (och blir medlem i dem)
 
   return (

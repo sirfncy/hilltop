@@ -1,22 +1,36 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowUpRight, FileSpreadsheet, FileText, Link2, Presentation, Trash2 } from "lucide-react";
+import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, Presentation, Trash2 } from "lucide-react";
 import { addProjectDocument, deleteProjectDocument } from "@/lib/actions/projectExtras";
-import type { ProjectDocument } from "@/lib/data/projectExtras";
+import type { DriveListing, ProjectDocument } from "@/lib/data/projectExtras";
 
 const ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
 const KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google Slides", other: "Länk" };
 
 /** Kravspecar, mötesanteckningar och kalkylark för projektet – länkar till Google Drive. */
-export function ProjectDocuments({ projectId, documents }: { projectId: string; documents: ProjectDocument[] }) {
+export function ProjectDocuments({
+  projectId,
+  documents,
+  drive,
+  driveFolder,
+}: {
+  projectId: string;
+  documents: ProjectDocument[];
+  /** Filer ur projektets Drive-mapp (null = ingen mapp kopplad) */
+  drive: DriveListing | null;
+  driveFolder: { id: string; name: string | null } | null;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
 
   return (
+    <div className="space-y-10">
+      {driveFolder && <DriveFiles projectId={projectId} folder={driveFolder} drive={drive} />}
     <section className="space-y-4">
+      {driveFolder && <h2 className="font-medium">Länkar</h2>}
       <p className="text-sm text-muted">Klistra in länken från Google Docs eller Sheets (Dela → Kopiera länk). Alla i projektet hittar dem här.</p>
       {error && (
         <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">
@@ -88,6 +102,81 @@ export function ProjectDocuments({ projectId, documents }: { projectId: string; 
           Lägg till
         </button>
       </form>
+    </section>
+    </div>
+  );
+}
+
+const DRIVE_ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, pdf: FileText, image: FileImage, folder: FolderOpen, other: File };
+const DRIVE_KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google Slides", pdf: "PDF", image: "Bild", folder: "Mapp", other: "Fil" };
+
+/** Allt i projektets Google Drive-mapp – läses in automatiskt med ditt Google-konto. */
+function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: { id: string; name: string | null }; drive: DriveListing | null }) {
+  const folderUrl = `https://drive.google.com/drive/folders/${folder.id}`;
+  const files = drive?.files ?? [];
+  const problem = drive?.problem;
+  // Gruppera per undermapp (mappen själv först)
+  const groups = new Map<string, typeof files>();
+  for (const f of files) groups.set(f.path, [...(groups.get(f.path) ?? []), f]);
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center gap-2">
+        <FolderOpen size={18} className="text-muted" />
+        <h2 className="font-medium">{folder.name ?? "Google Drive"}</h2>
+        <span className="text-xs text-muted">{files.length > 0 && `${files.length} filer`}</span>
+        <a href={folderUrl} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-ink hover:underline">
+          Öppna i Drive
+          <ArrowUpRight size={12} />
+        </a>
+      </div>
+
+      {problem === "not_connected" || problem === "no_access" ? (
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">
+          {problem === "not_connected" ? "Koppla ditt Google-konto för att se filerna här." : "Ditt Google-konto behöver få läsa Google Drive för att visa filerna här."}{" "}
+          <a href={`/api/google/connect?drive=${projectId}`} className="font-medium text-primary hover:underline">
+            {problem === "not_connected" ? "Koppla Google" : "Ge Drive-behörighet"}
+          </a>
+        </p>
+      ) : problem === "not_found" ? (
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">
+          Mappen hittades inte. Den kan ha tagits bort, eller så är den inte delad med dig.
+        </p>
+      ) : problem === "failed" ? (
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">Filerna kunde inte läsas från Google Drive just nu.</p>
+      ) : !drive ? (
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">Filerna visas när Supabase och Google är kopplade.</p>
+      ) : files.length === 0 ? (
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">Mappen är tom.</p>
+      ) : (
+        <div className="space-y-4">
+          {[...groups.entries()].map(([path, list]) => (
+            <div key={path || "root"}>
+              {path && <p className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-muted">{path}</p>}
+              <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+                {list.map((f) => {
+                  const Icon = DRIVE_ICON[f.kind];
+                  return (
+                    <li key={f.id}>
+                      <a href={f.url} target="_blank" rel="noreferrer" className="group flex items-center gap-3 px-5 py-2.5 hover:bg-subtle">
+                        <Icon size={18} className="shrink-0 text-muted" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm group-hover:underline">{f.name}</span>
+                          <span className="block text-xs text-muted">
+                            {DRIVE_KIND[f.kind]}
+                            {f.modified && ` · ändrad ${new Date(f.modified).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}`}
+                          </span>
+                        </span>
+                        <ArrowUpRight size={14} className="shrink-0 text-muted" />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

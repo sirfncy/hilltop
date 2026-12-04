@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createEpic, moveTaskToColumn, setSubtaskDone, updateTask, type TaskPatch } from "@/lib/actions/tasks";
+import { setTaskSprint } from "@/lib/actions/projectExtras";
 import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Epic, Person, StatusColumn, TaskRef } from "@/lib/types";
 
@@ -49,6 +50,8 @@ export function useTaskCards(
                 assignee_seen_at: null, // uppdateras från servern
               }),
               ...(change.epic_id !== undefined && { epic_id: change.epic_id, epic_name: epic?.name ?? null }),
+              ...(change.priority !== undefined && { priority: change.priority }),
+              ...(change.due_date !== undefined && { due_date: change.due_date }),
             },
       ),
     );
@@ -77,6 +80,19 @@ export function useTaskCards(
     } else {
       setError(null);
     }
+  }
+
+  /** Flyttar ett ärende till en sprint (null = backloggen). Aktiv sprint = brädet. */
+  async function setSprint(cardId: string, sprintId: string | null) {
+    const card = cards.find((c) => c.id === cardId);
+    if (!card) return;
+    const before = cards;
+    setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, sprint_id: sprintId } : c)));
+    const res = await setTaskSprint(card.project_id, cardId, sprintId);
+    if (res.error) {
+      setCards(before);
+      setError(res.error);
+    } else setError(null);
   }
 
   async function addEpic(projectId: string, name: string, color?: EpicColor): Promise<Epic | null> {
@@ -121,13 +137,18 @@ export function useTaskCards(
       if (res.error) setError(res.error);
     },
     onOpenTask: (ref: TaskRef) => openTask(ref),
+    onSetSprint: async (sprintId: string | null) => {
+      if (openCard !== stub) return setSprint(openCard.id, sprintId);
+      const res = await setTaskSprint(openCard.project_id, openCard.id, sprintId);
+      if (res.error) setError(res.error);
+    },
     onClose: () => {
       setOpenId(null);
       setStub(null);
     },
   };
 
-  return { cards, setCards, epics, patch, move, addEpic, error, setError, openId, setOpenId, openCard, panel };
+  return { cards, setCards, epics, patch, move, setSprint, addEpic, error, setError, openId, setOpenId, openCard, panel };
 }
 
 /** Ett ärende utanför listan som kort, så att panelen kan visa det. */
@@ -140,6 +161,7 @@ function refToCard(ref: TaskRef, projectId: string, people: Person[]): BoardCard
     project_id: projectId,
     board_column_id: "",
     sort_order: 0,
+    list_order: null,
     status: ref.status,
     source: "manual",
     estimate_hours: ref.estimate_hours ?? null,

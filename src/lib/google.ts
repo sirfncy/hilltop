@@ -28,6 +28,9 @@ export const GOOGLE_SCOPES = [
 /** Läsa organisationens rumskatalog. Kräver att en Google Workspace-admin godkänner (bara för rumsimport). */
 export const DIRECTORY_SCOPE = "https://www.googleapis.com/auth/admin.directory.resource.calendar.readonly";
 
+/** Läsa filer i Google Drive (för projektets Drive-mapp). Begärs bara när någon kopplar en mapp. */
+export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+
 export const callbackUrl = (origin: string) => `${origin}/api/google/callback`;
 
 export function authUrl(origin: string, state: string, extraScopes: string[] = []) {
@@ -333,4 +336,100 @@ export async function getBusy(ids: string[], start: string, end: string): Promis
     else if (cal.busy?.length) result.busy.push({ id, periods: cal.busy });
   }
   return result;
+}
+
+// ---------- Google Drive ----------
+
+export type DriveFile = {
+  id: string;
+  name: string;
+  url: string;
+  kind: "doc" | "sheet" | "slides" | "folder" | "pdf" | "image" | "other";
+  /** Undermapp(ar) filen ligger i, t.ex. "Design / Skisser". Tom = direkt i mappen. */
+  path: string;
+  modified: string | null;
+};
+
+/** Mapp-id ur en länk (https://drive.google.com/drive/folders/<id>) eller ett id som klistrats in direkt. */
+export function driveFolderId(input: string): string | null {
+  const text = input.trim();
+  const fromUrl = /\/folders\/([\w-]{10,})/.exec(text) ?? /[?&]id=([\w-]{10,})/.exec(text);
+  if (fromUrl) return fromUrl[1];
+  return /^[\w-]{10,}$/.test(text) ? text : null;
+}
+
+const FOLDER = "application/vnd.google-apps.folder";
+
+function driveKind(mime: string): DriveFile["kind"] {
+  if (mime === FOLDER) return "folder";
+  if (mime === "application/vnd.google-apps.document") return "doc";
+  if (mime === "application/vnd.google-apps.spreadsheet") return "sheet";
+  if (mime === "application/vnd.google-apps.presentation") return "slides";
+  if (mime === "application/pdf") return "pdf";
+  if (mime.startsWith("image/")) return "image";
+  return "other";
+}
+
+type DriveItem = { id: string; name: string; mimeType: string; webViewLink?: string; modifiedTime?: string };
+
+async function driveGet<T>(token: string, path: string, params: Record<string, string>): Promise<{ ok: true; data: T } | { ok: false; status: number }> {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/${path}?${new URLSearchParams(params)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) return { ok: false, status: res.status };
+  return { ok: true, data: (await res.json()) as T };
+}
+
+/** Mappens namn, eller null om den inte går att läsa. */
+export async function getDriveFolderName(token: string, folderId: string): Promise<string | null> {
+  const res = await driveGet<DriveItem>(token, `files/${encodeURIComponent(folderId)}`, { fields: "id,name,mimeType", supportsAllDrives: "true" });
+  return res.ok && res.data.mimeType === FOLDER ? res.data.name : null;
+}
+
+/**
+ * Alla filer i en Drive-mapp och dess undermappar (högst 4 nivåer och 300 filer).
+ * error: "no_access" = kopplingen saknar Drive-behörighet, "not_found" = mappen finns inte/inte delad.
+ */
+export async function listDriveFolder(
+  token: string,
+  folderId: string,
+): Promise<{ files: DriveFile[]; error?: "no_access" | "not_found" | "failed" }> {
+  const files: DriveFile[] = [];
+  const queue: { id: string; path: string; depth: number }[] = [{ id: folderId, path: "", depth: 0 }];
+  while (queue.length && files.length < 300) {
+    const folder = queue.shift()!;
+    let pageToken = "";
+    do {
+      const res = await driveGet<{ files: DriveItem[]; nextPageToken?: string }>(token, "files", {
+        q: `'${folder.id.replace(/'/g, "")}' in parents and trashed = false`,
+        fields: "nextPageToken, files(id, name, mimeType, webViewLink, modifiedTime)",
+        orderBy: "folder,name",
+        pageSize: "200",
+        supportsAllDrives: "true",
+        includeItemsFromAllDrives: "true",
+        ...(pageToken && { pageToken }),
+      });
+      if (!res.ok) {
+        if (folder.depth > 0) break; // en undermapp som inte går att läsa hoppas över
+        return { files: [], error: res.status === 403 || res.status === 401 ? "no_access" : res.status === 404 ? "not_found" : "failed" };
+      }
+      for (const item of res.data.files) {
+        if (item.mimeType === FOLDER) {
+          if (folder.depth < 3) queue.push({ id: item.id, path: folder.path ? `${folder.path} / ${item.name}` : item.name, depth: folder.depth + 1 });
+          continue;
+        }
+        files.push({
+          id: item.id,
+          name: item.name,
+          url: item.webViewLink ?? `https://drive.google.com/file/d/${item.id}/view`,
+          kind: driveKind(item.mimeType),
+          path: folder.path,
+          modified: item.modifiedTime ?? null,
+        });
+      }
+      pageToken = res.data.nextPageToken ?? "";
+    } while (pageToken && files.length < 300);
+  }
+  return { files };
 }

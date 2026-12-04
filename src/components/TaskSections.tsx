@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUpRight, Check, Link2, PenTool as Figma, Plus, Search, X } from "lucide-react";
+import { ArrowUpRight, Check, Link2, Plus, Search, X } from "lucide-react";
 import {
   addChecklistItem,
   createSubtask,
@@ -120,7 +120,7 @@ export function Subtasks({
             people={people}
             meId={meId}
             autoFocus
-            placeholder="Ny deluppgift"
+            placeholder="Ny deluppgift – estimat är valfritt"
             onCancel={() => setAdding(false)}
             onCreate={async (input) => {
               const res = await createSubtask(taskId, input);
@@ -219,11 +219,14 @@ export function Checklist({ taskId, items, onChange }: { taskId: string; items: 
 // ---------- Länkade ärenden ----------
 export function LinkedTasks({
   taskId,
+  projectId,
   items,
   onChange,
   onOpen,
 }: {
   taskId: string;
+  /** Länkade ärenden ligger alltid i samma projekt */
+  projectId: string | null;
   items: TaskRef[];
   onChange: (items: TaskRef[]) => void;
   onOpen: (id: string) => void;
@@ -264,6 +267,7 @@ export function LinkedTasks({
       )}
       {picking ? (
         <TaskPicker
+          projectId={projectId}
           excludeIds={[taskId, ...items.map((i) => i.id)]}
           onClose={() => setPicking(false)}
           onPick={async (t) => {
@@ -280,7 +284,17 @@ export function LinkedTasks({
   );
 }
 
-function TaskPicker({ excludeIds, onPick, onClose }: { excludeIds: string[]; onPick: (t: TaskRef) => void; onClose: () => void }) {
+function TaskPicker({
+  projectId,
+  excludeIds,
+  onPick,
+  onClose,
+}: {
+  projectId: string | null;
+  excludeIds: string[];
+  onPick: (t: TaskRef) => void;
+  onClose: () => void;
+}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TaskRef[]>([]);
   const [active, setActive] = useState(0);
@@ -292,7 +306,7 @@ function TaskPicker({ excludeIds, onPick, onClose }: { excludeIds: string[]; onP
     setQuery(q);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
-      const found = await searchTasks(q);
+      const found = await searchTasks(q, undefined, projectId);
       setResults(found.filter((t) => !excludeIds.includes(t.id)));
       setActive(0);
     }, 180);
@@ -315,7 +329,7 @@ function TaskPicker({ excludeIds, onPick, onClose }: { excludeIds: string[]; onP
               onPick(results[active]);
             }
           }}
-          placeholder="Sök titel eller nyckel, t.ex. HIL-12"
+          placeholder="Sök ärende i projektet – titel eller nyckel"
           aria-label="Sök ärende att länka"
           className="w-full bg-transparent py-2 pl-8 pr-3 text-sm outline-none placeholder:text-muted"
         />
@@ -338,81 +352,6 @@ function TaskPicker({ excludeIds, onPick, onClose }: { excludeIds: string[]; onP
       </ul>
     </div>
   );
-}
-
-// ---------- Figma ----------
-/** Figma-länk högt upp i panelen: en knapp som öppnar filen, eller ett fält för att klistra in. */
-export function FigmaLink({ value, onSave }: { value: string | null; onSave: (url: string | null) => Promise<void> }) {
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(value ?? "");
-
-  if (value && !editing) {
-    return (
-      <div className="group mt-3 flex items-center gap-2">
-        <a
-          href={value}
-          target="_blank"
-          rel="noreferrer"
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg border border-line px-3 py-2 text-sm hover:border-line-strong hover:bg-subtle"
-        >
-          <Figma size={16} className="shrink-0" />
-          <span className="font-medium">Öppna i Figma</span>
-          <span className="min-w-0 truncate text-xs text-muted">{figmaName(value)}</span>
-          <ArrowUpRight size={14} className="ml-auto shrink-0 text-muted" />
-        </a>
-        <button type="button" onClick={() => setEditing(true)} className="rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
-          Ändra
-        </button>
-      </div>
-    );
-  }
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
-      >
-        <Figma size={13} />
-        Lägg till Figma-länk
-      </button>
-    );
-  }
-
-  const save = async () => {
-    setEditing(false);
-    const clean = text.trim() || null;
-    if (clean !== value) await onSave(clean);
-  };
-  return (
-    <input
-      autoFocus
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={save}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          setText(value ?? "");
-          setEditing(false);
-        }
-      }}
-      placeholder="Klistra in länk från Figma (Dela → Kopiera länk)"
-      aria-label="Figma-länk"
-      className="mt-3 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
-    />
-  );
-}
-
-function figmaName(url: string) {
-  try {
-    const parts = new URL(url).pathname.split("/").filter(Boolean);
-    return decodeURIComponent(parts[2] ?? "").replace(/-/g, " ");
-  } catch {
-    return "";
-  }
 }
 
 // ---------- Deadline ----------

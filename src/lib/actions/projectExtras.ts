@@ -15,23 +15,39 @@ function refresh(projectId?: string) {
 
 // ---------- Sprintplanering ----------
 
-/** Skapar nästa (planerade) sprint, om det inte redan finns en. */
-export async function planNextSprint(projectId: string, name: string, endsOn: string | null): Promise<Result> {
+/** Skapar en kommande (planerad) sprint. Det kan finnas flera. */
+export async function planNextSprint(projectId: string, name: string, endsOn: string | null): Promise<Result & { id?: string }> {
   if (!name.trim()) return { error: "Ge sprinten ett namn." };
+  if (endsOn && !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return { error: "Ogiltigt slutdatum." };
   if (!isSupabaseConfigured) return DEMO;
   const supabase = await createClient();
-  const { error } = await supabase.from("sprints").insert({ project_id: projectId, name: name.trim(), ends_on: endsOn, status: "planned" });
-  if (error?.code === "23505") return { error: "Det finns redan en planerad sprint." };
+  const { data, error } = await supabase
+    .from("sprints")
+    .insert({ project_id: projectId, name: name.trim(), ends_on: endsOn, status: "planned" })
+    .select("id")
+    .single();
+  if (error?.code === "23505") return { error: "Kör databasändringen först – just nu går det bara att ha en planerad sprint." };
   if (error) return { error: "Sprinten kunde inte skapas." };
   refresh(projectId);
-  return {};
+  return { id: data?.id };
 }
 
 export async function updatePlannedSprint(sprintId: string, change: { name?: string; ends_on?: string | null }): Promise<Result> {
+  if (change.name !== undefined && !change.name.trim()) return { error: "Sprinten måste ha ett namn." };
   if (!isSupabaseConfigured) return DEMO;
   const supabase = await createClient();
   const { error } = await supabase.from("sprints").update(change).eq("id", sprintId).eq("status", "planned");
   return error ? { error: "Sprinten kunde inte sparas." } : {};
+}
+
+/** Tar bort en planerad sprint. Ärendena i den går tillbaka till backloggen. */
+export async function deletePlannedSprint(projectId: string, sprintId: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("sprints").delete().eq("id", sprintId).eq("status", "planned").select("id");
+  if (error || !data?.length) return { error: "Sprinten kunde inte tas bort." };
+  refresh(projectId);
+  return {};
 }
 
 /** Flyttar ett ärende (med deluppgifter) till en sprint, eller tillbaka till backloggen (null). */

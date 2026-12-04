@@ -48,6 +48,7 @@ export function TimeEntryPanel({
   const [date, setDate] = useState(start.date);
   const [projectId, setProjectId] = useState(editing?.project_id ?? start.projectId ?? "");
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
+  const [subprojectId, setSubprojectId] = useState(editing?.subproject_id ?? "");
   const [time, setTime] = useState(editing ? hoursText(editing.hours) : "");
   const [comment, setComment] = useState(editing?.auto ? "" : (editing?.description ?? ""));
   const [billable, setBillable] = useState(editing?.billable ?? true);
@@ -59,6 +60,7 @@ export function TimeEntryPanel({
 
   const project = projects.find((p) => p.id === projectId);
   const tasks = project?.tasks ?? [];
+  const subprojects = project?.subprojects ?? [];
   const hours = parseHours(time);
   const quarterOk = hours != null && hours > 0 && Number.isInteger(Math.round(hours * 4 * 1000) / 1000);
   const locked = Boolean(editing?.locked);
@@ -75,6 +77,7 @@ export function TimeEntryPanel({
 
   /** Väljer projekt + ärende med ett klick (från förslag eller Claude). */
   const pick = (p: string, t: string) => {
+    if (p !== projectId) setSubprojectId("");
     setProjectId(p);
     setTaskId(t);
     setError(null);
@@ -83,9 +86,10 @@ export function TimeEntryPanel({
 
   const save = () => {
     if (!projectId) return setError("Välj ett projekt.");
+    if (subprojects.length && !subprojectId) return setError("Välj vilket subprojekt tiden gäller.");
     if (hours == null) return setError("Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30.");
     if (!quarterOk) return setError("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …");
-    const input = { date, projectId, taskId: taskId || null, hours, comment, billable };
+    const input = { date, projectId, taskId: taskId || null, subprojectId: subprojectId || null, hours, comment, billable };
     startTransition(async () => {
       const res = editing ? await updateTimeEntry(editing.id, input) : await createTimeEntry(input);
       if (res.error) return setError(res.error);
@@ -181,6 +185,7 @@ export function TimeEntryPanel({
                 onChange={(e) => {
                   setProjectId(e.target.value);
                   setTaskId("");
+                  setSubprojectId("");
                 }}
                 className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary"
               >
@@ -195,6 +200,32 @@ export function TimeEntryPanel({
                 ))}
               </select>
             </label>
+
+            {subprojects.length > 0 && (
+              <fieldset>
+                <legend className="text-xs text-ink-2">Subprojekt</legend>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {subprojects.map((sp) => (
+                    <label
+                      key={sp.id}
+                      className={`cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus ${
+                        subprojectId === sp.id ? "border-primary bg-primary-soft text-primary" : "border-line text-ink-2 hover:bg-subtle"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="subproject"
+                        value={sp.id}
+                        checked={subprojectId === sp.id}
+                        onChange={() => setSubprojectId(sp.id)}
+                        className="sr-only"
+                      />
+                      {sp.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
 
             <div>
               <span className="block text-xs text-ink-2">
