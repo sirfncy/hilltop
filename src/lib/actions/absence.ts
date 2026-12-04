@@ -7,7 +7,7 @@ import type { AbsenceKind } from "@/lib/absence";
 
 type Result = { error?: string };
 const DEMO: Result = { error: "Demoläge – inget sparas." };
-const KINDS: AbsenceKind[] = ["semester", "ledighet", "vab"];
+const KINDS: AbsenceKind[] = ["semester", "ledighet", "foraldraledighet", "vab", "sjuk"];
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 async function requireUser() {
@@ -17,7 +17,10 @@ async function requireUser() {
   return { supabase, user: data.user };
 }
 
-/** Ansök om semester, ledighet eller VAB. hoursPerDay = null betyder hela dagar. */
+/**
+ * Ansök om semester, ledighet, föräldraledighet eller VAB – eller anmäl att du är sjuk
+ * (sjuk godkänns direkt). hoursPerDay = null betyder hela dagar. Admin får en notis.
+ */
 export async function requestAbsence(input: {
   kind: AbsenceKind;
   startDate: string;
@@ -42,21 +45,27 @@ export async function requestAbsence(input: {
     end_date: input.endDate,
     hours_per_day: input.hoursPerDay,
     note: input.note.trim().slice(0, 500) || null,
+    status: input.kind === "sjuk" ? "approved" : "pending",
   });
   if (error) {
     console.error("requestAbsence:", error.message);
+    // Databasen stoppar semester som är mer än du har kvar
+    if (error.message.includes("semesterdagar")) return { error: "Du har inte tillräckligt med semesterdagar kvar för den perioden." };
     return { error: "Ansökan kunde inte skickas." };
   }
   revalidatePath("/tidrapportering");
   return {};
 }
 
-/** Ta tillbaka en egen ansökan som inte är beslutad. */
+/**
+ * Ta bort en egen ansökan – väntande, eller godkänd som inte är över än.
+ * Semesterdagarna kommer tillbaka och admin får en notis.
+ */
 export async function cancelAbsence(id: string): Promise<Result> {
   if (!isSupabaseConfigured) return DEMO;
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("absence_requests").delete().eq("id", id).select("id");
-  if (error || !data?.length) return { error: "Ansökan kunde inte tas bort – den kan redan vara beslutad." };
+  if (error || !data?.length) return { error: "Den kunde inte tas bort – frånvaro som redan har varit går inte att ta bort." };
   revalidatePath("/tidrapportering");
   return {};
 }
@@ -72,7 +81,9 @@ export async function decideAbsence(id: string, approve: boolean): Promise<Resul
     .eq("status", "pending")
     .select("id");
   if (error) return { error: "Beslutet kunde inte sparas." };
-  if (!data?.length) return { error: "Bara admin och ekonomi kan besluta om ledighet." };
+  if (!data?.length) return { error: "Bara admin och ekonomi kan besluta om ledighet – eller så är den redan beslutad." };
+  // Din notis om ansökan är nu hanterad
+  await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("absence_id", id).eq("user_id", user.id).is("read_at", null);
   revalidatePath("/tidrapportering");
   return {};
 }

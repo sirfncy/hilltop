@@ -3,7 +3,15 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
-export type NotificationType = "assigned" | "mention" | "deadline" | "ai_task" | "time_approval";
+export type NotificationType =
+  | "assigned"
+  | "mention"
+  | "deadline"
+  | "ai_task"
+  | "time_approval"
+  | "absence_request"
+  | "absence_decided"
+  | "absence_cancelled";
 
 export type AppNotification = {
   id: string;
@@ -15,6 +23,8 @@ export type AppNotification = {
   actor_name: string | null;
   created_at: string;
   read: boolean;
+  /** Ledighetsansökan som notisen gäller (admin kan besluta direkt i notisen) */
+  absence: { id: string; status: "pending" | "approved" | "rejected" } | null;
 };
 
 /**
@@ -27,18 +37,28 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { items: [], unread: 0 };
   await supabase.rpc("ensure_deadline_notifications");
-  const { data, error } = await supabase
-    .from("notifications")
-    .select("id, type, title, body, task_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email)")
-    .eq("user_id", auth.user.id)
-    .order("created_at", { ascending: false })
-    .limit(30);
-  if (error) {
-    console.error("getNotifications:", error.message);
+  const base = "id, type, title, body, task_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email)";
+  const query = (sel: string) => supabase.from("notifications").select(sel).eq("user_id", auth.user!.id).order("created_at", { ascending: false }).limit(30);
+  let { data, error } = await query(`${base}, absence:absence_requests(id, status)`);
+  if (error) ({ data, error } = await query(base)); // innan migrationen för ledighetsnotiser är körd
+  if (error || !data) {
+    console.error("getNotifications:", error?.message);
     return { items: [], unread: 0 };
   }
-  const items = data.map((n) => {
-    const a = n.actor as unknown as { full_name: string | null; email: string | null } | null;
+  type Row = {
+    id: string;
+    type: string;
+    title: string;
+    body: string | null;
+    task_id: string | null;
+    project_id: string | null;
+    created_at: string;
+    read_at: string | null;
+    actor: unknown;
+    absence?: unknown;
+  };
+  const items = (data as unknown as Row[]).map((n) => {
+    const a = n.actor as { full_name: string | null; email: string | null } | null;
     return {
       id: n.id,
       type: n.type as NotificationType,
@@ -49,6 +69,7 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
       actor_name: a ? (a.full_name ?? a.email) : null,
       created_at: n.created_at,
       read: Boolean(n.read_at),
+      absence: (n.absence as AppNotification["absence"] | undefined) ?? null,
     };
   });
   return { items, unread: items.filter((n) => !n.read).length };

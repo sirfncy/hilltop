@@ -3,7 +3,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/auth";
 import { addDays, toISODate } from "@/lib/week";
 
-import type { Absence, AbsenceKind, AbsenceStatus } from "@/lib/absence";
+import type { Absence, AbsenceKind, AbsenceStatus, VacationBalance } from "@/lib/absence";
 
 export * from "@/lib/absence";
 
@@ -29,30 +29,43 @@ const map = (r: Row): Absence => ({
   person: (r.profiles as { full_name: string | null; email: string | null } | null)?.full_name ?? (r.profiles as { email: string | null } | null)?.email ?? null,
 });
 
-/** Mina ansökningar (ej nekade) som berör veckan, plus kommande och väntande. */
-export async function getMyAbsence(weekStart: Date): Promise<{ week: Absence[]; upcoming: Absence[] }> {
+/** Min frånvaro: det som berör veckan (ej nekat), och allt i år och framåt. */
+export async function getMyAbsence(weekStart: Date): Promise<{ week: Absence[]; year: Absence[] }> {
   if (!isSupabaseConfigured) return demo(weekStart);
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { week: [], upcoming: [] };
+  if (!auth.user) return { week: [], year: [] };
   const weekEnd = toISODate(addDays(weekStart, 6));
-  const today = toISODate(new Date());
+  const yearStart = `${new Date().getFullYear()}-01-01`;
   const { data, error } = await supabase
     .from("absence_requests")
     .select("id, kind, start_date, end_date, hours_per_day, note, status")
     .eq("user_id", auth.user.id)
-    .gte("end_date", [today, toISODate(weekStart)].sort()[0])
-    .order("start_date")
-    .limit(50);
+    .gte("end_date", [yearStart, toISODate(weekStart)].sort()[0])
+    .order("start_date", { ascending: false })
+    .limit(100);
   if (error) {
     console.error("getMyAbsence:", error.message);
-    return { week: [], upcoming: [] };
+    return { week: [], year: [] };
   }
   const all = (data as Row[]).map(map);
   return {
     week: all.filter((a) => a.status !== "rejected" && a.start_date <= weekEnd && a.end_date >= toISODate(weekStart)),
-    upcoming: all.filter((a) => a.end_date >= today),
+    year: all.filter((a) => a.end_date >= yearStart),
   };
+}
+
+/** Dina semesterdagar i år. null om det inte går att räkna (t.ex. innan migrationen är körd). */
+export async function getMyVacation(): Promise<VacationBalance | null> {
+  if (!isSupabaseConfigured) return { total: 25, used: 5, remaining: 20 };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_vacation");
+  if (error) {
+    console.error("getMyVacation:", error.message);
+    return null;
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as { total: number | string; used: number | string; remaining: number | string } | undefined;
+  return row ? { total: Number(row.total), used: Number(row.used), remaining: Number(row.remaining) } : null;
 }
 
 /** Admin/ekonomi: andras ansökningar som väntar på beslut. */
@@ -94,5 +107,14 @@ function demo(weekStart: Date) {
     note: "Jul",
     status: "approved",
   };
-  return { week: [vab], upcoming: [vab, semester] };
+  const sjuk: Absence = {
+    id: "demo-sjuk",
+    kind: "sjuk",
+    start_date: toISODate(addDays(weekStart, -10)),
+    end_date: toISODate(addDays(weekStart, -9)),
+    hours_per_day: null,
+    note: null,
+    status: "approved",
+  };
+  return { week: [vab], year: [semester, vab, sjuk] };
 }

@@ -5,71 +5,102 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Clock, X } from "lucide-react";
 import { getReminderStatus } from "@/lib/actions/settings";
+import { isWorkday } from "@/lib/holidays";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const todayISO = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const nowHHMM = () => {
   const d = new Date();
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const storageKey = (date: string) => `hilltop-tidpaminnelse-${date}`;
+/** Förra arbetsdagen: igår, eller fredag om det är måndag. Röda dagar hoppas över. */
+const previousWorkday = () => {
+  const d = new Date();
+  do d.setDate(d.getDate() - 1);
+  while (!isWorkday(isoOf(d)));
+  return d;
+};
+const MORNING = "08:00";
+const storageKey = (kind: "kvall" | "morgon", date: string) => (kind === "kvall" ? `hilltop-tidpaminnelse-${date}` : `hilltop-tidpaminnelse-morgon-${date}`);
 
-function alreadyShown(date: string) {
+function alreadyShown(key: string) {
   try {
-    return localStorage.getItem(storageKey(date)) === "1";
+    return localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
 }
-function markShown(date: string) {
+function markShown(key: string) {
   try {
-    localStorage.setItem(storageKey(date), "1");
+    localStorage.setItem(key, "1");
   } catch {
     /* privat läge – då kan påminnelsen visas igen vid omladdning */
   }
 }
 
+type Reminder = { kind: "kvall" | "morgon"; logged: number; required: number; dayLabel: string };
+
 /**
- * Påminner om att registrera tid i slutet av dagen.
- * Kollar en gång i minuten medan Hilltop är öppet. Går ut vardagar efter vald tid,
- * en gång per dag, och bara om man har registrerat mindre än dagens arbetstid.
+ * Påminner om att registrera tid:
+ *  · i slutet av dagen (vald tid), om dagens tid inte är registrerad
+ *  · morgonen efter kl. 8, om förra arbetsdagens tid fortfarande saknas
+ * Kollar en gång i minuten medan Hilltop är öppet, vardagar, en gång per påminnelse.
  */
 export function TimeReminder() {
-  const [reminder, setReminder] = useState<{ logged: number; required: number } | null>(null);
+  const [reminder, setReminder] = useState<Reminder | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     let settings: { enabled: boolean; time: string } | null = null;
     let busy = false;
 
+    const show = (r: Reminder, key: string) => {
+      setReminder(r);
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        const n = new Notification(r.kind === "morgon" ? `Tid saknas för ${r.dayLabel}` : "Dags att registrera tid", {
+          body: `Du har registrerat ${fmt(r.logged)} av ${fmt(r.required)} ${r.dayLabel}.`,
+          tag: key,
+        });
+        n.onclick = () => {
+          window.focus();
+          router.push("/tidrapportering");
+        };
+      }
+    };
+
     const check = async () => {
       if (busy) return;
-      const date = todayISO();
-      const day = new Date().getDay();
-      if (day === 0 || day === 6 || alreadyShown(date)) return;
-      if (settings && (!settings.enabled || nowHHMM() < settings.time)) return;
+      const now = new Date();
+      if (!isWorkday(isoOf(now))) return; // helg eller röd dag
+      if (settings && !settings.enabled) return;
+      const time = nowHHMM();
+      const today = isoOf(now);
+      const prev = previousWorkday();
+      const morningKey = storageKey("morgon", isoOf(prev));
+      const eveningKey = storageKey("kvall", today);
+      const morningDue = time >= MORNING && !alreadyShown(morningKey);
+      const eveningDue = !alreadyShown(eveningKey) && (!settings || time >= settings.time);
+      if (!morningDue && !eveningDue) return;
 
       busy = true;
       try {
-        const status = await getReminderStatus(date);
-        settings = { enabled: status.enabled, time: status.time };
-        if (!status.enabled || nowHHMM() < status.time) return;
-        markShown(date);
-        if (status.logged >= status.required) return;
-
-        setReminder({ logged: status.logged, required: status.required });
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          const n = new Notification("Dags att registrera tid", {
-            body: `Du har registrerat ${fmt(status.logged)} av ${fmt(status.required)} idag.`,
-            tag: storageKey(date),
-          });
-          n.onclick = () => {
-            window.focus();
-            router.push("/tidrapportering");
-          };
+        if (morningDue) {
+          const status = await getReminderStatus(isoOf(prev));
+          settings = { enabled: status.enabled, time: status.time };
+          if (!status.enabled) return;
+          markShown(morningKey);
+          if (status.logged < status.required) {
+            const daysBack = Math.round((now.getTime() - prev.getTime()) / 86_400_000);
+            const dayLabel = daysBack <= 1 ? "igår" : `i ${prev.toLocaleDateString("sv-SE", { weekday: "long" })}s`;
+            return show({ kind: "morgon", logged: status.logged, required: status.required, dayLabel }, morningKey);
+          }
+        }
+        if (eveningDue) {
+          const status = await getReminderStatus(today);
+          settings = { enabled: status.enabled, time: status.time };
+          if (!status.enabled || nowHHMM() < status.time) return;
+          markShown(eveningKey);
+          if (status.logged < status.required) show({ kind: "kvall", logged: status.logged, required: status.required, dayLabel: "idag" }, eveningKey);
         }
       } catch {
         /* utloggad eller nätverksfel – försök igen nästa minut */
@@ -84,21 +115,19 @@ export function TimeReminder() {
   }, [router]);
 
   if (!reminder) return null;
+  const href = reminder.kind === "morgon" ? `/tidrapportering?vecka=${isoOf(previousWorkday())}` : "/tidrapportering";
   return (
-    <div
-      role="status"
-      className="fixed bottom-5 right-5 z-50 flex w-80 items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-xl"
-    >
+    <div role="status" className="fixed bottom-5 right-5 z-50 flex w-80 items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-xl">
       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sun-100 text-sun-900">
         <Clock size={16} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-medium">Dags att registrera tid</p>
+        <p className="font-medium">{reminder.kind === "morgon" ? `Tid saknas för ${reminder.dayLabel}` : "Dags att registrera tid"}</p>
         <p className="mt-0.5 text-sm text-muted">
-          Du har registrerat {fmt(reminder.logged)} av {fmt(reminder.required)} idag.
+          Du har registrerat {fmt(reminder.logged)} av {fmt(reminder.required)} {reminder.dayLabel}.
         </p>
         <Link
-          href="/tidrapportering"
+          href={href}
           onClick={() => setReminder(null)}
           className="mt-3 inline-flex rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
         >

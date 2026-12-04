@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Settings, X } from "lucide-react";
-import { DailyHoursSetting } from "./DailyHoursSetting";
+import { WeeklyHoursSetting } from "./WeeklyHoursSetting";
 
 /** Admin: kugghjul som öppnar en sidopanel med inställningar för tidrapportering. */
-export function TimeSettings({ dailyHours }: { dailyHours: number }) {
+export function TimeSettings({ weeklyHours }: { weeklyHours: number }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -61,7 +61,7 @@ export function TimeSettings({ dailyHours }: { dailyHours: number }) {
             </header>
             <div className="flex-1 overflow-y-auto px-6 py-6">
               <p className="mb-5 text-sm text-muted">Gäller alla i Hilltop. Bara admin ser och kan ändra detta.</p>
-              <DailyHoursSetting hours={dailyHours} />
+              <WeeklyHoursSetting hours={weeklyHours} />
             </div>
           </aside>
         </>

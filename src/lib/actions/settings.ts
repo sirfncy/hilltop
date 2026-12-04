@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours, getReminderSettings } from "@/lib/settings";
+import { isWorkday } from "@/lib/holidays";
 
 type Result = { error?: string };
 
@@ -27,15 +28,15 @@ export async function saveReminder(enabled: boolean, time: string): Promise<Resu
   return {};
 }
 
-/** Admin: hur många timmar som ska registreras per dag. */
-export async function saveDailyHours(hours: number): Promise<Result> {
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return { error: "Ange mellan 0 och 24 timmar." };
-  if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-6) return { error: "Ange timmar i kvartar, t.ex. 7,5 eller 8." };
+/** Admin: hur många timmar en arbetsvecka är (styr dagstapeln, påminnelsen och flex). */
+export async function saveWeeklyHours(hours: number): Promise<Result> {
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 80) return { error: "Ange mellan 1 och 80 timmar." };
+  if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-6) return { error: "Ange timmar i kvartar, t.ex. 37,5 eller 40." };
   if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
   const { supabase } = await requireUser();
   const { data, error } = await supabase
     .from("app_settings")
-    .update({ daily_hours: hours, updated_at: new Date().toISOString() })
+    .update({ weekly_hours: hours, updated_at: new Date().toISOString() })
     .eq("id", 1)
     .select("id");
   if (error) return { error: "Inställningen kunde inte sparas." };
@@ -51,12 +52,25 @@ export async function getReminderStatus(dateISO: string): Promise<{
   required: number;
   logged: number;
 }> {
-  const [settings, required] = await Promise.all([getReminderSettings(), getDailyHours()]);
+  const [settings, daily] = await Promise.all([getReminderSettings(), getDailyHours()]);
+  // Röda dagar och helger kräver ingen tid
+  const required = /^\d{4}-\d{2}-\d{2}$/.test(dateISO) && !isWorkday(dateISO) ? 0 : daily;
   if (!isSupabaseConfigured || !/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
     return { ...settings, required, logged: 0 };
   }
   const { supabase, user } = await requireUser();
-  const { data } = await supabase.from("time_entries").select("hours").eq("user_id", user.id).eq("date", dateISO).eq("status", "approved");
+  const [{ data }, { data: away }] = await Promise.all([
+    supabase.from("time_entries").select("hours").eq("user_id", user.id).eq("date", dateISO).eq("status", "approved"),
+    supabase
+      .from("absence_requests")
+      .select("hours_per_day")
+      .eq("user_id", user.id)
+      .neq("status", "rejected")
+      .lte("start_date", dateISO)
+      .gte("end_date", dateISO),
+  ]);
   const logged = (data ?? []).reduce((s, e) => s + Number(e.hours), 0);
-  return { ...settings, required, logged };
+  // Ledig eller sjuk den dagen = mindre (eller ingen) tid att registrera
+  const awayHours = (away ?? []).reduce((s, a) => s + (a.hours_per_day == null ? required : Number(a.hours_per_day)), 0);
+  return { ...settings, required: Math.max(0, required - awayHours), logged };
 }

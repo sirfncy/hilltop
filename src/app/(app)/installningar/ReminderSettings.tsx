@@ -32,7 +32,8 @@ export function ReminderSettings({ enabled, time, dailyHours }: { enabled: boole
       <div className="min-w-0 flex-1">
         <h3 className="font-medium">Påminnelse om tidrapportering</h3>
         <p className="mt-0.5 text-sm text-muted">
-          Vardagar, om du har registrerat mindre än {String(dailyHours).replace(".", ",")} h den dagen.
+          Vardagar, om du har registrerat mindre än {String(dailyHours).replace(".", ",")} h den dagen. Saknas tid för förra arbetsdagen påminns du
+          också morgonen efter kl. 8.
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-3">

@@ -172,41 +172,99 @@ export async function createPlannedTask(input: {
   return {};
 }
 
-/** Ny tidspost, inlagd för hand på Tidrapportering. */
-export async function createTimeEntry(input: {
+/** Tid som läggs in eller ändras för hand på Tidrapportering. */
+export type TimeEntryInput = {
   date: string;
   projectId: string;
   taskId: string | null;
   hours: number;
   comment: string;
-}): Promise<Result> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { error: "Välj en dag." };
-  if (!input.projectId) return { error: "Välj ett projekt." };
-  if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) {
-    return { error: "Tiden ska vara mellan 0 och 24 timmar." };
-  }
-  if (Math.abs(input.hours * 4 - Math.round(input.hours * 4)) > 1e-6) {
-    return { error: "Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …" };
-  }
+  /** Ignoreras om projektet inte är debiterbart */
+  billable: boolean;
+};
+
+function checkTimeInput(input: TimeEntryInput): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return "Välj en dag.";
+  if (!input.projectId) return "Välj ett projekt.";
+  if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return "Tiden ska vara mellan 0 och 24 timmar.";
+  if (Math.abs(input.hours * 4 - Math.round(input.hours * 4)) > 1e-6) return "Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …";
+  return null;
+}
+
+/** Kollar ärendet och räknar ut om tiden blir debiterbar (aldrig på ej debiterbara projekt). */
+async function timeRow(supabase: Awaited<ReturnType<typeof createClient>>, input: TimeEntryInput) {
+  const [{ data: project }, task] = await Promise.all([
+    supabase.from("projects").select("*").eq("id", input.projectId).maybeSingle(),
+    input.taskId ? supabase.from("tasks").select("project_id").eq("id", input.taskId).maybeSingle() : null,
+  ]);
+  if (!project) return { error: "Hittade inte projektet." };
+  if (task && (!task.data || task.data.project_id !== input.projectId)) return { error: "Ärendet hör inte till projektet." };
+  const projectBillable = (project as { billable?: boolean }).billable !== false;
+  return {
+    row: {
+      date: input.date,
+      project_id: input.projectId,
+      task_id: input.taskId,
+      hours: Math.round(input.hours * 4) / 4,
+      description: input.comment.trim() || null,
+      billable: projectBillable && input.billable,
+    },
+  };
+}
+
+/** Lägger till tid för hand (även lördag och söndag). */
+export async function createTimeEntry(input: TimeEntryInput): Promise<Result> {
+  const invalid = checkTimeInput(input);
+  if (invalid) return { error: invalid };
   if (!isSupabaseConfigured) return DEMO;
 
   const { supabase, user } = await requireUser();
-  if (input.taskId) {
-    const { data: task } = await supabase.from("tasks").select("project_id").eq("id", input.taskId).maybeSingle();
-    if (!task || task.project_id !== input.projectId) return { error: "Ärendet hör inte till projektet." };
-  }
-  const { error } = await supabase.from("time_entries").insert({
-    user_id: user.id,
-    date: input.date,
-    project_id: input.projectId,
-    task_id: input.taskId,
-    hours: Math.round(input.hours * 4) / 4,
-    description: input.comment.trim() || null,
-  });
+  const res = await timeRow(supabase, input);
+  if (!res.row) return { error: res.error };
+  const { error } = await supabase.from("time_entries").insert({ user_id: user.id, ...res.row });
   if (error) {
     console.error("createTimeEntry:", error.message);
     return { error: "Tiden kunde inte sparas." };
   }
+  refresh();
+  return {};
+}
+
+/** Ändrar en egen tidspost (inte om den är låst efter fakturering). */
+export async function updateTimeEntry(id: string, input: TimeEntryInput): Promise<Result> {
+  const invalid = checkTimeInput(input);
+  if (invalid) return { error: invalid };
+  if (!isSupabaseConfigured) return DEMO;
+
+  const { supabase, user } = await requireUser();
+  const res = await timeRow(supabase, input);
+  if (!res.row) return { error: res.error };
+  const { data, error } = await supabase
+    .from("time_entries")
+    .update({ ...res.row, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("locked", false)
+    .select("id");
+  if (error) {
+    console.error("updateTimeEntry:", error.message);
+    return { error: "Ändringen kunde inte sparas." };
+  }
+  if (!data?.length) return { error: "Tiden är låst (fakturerad) och kan inte ändras." };
+  refresh();
+  return {};
+}
+
+/** Tar bort en egen tidspost (inte om den är låst efter fakturering). */
+export async function deleteTimeEntry(id: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase, user } = await requireUser();
+  const { data, error } = await supabase.from("time_entries").delete().eq("id", id).eq("user_id", user.id).eq("locked", false).select("id");
+  if (error) {
+    console.error("deleteTimeEntry:", error.message);
+    return { error: "Tiden kunde inte tas bort." };
+  }
+  if (!data?.length) return { error: "Tiden är låst (fakturerad) och kan inte tas bort." };
   refresh();
   return {};
 }

@@ -44,17 +44,18 @@ export async function getProject(id: string): Promise<Project | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("projects")
-    .select("id, name, code, status, tasks(status)")
+    .select("*, tasks(status)")
     .eq("id", id)
     .maybeSingle();
   if (error || !data) {
     if (error) console.error("getProject:", error.message);
     return null;
   }
-  const { tasks, ...project } = data;
+  const { tasks, id: pid, name, code, status, billable } = data as Record<string, unknown>;
   const list = (tasks ?? []) as { status: Task["status"] }[];
   return {
-    ...(project as Omit<ProjectSummary, "task_count" | "open_count">),
+    ...({ id: pid, name, code, status } as Omit<ProjectSummary, "task_count" | "open_count">),
+    billable: billable !== false,
     task_count: list.length,
     open_count: list.filter((t) => t.status !== "done").length,
   };

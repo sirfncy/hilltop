@@ -10,6 +10,9 @@ const TYPES: { key: NotificationType; label: string; hint: string }[] = [
   { key: "deadline", label: "Deadline idag", hint: "På morgonen den dag ett av dina ärenden ska vara klart" },
   { key: "ai_task", label: "Ärenden från Claude", hint: "När Claude skapat ett ärende från mejl eller Slack" },
   { key: "time_approval", label: "Tid att godkänna", hint: "När det finns tidsförslag som väntar på dig" },
+  { key: "absence_decided", label: "Beslut om ledighet", hint: "När din ansökan godkänns eller nekas" },
+  { key: "absence_request", label: "Ansökningar om ledighet", hint: "Admin: när någon ansöker om ledighet eller anmäler sjukdom" },
+  { key: "absence_cancelled", label: "Borttagen ledighet", hint: "Admin: när någon tar bort sin ledighet" },
 ];
 
 /** Reglage per notistyp. Allt är på från början. */

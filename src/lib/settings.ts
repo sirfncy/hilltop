@@ -15,12 +15,19 @@ export async function getReminderSettings(): Promise<ReminderSettings> {
   return { enabled: data.reminder_enabled, time: String(data.reminder_time).slice(0, 5) };
 }
 
-/** Hur många timmar som ska registreras per dag (sätts av admin). */
-export async function getDailyHours(): Promise<number> {
-  if (!isSupabaseConfigured) return DEFAULT_DAILY_HOURS;
+/** Arbetstid per vecka (sätts av admin). Faller tillbaka på dag × 5 om veckan inte finns än. */
+export async function getWeeklyHours(): Promise<number> {
+  if (!isSupabaseConfigured) return DEFAULT_DAILY_HOURS * 5;
   const supabase = await createClient();
-  const { data } = await supabase.from("app_settings").select("daily_hours").eq("id", 1).maybeSingle();
-  return data ? Number(data.daily_hours) : DEFAULT_DAILY_HOURS;
+  const { data, error } = await supabase.from("app_settings").select("weekly_hours").eq("id", 1).maybeSingle();
+  if (!error && data?.weekly_hours != null) return Number(data.weekly_hours);
+  const { data: old } = await supabase.from("app_settings").select("daily_hours").eq("id", 1).maybeSingle();
+  return old ? Number(old.daily_hours) * 5 : DEFAULT_DAILY_HOURS * 5;
+}
+
+/** Hur många timmar som ska registreras per vardag – veckans arbetstid delat på fem. */
+export async function getDailyHours(): Promise<number> {
+  return (await getWeeklyHours()) / 5;
 }
 
 /** Vilka notistyper du vill ha (true om inget är sparat). */

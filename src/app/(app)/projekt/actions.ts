@@ -73,3 +73,15 @@ export async function renameProject(projectId: string, name: string): Promise<{ 
   revalidatePath("/braden");
   return {};
 }
+
+/** Admin/projektledare: om tid på projektet kan debiteras. Ej debiterbart = valet syns inte vid tidrapportering. */
+export async function setProjectBillable(projectId: string, billable: boolean): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("projects").update({ billable }).eq("id", projectId).select("id");
+  if (error) return { error: "Inställningen kunde inte sparas." };
+  if (!data?.length) return { error: "Du kan inte ändra det här projektet." };
+  revalidatePath("/projekt", "layout");
+  revalidatePath("/tidrapportering");
+  return {};
+}

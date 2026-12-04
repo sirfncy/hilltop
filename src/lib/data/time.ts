@@ -3,12 +3,16 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
 import { getRecentMeetings } from "@/lib/google";
 import { featureOn } from "@/lib/integrations";
+import { isWorkday } from "@/lib/holidays";
 
 export type TimeEntry = {
   id: string;
   date: string; // YYYY-MM-DD
   hours: number;
   description: string | null;
+  project_id: string | null;
+  task_id: string | null;
+  billable: boolean;
   project_name: string | null;
   project_code: string | null;
   task_key: string | null;
@@ -24,7 +28,7 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
   const { data: auth } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from("time_entries")
-    .select("id, date, hours, description, source_key, locked, projects(name, code), tasks(number, title)")
+    .select("id, date, hours, description, source_key, locked, billable, project_id, task_id, projects(name, code), tasks(number, title)")
     .eq("user_id", auth.user?.id ?? "")
     .eq("status", "approved")
     .gte("date", toISODate(weekStart))
@@ -43,6 +47,9 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
       date: e.date,
       hours: Number(e.hours),
       description: e.description,
+      project_id: e.project_id,
+      task_id: e.task_id,
+      billable: e.billable,
       project_name: p?.name ?? null,
       project_code: p?.code ?? null,
       task_key: t && p?.code && t.number ? `${p.code}-${t.number}` : null,
@@ -54,25 +61,37 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
 }
 
 function demo(weekStart: Date): TimeEntry[] {
-  const e = (i: number, day: number, hours: number, description: string): TimeEntry => ({
+  const e = (i: number, day: number, hours: number, description: string, web = false): TimeEntry => ({
     id: String(i),
     date: toISODate(addDays(weekStart, day)),
     hours,
-    description,
-    project_name: null,
-    project_code: null,
+    description: web ? "Startsidans bildformat" : description,
+    project_id: web ? "demo-web" : "demo-int",
+    task_id: null,
+    billable: web,
+    project_name: web ? "Ny webbplats – Kund AB" : "Internt",
+    project_code: web ? "WEB" : "INT",
     task_key: null,
     task_title: null,
-    auto: true,
+    auto: !web,
     locked: false,
   });
-  return [e(1, 0, 1, "Måndagsmöte"), e(2, 0, 3, "Workshop: vision till strategi"), e(3, 1, 1, "Prepp fakturering")];
+  return [
+    e(1, 0, 1, "Måndagsmöte"),
+    e(2, 0, 3, "Workshop: vision till strategi"),
+    e(4, 0, 4.5, "", true),
+    e(3, 1, 1, "Prepp fakturering"),
+    e(5, 1, 6.5, "", true),
+    e(6, 2, 8, "", true),
+  ];
 }
 
 export type ProjectWithTasks = {
   id: string;
   name: string;
   code: string | null;
+  /** false = tid på projektet är aldrig debiterbar (då visas inte valet) */
+  billable: boolean;
   tasks: { id: string; key: string | null; title: string; done: boolean }[];
 };
 
@@ -80,23 +99,31 @@ export type ProjectWithTasks = {
 export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   if (!isSupabaseConfigured) {
     return [
-      { id: "demo-int", name: "Internt", code: "INT", tasks: [] },
-      { id: "demo-web", name: "Ny webbplats – Kund AB", code: "WEB", tasks: [] },
+      { id: "demo-int", name: "Internt", code: "INT", billable: false, tasks: [] },
+      {
+        id: "demo-web",
+        name: "Ny webbplats – Kund AB",
+        code: "WEB",
+        billable: true,
+        tasks: [
+          { id: "demo-t12", key: "WEB-12", title: "Ny startsida", done: false },
+          { id: "demo-t14", key: "WEB-14", title: "Bildformat i hero", done: false },
+        ],
+      },
     ];
   }
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("projects")
-    .select("id, name, code, tasks(id, number, title, status)")
-    .order("name");
-  if (error) {
-    console.error("getProjectsWithTasks:", error.message);
+  // "*" så att sidan fungerar även innan kolumnen billable finns
+  const { data, error } = await supabase.from("projects").select("*, tasks(id, number, title, status)").order("name");
+  if (error || !data) {
+    console.error("getProjectsWithTasks:", error?.message);
     return [];
   }
   return data.map((p) => ({
     id: p.id,
     name: p.name,
     code: p.code,
+    billable: (p as { billable?: boolean }).billable !== false,
     tasks: ((p.tasks ?? []) as { id: string; number: number | null; title: string; status: string }[])
       .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
       .map((t) => ({
@@ -177,4 +204,147 @@ async function importMeetings(supabase: Awaited<ReturnType<typeof createClient>>
     { onConflict: "user_id,source_key", ignoreDuplicates: true },
   );
   if (error) console.error("importMeetings:", error.message);
+}
+
+/* ---------- Översikt: flex, allokering och förslag ---------- */
+
+export type FlexBalance = { balance: number; since: string | null };
+
+/**
+ * Ditt flexsaldo (timmar tillgodo, negativt = minus).
+ * Databasen räknar fram till och med igår. Dagens registrerade tid läggs till här:
+ * det som är över dagens arbetstid går till flex direkt, men dagen räknas inte som minus förrän den är slut.
+ */
+export async function getMyFlex(dailyHours: number): Promise<FlexBalance | null> {
+  if (!isSupabaseConfigured) return { balance: 6.5, since: "2026-11-30" };
+  const supabase = await createClient();
+  const today = toISODate(new Date());
+  const { data: auth } = await supabase.auth.getUser();
+  const [{ data, error }, { data: todayRows }, { data: awayRows }] = await Promise.all([
+    supabase.rpc("my_flex"),
+    supabase.from("time_entries").select("hours").eq("user_id", auth.user?.id ?? "").eq("status", "approved").eq("date", today),
+    supabase
+      .from("absence_requests")
+      .select("hours_per_day")
+      .eq("user_id", auth.user?.id ?? "")
+      .eq("status", "approved")
+      .lte("start_date", today)
+      .gte("end_date", today),
+  ]);
+  if (error) {
+    console.error("getMyFlex:", error.message);
+    return null;
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as { balance: number | string; since: string | null } | undefined;
+  const logged = (todayRows ?? []).reduce((sum, e) => sum + Number(e.hours), 0);
+  const required = isWorkday(today) ? dailyHours : 0;
+  const away = required ? Math.min(required, (awayRows ?? []).reduce((sum, a) => sum + (a.hours_per_day == null ? required : Number(a.hours_per_day)), 0)) : 0;
+  const todayExtra = Math.max(0, logged + away - required);
+  const since = row?.since ?? (logged > 0 ? today : null);
+  return { balance: Number(row?.balance ?? 0) + todayExtra, since };
+}
+
+export type AllocationRow = {
+  project_id: string;
+  name: string;
+  code: string | null;
+  allocated: number;
+  logged: number;
+};
+
+/** Din allokering för veckan, per projekt, jämfört med vad du registrerat. */
+export async function getMyWeekAllocation(weekStart: Date, entries: TimeEntry[]): Promise<AllocationRow[]> {
+  const logged = new Map<string, number>();
+  for (const e of entries) if (e.project_id) logged.set(e.project_id, (logged.get(e.project_id) ?? 0) + e.hours);
+
+  if (!isSupabaseConfigured) {
+    return [
+      { project_id: "demo-web", name: "Ny webbplats – Kund AB", code: "WEB", allocated: 24, logged: logged.get("demo-web") ?? 0 },
+      { project_id: "demo-int", name: "Internt", code: "INT", allocated: 4, logged: logged.get("demo-int") ?? 0 },
+    ];
+  }
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  const { data, error } = await supabase
+    .from("allocations")
+    .select("project_id, hours, projects(name, code)")
+    .eq("user_id", auth.user?.id ?? "")
+    .eq("week_start", toISODate(weekStart));
+  if (error) {
+    console.error("getMyWeekAllocation:", error.message);
+    return [];
+  }
+  const rows: AllocationRow[] = data
+    .filter((a) => Number(a.hours) > 0)
+    .map((a) => {
+      const p = a.projects as unknown as { name: string; code: string | null } | null;
+      return { project_id: a.project_id, name: p?.name ?? "Projekt", code: p?.code ?? null, allocated: Number(a.hours), logged: logged.get(a.project_id) ?? 0 };
+    });
+  if (!rows.length) return [];
+  // Tid på projekt du inte är allokerad på
+  for (const e of entries) {
+    if (!e.project_id || rows.some((r) => r.project_id === e.project_id)) continue;
+    rows.push({ project_id: e.project_id, name: e.project_name ?? "Projekt", code: e.project_code, allocated: 0, logged: logged.get(e.project_id) ?? 0 });
+  }
+  return rows.sort((a, b) => b.allocated - a.allocated);
+}
+
+export type TimeSuggestion = {
+  date: string;
+  project_id: string;
+  task_id: string;
+  task_key: string | null;
+  task_title: string;
+  /** Hur många kommentarer du skrev på ärendet den dagen */
+  comments: number;
+};
+
+const stockholmDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
+
+/**
+ * Ärenden du kommenterat under veckan – du har troligen jobbat med dem den dagen.
+ * Ärenden som redan har tid samma dag föreslås inte.
+ */
+export async function getCommentSuggestions(weekStart: Date, entries: TimeEntry[]): Promise<TimeSuggestion[]> {
+  if (!isSupabaseConfigured) {
+    const today = toISODate(new Date());
+    const inWeek = today >= toISODate(weekStart) && today <= toISODate(addDays(weekStart, 6));
+    return inWeek ? [{ date: today, project_id: "demo-web", task_id: "demo-t12", task_key: "WEB-12", task_title: "Ny startsida", comments: 2 }] : [];
+  }
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return [];
+  const from = new Date(`${toISODate(weekStart)}T00:00:00`);
+  const to = addDays(from, 7);
+  const { data, error } = await supabase
+    .from("task_comments")
+    .select("created_at, tasks(id, number, title, project_id, projects(code))")
+    .eq("author_id", auth.user.id)
+    .gte("created_at", from.toISOString())
+    .lt("created_at", to.toISOString())
+    .limit(200);
+  if (error) {
+    console.error("getCommentSuggestions:", error.message);
+    return [];
+  }
+  const out = new Map<string, TimeSuggestion>();
+  for (const c of data) {
+    const t = c.tasks as unknown as { id: string; number: number | null; title: string; project_id: string | null; projects: { code: string | null } | null } | null;
+    if (!t?.project_id) continue;
+    const date = stockholmDate(c.created_at);
+    if (entries.some((e) => e.date === date && e.task_id === t.id)) continue;
+    const key = `${date}:${t.id}`;
+    const prev = out.get(key);
+    if (prev) prev.comments += 1;
+    else
+      out.set(key, {
+        date,
+        project_id: t.project_id,
+        task_id: t.id,
+        task_key: t.projects?.code && t.number ? `${t.projects.code}-${t.number}` : null,
+        task_title: t.title,
+        comments: 1,
+      });
+  }
+  return [...out.values()];
 }

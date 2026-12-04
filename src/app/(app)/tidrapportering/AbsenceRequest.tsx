@@ -3,16 +3,21 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Palmtree, X } from "lucide-react";
 import { requestAbsence } from "@/lib/actions/absence";
-import { ABSENCE_LABEL, type AbsenceKind } from "@/lib/absence";
+import { ABSENCE_LABEL, type AbsenceKind, type VacationBalance } from "@/lib/absence";
+import { isWorkday } from "@/lib/holidays";
 
 const KINDS: { value: AbsenceKind; hint: string }[] = [
   { value: "semester", hint: "Betald semester" },
-  { value: "ledighet", hint: "Tjänstledigt, föräldraledigt m.m." },
+  { value: "foraldraledighet", hint: "Föräldraledigt" },
+  { value: "ledighet", hint: "Tjänstledigt m.m." },
   { value: "vab", hint: "Vård av sjukt barn" },
+  { value: "sjuk", hint: "Sjukanmälan – behöver inte godkännas" },
 ];
 
-/** Knapp + sidopanel för att ansöka om semester, ledighet eller VAB. */
-export function AbsenceRequest({ todayISO, dailyHours }: { todayISO: string; dailyHours: number }) {
+const dayText = (n: number) => `${String(Math.round(n * 10) / 10).replace(".", ",")} ${n === 1 ? "dag" : "dagar"}`;
+
+/** Knapp + sidopanel för att ansöka om ledighet eller anmäla sjukdom. */
+export function AbsenceRequest({ todayISO, dailyHours, vacation }: { todayISO: string; dailyHours: number; vacation: VacationBalance | null }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -22,15 +27,16 @@ export function AbsenceRequest({ todayISO, dailyHours }: { todayISO: string; dai
         className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
       >
         <Palmtree size={16} />
-        Ledighet / VAB
+        Frånvaro
       </button>
-      {open && <Panel todayISO={todayISO} dailyHours={dailyHours} onClose={() => setOpen(false)} />}
+      {open && <Panel todayISO={todayISO} dailyHours={dailyHours} vacation={vacation} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function Panel({ todayISO, dailyHours, onClose }: { todayISO: string; dailyHours: number; onClose: () => void }) {
-  const [kind, setKind] = useState<AbsenceKind>("semester");
+function Panel({ todayISO, dailyHours, vacation, onClose }: { todayISO: string; dailyHours: number; vacation: VacationBalance | null; onClose: () => void }) {
+  const noVacation = vacation != null && vacation.remaining <= 0;
+  const [kind, setKind] = useState<AbsenceKind>(noVacation ? "foraldraledighet" : "semester");
   const [start, setStart] = useState(todayISO);
   const [end, setEnd] = useState(todayISO);
   const [fullDay, setFullDay] = useState(true);
@@ -48,7 +54,16 @@ function Panel({ todayISO, dailyHours, onClose }: { todayISO: string; dailyHours
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
 
+  // Arbetsdagar (eller andel av dag) som ansökan tar – röda dagar drar ingen semester
+  let weekdays = 0;
+  for (let d = new Date(`${start}T12:00`); d <= new Date(`${end}T12:00`); d.setDate(d.getDate() + 1)) if (isWorkday(d.toLocaleDateString("sv-SE"))) weekdays++;
+  const partHours = Number(hours.replace(",", ".")) || 0;
+  const askedDays = fullDay ? weekdays : weekdays * Math.min(partHours / dailyHours, 1);
+  const tooMuchVacation = kind === "semester" && vacation != null && askedDays > vacation.remaining + 1e-6;
+
   const submit = () => {
+    if (kind === "semester" && noVacation) return setError("Du har inga semesterdagar kvar.");
+    if (tooMuchVacation) return setError(`Du har bara ${dayText(vacation!.remaining)} semester kvar.`);
     const h = fullDay ? null : Number(hours.replace(",", ".").replace(/h$/, "").trim());
     if (!fullDay && (!h || !Number.isFinite(h))) return setError("Skriv hur många timmar per dag, t.ex. 4.");
     startTransition(async () => {
@@ -70,7 +85,7 @@ function Panel({ todayISO, dailyHours, onClose }: { todayISO: string; dailyHours
       >
         <header className="flex items-center border-b border-line px-6 py-3">
           <h2 id="absence-title" className="font-display text-lg font-medium">
-            Ansök om ledighet
+            Frånvaro
           </h2>
           <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={18} />
@@ -79,8 +94,10 @@ function Panel({ todayISO, dailyHours, onClose }: { todayISO: string; dailyHours
 
         {sent ? (
           <div className="flex flex-1 flex-col items-start gap-3 px-6 py-8">
-            <p className="font-medium">Ansökan är skickad</p>
-            <p className="text-sm text-ink-2">Admin eller ekonomi godkänner den. Du ser hur det går under ”Mina ansökningar”.</p>
+            <p className="font-medium">{kind === "sjuk" ? "Sjukanmälan är registrerad" : "Ansökan är skickad"}</p>
+            <p className="text-sm text-ink-2">
+              {kind === "sjuk" ? "Krya på dig! Admin har fått en notis." : "Admin får en notis och godkänner eller nekar. Du ser hur det går under ”Min frånvaro”."}
+            </p>
             <button type="button" onClick={onClose} className="mt-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover">
               Klar
             </button>
@@ -97,16 +114,31 @@ function Panel({ todayISO, dailyHours, onClose }: { todayISO: string; dailyHours
               <fieldset>
                 <legend className="text-xs text-ink-2">Typ</legend>
                 <div className="mt-1 grid gap-2">
-                  {KINDS.map((k) => (
-                    <label
-                      key={k.value}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${kind === k.value ? "border-primary bg-primary-soft/40" : "border-line hover:bg-subtle"}`}
-                    >
-                      <input type="radio" name="kind" value={k.value} checked={kind === k.value} onChange={() => setKind(k.value)} className="accent-[var(--color-primary)]" />
-                      <span className="text-sm font-medium">{ABSENCE_LABEL[k.value]}</span>
-                      <span className="text-xs text-muted">{k.hint}</span>
-                    </label>
-                  ))}
+                  {KINDS.map((k) => {
+                    const blocked = k.value === "semester" && noVacation;
+                    return (
+                      <label
+                        key={k.value}
+                        className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
+                          blocked ? "cursor-not-allowed border-line opacity-60" : kind === k.value ? "cursor-pointer border-primary bg-primary-soft/40" : "cursor-pointer border-line hover:bg-subtle"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="kind"
+                          value={k.value}
+                          checked={kind === k.value}
+                          disabled={blocked}
+                          onChange={() => setKind(k.value)}
+                          className="accent-[var(--color-primary)]"
+                        />
+                        <span className="text-sm font-medium">{ABSENCE_LABEL[k.value]}</span>
+                        <span className="text-xs text-muted">
+                          {k.value === "semester" && vacation ? (noVacation ? "Inga dagar kvar" : `${dayText(vacation.remaining)} kvar`) : k.hint}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
               </fieldset>
 
@@ -178,6 +210,11 @@ function Panel({ todayISO, dailyHours, onClose }: { todayISO: string; dailyHours
                 />
               </label>
 
+              {tooMuchVacation && !error && (
+                <p className="text-sm text-alert">
+                  Perioden är {dayText(askedDays)} men du har {dayText(vacation!.remaining)} semester kvar.
+                </p>
+              )}
               {error && (
                 <p role="alert" className="text-sm text-alert">
                   {error}
@@ -192,9 +229,9 @@ function Panel({ todayISO, dailyHours, onClose }: { todayISO: string; dailyHours
               <button
                 type="submit"
                 disabled={pending}
-                className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50"
+                className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
               >
-                {pending ? "Skickar…" : "Skicka ansökan"}
+                {pending ? "Skickar…" : kind === "sjuk" ? "Anmäl sjuk" : "Skicka ansökan"}
               </button>
             </div>
           </form>

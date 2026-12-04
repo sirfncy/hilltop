@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AtSign, Bell, CalendarClock, Clock, Sparkles, UserRoundPlus } from "lucide-react";
+import { AtSign, Bell, CalendarClock, CalendarX, Check, Clock, Palmtree, Sparkles, UserRoundPlus, X } from "lucide-react";
 import { getNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
+import { decideAbsence } from "@/lib/actions/absence";
 import { useClickOutside } from "./TaskBits";
 
 const ICON: Record<NotificationType, typeof Bell> = {
@@ -12,6 +13,9 @@ const ICON: Record<NotificationType, typeof Bell> = {
   deadline: CalendarClock,
   ai_task: Sparkles,
   time_approval: Clock,
+  absence_request: Palmtree,
+  absence_decided: Palmtree,
+  absence_cancelled: CalendarX,
 };
 const POLL_MS = 45_000;
 
@@ -48,7 +52,7 @@ export function NotificationBell() {
       setUnread((u) => Math.max(0, u - 1));
       markNotificationsRead(n.id);
     }
-    if (n.type === "time_approval") router.push("/tidrapportering");
+    if (n.type === "time_approval" || n.type.startsWith("absence_")) router.push("/tidrapportering");
     else if (n.task_id) router.push(`/braden?${n.project_id ? `projekt=${n.project_id}&` : ""}arende=${n.task_id}`);
   }
 
@@ -109,12 +113,60 @@ export function NotificationBell() {
                     </span>
                     {!n.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Oläst" />}
                   </button>
+                  {n.type === "absence_request" && n.absence && (
+                    <AbsenceDecision
+                      absence={n.absence}
+                      onDecided={(status) => {
+                        setItems((list) => list.map((i) => (i.id === n.id ? { ...i, read: true, absence: { id: n.absence!.id, status } } : i)));
+                        if (!n.read) setUnread((u) => Math.max(0, u - 1));
+                        router.refresh();
+                      }}
+                    />
+                  )}
                 </li>
               );
             })}
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Admin: godkänn eller neka en ledighetsansökan direkt i notisen. */
+function AbsenceDecision({ absence, onDecided }: { absence: NonNullable<AppNotification["absence"]>; onDecided: (status: "approved" | "rejected") => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  if (absence.status !== "pending") {
+    return <p className="pb-2 pl-[2.1rem] text-xs text-muted">{absence.status === "approved" ? "Godkänd" : "Nekad"}</p>;
+  }
+  const decide = (approve: boolean) =>
+    startTransition(async () => {
+      const res = await decideAbsence(absence.id, approve);
+      if (res.error) setError(res.error);
+      else onDecided(approve ? "approved" : "rejected");
+    });
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pb-2 pl-[2.1rem]">
+      <button
+        type="button"
+        onClick={() => decide(true)}
+        disabled={pending}
+        className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+      >
+        <Check size={12} />
+        Bevilja
+      </button>
+      <button
+        type="button"
+        onClick={() => decide(false)}
+        disabled={pending}
+        className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-xs text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent"
+      >
+        <X size={12} />
+        Neka
+      </button>
+      {error && <span role="alert" className="w-full text-xs text-alert">{error}</span>}
     </div>
   );
 }

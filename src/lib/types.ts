@@ -26,6 +26,8 @@ export type ProjectSummary = {
   status: "planerat" | "aktivt" | "pausat" | "avslutat";
   task_count: number;
   open_count: number;
+  /** false = tid på projektet faktureras aldrig */
+  billable?: boolean;
 };
 
 export type ProjectTask = {
