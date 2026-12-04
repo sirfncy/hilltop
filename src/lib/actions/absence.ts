@@ -49,8 +49,6 @@ export async function requestAbsence(input: {
   });
   if (error) {
     console.error("requestAbsence:", error.message);
-    // Databasen stoppar semester som är mer än du har kvar
-    if (error.message.includes("semesterdagar")) return { error: "Du har inte tillräckligt med semesterdagar kvar för den perioden." };
     return { error: "Ansökan kunde inte skickas." };
   }
   revalidatePath("/tidrapportering");

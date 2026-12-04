@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, Check, MapPin, Video, X } from "lucide-react";
+import { Check, MapPin, Video, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { SearchSelect } from "@/components/SearchSelect";
 import { checkAvailability, listMeetingRooms, sendMeetingInvite, type Availability } from "@/lib/actions/meetings";
 import type { MeetingRoom } from "@/lib/google";
 import type { Person } from "@/lib/types";
+import { Notice } from "@/components/Notice";
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
@@ -240,10 +241,9 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
                   />
                 )}
                 {room?.capacity != null && attendees.length + 1 > room.capacity && (
-                  <p role="status" className="flex items-center gap-1.5 text-sm text-sun-900">
-                    <AlertTriangle size={14} aria-hidden />
+                  <Notice tone="warning">
                     {room.name} har {room.capacity} platser – mötet har {attendees.length + 1} personer med dig.
-                  </p>
+                  </Notice>
                 )}
                 {!room && (
                   <input
@@ -268,7 +268,7 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
 
             <AvailabilityNote availability={availability} nameOf={nameOf} />
 
-            {error && <p role="alert" className="text-sm text-alert">{error}</p>}
+            {error && <Notice tone="error">{error}</Notice>}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
                 Avbryt
@@ -294,19 +294,15 @@ function AvailabilityNote({ availability, nameOf }: { availability: Availability
   return (
     <div role="status" aria-live="polite" className="space-y-1.5 text-sm">
       {busy.length > 0 ? (
-        <div className="rounded-lg bg-sun-100 px-3 py-2 text-sun-900">
-          <p className="flex items-center gap-1.5 font-medium">
-            <AlertTriangle size={14} aria-hidden />
-            Redan bokat under den tiden
-          </p>
-          <ul className="mt-1 space-y-0.5">
+        <Notice tone="warning" title="Redan bokat under den tiden">
+          <ul className="space-y-0.5">
             {busy.map((b) => (
               <li key={b.id}>
                 {nameOf(b.id)} <span className="opacity-70">· {b.times.join(", ")}</span>
               </li>
             ))}
           </ul>
-        </div>
+        </Notice>
       ) : unknown.length === checked ? null : (
         <p className="flex items-center gap-1.5 text-ink-2">
           <Check size={14} className="text-primary" aria-hidden />

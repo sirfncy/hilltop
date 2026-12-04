@@ -61,7 +61,7 @@ export function AbsenceList({
           <div className="col-span-2 rounded-xl border border-line bg-surface px-4 py-3 sm:col-span-1">
             <dt className="text-xs text-muted">Semester kvar</dt>
             <dd className={`mt-0.5 text-xl font-medium tabular-nums ${vacation && vacation.remaining <= 0 ? "text-alert" : ""}`}>
-              {vacation ? String(Math.round(vacation.remaining * 10) / 10).replace(".", ",") : "–"}
+              {vacation ? String(Math.round(Math.max(vacation.remaining, 0) * 10) / 10).replace(".", ",") : "–"}
               {vacation && <span className="text-sm font-normal text-muted"> av {String(vacation.total).replace(".", ",")}</span>}
             </dd>
           </div>

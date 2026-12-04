@@ -15,6 +15,7 @@ import { formatHours } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Sprint, TaskRef } from "@/lib/types";
 import { SprintControl } from "./SprintControl";
 import { createCard, moveCard } from "./actions";
+import { Notice } from "@/components/Notice";
 
 type DropTarget = { columnKey: string; index: number };
 
@@ -183,9 +184,7 @@ export function KanbanBoard({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {error && (
-        <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm text-ink">
-          {error}
-        </p>
+        <Notice tone="error">{error}</Notice>
       )}
 
       {/* Sprint och tid – egen grå rad över hela bredden */}

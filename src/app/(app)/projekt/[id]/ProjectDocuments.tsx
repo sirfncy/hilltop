@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, Presentation, Trash2 } from "lucide-react";
 import { addProjectDocument, deleteProjectDocument } from "@/lib/actions/projectExtras";
 import type { DriveListing, ProjectDocument } from "@/lib/data/projectExtras";
+import { Notice } from "@/components/Notice";
 
 const ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
 const KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google Slides", other: "Länk" };
@@ -33,9 +34,7 @@ export function ProjectDocuments({
       {driveFolder && <h2 className="font-medium">Länkar</h2>}
       <p className="text-sm text-muted">Klistra in länken från Google Docs eller Sheets (Dela → Kopiera länk). Alla i projektet hittar dem här.</p>
       {error && (
-        <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">
-          {error}
-        </p>
+        <Notice tone="error">{error}</Notice>
       )}
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
         {documents.length === 0 && <li className="px-5 py-4 text-sm text-muted">Inga dokument än.</li>}

@@ -8,6 +8,7 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { Avatar } from "@/components/AssigneeMenu";
 import { saveAllocation } from "@/lib/actions/allocation";
 import type { AllocationItem, AllocationPerson, AllocationView, AllocationWeek } from "@/lib/data/allocation";
+import { Notice } from "@/components/Notice";
 
 /** 7.25 → "7,3", 8 → "8" */
 const num = (h: number) => String(Math.round(h * 10) / 10).replace(".", ",");
@@ -320,7 +321,7 @@ function CellPopover({
             {pending ? "Sparar…" : "Lägg till"}
           </button>
         </div>
-        {error && <p className="mt-2 text-xs text-alert">{error}</p>}
+        {error && <Notice tone="error" className="mt-2">{error}</Notice>}
       </div>
     </div>
   );

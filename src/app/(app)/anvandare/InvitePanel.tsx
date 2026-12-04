@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { UserPlus, X } from "lucide-react";
 import { inviteUser } from "@/lib/actions/users";
+import { Notice } from "@/components/Notice";
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
@@ -74,9 +75,7 @@ function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () =
         >
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             {sent && (
-              <p role="status" className="rounded-md border border-leaf-300 bg-leaf-100 px-3 py-2 text-sm text-leaf-900">
-                Inbjudan skickad till {sent}. Du kan bjuda in fler.
-              </p>
+              <Notice tone="success">Inbjudan skickad till {sent}. Du kan bjuda in fler.</Notice>
             )}
             <label className="block text-xs text-ink-2">
               Namn
@@ -114,9 +113,7 @@ function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () =
             </fieldset>
             {!canInvite && <p className="text-xs text-muted">Inbjudningar kräver SUPABASE_SECRET_KEY i .env.local.</p>}
             {error && (
-              <p role="alert" className="rounded-md border border-alert/40 px-3 py-2 text-sm">
-                {error}
-              </p>
+              <Notice tone="error">{error}</Notice>
             )}
           </div>
 

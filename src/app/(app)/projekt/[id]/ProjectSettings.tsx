@@ -11,6 +11,7 @@ import {
   updateProjectSettings,
   updateSubproject,
 } from "../actions";
+import { Notice } from "@/components/Notice";
 
 type Run = (action: () => Promise<{ error?: string }>) => void;
 
@@ -85,9 +86,7 @@ function SettingsPanel({
 
         <div className={`flex-1 space-y-8 overflow-y-auto px-6 py-6 ${pending ? "opacity-70" : ""}`}>
           {error && (
-            <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">
-              {error}
-            </p>
+            <Notice tone="error">{error}</Notice>
           )}
 
           <Field label="Status" hint={project.status === "pausat" ? "Pausade projekt syns bara under Projekt." : undefined}>

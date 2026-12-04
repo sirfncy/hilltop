@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { saveNotifyPrefs } from "@/lib/actions/users";
 import type { NotificationType } from "@/lib/actions/notifications";
+import { Notice } from "@/components/Notice";
 
 const TYPES: { key: NotificationType; label: string; hint: string }[] = [
   { key: "assigned", label: "Tilldelad ett ärende", hint: "När någon ger dig ett ärende" },
@@ -58,7 +59,7 @@ export function NotifySettings({ prefs: initial }: { prefs: Record<string, boole
           );
         })}
       </ul>
-      {error && <p role="alert" className="mt-2 text-sm text-alert">{error}</p>}
+      {error && <Notice tone="error" className="mt-2">{error}</Notice>}
     </div>
   );
 }

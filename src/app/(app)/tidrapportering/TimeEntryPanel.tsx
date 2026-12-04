@@ -6,6 +6,7 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { createTimeEntry, deleteTimeEntry, updateTimeEntry } from "@/lib/actions/planner";
 import type { ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
 import { DaySummary } from "./DaySummary";
+import { Notice } from "@/components/Notice";
 
 /** "1,5", "1.5", "1:30" eller "90m" → timmar. null om det inte går att tolka. */
 function parseHours(text: string) {
@@ -299,9 +300,7 @@ export function TimeEntryPanel({
             </label>
 
             {error && (
-              <p role="alert" className="text-sm text-alert">
-                {error}
-              </p>
+              <Notice tone="error">{error}</Notice>
             )}
           </fieldset>
 

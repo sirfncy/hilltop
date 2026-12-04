@@ -5,6 +5,7 @@ import { Palmtree, X } from "lucide-react";
 import { requestAbsence } from "@/lib/actions/absence";
 import { ABSENCE_LABEL, type AbsenceKind, type VacationBalance } from "@/lib/absence";
 import { isWorkday } from "@/lib/holidays";
+import { Notice } from "@/components/Notice";
 
 const KINDS: { value: AbsenceKind; hint: string }[] = [
   { value: "semester", hint: "Betald semester" },
@@ -36,7 +37,7 @@ export function AbsenceRequest({ todayISO, dailyHours, vacation }: { todayISO: s
 
 function Panel({ todayISO, dailyHours, vacation, onClose }: { todayISO: string; dailyHours: number; vacation: VacationBalance | null; onClose: () => void }) {
   const noVacation = vacation != null && vacation.remaining <= 0;
-  const [kind, setKind] = useState<AbsenceKind>(noVacation ? "foraldraledighet" : "semester");
+  const [kind, setKind] = useState<AbsenceKind>("semester");
   const [start, setStart] = useState(todayISO);
   const [end, setEnd] = useState(todayISO);
   const [fullDay, setFullDay] = useState(true);
@@ -55,15 +56,19 @@ function Panel({ todayISO, dailyHours, vacation, onClose }: { todayISO: string; 
   }, [onClose]);
 
   // Arbetsdagar (eller andel av dag) som ansökan tar – röda dagar drar ingen semester
+  // Saldot gäller i år, så bara dagar i år räknas mot det (nästa år har egna dagar)
+  const year = todayISO.slice(0, 4);
   let weekdays = 0;
-  for (let d = new Date(`${start}T12:00`); d <= new Date(`${end}T12:00`); d.setDate(d.getDate() + 1)) if (isWorkday(d.toLocaleDateString("sv-SE"))) weekdays++;
+  for (let d = new Date(`${start}T12:00`); d <= new Date(`${end}T12:00`); d.setDate(d.getDate() + 1)) {
+    const iso = d.toLocaleDateString("sv-SE");
+    if (iso.startsWith(year) && isWorkday(iso)) weekdays++;
+  }
   const partHours = Number(hours.replace(",", ".")) || 0;
   const askedDays = fullDay ? weekdays : weekdays * Math.min(partHours / dailyHours, 1);
-  const tooMuchVacation = kind === "semester" && vacation != null && askedDays > vacation.remaining + 1e-6;
+  // Fler dagar än man har går bra – överskottet blir obetald ledighet
+  const unpaidDays = kind === "semester" && vacation != null ? Math.max(0, askedDays - Math.max(vacation.remaining, 0)) : 0;
 
   const submit = () => {
-    if (kind === "semester" && noVacation) return setError("Du har inga semesterdagar kvar.");
-    if (tooMuchVacation) return setError(`Du har bara ${dayText(vacation!.remaining)} semester kvar.`);
     const h = fullDay ? null : Number(hours.replace(",", ".").replace(/h$/, "").trim());
     if (!fullDay && (!h || !Number.isFinite(h))) return setError("Skriv hur många timmar per dag, t.ex. 4.");
     startTransition(async () => {
@@ -115,12 +120,11 @@ function Panel({ todayISO, dailyHours, vacation, onClose }: { todayISO: string; 
                 <legend className="text-xs text-ink-2">Typ</legend>
                 <div className="mt-1 grid gap-2">
                   {KINDS.map((k) => {
-                    const blocked = k.value === "semester" && noVacation;
                     return (
                       <label
                         key={k.value}
                         className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
-                          blocked ? "cursor-not-allowed border-line opacity-60" : kind === k.value ? "cursor-pointer border-primary bg-primary-soft/40" : "cursor-pointer border-line hover:bg-subtle"
+                          kind === k.value ? "cursor-pointer border-primary bg-primary-soft/40" : "cursor-pointer border-line hover:bg-subtle"
                         }`}
                       >
                         <input
@@ -128,7 +132,6 @@ function Panel({ todayISO, dailyHours, vacation, onClose }: { todayISO: string; 
                           name="kind"
                           value={k.value}
                           checked={kind === k.value}
-                          disabled={blocked}
                           onChange={() => setKind(k.value)}
                           className="accent-[var(--color-primary)]"
                         />
@@ -210,16 +213,14 @@ function Panel({ todayISO, dailyHours, vacation, onClose }: { todayISO: string; 
                 />
               </label>
 
-              {tooMuchVacation && !error && (
-                <p className="text-sm text-alert">
-                  Perioden är {dayText(askedDays)} men du har {dayText(vacation!.remaining)} semester kvar.
-                </p>
+              {unpaidDays > 1e-6 && (
+                <Notice tone="warning" title="Fler semesterdagar än du har kvar">
+                  {noVacation
+                    ? `Du har inga semesterdagar kvar, så ${dayText(unpaidDays)} blir obetald ledighet.`
+                    : `Perioden tar ${dayText(askedDays)} i år men du har ${dayText(vacation!.remaining)} kvar. ${dayText(unpaidDays).replace(/^./, (c) => c.toUpperCase())} blir obetald ledighet.`}
+                </Notice>
               )}
-              {error && (
-                <p role="alert" className="text-sm text-alert">
-                  {error}
-                </p>
-              )}
+              {error && <Notice tone="error">{error}</Notice>}
             </div>
 
             <div className="flex justify-end gap-2 border-t border-line px-6 py-4">

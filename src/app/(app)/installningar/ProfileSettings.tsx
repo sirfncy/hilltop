@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { Avatar } from "@/components/AssigneeMenu";
 import { setMyName } from "@/lib/actions/users";
+import { Notice } from "@/components/Notice";
 
 /** Min profil: profilbild och namn. */
 export function ProfileSettings({
@@ -78,9 +79,7 @@ export function ProfileSettings({
         )}
       </form>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-alert">
-          {error}
-        </p>
+        <Notice tone="error" className="mt-2">{error}</Notice>
       )}
     </section>
   );

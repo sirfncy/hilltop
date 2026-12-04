@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
 import { renameProject } from "../actions";
+import { Notice } from "@/components/Notice";
 
 /** Projektnamnet som rubrik. Admin och projektledare kan klicka och byta namn. */
 export function ProjectName({ projectId, name, canEdit }: { projectId: string; name: string; canEdit: boolean }) {
@@ -68,9 +69,7 @@ export function ProjectName({ projectId, name, canEdit }: { projectId: string; n
         </h1>
       )}
       {error && (
-        <p role="alert" className="mt-1 text-sm text-alert">
-          {error}
-        </p>
+        <Notice tone="error" className="mt-1">{error}</Notice>
       )}
     </div>
   );

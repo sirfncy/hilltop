@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { signIn } from "./actions";
+import { Notice } from "@/components/Notice";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, null);
@@ -16,7 +17,7 @@ export function LoginForm() {
         <span className="mb-1 block text-xs text-muted">Lösenord</span>
         <input name="password" type="password" required autoComplete="current-password" className={input} />
       </label>
-      {state?.error && <p className="text-xs text-alert">{state.error}</p>}
+      {state?.error && <Notice tone="error">{state.error}</Notice>}
       <button
         disabled={pending}
         className="mt-2 w-full rounded-md bg-primary py-2 font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"

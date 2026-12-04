@@ -6,6 +6,7 @@ import { ColorSwatches, EpicChip } from "@/components/EpicMenu";
 import { createEpic, deleteEpic, updateEpic } from "@/lib/actions/tasks";
 import { DEFAULT_EPIC_COLOR, epicColor, type EpicColor } from "@/lib/epicColors";
 import type { Epic } from "@/lib/types";
+import { Notice } from "@/components/Notice";
 
 /**
  * Lista med projektets epics: byt namn, färg eller ta bort (admin/projektledare),
@@ -36,9 +37,7 @@ export function EpicManager({
     <section>
 
       {error && (
-        <p role="alert" className="mt-3 rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm text-ink">
-          {error}
-        </p>
+        <Notice tone="error" className="mt-3">{error}</Notice>
       )}
 
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>

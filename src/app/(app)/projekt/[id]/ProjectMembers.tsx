@@ -6,6 +6,7 @@ import { Avatar } from "@/components/AssigneeMenu";
 import { SearchSelect } from "@/components/SearchSelect";
 import { addProjectMember, removeProjectMember } from "@/lib/actions/projectExtras";
 import type { Person } from "@/lib/types";
+import { Notice } from "@/components/Notice";
 
 /** Vilka som är med i projektet. Bara medlemmar (och admin) ser projektet. */
 export function ProjectMembers({ projectId, members, others, meId }: { projectId: string; members: Person[]; others: Person[]; meId: string | null }) {
@@ -23,9 +24,7 @@ export function ProjectMembers({ projectId, members, others, meId }: { projectId
     <section className="space-y-4">
       <p className="text-sm text-muted">Bara medlemmar ser projektet, dess bräde och ärenden. Du kan bjuda in personer som redan har ett konto i Hilltop.</p>
       {error && (
-        <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">
-          {error}
-        </p>
+        <Notice tone="error">{error}</Notice>
       )}
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
         {members.length === 0 && <li className="px-5 py-3 text-sm text-muted">Inga medlemmar.</li>}

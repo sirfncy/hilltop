@@ -5,6 +5,7 @@ import { AvatarUpload } from "@/components/AvatarUpload";
 import { Avatar } from "@/components/AssigneeMenu";
 import { revokeInvite, setUserActive, setUserRole } from "@/lib/actions/users";
 import type { AdminUser } from "@/lib/settings";
+import { Notice } from "@/components/Notice";
 
 function useRun() {
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +29,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
 
   return (
     <div className="space-y-4">
-      {error && <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">{error}</p>}
+      {error && <Notice tone="error">{error}</Notice>}
 
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
         {active.length === 0 && <li className="px-5 py-3 text-sm text-muted">Inga användare.</li>}
@@ -99,7 +100,7 @@ export function InvitedList({ users }: { users: AdminUser[] }) {
 
   return (
     <div className="space-y-4">
-      {error && <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">{error}</p>}
+      {error && <Notice tone="error">{error}</Notice>}
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
         {users.length === 0 && <li className="px-5 py-3 text-sm text-muted">Inga väntande inbjudningar.</li>}
         {users.map((u) => (

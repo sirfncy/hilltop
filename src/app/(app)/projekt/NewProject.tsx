@@ -3,6 +3,7 @@
 import { useActionState, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { createProject } from "./actions";
+import { Notice } from "@/components/Notice";
 
 /** Föreslår en nyckel från namnet, t.ex. "Ny webbplats" → "NW", "Hilltop" → "HIL". */
 function suggestCode(name: string) {
@@ -91,9 +92,7 @@ export function NewProject() {
           </label>
 
           {state?.error && (
-            <p role="alert" className="mt-4 text-sm text-alert">
-              {state.error}
-            </p>
+            <Notice tone="error" className="mt-4">{state.error}</Notice>
           )}
 
           <div className="mt-6 flex justify-end gap-2">

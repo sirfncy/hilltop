@@ -16,6 +16,7 @@ import type { ProjectSprints } from "@/lib/data/projectExtras";
 import { formatHours } from "@/lib/format";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import type { BoardCard, Epic, Person, Sprint } from "@/lib/types";
+import { Notice } from "@/components/Notice";
 
 const STATUS: Record<BoardCard["status"], { label: string; tone: string }> = {
   inbox: { label: "Inkorg", tone: "bg-subtle text-ink-2" },
@@ -191,9 +192,7 @@ export function ProjectTasks({
       </div>
 
       {error && (
-        <p role="alert" className="mb-2 rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">
-          {error}
-        </p>
+        <Notice tone="error" className="mb-2">{error}</Notice>
       )}
 
       <div className={`space-y-6 transition-opacity ${pending ? "opacity-80" : ""}`}>

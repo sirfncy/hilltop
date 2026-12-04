@@ -5,6 +5,7 @@ import { Check, ChevronRight, Copy, Loader2, Plus, Rocket, Search, Sparkles, Tra
 import { SearchSelect } from "@/components/SearchSelect";
 import { createRelease, deleteRelease, markReleased, setTaskRelease, suggestReleaseNotes, updateRelease } from "@/lib/actions/releases";
 import type { Release, ReleaseStatus, ReleaseTaskOption } from "@/lib/data/releases";
+import { Notice } from "@/components/Notice";
 
 type Run = (action: () => Promise<{ error?: string }>) => void;
 
@@ -79,9 +80,7 @@ export function Releases({
   return (
     <section>
       {error && (
-        <p role="alert" className="mb-3 rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm text-ink">
-          {error}
-        </p>
+        <Notice tone="error" className="mb-3">{error}</Notice>
       )}
 
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
@@ -501,9 +500,7 @@ function NewReleasePanel({
           </div>
 
           {error && (
-            <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">
-              {error}
-            </p>
+            <Notice tone="error">{error}</Notice>
           )}
         </div>
 

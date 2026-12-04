@@ -12,6 +12,7 @@ import type { AiIntakeSettingsProps } from "@/lib/intake/settings";
 import type { Feature, FeaturePrefs } from "@/lib/integrations";
 import type { ClaudeConnectionStatus } from "@/lib/mcp/tokens";
 import { disconnectGoogle } from "./actions";
+import { Notice } from "@/components/Notice";
 
 type Msg = { text: string; ok?: boolean } | null;
 export type GoogleStatus = "unavailable" | "disconnected" | "connected" | "reconnect";
@@ -59,11 +60,9 @@ export function Integrations({
   return (
     <div className="space-y-4">
       {message && (
-        <p role="status" className={`rounded-md border px-3 py-2 text-sm ${message.ok ? "border-leaf-300 bg-leaf-100 text-leaf-900" : "border-line bg-surface text-ink-2"}`}>
-          {message.text}
-        </p>
+        <Notice tone={message.ok ? "success" : "warning"}>{message.text}</Notice>
       )}
-      {error && <p role="alert" className="rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">{error}</p>}
+      {error && <Notice tone="error">{error}</Notice>}
 
       <Card icon={<CalendarDays size={18} />} name="Google" action={<GoogleAction status={google} />}>
         <Toggle label="Visa möten i veckoplanen" disabled={!googleOn} {...feature("calendar_week")} />
@@ -333,7 +332,7 @@ function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionS
     <Card icon={<Sparkles size={18} />} name="Claude" action={action}>
       {(url || error) && (
         <li className="bg-subtle px-5 py-3">
-          {error && <p role="alert" className="text-sm text-alert">{error}</p>}
+          {error && <Notice tone="error">{error}</Notice>}
           {url && (
             <>
               <p className="text-sm font-medium">Klistra in adressen i Claude → Inställningar → Connectors</p>

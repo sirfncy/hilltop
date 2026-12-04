@@ -7,6 +7,7 @@ import { Avatar } from "@/components/AssigneeMenu";
 import { formatHours } from "@/lib/format";
 import { closeSprint, startSprint } from "@/lib/actions/sprints";
 import type { Sprint } from "@/lib/types";
+import { Notice } from "@/components/Notice";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -116,7 +117,7 @@ export function SprintControl({
                   {openCount} {openCount === 1 ? "oavslutat ärende" : "oavslutade ärenden"} ligger kvar och följer med till nästa sprint.
                 </li>
               </ul>
-              {error && <p className="mt-2 text-sm text-alert">{error}</p>}
+              {error && <Notice tone="error" className="mt-2">{error}</Notice>}
               <div className="mt-4 flex justify-end gap-2">
                 <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
                   Avbryt
@@ -177,7 +178,7 @@ export function SprintControl({
                   ))}
                 </ul>
               )}
-              {error && <p className="mt-2 text-sm text-alert">{error}</p>}
+              {error && <Notice tone="error" className="mt-2">{error}</Notice>}
               <div className="mt-4 flex justify-end gap-2">
                 <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
                   Avbryt

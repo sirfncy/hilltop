@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { createPlannedTask, setPlannerDone } from "@/lib/actions/planner";
 import type { Person, Task } from "@/lib/types";
 import { MeetingDialog } from "./MeetingDialog";
+import { Notice } from "@/components/Notice";
 
 const START_HOUR = 8;
 const END_HOUR = 17;
@@ -134,9 +135,7 @@ export function WeekView({
       {meeting && <MeetingDialog people={people} defaultDate={days.some((d) => d.iso === todayISO) ? todayISO : days[0].iso} onClose={() => setMeeting(false)} />}
 
       {error && (
-        <p role="alert" className="mb-3 rounded-md border border-alert/40 bg-surface px-3 py-2 text-sm">
-          {error}
-        </p>
+        <Notice tone="error" className="mb-3">{error}</Notice>
       )}
 
       <div className="flex min-h-0 flex-1 gap-4">
@@ -431,9 +430,7 @@ function NewTaskDialog({
         )}
 
         {error && (
-          <p role="alert" className="mt-3 text-sm text-alert">
-            {error}
-          </p>
+          <Notice tone="error" className="mt-3">{error}</Notice>
         )}
         {demo && <p className="mt-3 text-xs text-muted">Demoläge – ärendet sparas inte.</p>}
 

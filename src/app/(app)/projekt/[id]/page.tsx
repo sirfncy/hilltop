@@ -20,6 +20,7 @@ import { ProjectMembers } from "./ProjectMembers";
 import { Releases } from "./Releases";
 import { ProjectName } from "./ProjectName";
 import { ProjectTasks } from "./ProjectTasks";
+import { Notice } from "@/components/Notice";
 
 export const metadata = { title: "Projekt · Hilltop" };
 
@@ -104,9 +105,9 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
       </header>
 
       {paused && (
-        <p className="mb-6 rounded-lg border border-sun-700/30 bg-sun-100 px-4 py-2.5 text-sm text-sun-900">
-          Projektet är pausat. Det syns inte på bräden, i veckoplanen eller i tidrapporteringen förrän det är aktivt igen.
-        </p>
+        <Notice tone="warning" title="Projektet är pausat" className="mb-6">
+          Det syns inte på bräden, i veckoplanen eller i tidrapporteringen förrän det är aktivt igen.
+        </Notice>
       )}
 
       <nav aria-label="Projekt" className="mb-8 flex gap-6 border-b border-line">
