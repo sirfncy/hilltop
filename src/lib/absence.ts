@@ -6,7 +6,7 @@ export type AbsenceStatus = "pending" | "approved" | "rejected";
 export const ABSENCE_LABEL: Record<AbsenceKind, string> = {
   semester: "Semester",
   ledighet: "Ledighet",
-  foraldraledighet: "Föräldraledighet",
+  foraldraledighet: "Föräldra\u00ADledighet", // mjukt bindestreck: bryts som "Föräldra-/ledighet" när det är trångt
   vab: "VAB",
   sjuk: "Sjuk",
 };

@@ -44,7 +44,7 @@ export function WeekBoard({
 
   return (
     <>
-      <ol className="max-w-6xl divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+      <ol className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {days.map((d) => {
           const isToday = d.iso === todayISO;
           const daySuggestions = suggestions.filter((s) => s.date === d.iso);
@@ -54,7 +54,7 @@ export function WeekBoard({
                 type="button"
                 onClick={() => setPanel({ date: d.iso })}
                 aria-label={`Lägg till tid ${d.name.toLowerCase()} ${d.label}`}
-                className="group flex w-full items-center gap-3 px-4 pb-2 pt-3.5 sm:gap-4 sm:px-5 text-left hover:bg-subtle/70"
+                className="group flex w-full items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5 text-left hover:bg-subtle/70"
               >
                 <span className="w-28 shrink-0 sm:w-36">
                   <span className={`font-medium ${isToday ? "text-primary" : d.holiday ? "text-epic-red-fg" : ""}`}>{d.name}</span>{" "}
@@ -75,7 +75,7 @@ export function WeekBoard({
               </button>
 
               {(d.holiday || d.list.length > 0 || d.away.length > 0 || daySuggestions.length > 0) && (
-                <ul className="space-y-0.5 px-3 pb-3 sm:px-5 sm:pl-[11.25rem]">
+                <ul className="-mt-1.5 space-y-0.5 px-3 pb-3 sm:px-5 sm:pl-[11.25rem]">
                   {d.holiday && (
                     <li className="flex items-center gap-2 px-2 py-1 text-sm">
                       <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">Röd dag</span>

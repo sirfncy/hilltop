@@ -50,7 +50,7 @@ export default function Page({ searchParams }: PageProps<"/installningar">) {
   return (
     <div className="page">
       <PageHeader title="Inställningar" />
-      <Suspense fallback={<div className="h-40 max-w-4xl animate-pulse rounded-xl bg-subtle" />}>
+      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-subtle" />}>
         <Settings searchParams={searchParams} />
       </Suspense>
     </div>
@@ -66,7 +66,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
   const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? (google || slack ? "integrationer" : "profil");
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <nav aria-label="Inställningar" className="mb-10 flex gap-6 overflow-x-auto border-b border-line">
         {tabs.map((t) => (
           <Link

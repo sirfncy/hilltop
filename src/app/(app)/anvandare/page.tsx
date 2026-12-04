@@ -13,7 +13,7 @@ export default function Page({ searchParams }: PageProps<"/anvandare">) {
   return (
     <div className="page">
       <PageHeader title="Användare" actions={<InviteButton canInvite={serviceConfigured} />} />
-      <Suspense fallback={<div className="h-40 max-w-5xl animate-pulse rounded-xl bg-subtle" />}>
+      <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-subtle" />}>
         <Users searchParams={searchParams} />
       </Suspense>
     </div>
@@ -35,7 +35,7 @@ async function Users({ searchParams }: Pick<PageProps<"/anvandare">, "searchPara
   ];
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <nav aria-label="Användare" className="mb-6 flex gap-6 border-b border-line">
         {tabs.map((t) => (
           <Link

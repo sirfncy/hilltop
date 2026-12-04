@@ -19,7 +19,7 @@ export function PendingTime({ items, projects }: { items: Pending[]; projects: P
   if (shown.length === 0) return null;
 
   return (
-    <section className="mb-8 max-w-6xl rounded-xl border border-primary-200 bg-primary-soft/40 p-4">
+    <section className="mb-8 rounded-xl border border-primary-200 bg-primary-soft/40 p-4">
       <h2 className="flex items-center gap-2 text-sm font-medium">
         Att godkänna <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-white">{shown.length}</span>
       </h2>

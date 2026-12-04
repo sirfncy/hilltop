@@ -48,7 +48,7 @@ export function AbsenceList({
   const counted = mine.filter((a) => a.status === "approved");
   const perKind = SUMMARY_KINDS.map((k) => ({ kind: k, days: counted.filter((a) => a.kind === k).reduce((s, a) => s + weekdaysInYear(a, year, dailyHours), 0) }));
   return (
-    <div className="mt-10 grid max-w-6xl gap-8">
+    <div className="mt-10 grid gap-8">
       {toDecide && toDecide.length > 0 && (
         <Section title="Ledighet att besluta om" count={toDecide.length}>
           {toDecide.map((a) => (
@@ -67,9 +67,9 @@ export function AbsenceList({
           </div>
           {perKind.map((p) => (
             <div key={p.kind} className="rounded-xl border border-line bg-surface px-4 py-3">
-              <dt className="flex items-center gap-1.5 text-xs text-muted">
-                <span className={`size-2 rounded-full ${ABSENCE_DOT[p.kind]}`} aria-hidden />
-                {ABSENCE_LABEL[p.kind]}
+              <dt className="flex items-start gap-1.5 text-xs text-muted">
+                <span className={`mt-[0.3em] size-2 shrink-0 rounded-full ${ABSENCE_DOT[p.kind]}`} aria-hidden />
+                <span className="min-w-0 hyphens-manual">{ABSENCE_LABEL[p.kind]}</span>
               </dt>
               <dd className="mt-0.5 text-xl font-medium tabular-nums">{p.days ? days(p.days) : <span className="text-muted">–</span>}</dd>
             </div>

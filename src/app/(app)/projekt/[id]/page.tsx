@@ -104,12 +104,12 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
       </header>
 
       {paused && (
-        <p className="mb-6 max-w-6xl rounded-lg border border-sun-700/30 bg-sun-100 px-4 py-2.5 text-sm text-sun-900">
+        <p className="mb-6 rounded-lg border border-sun-700/30 bg-sun-100 px-4 py-2.5 text-sm text-sun-900">
           Projektet är pausat. Det syns inte på bräden, i veckoplanen eller i tidrapporteringen förrän det är aktivt igen.
         </p>
       )}
 
-      <nav aria-label="Projekt" className="mb-8 flex max-w-6xl gap-6 border-b border-line">
+      <nav aria-label="Projekt" className="mb-8 flex gap-6 border-b border-line">
         {[
           { key: "arenden", label: "Ärenden", count: openCount, href: `/projekt/${project.id}` },
           { key: "epics", label: "Epics", count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
@@ -130,7 +130,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
         ))}
       </nav>
 
-      <div className="max-w-6xl">
+      <div>
         {tab === "arenden" && (
           <>
             <NewTask projectId={project.id} people={people} meId={me?.id ?? null} />

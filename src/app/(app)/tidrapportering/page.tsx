@@ -163,7 +163,7 @@ function WeekStats({
   const pct = worked ? Math.round((billable / worked) * 100) : 0;
   const tile = "rounded-xl border border-line bg-surface px-4 py-3";
   return (
-    <section aria-label="Veckan i siffror" className="mb-8 max-w-6xl space-y-3">
+    <section aria-label="Veckan i siffror" className="mb-8 space-y-3">
       <dl className="grid grid-cols-3 gap-3">
         <div className={tile}>
           <dt className="text-xs text-muted">Registrerat</dt>

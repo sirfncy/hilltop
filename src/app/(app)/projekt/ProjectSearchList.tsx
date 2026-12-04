@@ -14,7 +14,7 @@ export function ProjectSearchList({ projects }: { projects: ProjectSummary[] }) 
   const shown = [...matches].sort((a, b) => Number(a.status === "pausat") - Number(b.status === "pausat"));
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <label className="relative mb-4 block">
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
         <input
