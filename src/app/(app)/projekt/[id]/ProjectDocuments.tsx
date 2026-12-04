@@ -83,7 +83,7 @@ export function ProjectDocuments({ projectId, documents }: { projectId: string; 
         <button
           type="submit"
           disabled={!url.trim() || pending}
-          className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50"
+          className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
           Lägg till
         </button>

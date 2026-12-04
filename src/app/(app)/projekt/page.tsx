@@ -9,7 +9,7 @@ export const metadata = { title: "Projekt · Hilltop" };
 
 export default function Page() {
   return (
-    <div className="px-10 py-10">
+    <div className="page">
       <Suspense fallback={<PageHeader title="Projekt" />}>
         <ProjectList />
       </Suspense>

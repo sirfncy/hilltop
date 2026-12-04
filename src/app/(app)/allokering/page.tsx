@@ -8,7 +8,7 @@ export const metadata = { title: "Allokering · Hilltop" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="px-10 py-10 text-muted">Laddar allokering…</div>}>
+    <Suspense fallback={<div className="page text-muted">Laddar allokering…</div>}>
       <Allocation />
     </Suspense>
   );

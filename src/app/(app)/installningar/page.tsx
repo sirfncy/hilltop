@@ -12,6 +12,8 @@ import { Integrations as IntegrationList, type GoogleStatus } from "./Integratio
 import { NotifySettings } from "./NotifySettings";
 import { ReminderSettings } from "./ReminderSettings";
 import { DesignSettings } from "./DesignSettings";
+import { ProfileSettings } from "./ProfileSettings";
+import { getCurrentProfile } from "@/lib/auth";
 
 export const metadata = { title: "Inställningar · Hilltop" };
 
@@ -37,6 +39,7 @@ const SLACK_MESSAGES: Record<string, { text: string; ok?: boolean }> = {
 };
 
 const TABS = [
+  { key: "profil", label: "Min profil" },
   { key: "integrationer", label: "Integrationer" },
   { key: "notiser", label: "Notiser" },
   { key: "design", label: "Design" },
@@ -45,9 +48,9 @@ type TabKey = (typeof TABS)[number]["key"];
 
 export default function Page({ searchParams }: PageProps<"/installningar">) {
   return (
-    <div className="px-10 py-10">
+    <div className="page">
       <PageHeader title="Inställningar" />
-      <Suspense fallback={<div className="h-40 max-w-2xl animate-pulse rounded-xl bg-subtle" />}>
+      <Suspense fallback={<div className="h-40 max-w-4xl animate-pulse rounded-xl bg-subtle" />}>
         <Settings searchParams={searchParams} />
       </Suspense>
     </div>
@@ -57,19 +60,20 @@ export default function Page({ searchParams }: PageProps<"/installningar">) {
 async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "searchParams">) {
   const params = await searchParams;
   const tabs = TABS;
-  const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? "integrationer";
   const google = typeof params.google === "string" ? params.google : undefined;
   const slack = typeof params.slack === "string" ? params.slack : undefined;
+  // Tillbaka från Google/Slack: visa Integrationer, annars Min profil
+  const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? (google || slack ? "integrationer" : "profil");
 
   return (
-    <div className="max-w-2xl">
-      <nav aria-label="Inställningar" className="mb-8 flex gap-6 border-b border-line">
+    <div className="max-w-4xl">
+      <nav aria-label="Inställningar" className="mb-10 flex gap-6 overflow-x-auto border-b border-line">
         {tabs.map((t) => (
           <Link
             key={t.key}
-            href={t.key === "integrationer" ? "/installningar" : `/installningar?flik=${t.key}`}
+            href={t.key === "profil" ? "/installningar" : `/installningar?flik=${t.key}`}
             aria-current={t.key === tab ? "page" : undefined}
-            className={`-mb-px border-b-2 pb-2.5 text-sm transition-colors ${
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 pb-3 text-sm transition-colors ${
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
@@ -78,10 +82,24 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
         ))}
       </nav>
 
+      {tab === "profil" && <Profile />}
       {tab === "integrationer" && <Integrations google={google} slack={slack} />}
       {tab === "notiser" && <Notifications />}
       {tab === "design" && <DesignSettings />}
     </div>
+  );
+}
+
+async function Profile() {
+  const profile = await getCurrentProfile();
+  if (!profile) return null;
+  return (
+    <ProfileSettings
+      userId={profile.id}
+      name={profile.full_name}
+      avatarUrl={profile.avatar_url ?? null}
+      demo={!isSupabaseConfigured}
+    />
   );
 }
 

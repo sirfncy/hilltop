@@ -19,7 +19,7 @@ export function LoginForm() {
       {state?.error && <p className="text-xs text-alert">{state.error}</p>}
       <button
         disabled={pending}
-        className="mt-2 w-full rounded-md bg-primary py-2 font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+        className="mt-2 w-full rounded-md bg-primary py-2 font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
       >
         {pending ? "Loggar in…" : "Logga in"}
       </button>

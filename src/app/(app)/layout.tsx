@@ -14,12 +14,12 @@ import type { Profile } from "@/lib/types";
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex h-full">
-      <Suspense fallback={<aside className="grain w-56 shrink-0 border-r border-line bg-nav" />}>
+    <div className="flex h-full flex-col md:flex-row">
+      <Suspense fallback={<aside className="grain hidden w-60 shrink-0 border-r border-line bg-nav md:block xl:w-64" />}>
         <SidebarWithProfile />
       </Suspense>
       <main className="min-w-0 flex-1 overflow-auto">
-        <Suspense fallback={<div className="px-10 py-10 text-muted">Laddar…</div>}>{children}</Suspense>
+        <Suspense fallback={<div className="page text-muted">Laddar…</div>}>{children}</Suspense>
       </main>
     </div>
   );

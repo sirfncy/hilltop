@@ -19,7 +19,7 @@ export function PendingTime({ items, projects }: { items: Pending[]; projects: P
   if (shown.length === 0) return null;
 
   return (
-    <section className="mb-8 max-w-3xl rounded-xl border border-primary-200 bg-primary-soft/40 p-4">
+    <section className="mb-8 max-w-6xl rounded-xl border border-primary-200 bg-primary-soft/40 p-4">
       <h2 className="flex items-center gap-2 text-sm font-medium">
         Att godkänna <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-white">{shown.length}</span>
       </h2>
@@ -75,7 +75,7 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
           type="button"
           onClick={approve}
           disabled={pending}
-          className="rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50"
+          className="rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
           Godkänn
         </button>

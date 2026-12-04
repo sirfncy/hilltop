@@ -34,6 +34,18 @@ export async function setAvatarUrl(userId: string, url: string | null): Promise<
   return {};
 }
 
+/** Byter ditt eget namn (Inställningar → Min profil). */
+export async function setMyName(fullName: string): Promise<Result> {
+  const name = fullName.trim().replace(/\s+/g, " ").slice(0, 120);
+  if (!name) return { error: "Skriv ditt namn." };
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase, user } = await me();
+  const { error } = await supabase.from("profiles").update({ full_name: name }).eq("id", user.id);
+  if (error) return { error: "Namnet kunde inte sparas." };
+  refresh();
+  return {};
+}
+
 /** Admin: byter roll. Två roller: admin och användare (medarbetare). */
 export async function setUserRole(userId: string, role: "admin" | "medarbetare"): Promise<Result> {
   if (!isSupabaseConfigured) return DEMO;

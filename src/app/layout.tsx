@@ -16,7 +16,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
-      <body className="h-full text-[13px]">{children}</body>
+      <body className="h-full text-[14px] xl:text-[15px]">{children}</body>
     </html>
   );
 }

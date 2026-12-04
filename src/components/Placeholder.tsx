@@ -3,7 +3,7 @@ import { PageHeader } from "./PageHeader";
 /** Tillfällig sida för vyer som inte är byggda än. */
 export function Placeholder({ title, description, ideas }: { title: string; description: string; ideas: string[] }) {
   return (
-    <div className="px-10 py-10">
+    <div className="page">
       <PageHeader title={title} />
       <div className="max-w-xl rounded-xl border border-line bg-surface p-8">
         <p className="text-ink-2">{description}</p>

@@ -10,7 +10,7 @@ import { Avatar } from "./AssigneeMenu";
 const MAX_MB = 5;
 
 /** Profilbild som går att klicka på för att byta. Laddas upp till Supabase Storage (avatars/<användar-id>/…). */
-export function AvatarUpload({ userId, name, src, size = "md" }: { userId: string; name: string | null; src?: string | null; size?: "md" | "lg" }) {
+export function AvatarUpload({ userId, name, src, size = "md" }: { userId: string; name: string | null; src?: string | null; size?: "md" | "lg" | "xl" }) {
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,8 @@ export function AvatarUpload({ userId, name, src, size = "md" }: { userId: strin
     router.refresh();
   }
 
-  const dims = size === "lg" ? "size-14" : "size-9";
+  const dims = size === "xl" ? "size-24" : size === "lg" ? "size-14" : "size-9";
+  const initialsText = size === "xl" ? "[&>*]:!text-2xl" : "";
   return (
     <span className="inline-flex flex-col items-start">
       <button
@@ -44,13 +45,13 @@ export function AvatarUpload({ userId, name, src, size = "md" }: { userId: strin
         onClick={() => picker.current?.click()}
         aria-label={`Byt profilbild för ${name ?? "användaren"}`}
         title="Byt profilbild"
-        className={`group relative grid ${dims} shrink-0 place-items-center overflow-hidden rounded-full`}
+        className={`group relative grid ${dims} shrink-0 place-items-center overflow-hidden rounded-full ring-1 ring-ink/10`}
       >
-        <span className={`${dims} [&>*]:!size-full`}>
+        <span className={`${dims} [&>*]:!size-full ${initialsText}`}>
           <Avatar name={name ?? "?"} src={src} size="md" />
         </span>
         <span className="absolute inset-0 grid place-items-center bg-ink/40 text-white opacity-0 transition-opacity group-hover:opacity-100">
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+          {busy ? <Loader2 size={size === "xl" ? 20 : 14} className="animate-spin" /> : <Camera size={size === "xl" ? 20 : 14} />}
         </span>
       </button>
       <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />

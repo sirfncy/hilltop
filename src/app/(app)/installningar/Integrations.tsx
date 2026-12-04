@@ -129,7 +129,7 @@ function Toggle({
           aria-label={label}
           disabled={disabled}
           onClick={() => onChange(!on)}
-          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${shown ? "bg-primary" : "bg-line-strong"}`}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:bg-disabled ${shown ? "bg-primary" : "bg-line-strong"}`}
         >
           <span className={`absolute top-0.5 size-4 rounded-full bg-surface shadow transition-all ${shown ? "left-[18px]" : "left-0.5"}`} />
         </button>
@@ -139,8 +139,8 @@ function Toggle({
   );
 }
 
-const primary = "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50";
-const secondary = "rounded-md border border-line px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink disabled:opacity-50";
+const primary = "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
+const secondary = "rounded-md border border-line px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent";
 
 function Unavailable() {
   return (
@@ -244,7 +244,7 @@ function GmailToggle({ intake, googleOn }: { intake: AiIntakeSettingsProps; goog
             setMsg(res.error ? { text: res.error } : { text: `${res.created ?? 0} nya ärenden.`, ok: true });
           })
         }
-        className="text-sm text-primary hover:underline disabled:text-muted disabled:no-underline"
+        className="text-sm text-primary hover:underline disabled:text-disabled-ink disabled:no-underline"
       >
         {running ? "Läser mejl…" : "Kör nu"}
       </button>
@@ -281,7 +281,7 @@ function RoomsRow({ status, googleOn }: { status: RoomSyncStatus; googleOn: bool
               setMsg(res.error ? { text: res.error } : { text: `${res.count} rum hämtade.`, ok: true });
             })
           }
-          className="shrink-0 text-sm text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
+          className="shrink-0 text-sm text-primary hover:underline disabled:cursor-not-allowed disabled:text-disabled-ink disabled:no-underline"
         >
           {pending ? "Hämtar…" : synced ? "Hämta igen" : "Hämta"}
         </button>

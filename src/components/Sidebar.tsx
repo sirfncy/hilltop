@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronsUpDown, LogOut } from "lucide-react";
+import { ChevronsUpDown, LogOut, Menu, Settings, UserRound, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
 import { NotificationBell } from "./NotificationBell";
-import { AvatarUpload } from "./AvatarUpload";
 
 const roleLabel: Record<Profile["role"], string> = {
   admin: "Admin",
@@ -29,6 +28,13 @@ export function Sidebar({
   devAccounts?: Profile[] | null;
 }) {
   const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  // Stäng mobilmenyn när man byter sida
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    setMobileOpen(false);
+  }
 
   const admin = adminNav.filter((i) => canSee(i, profile.role));
   const renderItem = (item: NavItem) => {
@@ -42,9 +48,9 @@ export function Sidebar({
           <span
             aria-disabled="true"
             title="Kommer snart"
-            className="flex cursor-default select-none items-center gap-2.5 rounded-md px-2.5 py-1.5 text-muted/70"
+            className="flex cursor-default select-none items-center gap-3 rounded-md px-3 py-2 text-muted/70"
           >
-            <Icon size={16} strokeWidth={1.8} className="text-muted/50" />
+            <Icon size={18} strokeWidth={1.8} className="text-muted/50" />
             {item.label}
             <span className="sr-only"> (kommer snart)</span>
           </span>
@@ -57,40 +63,80 @@ export function Sidebar({
         <Link
           href={item.href}
           aria-current={active ? "page" : undefined}
-          className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 transition-colors ${
+          className={`flex items-center gap-3 rounded-md px-3 py-2 transition-colors ${
             active ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
           }`}
         >
-          <Icon size={16} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
+          <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
           {item.label}
         </Link>
       </li>
     );
   };
 
+  const brand = (
+    <>
+      <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
+      {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
+    </>
+  );
+
   return (
-    <aside className="grain flex h-full w-56 shrink-0 flex-col border-r border-line bg-nav">
-      <div className="flex items-center px-5 pb-6 pt-5">
-        <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
-        {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
+    <>
+      {/* Mobil: liten toppbalk med menyknapp */}
+      <div className="grain sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-nav px-4 py-3 md:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          aria-label="Öppna menyn"
+          aria-expanded={mobileOpen}
+          className="-ml-1.5 rounded-md p-1.5 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
+        >
+          <Menu size={20} />
+        </button>
+        {brand}
         {!demo && (
-          <span className="-mr-1.5 ml-auto">
+          <span className="ml-auto">
             <NotificationBell />
           </span>
         )}
       </div>
+      {mobileOpen && <div className="fixed inset-0 z-40 bg-ink/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
-      <nav className="flex-1 px-3 pb-3">
-        <ul className="space-y-px">{mainNav.filter((i) => canSee(i, profile.role)).map(renderItem)}</ul>
+    <aside
+      className={`grain fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-nav transition-transform md:static md:z-auto md:w-60 md:max-w-none md:translate-none md:transition-none xl:w-64 ${
+        mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
+      }`}
+    >
+      <div className="flex items-center px-5 pb-6 pt-6">
+        <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
+        {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
+        {!demo && (
+          <span className="-mr-1.5 ml-auto hidden md:inline">
+            <NotificationBell />
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          aria-label="Stäng menyn"
+          className="-mr-1.5 ml-auto rounded-md p-1.5 text-muted hover:text-ink md:hidden"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 pb-3">
+        <ul className="space-y-0.5">{mainNav.filter((i) => canSee(i, profile.role)).map(renderItem)}</ul>
         {admin.length > 0 && (
           <>
-            <hr className="mx-2 my-3 border-line" />
-            <ul className="space-y-px">{admin.map(renderItem)}</ul>
+            <hr className="mx-3 my-4 border-t border-ink/20" />
+            <ul className="space-y-0.5">{admin.map(renderItem)}</ul>
           </>
         )}
       </nav>
 
-      <div className="flex items-center gap-1 border-t border-line px-2 py-2">
+      <div className="flex items-center gap-1 border-t border-ink/10 px-2 py-2">
         <ProfileMenu profile={profile} demo={demo} />
         {devAccounts && (
           <span className="pr-2">
@@ -98,12 +144,13 @@ export function Sidebar({
           </span>
         )}
       </div>
-      {!demo && <TimeReminder />}
     </aside>
+      {!demo && <TimeReminder />}
+    </>
   );
 }
 
-/** Profilen längst ner: klicka för att logga ut. */
+/** Profilen längst ner: meny med Min profil, Inställningar och Logga ut. */
 function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -132,9 +179,9 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
       >
         {profile.avatar_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- profilbild från Supabase Storage
-          <img src={profile.avatar_url} alt="" className="size-7 shrink-0 rounded-full object-cover" />
+          <img src={profile.avatar_url} alt="" className="size-8 shrink-0 rounded-full object-cover" />
         ) : (
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-medium text-primary">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-medium text-primary">
             {name.slice(0, 1).toUpperCase()}
           </span>
         )}
@@ -146,21 +193,33 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
       </button>
 
       {open && (
-        <div role="menu" className="absolute bottom-full left-0 z-30 mb-2 w-full min-w-48 rounded-lg border border-line bg-surface p-1 shadow-lg">
-          {!demo && (
-            <div className="flex items-center gap-2 px-2 pb-2 pt-1">
-              <AvatarUpload userId={profile.id} name={name} src={profile.avatar_url} />
-              <span className="text-xs text-muted">Klicka på bilden för att byta</span>
-            </div>
-          )}
-          {profile.email && <p className="truncate px-2 pb-1.5 pt-1 text-xs text-muted">{profile.email}</p>}
+        <div role="menu" className="absolute bottom-full left-0 z-30 mb-2 w-full min-w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
+          <Link
+            role="menuitem"
+            href="/installningar"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-ink-2 hover:bg-subtle hover:text-ink"
+          >
+            <UserRound size={16} className="text-muted" />
+            Min profil
+          </Link>
+          <Link
+            role="menuitem"
+            href="/installningar?flik=integrationer"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-ink-2 hover:bg-subtle hover:text-ink"
+          >
+            <Settings size={16} className="text-muted" />
+            Inställningar
+          </Link>
+          <hr className="mx-1 my-1 border-line" />
           {demo ? (
-            <p className="px-2 py-1.5 text-xs text-muted">Demoläge – ingen inloggning.</p>
+            <p className="px-2.5 py-2 text-xs text-muted">Demoläge – ingen inloggning.</p>
           ) : (
             <form action="/auth/signout" method="post">
               <button
                 role="menuitem"
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-ink-2 hover:bg-subtle hover:text-ink"
+                className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-ink-2 hover:bg-subtle hover:text-ink"
               >
                 <LogOut size={16} className="text-muted" />
                 Logga ut

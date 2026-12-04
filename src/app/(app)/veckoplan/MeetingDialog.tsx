@@ -273,7 +273,7 @@ export function MeetingDialog({ people, defaultDate, onClose }: { people: Person
               <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
                 Avbryt
               </button>
-              <button type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50">
+              <button type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
                 {pending ? "Skickar…" : "Skicka inbjudan"}
               </button>
             </div>

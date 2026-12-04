@@ -105,7 +105,7 @@ export function WeekView({
   );
 
   return (
-    <div className="flex h-full flex-col px-10 py-10">
+    <div className="flex h-full flex-col page">
       <PageHeader
         eyebrow={eyebrow}
         title={title}
@@ -441,7 +441,7 @@ function NewTaskDialog({
           <button type="button" onClick={() => dialog.current?.close()} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
             Avbryt
           </button>
-          <button type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50">
+          <button type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
             {pending ? "Sparar…" : "Lägg till"}
           </button>
         </div>

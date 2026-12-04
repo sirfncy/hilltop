@@ -9,7 +9,6 @@ import {
   Receipt,
   LifeBuoy,
   BarChart3,
-  Settings,
   UserCog,
   type LucideIcon,
 } from "lucide-react";
@@ -25,7 +24,7 @@ export type NavItem = {
   comingSoon?: boolean;
 };
 
-/** Sidomenyn. Ändra ordning, namn eller rättigheter här. */
+/** Sidomenyn. (Inställningar ligger i användarmenyn längst ner.) Ändra ordning, namn eller rättigheter här. */
 export const mainNav: NavItem[] = [
   { label: "Inbox", href: "/inbox", icon: Inbox, comingSoon: true },
   { label: "Mitt arbete", href: "/mitt-arbete", icon: UserRound, comingSoon: true },
@@ -36,7 +35,6 @@ export const mainNav: NavItem[] = [
   { label: "Tidrapportering", href: "/tidrapportering", icon: Clock },
   { label: "Fakturering", href: "/fakturering", icon: Receipt, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
   { label: "Support", href: "/support", icon: LifeBuoy, comingSoon: true },
-  { label: "Inställningar", href: "/installningar", icon: Settings },
 ];
 
 /** Administration – visas under ett streck, bara för dem som har rätt roll. */

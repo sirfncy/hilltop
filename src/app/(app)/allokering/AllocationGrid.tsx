@@ -22,7 +22,7 @@ export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmi
     (view.cells[personId]?.[week] ?? []).filter((i) => !projectFilter || i.projectId === projectFilter);
 
   return (
-    <div className="px-10 py-10">
+    <div className="page">
       <PageHeader
         title="Allokering"
         actions={
@@ -273,7 +273,7 @@ function CellPopover({
                       disabled={pending}
                       onClick={() => save(i.projectId, 0)}
                       aria-label={`Ta bort blockad tid för ${nameOf(i.projectId)}`}
-                      className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:opacity-50"
+                      className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink disabled:no-underline"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -315,7 +315,7 @@ function CellPopover({
             type="button"
             onClick={addBlock}
             disabled={pending}
-            className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50"
+            className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
             {pending ? "Sparar…" : "Lägg till"}
           </button>

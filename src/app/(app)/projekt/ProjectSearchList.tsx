@@ -12,7 +12,7 @@ export function ProjectSearchList({ projects }: { projects: ProjectSummary[] }) 
   const shown = q ? projects.filter((p) => `${p.name} ${p.code ?? ""}`.toLowerCase().includes(q)) : projects;
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-6xl">
       <label className="relative mb-4 block">
         <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
         <input

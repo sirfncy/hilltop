@@ -20,7 +20,7 @@ export default function Page({ searchParams }: PageProps<"/braden">) {
 
 function BoardSkeleton() {
   return (
-    <div className="flex h-full flex-col px-10 py-10">
+    <div className="flex h-full flex-col page">
       <PageHeader title="Laddar…" />
       <div className="flex flex-1 gap-4">
         {[0, 1, 2, 3].map((i) => (
@@ -41,7 +41,7 @@ async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchPar
   ]);
 
   return (
-    <div className="flex h-full flex-col px-10 py-10">
+    <div className="flex h-full flex-col page">
       <ProjectSwitcher projects={projects} currentId={current?.id ?? null} />
 
 

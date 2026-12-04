@@ -47,7 +47,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
               disabled={u.id === meId}
               onChange={(e) => run(() => setUserRole(u.id, e.target.value as "admin" | "medarbetare"))}
               aria-label={`Roll för ${u.full_name ?? u.email}`}
-              className="rounded-md border border-line bg-surface py-1 pl-2 text-sm disabled:opacity-60"
+              className="rounded-md border border-line bg-surface py-1 pl-2 text-sm disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent"
             >
               <option value="medarbetare">Användare</option>
               <option value="admin">Admin</option>

@@ -14,7 +14,7 @@ const DAY_NAMES = ["Mån", "Tis", "Ons", "Tor", "Fre"];
 
 export default function VeckoplanPage() {
   return (
-    <Suspense fallback={<div className="px-10 py-10 text-muted">Laddar veckan…</div>}>
+    <Suspense fallback={<div className="page text-muted">Laddar veckan…</div>}>
       <Week />
     </Suspense>
   );

@@ -55,6 +55,10 @@
   --color-epic-pink-bg: #f9ebf2;   --color-epic-pink-fg: #8e3f66;   --color-epic-pink-dot: #d983ad;
   --color-epic-purple-bg: #efebf8; --color-epic-purple-fg: #5b4691; --color-epic-purple-dot: #9a85d1;
 
+  /* Inaktiva knappar – alltid neutralt grå, oavsett färgtema */
+  --color-disabled: #e3e3e3;
+  --color-disabled-ink: #9a9a9a;
+
   /* Systemfärger */
   --color-success: #68dec5;
   --color-focus: #61d3ef;
@@ -106,6 +110,8 @@ html[data-accent="yellow"] {
     --color-ink: #f2f2f2;
     --color-ink-2: #c8c8c8;
     --color-muted: #8f8f8f;
+    --color-disabled: #2c2c2c;
+    --color-disabled-ink: #6b6b6b;
 
     --color-primary: #5b87a3;
     --color-primary-hover: #6b96b1;
@@ -141,6 +147,29 @@ html[data-accent="yellow"] {
     --color-primary-soft: #2f2a1c;
     --color-primary-200: #3b3424;
   }
+
+/* Lite större överallt på stora skärmar (allt i rem skalar med) */
+@media (min-width: 1536px) {
+  html {
+    font-size: 17px;
+  }
+}
+
+/* Sidans marginaler – smalare på mobil, luftigare på stora skärmar */
+@utility page {
+  padding: 1.5rem 1.25rem 2.5rem;
+  @media (min-width: 768px) {
+    padding: 2.5rem 2.5rem 3rem;
+  }
+  @media (min-width: 1280px) {
+    padding: 3rem 3.5rem 3.5rem;
+  }
+}
+
+/* Inaktiva knappar: grå och inte klickbara, inte bara genomskinliga */
+button:disabled {
+  cursor: not-allowed;
+}
 
 body {
   background: var(--color-canvas);
