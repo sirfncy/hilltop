@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { signIn, signInWithGoogle } from "./actions";
 import { Notice } from "@/components/Notice";
 
@@ -11,12 +10,9 @@ const ERRORS: Record<string, string> = {
   google: "Det gick inte att logga in med Google. Försök igen.",
 };
 
-type Mode = "google" | "password";
-
-/** Anställda loggar främst in med Google, kunder med e-post och lösenord. */
+/** Google och e-post/lösenord visas direkt. */
 export function LoginForm() {
   const params = useSearchParams();
-  const [mode, setMode] = useState<Mode>("google");
   const [state, action, pending] = useActionState(signIn, null);
   const [googleState, googleAction, googlePending] = useActionState(signInWithGoogle, null);
   const urlError = ERRORS[params.get("fel") ?? ""];
@@ -26,66 +22,42 @@ export function LoginForm() {
   const primary =
     "w-full rounded-lg bg-primary py-2.5 font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
 
-  if (mode === "password") {
-    return (
-      <div>
-        <button
-          type="button"
-          onClick={() => setMode("google")}
-          className="-ml-1 mb-5 inline-flex items-center gap-1 rounded-md px-1 text-sm text-muted transition-colors hover:text-ink"
-        >
-          <ArrowLeft className="size-4" /> Tillbaka
-        </button>
-        <h2 className="text-xl font-semibold tracking-tight">Logga in med e-post</h2>
-        <p className="mt-1 text-sm text-muted">Använd e-post och lösenord från din inbjudan.</p>
-        <form action={action} className="mt-6 space-y-4">
-          <label className="block">
-            <span className="mb-1.5 block text-sm text-ink-2">E-post</span>
-            <input name="email" type="email" required autoComplete="email" autoFocus placeholder="namn@foretag.se" className={input} />
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-sm text-ink-2">Lösenord</span>
-            <input name="password" type="password" required autoComplete="current-password" className={input} />
-          </label>
-          {state?.error && <Notice tone="error">{state.error}</Notice>}
-          <button disabled={pending} className={`${primary} mt-2`}>
-            {pending ? "Loggar in…" : "Logga in"}
-          </button>
-        </form>
-      </div>
-    );
-  }
-
   const error = googleState?.error ?? urlError;
   return (
     <div>
-      <h2 className="text-xl font-semibold tracking-tight">Välkommen tillbaka</h2>
-      <p className="mt-1 text-sm text-muted">Logga in för att fortsätta till Hilltop.</p>
-      <div className="mt-6 space-y-3">
-        <form action={googleAction}>
-          <button
-            disabled={googlePending}
-            className="flex w-full items-center justify-center gap-3 rounded-lg border border-line-strong bg-surface py-2.5 font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:text-disabled-ink"
-          >
-            <GoogleLogo />
-            {googlePending ? "Skickar vidare…" : "Fortsätt med Google"}
-          </button>
-        </form>
-        <div className="flex items-center gap-3 py-1 text-xs text-muted">
-          <span className="h-px flex-1 bg-line" />
-          eller
-          <span className="h-px flex-1 bg-line" />
-        </div>
+      <form action={googleAction}>
         <button
-          type="button"
-          onClick={() => setMode("password")}
-          className="w-full rounded-lg border border-line bg-surface py-2.5 font-medium text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
+          disabled={googlePending}
+          className="flex w-full items-center justify-center gap-3 rounded-lg border border-line-strong bg-surface py-2.5 font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:text-disabled-ink"
         >
-          Logga in med e-post och lösenord
+          <GoogleLogo />
+          {googlePending ? "Skickar vidare…" : "Fortsätt med Google"}
         </button>
-        {error && <Notice tone="error">{error}</Notice>}
+      </form>
+      <div className="flex items-center gap-3 py-5 text-xs text-muted">
+        <span className="h-px flex-1 bg-line" />
+        eller
+        <span className="h-px flex-1 bg-line" />
       </div>
-      <p className="mt-6 text-center text-xs text-muted">Hilltop kräver en inbjudan. Saknar du konto? Kontakta en admin.</p>
+      <form action={action} className="space-y-4">
+        <label className="block">
+          <span className="mb-1.5 block text-sm text-ink-2">E-post</span>
+          <input name="email" type="email" required autoComplete="email" placeholder="namn@foretag.se" className={input} />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-sm text-ink-2">Lösenord</span>
+          <input name="password" type="password" required autoComplete="current-password" className={input} />
+        </label>
+        {state?.error && <Notice tone="error">{state.error}</Notice>}
+        <button disabled={pending} className={`${primary} mt-2`}>
+          {pending ? "Loggar in…" : "Logga in"}
+        </button>
+      </form>
+      {error && (
+        <div className="mt-4">
+          <Notice tone="error">{error}</Notice>
+        </div>
+      )}
     </div>
   );
 }
