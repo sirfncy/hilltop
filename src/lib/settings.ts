@@ -38,6 +38,16 @@ export async function getNotifyPrefs(): Promise<Record<string, boolean>> {
   return (data?.notify as Record<string, boolean> | null) ?? {};
 }
 
+export type EmailPrefs = { enabled: boolean; types: Record<string, boolean> };
+
+/** Dina mejlval: huvudreglage och per notistyp (saknas = på). */
+export async function getEmailPrefs(): Promise<EmailPrefs> {
+  if (!isSupabaseConfigured) return { enabled: true, types: {} };
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_settings").select("email_enabled, email_notify").maybeSingle();
+  return { enabled: data?.email_enabled ?? true, types: (data?.email_notify as Record<string, boolean> | null) ?? {} };
+}
+
 export type AdminUser = {
   id: string;
   full_name: string | null;

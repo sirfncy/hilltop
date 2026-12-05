@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AtSign, Bell, CalendarClock, CalendarX, Check, Clock, Palmtree, Sparkles, UserRoundPlus, X } from "lucide-react";
+import { AtSign, Bell, MessageSquare, CalendarClock, CalendarX, Check, Clock, Palmtree, Sparkles, UserRoundPlus, X } from "lucide-react";
 import { getNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
 import { decideAbsence } from "@/lib/actions/absence";
 import { useClickOutside } from "./TaskBits";
@@ -12,6 +12,7 @@ import { formatInTz } from "@/lib/timezone";
 const ICON: Record<NotificationType, typeof Bell> = {
   assigned: UserRoundPlus,
   mention: AtSign,
+  comment: MessageSquare,
   deadline: CalendarClock,
   ai_task: Sparkles,
   time_approval: Clock,

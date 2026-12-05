@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { sendEmailsSoon } from "@/lib/email/notifications";
 import { suggestTimeOnDone } from "@/lib/actions/tasks";
 
 type Result = { error?: string };
@@ -100,6 +101,7 @@ export async function createCard(
     .single();
 
   if (error) return { error: "Kortet kunde inte sparas." };
+  sendEmailsSoon();
   revalidatePath("/braden");
   revalidatePath("/projekt", "layout");
   const code = (data.projects as unknown as { code: string | null } | null)?.code;

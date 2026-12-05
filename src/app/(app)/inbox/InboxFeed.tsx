@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Bell, CalendarClock, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, Palmtree, Settings2, Sparkles, UserRoundPlus, X } from "lucide-react";
+import { AtSign, Bell, CalendarClock, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Palmtree, Settings2, Sparkles, UserRoundPlus, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
@@ -15,6 +15,7 @@ import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
 const NOTI_ICON: Record<NotificationType, typeof Bell> = {
   assigned: UserRoundPlus,
   mention: AtSign,
+  comment: MessageSquare,
   deadline: CalendarClock,
   ai_task: Sparkles,
   time_approval: Clock,
@@ -25,6 +26,7 @@ const NOTI_ICON: Record<NotificationType, typeof Bell> = {
 const NOTI_LABEL: Record<NotificationType, string> = {
   assigned: "Tilldelade ärenden",
   mention: "Nämnd med @",
+  comment: "Nya kommentarer",
   deadline: "Deadline idag",
   ai_task: "Ärenden från Claude",
   time_approval: "Tid att godkänna",

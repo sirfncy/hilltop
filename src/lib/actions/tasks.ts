@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
 import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
+import { sendEmailsSoon } from "@/lib/email/notifications";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 
@@ -78,6 +79,7 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
     return { error: error.message.includes("Epicen") ? "Epicen hör till ett annat projekt." : "Ändringen kunde inte sparas." };
   }
   if (!data?.length) return { error: "Du har inte behörighet att ändra den här tasken." };
+  if (patch.assignee_id !== undefined) sendEmailsSoon();
   refresh();
   return {};
 }
@@ -266,6 +268,7 @@ export async function addComment(taskId: string, body: string, files: UploadedFi
     if (fileError) return { error: "Kommentaren sparades, men bilagorna kunde inte kopplas." };
   }
   if (mentionIds.length) await notifyMentions(taskId, mentionIds, "en kommentar");
+  sendEmailsSoon();
   return {};
 }
 
@@ -467,6 +470,7 @@ export async function createSubtask(
     console.error("createSubtask:", error?.message);
     return { error: "Deluppgiften kunde inte skapas." };
   }
+  sendEmailsSoon();
   refresh();
   return { task: toRef(data as unknown as RefRow) };
 }

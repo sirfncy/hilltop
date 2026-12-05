@@ -119,6 +119,16 @@ export async function saveNotifyPrefs(prefs: Partial<Record<NotificationType, bo
   return {};
 }
 
+/** Dina mejlval för notiser: huvudreglage och per typ. */
+export async function saveEmailPrefs(enabled: boolean, types: Partial<Record<NotificationType, boolean>>): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const { supabase, user } = await me();
+  const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, email_enabled: enabled, email_notify: types }, { onConflict: "user_id" });
+  if (error) return { error: "Inställningen kunde inte sparas." };
+  revalidatePath("/installningar");
+  return {};
+}
+
 /** Slår av eller på en integrationsfunktion (t.ex. "Visa möten i veckoplanen"). */
 export async function saveFeaturePref(feature: Feature, on: boolean): Promise<Result> {
   if (!isSupabaseConfigured) return DEMO;

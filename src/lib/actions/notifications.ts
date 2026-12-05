@@ -6,6 +6,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 export type NotificationType =
   | "assigned"
   | "mention"
+  | "comment"
   | "deadline"
   | "ai_task"
   | "time_approval"

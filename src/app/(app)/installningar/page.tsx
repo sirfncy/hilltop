@@ -6,11 +6,12 @@ import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, GOOGLE_SCOP
 import { getFeaturePrefs } from "@/lib/integrations";
 import { getRoomSyncStatus } from "@/lib/data/rooms";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getDailyHours, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
+import { getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getAiIntakeSettings } from "@/lib/intake/settings";
 import { Integrations as IntegrationList, type GoogleStatus } from "./Integrations";
 import { NotifySettings } from "./NotifySettings";
+import { EmailSettings } from "./EmailSettings";
 import { ReminderSettings } from "./ReminderSettings";
 import { DesignSettings } from "./DesignSettings";
 import { ProfileSettings } from "./ProfileSettings";
@@ -112,10 +113,11 @@ async function Profile({ locale }: { locale: Locale }) {
 }
 
 async function Notifications({ locale }: { locale: Locale }) {
-  const [reminder, dailyHours, prefs, claude, intake, profile] = await Promise.all([
+  const [reminder, dailyHours, prefs, emailPrefs, claude, intake, profile] = await Promise.all([
     getReminderSettings(),
     getDailyHours(),
     getNotifyPrefs(),
+    getEmailPrefs(),
     getClaudeConnection(),
     getAiIntakeSettings(),
     getCurrentProfile(),
@@ -126,6 +128,10 @@ async function Notifications({ locale }: { locale: Locale }) {
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Notiser i Hilltop")}</h2>
       <div className="mb-10 mt-3">
         <NotifySettings prefs={prefs} locale={locale} claudeConnected={claudeConnected} isAdmin={profile?.role === "admin"} />
+      </div>
+      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Mejl")}</h2>
+      <div className="mb-10 mt-3">
+        <EmailSettings enabled={emailPrefs.enabled} types={emailPrefs.types} locale={locale} />
       </div>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Påminnelser")}</h2>
       <div className="mt-3">
