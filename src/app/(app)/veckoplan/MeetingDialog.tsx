@@ -12,11 +12,11 @@ import { Notice } from "@/components/Notice";
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
 /** Skicka en mötesinbjudan via Google Kalender: titel, tid, deltagare, rum eller Google Meet. */
-export function MeetingDialog({ people, defaultDate, onClose }: { people: Person[]; defaultDate: string; onClose: () => void }) {
+export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, onClose }: { people: Person[]; defaultDate: string; defaultStart?: string | null; defaultEnd?: string | null; onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(defaultDate);
-  const [start, setStart] = useState("10:00");
-  const [end, setEnd] = useState("11:00");
+  const [start, setStart] = useState(defaultStart ?? "10:00");
+  const [end, setEnd] = useState(defaultEnd ?? "11:00");
   const [attendees, setAttendees] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [online, setOnline] = useState(true);

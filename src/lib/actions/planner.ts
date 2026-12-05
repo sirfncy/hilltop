@@ -50,7 +50,10 @@ export type CalendarEventInput = {
 export async function setPlannerDone(
   item: { kind: "task"; taskId: string } | ({ kind: "event" } & CalendarEventInput),
   done: boolean,
+  /** Vilken dag tiden ska rapporteras på. Utan värde: dagen posten låg på. */
+  registerDate?: string,
 ): Promise<Result> {
+  if (registerDate && !/^\d{4}-\d{2}-\d{2}$/.test(registerDate)) return { error: "Ogiltigt datum." };
   if (!isSupabaseConfigured) return DEMO;
   const { supabase, user } = await requireUser();
 
@@ -89,7 +92,7 @@ export async function setPlannerDone(
 
     entry = {
       source_key: `task:${task.id}`,
-      date: task.scheduled_date ?? todayInTz(await getTimeZone()),
+      date: registerDate ?? task.scheduled_date ?? todayInTz(await getTimeZone()),
       hours: hoursBetween(task.start_at, task.end_at),
       description: task.title,
       task_id: task.id,
@@ -104,7 +107,7 @@ export async function setPlannerDone(
 
     entry = {
       source_key: `gcal:${item.eventId}`,
-      date: item.date,
+      date: registerDate ?? item.date,
       hours: hoursBetween(item.start_at, item.end_at),
       description: item.title.slice(0, 500),
       task_id: null,
@@ -145,15 +148,14 @@ export async function createPlannedTask(input: {
   title: string;
   projectId: string | null;
   date: string;
-  start_at: string | null;
-  end_at: string | null;
+  start_at: string;
+  end_at: string;
 }): Promise<Result> {
   const title = input.title.trim();
   if (!title) return { error: "Skriv vad som ska göras." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { error: "Välj en dag." };
-  if (input.start_at && input.end_at && new Date(input.end_at) <= new Date(input.start_at)) {
-    return { error: "Sluttiden måste vara efter starttiden." };
-  }
+  if (!input.start_at || !input.end_at) return { error: "Välj start- och sluttid." };
+  if (new Date(input.end_at) <= new Date(input.start_at)) return { error: "Sluttiden måste vara efter starttiden." };
   if (!isSupabaseConfigured) return DEMO;
 
   const { supabase, user } = await requireUser();
@@ -164,7 +166,7 @@ export async function createPlannedTask(input: {
     assignee_id: user.id,
     scheduled_date: input.date,
     start_at: input.start_at,
-    end_at: input.start_at ? input.end_at : null,
+    end_at: input.end_at,
   });
   if (error) {
     console.error("createPlannedTask:", error.message);

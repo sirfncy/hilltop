@@ -7,6 +7,7 @@ import { getWeekTasks } from "@/lib/data/tasks";
 import { getCalendarEvents } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
+import { getMyAbsence } from "@/lib/data/absence";
 import { WeekView } from "./WeekView";
 import { getTimeZone } from "@/lib/timezone-server";
 import { dayRangeUtc, todayDateInTz } from "@/lib/timezone";
@@ -15,30 +16,37 @@ export const metadata = { title: "Veckoplan · Hilltop" };
 
 const DAY_NAMES = ["Mån", "Tis", "Ons", "Tor", "Fre"];
 
-export default function VeckoplanPage() {
+export default function VeckoplanPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   return (
     <Suspense fallback={<div className="page"><GridSkeleton /></div>}>
-      <Week />
+      <Week searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Week() {
+async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   await connection(); // rendera vid varje besök, så "idag" alltid stämmer
   const tz = await getTimeZone();
   const today = todayDateInTz(tz); // användarens lokala datum
-  const weekStart = startOfWeek(today);
-  const [ownTasks, events, projects, people] = await Promise.all([
+  const v = (await searchParams).v;
+  const m = v?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const weekStart = startOfWeek(m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : today);
+  const [ownTasks, events, projects, people, absence] = await Promise.all([
     getWeekTasks(weekStart),
     getCalendarEvents(new Date(dayRangeUtc(toISODate(weekStart), tz).from), new Date(dayRangeUtc(toISODate(addDays(weekStart, 4)), tz).to)),
     getProjects(),
     getPeople(),
+    getMyAbsence(weekStart),
   ]);
 
   return (
     <WeekView
-      eyebrow={today.toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" })}
-      title={`Vecka ${isoWeekNumber(today)}`}
+      eyebrow={weekStart.toLocaleDateString("sv-SE", { month: "long", year: "numeric" })}
+      prevWeek={toISODate(addDays(weekStart, -7))}
+      nextWeek={toISODate(addDays(weekStart, 7))}
+      isCurrentWeek={toISODate(weekStart) === toISODate(startOfWeek(today))}
+      absences={absence.week}
+      title={`Vecka ${isoWeekNumber(weekStart)}`}
       days={DAY_NAMES.map((name, i) => {
         const date = addDays(weekStart, i);
         return { name, iso: toISODate(date), dayOfMonth: date.getDate() };

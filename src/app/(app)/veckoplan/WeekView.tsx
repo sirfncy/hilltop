@@ -1,17 +1,19 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Plus, Video, X } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck, ChevronLeft, ChevronRight, Plus, Video, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { createPlannedTask, setPlannerDone } from "@/lib/actions/planner";
 import type { Person, Task } from "@/lib/types";
+import { ABSENCE_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
 import { MeetingDialog } from "./MeetingDialog";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, zonedToUtc } from "@/lib/timezone";
 
 const START_HOUR = 8;
-const END_HOUR = 17;
+const END_HOUR = 18;
 const HOUR_PX = 64;
 const SOURCE_LABEL: Record<Task["source"], string> = {
   manual: "",
@@ -25,7 +27,8 @@ const SOURCE_LABEL: Record<Task["source"], string> = {
 
 type Day = { name: string; iso: string; dayOfMonth: number };
 type ProjectOption = { id: string; name: string; code: string | null };
-type Draft = { date: string; start: string | null; end: string | null };
+type Draft = { date: string; start: string; end: string };
+type Pending = { task: Task };
 
 /** Klockslag i användarens tidszon, så att server och webbläsare räknar likadant. */
 function clock(iso: string, tz: string) {
@@ -35,6 +38,8 @@ function clock(iso: string, tz: string) {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+const fromMin = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const toTime = (hours: number) => `${pad(Math.floor(hours))}:${pad(Math.round((hours % 1) * 60))}`;
 
 /**
@@ -50,6 +55,10 @@ export function WeekView({
   projects,
   demo,
   people,
+  prevWeek,
+  nextWeek,
+  isCurrentWeek,
+  absences,
 }: {
   eyebrow: string;
   title: string;
@@ -59,9 +68,15 @@ export function WeekView({
   projects: ProjectOption[];
   demo: boolean;
   people: Person[];
+  prevWeek: string;
+  nextWeek: string;
+  isCurrentWeek: boolean;
+  absences: Absence[];
 }) {
   const tz = useTimeZone();
-  const [meeting, setMeeting] = useState(false);
+  const [meeting, setMeeting] = useState<Draft | null>(null);
+  const [chooser, setChooser] = useState<Draft | null>(null);
+  const [ask, setAsk] = useState<Pending | null>(null);
   // Bockar som ändrats här men inte hunnit komma tillbaka från servern
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [prevTasks, setPrevTasks] = useState(tasks);
@@ -76,7 +91,7 @@ export function WeekView({
 
   const isDone = (t: Task) => overrides[t.id] ?? t.status === "done";
 
-  function toggle(t: Task, done: boolean) {
+  function toggle(t: Task, done: boolean, registerDate?: string) {
     setOverrides((o) => ({ ...o, [t.id]: done }));
     setError(null);
     if (demo) return; // demoläge: bara på skärmen
@@ -93,6 +108,7 @@ export function WeekView({
             }
           : { kind: "task", taskId: t.id },
         done,
+        registerDate,
       );
       if (res.error) {
         setOverrides((o) => ({ ...o, [t.id]: !done }));
@@ -101,10 +117,19 @@ export function WeekView({
     });
   }
 
-  const todayTasks = tasks.filter((t) => t.scheduled_date === todayISO && !isDone(t));
+  const defaultDay = days.some((d) => d.iso === todayISO) ? todayISO : days[0].iso;
+  const defaultDraft: Draft = { date: defaultDay, start: "09:00", end: "09:30" };
+  // Bockas något av som inte låg på dagens datum frågar vi vilken dag tiden ska rapporteras på
+  const onToggle = (t: Task, d: boolean) => {
+    if (d && t.scheduled_date && t.scheduled_date !== todayISO) setAsk({ task: t });
+    else toggle(t, d);
+  };
   const card = (t: Task, timed = false, short = false) => (
-    <TaskCard key={t.id} task={t} done={isDone(t)} timed={timed} short={short} onToggle={(d) => toggle(t, d)} />
+    <TaskCard key={t.id} task={t} done={isDone(t)} timed={timed} short={short} onToggle={(d) => onToggle(t, d)} />
   );
+  const untimed = tasks.filter((t) => t.scheduled_date && !t.start_at);
+  const absenceOn = (iso: string) => absences.filter((a) => a.start_date <= iso && a.end_date >= iso);
+  const showTopRow = untimed.length > 0 || days.some((d) => absenceOn(d.iso).length > 0);
 
   return (
     <div className="flex h-full flex-col page">
@@ -113,9 +138,24 @@ export function WeekView({
         title={title}
         actions={
           <>
+            <div className="mr-1 flex items-center gap-1">
+              <Link href={`/veckoplan?v=${prevWeek}`} aria-label="Föregående vecka" className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
+                <ChevronLeft size={18} />
+              </Link>
+              <Link
+                href="/veckoplan"
+                aria-current={isCurrentWeek ? "page" : undefined}
+                className={`rounded-md px-2.5 py-1.5 text-sm hover:bg-subtle ${isCurrentWeek ? "text-muted" : "text-ink-2 hover:text-ink"}`}
+              >
+                Idag
+              </Link>
+              <Link href={`/veckoplan?v=${nextWeek}`} aria-label="Nästa vecka" className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
+                <ChevronRight size={18} />
+              </Link>
+            </div>
             <button
               type="button"
-              onClick={() => setMeeting(true)}
+              onClick={() => setMeeting(defaultDraft)}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
             >
               <Video size={16} />
@@ -123,7 +163,7 @@ export function WeekView({
             </button>
             <button
               type="button"
-              onClick={() => setDraft({ date: days.some((d) => d.iso === todayISO) ? todayISO : days[0].iso, start: null, end: null })}
+              onClick={() => setDraft(defaultDraft)}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
             >
               <Plus size={16} />
@@ -133,7 +173,31 @@ export function WeekView({
         }
       />
 
-      {meeting && <MeetingDialog people={people} defaultDate={days.some((d) => d.iso === todayISO) ? todayISO : days[0].iso} onClose={() => setMeeting(false)} />}
+      {meeting && <MeetingDialog people={people} defaultDate={meeting.date} defaultStart={meeting.start} defaultEnd={meeting.end} onClose={() => setMeeting(null)} />}
+      {chooser && (
+        <ChooseKind
+          draft={chooser}
+          onPick={(kind) => {
+            const d = chooser;
+            setChooser(null);
+            if (kind === "task") setDraft(d);
+            else setMeeting(d);
+          }}
+          onClose={() => setChooser(null)}
+        />
+      )}
+      {ask && (
+        <RegisterDayDialog
+          task={ask.task}
+          todayISO={todayISO}
+          onPick={(date) => {
+            const t = ask.task;
+            setAsk(null);
+            toggle(t, true, date);
+          }}
+          onClose={() => setAsk(null)}
+        />
+      )}
 
       {error && (
         <Notice tone="error" className="mb-3">{error}</Notice>
@@ -150,26 +214,32 @@ export function WeekView({
               return (
                 <div
                   key={d.iso}
-                  className={`sticky top-0 z-10 border-b border-l border-line px-3 py-2 ${isToday ? "bg-primary-soft" : "bg-surface"}`}
+                  className={`sticky top-0 z-10 border-b border-l border-line px-3 py-2 ${isToday ? "bg-subtle" : "bg-surface"}`}
                 >
                   <div className="text-[11px] uppercase tracking-wider text-muted">{d.name}</div>
-                  <div className={`text-base font-medium ${isToday ? "text-primary" : ""}`}>{d.dayOfMonth}</div>
+                  <div className={`text-base ${isToday ? "font-semibold text-primary" : "font-medium"}`}>{d.dayOfMonth}</div>
                 </div>
               );
             })}
 
-            {/* Utan tid – klick på tom yta lägger till ett ärende den dagen */}
-            <div className="border-b border-line px-2 py-2 text-right text-[11px] text-muted">ej tid</div>
-            {days.map((d) => (
-              <div
-                key={d.iso}
-                onClick={(e) => e.target === e.currentTarget && setDraft({ date: d.iso, start: null, end: null })}
-                title="Klicka för att lägga till ett ärende"
-                className="group min-h-10 cursor-pointer space-y-1.5 border-b border-l border-line p-2 hover:bg-subtle/60"
-              >
-                {tasks.filter((t) => t.scheduled_date === d.iso && !t.start_at).map((t) => card(t))}
-              </div>
-            ))}
+            {/* Frånvaro och ärenden utan tid – visas bara när det finns något */}
+            {showTopRow && (
+              <>
+                <div className="border-b border-line" />
+                {days.map((d) => (
+                  <div key={d.iso} className="min-h-10 space-y-1.5 border-b border-l border-line p-2">
+                    {absenceOn(d.iso).map((a) => (
+                      <div key={a.id} className={`rounded-md px-2 py-1 text-xs font-medium ${ABSENCE_STYLE[a.kind]} ${a.status === "pending" ? "opacity-70" : ""}`}>
+                        {ABSENCE_LABEL[a.kind]}
+                        {a.hours_per_day ? ` · ${a.hours_per_day} h` : ""}
+                        {a.status === "pending" ? " (väntar)" : ""}
+                      </div>
+                    ))}
+                    {untimed.filter((t) => t.scheduled_date === d.iso).map((t) => card(t))}
+                  </div>
+                ))}
+              </>
+            )}
 
             {/* Tidsaxel */}
             <div className="relative" style={{ height: (END_HOUR - START_HOUR) * HOUR_PX }}>
@@ -180,7 +250,7 @@ export function WeekView({
               ))}
             </div>
             {days.map((d) => (
-              <DayColumn key={d.iso} onPick={(hour) => setDraft({ date: d.iso, start: toTime(hour), end: toTime(hour + 0.5) })}>
+              <DayColumn key={d.iso} today={d.iso === todayISO} onPick={(hour) => setChooser({ date: d.iso, start: toTime(hour), end: toTime(hour + 0.5) })}>
                 {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
                   const top = (startH - START_HOUR) * HOUR_PX;
                   const height = Math.max((endH - startH) * HOUR_PX, 24);
@@ -205,23 +275,6 @@ export function WeekView({
           </div>
         </div>
 
-        {/* Gör idag */}
-        <aside className="hidden w-64 shrink-0 flex-col rounded-xl border border-line bg-surface xl:flex">
-          <div className="border-b border-line px-4 py-3">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-muted">Gör idag</div>
-            <div className="mt-0.5">{todayTasks.length} kvar</div>
-          </div>
-          <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
-            {todayTasks.length === 0 ? (
-              <p className="pt-6 text-center text-muted">Inget kvar för idag.</p>
-            ) : (
-              todayTasks.map((t) => card(t))
-            )}
-          </div>
-          <p className="border-t border-line px-4 py-3 text-xs text-muted">
-            Klicka i kalendern för att lägga till ett ärende. Bocka av så rapporteras tiden.
-          </p>
-        </aside>
       </div>
 
       {draft && <NewTaskDialog key={`${draft.date}-${draft.start}`} draft={draft} days={days} projects={projects} demo={demo} onClose={() => setDraft(null)} />}
@@ -273,11 +326,11 @@ function layoutDay(items: Task[], tz: string) {
 }
 
 /** En dag i tidsrutnätet. Klick på tom yta väljer närmaste halvtimme. */
-function DayColumn({ children, onPick }: { children: React.ReactNode; onPick: (hour: number) => void }) {
+function DayColumn({ children, onPick, today }: { children: React.ReactNode; onPick: (hour: number) => void; today?: boolean }) {
   return (
     <div
-      className="relative cursor-pointer border-l border-line"
-      title="Klicka för att lägga till ett ärende här"
+      className={`relative cursor-pointer border-l border-line ${today ? "bg-subtle/50" : ""}`}
+      title="Klicka för att lägga in något här"
       onClick={(e) => {
         const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
         const hour = START_HOUR + Math.floor(y / (HOUR_PX / 2)) / 2;
@@ -344,7 +397,9 @@ function NewTaskDialog({
 }) {
   const tz = useTimeZone();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [timed, setTimed] = useState(Boolean(draft.start));
+  const [date, setDate] = useState(draft.date);
+  const [start, setStart] = useState(draft.start);
+  const [end, setEnd] = useState(draft.end);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -367,15 +422,13 @@ function NewTaskDialog({
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          const date = String(f.get("date"));
-          const at = (name: string) => (timed && f.get(name) ? zonedToUtc(date, String(f.get(name)), tz) : null);
           startTransition(async () => {
             const res = await createPlannedTask({
               title: String(f.get("title") ?? ""),
               projectId: (f.get("project") as string) || null,
               date,
-              start_at: at("start"),
-              end_at: at("end"),
+              start_at: zonedToUtc(date, start, tz),
+              end_at: zonedToUtc(date, end, tz),
             });
             if (res.error) return setError(res.error);
             dialog.current?.close();
@@ -409,28 +462,33 @@ function NewTaskDialog({
           </select>
         </label>
 
-        <label className="mt-4 block">
+        <div className="mt-4">
           <span className="block text-xs text-ink-2">Dag</span>
-          <select name="date" defaultValue={draft.date} className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary">
+          <div className="mt-1 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Dag">
             {days.map((d) => (
-              <option key={d.iso} value={d.iso}>
-                {d.name} {d.dayOfMonth}
-              </option>
+              <button
+                key={d.iso}
+                type="button"
+                role="radio"
+                aria-checked={date === d.iso}
+                onClick={() => setDate(d.iso)}
+                className={`rounded-lg border py-1.5 text-center ${date === d.iso ? "border-primary bg-primary-soft text-primary" : "border-line text-ink-2 hover:bg-subtle"}`}
+              >
+                <div className="text-[11px] uppercase tracking-wider">{d.name}</div>
+                <div className="text-sm font-medium">{d.dayOfMonth}</div>
+              </button>
             ))}
-          </select>
-        </label>
-
-        <label className="mt-4 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} className="accent-primary" />
-          Lägg in en tid i kalendern
-        </label>
-        {timed && (
-          <div className="mt-2 flex items-center gap-2">
-            <input name="start" type="time" step={900} required defaultValue={draft.start ?? "09:00"} aria-label="Starttid" className="rounded-lg border border-line px-3 py-1.5 outline-none focus:border-primary" />
-            <span className="text-muted">–</span>
-            <input name="end" type="time" step={900} required defaultValue={draft.end ?? "09:30"} aria-label="Sluttid" className="rounded-lg border border-line px-3 py-1.5 outline-none focus:border-primary" />
           </div>
-        )}
+        </div>
+
+        <div className="mt-4">
+          <span className="block text-xs text-ink-2">Tid</span>
+          <div className="mt-1 flex items-center gap-2">
+            <input type="time" step={900} min="08:00" max="18:00" required value={start} onChange={(e) => { const len = Math.max(15, toMin(end) - toMin(start)); setStart(e.target.value); setEnd(fromMin(Math.min(18 * 60, toMin(e.target.value) + len))); }} aria-label="Starttid" className="rounded-lg border border-line px-3 py-1.5 outline-none focus:border-primary" />
+            <span className="text-muted">–</span>
+            <input type="time" step={900} min="08:00" max="18:00" required value={end} onChange={(e) => setEnd(e.target.value)} aria-label="Sluttid" className="rounded-lg border border-line px-3 py-1.5 outline-none focus:border-primary" />
+          </div>
+        </div>
 
         {error && (
           <Notice tone="error" className="mt-3">{error}</Notice>
@@ -447,5 +505,67 @@ function NewTaskDialog({
         </div>
       </form>
     </dialog>
+  );
+}
+
+function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <>
+      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-label={label} className="fixed left-1/2 top-24 z-50 w-full max-w-sm -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-lg font-medium">{label}</h2>
+          <button type="button" onClick={onClose} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+            <X size={16} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/** Första frågan när man klickar i kalendern: ärende eller möte? */
+function ChooseKind({ draft, onPick, onClose }: { draft: Draft; onPick: (kind: "task" | "meeting") => void; onClose: () => void }) {
+  const opt = "flex items-center gap-3 rounded-lg border border-line px-4 py-3 text-left hover:border-line-strong hover:bg-subtle";
+  return (
+    <Modal label="Vad vill du lägga in?" onClose={onClose}>
+      <p className="mt-1 text-sm text-muted">Kl. {draft.start}</p>
+      <div className="mt-4 grid gap-2">
+        <button type="button" autoFocus onClick={() => onPick("task")} className={opt}>
+          <CalendarCheck size={18} className="text-ink-2" />
+          <span>
+            <span className="block font-medium">Ärende</span>
+            <span className="block text-xs text-muted">Något du ska göra, med tid i kalendern</span>
+          </span>
+        </button>
+        <button type="button" onClick={() => onPick("meeting")} className={opt}>
+          <Video size={18} className="text-ink-2" />
+          <span>
+            <span className="block font-medium">Möte</span>
+            <span className="block text-xs text-muted">Bjud in andra via Google Kalender</span>
+          </span>
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Vid ikryssning av något som inte ligger på idag: på vilken dag ska tiden rapporteras? */
+function RegisterDayDialog({ task, todayISO, onPick, onClose }: { task: Task; todayISO: string; onPick: (date: string) => void; onClose: () => void }) {
+  const fmt = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" });
+  const planned = task.scheduled_date!;
+  return (
+    <Modal label="Vilken dag ska tiden rapporteras?" onClose={onClose}>
+      <p className="mt-1 text-sm text-muted">&ldquo;{task.title}&rdquo; låg på {fmt(planned)}.</p>
+      <div className="mt-4 grid gap-2">
+        <button type="button" autoFocus onClick={() => onPick(todayISO)} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-hover">
+          Idag ({fmt(todayISO)})
+        </button>
+        <button type="button" onClick={() => onPick(planned)} className="rounded-lg border border-line px-4 py-2.5 text-sm hover:bg-subtle">
+          Den dag det låg ({fmt(planned)})
+        </button>
+      </div>
+    </Modal>
   );
 }
