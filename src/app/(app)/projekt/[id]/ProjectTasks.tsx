@@ -2,14 +2,13 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, CalendarDays, Check, GripVertical, KanbanSquare, Layers, ListTree, Plus, Trash2 } from "lucide-react";
-import { AssigneeMenu, Avatar } from "@/components/AssigneeMenu";
-import { EpicChip } from "@/components/EpicMenu";
+import { ArrowRightLeft, Check, GripVertical, KanbanSquare, Layers, Plus, Trash2 } from "lucide-react";
+import { Avatar } from "@/components/AssigneeMenu";
 import { FilterMenu } from "@/components/FilterMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
-import { SeenIcon, formatSeen } from "@/components/Seen";
 import { TaskPanel } from "@/components/TaskPanel";
-import { PriorityIcon, useClickOutside } from "@/components/TaskBits";
+import { useClickOutside } from "@/components/TaskBits";
+import { TaskColumnsHeader, TaskRow } from "@/components/TaskTable";
 import { deletePlannedSprint, planNextSprint, setTaskSprint } from "@/lib/actions/projectExtras";
 import { reorderTasks } from "@/lib/actions/tasks";
 import type { ProjectSprints } from "@/lib/data/projectExtras";
@@ -17,14 +16,6 @@ import { formatHours } from "@/lib/format";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import type { BoardCard, Epic, Person, Sprint } from "@/lib/types";
 import { Notice } from "@/components/Notice";
-import { useTimeZone } from "@/components/TimeZoneProvider";
-
-const STATUS: Record<BoardCard["status"], { label: string; tone: string }> = {
-  inbox: { label: "Inkorg", tone: "bg-subtle text-ink-2" },
-  todo: { label: "Att göra", tone: "bg-subtle text-ink-2" },
-  in_progress: { label: "Pågår", tone: "bg-sun-100 text-sun-900" },
-  done: { label: "Klart", tone: "bg-leaf-100 text-leaf-900" },
-};
 
 const BACKLOG = "backlog";
 const CLOSED = "closed";
@@ -63,7 +54,7 @@ export function ProjectTasks({
   sprintCount: number;
   suggestedEnd: string;
 }) {
-  const { cards, setCards, epics, patch, setSprint, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
+  const { cards, setCards, epics, patch, move, setSprint, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const [show, setShow] = useState<Show>("todo");
   const [query, setQuery] = useState("");
   const [epicFilter, setEpicFilter] = useState("");
@@ -72,6 +63,7 @@ export function ProjectTasks({
   const [target, setTarget] = useState<{ section: string; index: number } | null>(null);
   const [pending, startTransition] = useTransition();
   const openId = panel?.card.id ?? null;
+  const editing = { people, epics, patch, move, addEpic };
 
   const usesSprints = workMode === "sprint";
   const relevant = cards.filter((c) => (show === "todo" ? c.status !== "done" : show === "done" ? c.status === "done" : true));
@@ -230,10 +222,11 @@ export function ProjectTasks({
 
               <ul
                 data-dropzone="true"
-                className={`mt-2 divide-y divide-line overflow-hidden rounded-xl border bg-surface ${
+                className={`mt-2 divide-y divide-line rounded-xl border bg-surface ${
                   isTarget && dragId ? "border-primary" : "border-line"
                 } ${section.kind === "planned" ? "border-dashed" : ""}`}
               >
+                {shown.length > 0 && <li className="list-none"><TaskColumnsHeader lead trail /></li>}
                 {shown.length === 0 && (
                   <li data-dropzone="true" className="px-5 py-3 text-sm text-muted">
                     {section.cards.length > 0
@@ -255,25 +248,34 @@ export function ProjectTasks({
                       const rect = e.currentTarget.getBoundingClientRect();
                       setTarget({ section: section.key, index: e.clientY > rect.top + rect.height / 2 ? i + 1 : i });
                     }}
-                    className="relative"
+                    className="relative last:rounded-b-xl"
                   >
                     {isTarget && target.index === i && <DropLine />}
-                    <Row
+                    <TaskRow
                       card={t}
-                      epic={epics.find((e) => e.id === t.epic_id) ?? null}
-                      people={people}
+                      editing={editing}
                       open={openId === t.id}
-                      draggable={section.kind !== "closed"}
-                      dragging={dragId === t.id}
                       onOpen={() => setOpenId(t.id)}
-                      onAssign={(assignee_id) => patch(t.id, { assignee_id })}
-                      onDragStart={() => setDragId(t.id)}
-                      onDragEnd={() => {
-                        setDragId(null);
-                        setTarget(null);
+                      lead={
+                        section.kind !== "closed" ? (
+                          <GripVertical size={14} className="shrink-0 cursor-grab text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />
+                        ) : (
+                          <span className="w-3.5 shrink-0" />
+                        )
+                      }
+                      drag={{
+                        draggable: section.kind !== "closed",
+                        dragging: dragId === t.id,
+                        onDragStart: () => setDragId(t.id),
+                        onDragEnd: () => {
+                          setDragId(null);
+                          setTarget(null);
+                        },
                       }}
-                      moveTargets={section.kind === "closed" ? [] : moveTargets.filter((m) => m.id !== sprintFor(section.key))}
-                      onMove={(sprintId) => setSprint(t.id, sprintId)}
+                      trail={(() => {
+                        const targets = section.kind === "closed" ? [] : moveTargets.filter((m) => m.id !== sprintFor(section.key));
+                        return targets.length > 0 ? <MoveMenu targets={targets} onMove={(sprintId) => setSprint(t.id, sprintId)} /> : null;
+                      })()}
                     />
                     {isTarget && target.index === shown.length && i === shown.length - 1 && <DropLine bottom />}
                   </li>
@@ -355,96 +357,6 @@ function SectionHeader({
           </button>
         )}
       </span>
-    </div>
-  );
-}
-
-function Row({
-  card: t,
-  epic,
-  people,
-  open,
-  draggable,
-  dragging,
-  onOpen,
-  onAssign,
-  onDragStart,
-  onDragEnd,
-  moveTargets,
-  onMove,
-}: {
-  card: BoardCard;
-  epic: Epic | null;
-  people: Person[];
-  open: boolean;
-  draggable: boolean;
-  dragging: boolean;
-  onOpen: () => void;
-  onAssign: (id: string | null) => void;
-  onDragStart: () => void;
-  onDragEnd: () => void;
-  moveTargets: { id: string | null; label: string; board: boolean }[];
-  onMove: (sprintId: string | null) => void;
-}) {
-  const tz = useTimeZone();
-  const done = t.status === "done";
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={`${t.key ?? ""} ${t.title}. Öppna`}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      draggable={draggable}
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", t.id);
-        onDragStart();
-      }}
-      onDragEnd={onDragEnd}
-      className={`group flex cursor-pointer items-center gap-3 py-2.5 pl-2 pr-4 transition-colors hover:bg-subtle ${open ? "bg-subtle" : ""} ${
-        dragging ? "opacity-40" : ""
-      }`}
-    >
-      {draggable ? (
-        <GripVertical size={14} className="shrink-0 cursor-grab text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />
-      ) : (
-        <span className="w-3.5 shrink-0" />
-      )}
-      <span className="w-16 shrink-0 text-xs text-muted">{t.key}</span>
-      {t.priority !== "medium" && <PriorityIcon priority={t.priority} size={13} />}
-      <span className={`min-w-0 flex-1 truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
-      {t.subtasks.total > 0 && (
-        <span
-          className="inline-flex shrink-0 items-center gap-1 text-xs text-muted"
-          title={`${t.subtasks.done} av ${t.subtasks.total} deluppgifter klara`}
-        >
-          <ListTree size={12} />
-          {t.subtasks.done}/{t.subtasks.total}
-        </span>
-      )}
-      {epic && (
-        <span className="shrink-0 text-[11px]">
-          <EpicChip name={epic.name} color={epic.color} />
-        </span>
-      )}
-      {t.estimate_hours != null && <span className="shrink-0 text-xs text-muted">{formatHours(t.estimate_hours)}</span>}
-      {t.due_date && (
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted">
-          <CalendarDays size={12} />
-          {shortDate(t.due_date)}
-        </span>
-      )}
-      <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS[t.status].tone}`}>{STATUS[t.status].label}</span>
-      {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`Sedd av ${t.assignee_name ?? "tilldelad"} · ${formatSeen(t.assignee_seen_at, tz)}`} />}
-      <AssigneeMenu people={people} value={t.assignee_id} onChange={onAssign} />
-      {moveTargets.length > 0 && <MoveMenu targets={moveTargets} onMove={onMove} />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowDownUp, Check, ChevronDown, CornerLeftUp, FileText, KanbanSquare, Paperclip, Pencil, SmilePlus, X } from "lucide-react";
 import { addComment, getTaskDetail, notifyMentions, toggleReaction, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
@@ -38,7 +39,7 @@ export function TaskPanel({
   onCreateEpic,
   onPatch,
   onMove,
-  onClose,
+  onClose: onCloseProp,
   onOpenTask,
   onSetSprint,
   meId = null,
@@ -58,11 +59,11 @@ export function TaskPanel({
   /** Den inloggades id – förvald person på nya deluppgifter */
   meId?: string | null;
 }) {
+  const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const tz = useTimeZone();
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [image, setImage] = useState<{ src: string; name: string } | null>(null);
-  const panel = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   // Vad plus-menyn håller på att lägga till (deluppgift, checklista, länk …)
   const [adding, setAdding] = useState<AddKind | null>(null);
@@ -95,24 +96,9 @@ export function TaskPanel({
     });
   }, [detail, newestFirst]);
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    panel.current?.focus();
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
-
   return (
     <>
-      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
-      <aside
-        ref={panel}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={card.title}
-        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface shadow-2xl outline-none"
-      >
+      <Slideover onClose={onClose} closing={closing} label={card.title} width={460}>
         <header className="flex items-center gap-2 border-b border-line px-6 py-3">
           {card.key && <span className="rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{card.key}</span>}
           <span className="truncate text-xs text-muted">{detail?.project_name}</span>
@@ -428,7 +414,7 @@ export function TaskPanel({
             }}
           />
         )}
-      </aside>
+      </Slideover>
       {image && <Lightbox src={image.src} name={image.name} onClose={() => setImage(null)} />}
     </>
   );

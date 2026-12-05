@@ -95,6 +95,7 @@ export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmi
           open={open}
           items={itemsFor(open.person.id, open.week.start)}
           projects={view.projects}
+          tasks={view.tasks}
           onBlock={() => {
             setBlocking({ personId: open.person.id, week: open.week.start });
             setOpen(null);
@@ -159,12 +160,14 @@ function CellPopover({
   open,
   items,
   projects,
+  tasks,
   onBlock,
   onClose,
 }: {
   open: Open;
   items: AllocationItem[];
   projects: AllocationView["projects"];
+  tasks: AllocationView["tasks"];
   onBlock: () => void;
   onClose: () => void;
 }) {
@@ -262,6 +265,9 @@ function CellPopover({
               <li key={b.id} className="flex items-center gap-2 border-t border-line py-1.5 first:border-t-0">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm text-ink">{nameOf(b.projectId)}</div>
+                  {b.taskId && tasks.find((t) => t.id === b.taskId) && (
+                    <div className="truncate text-xs text-ink-2">{tasks.find((t) => t.id === b.taskId)?.label}</div>
+                  )}
                   {b.note && <div className="truncate text-xs text-muted">{b.note}</div>}
                 </div>
                 <BlockInput key={b.hours} value={b.hours} disabled={pending} onSave={(h) => run(() => updateBlock(b.id, h))} />
@@ -379,6 +385,7 @@ function BlockDialog({
   const [error, setError] = useState<string | null>(null);
   const [personId, setPersonId] = useState(initial.personId);
   const [projectId, setProjectId] = useState("");
+  const [taskId, setTaskId] = useState("");
   const [note, setNote] = useState("");
   const [hours, setHours] = useState("");
   const [from, setFrom] = useState(initial.week);
@@ -401,7 +408,7 @@ function BlockDialog({
     if (chosen.length === 0) return setError("Slutveckan kan inte vara före startveckan.");
     setError(null);
     startTransition(async () => {
-      const res = await addBlock({ userId: personId, projectId, weeks: chosen, hoursPerWeek: h, note });
+      const res = await addBlock({ userId: personId, projectId, weeks: chosen, hoursPerWeek: h, note, taskId: taskId || null });
       if (res.error) setError(res.error);
       else onClose();
     });
@@ -436,9 +443,22 @@ function BlockDialog({
             placeholder="Välj projekt…"
             options={view.projects.map((p) => ({ value: p.id, label: p.name }))}
             value={projectId}
-            onChange={setProjectId}
+            onChange={(v) => {
+              setProjectId(v);
+              setTaskId("");
+            }}
             disabled={pending}
           />
+          {projectId && (
+            <SearchSelect
+              label="Ärende (valfritt)"
+              placeholder="Inget ärende"
+              options={view.tasks.filter((t) => t.projectId === projectId).map((t) => ({ value: t.id, label: t.label }))}
+              value={taskId}
+              onChange={setTaskId}
+              disabled={pending}
+            />
+          )}
           <label className="block text-sm text-ink-2">
             Kommentar
             <input

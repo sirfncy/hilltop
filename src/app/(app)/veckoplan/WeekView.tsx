@@ -512,7 +512,7 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
   return (
     <>
       <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label={label} className="fixed left-1/2 top-24 z-50 w-full max-w-sm -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={label} className="dialog fixed left-1/2 top-24 z-50 w-full max-w-sm -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-medium">{label}</h2>
           <button type="button" onClick={onClose} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">

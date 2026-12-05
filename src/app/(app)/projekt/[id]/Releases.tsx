@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Slideover, useSlideoverClose } from "@/components/Slideover";
+import { useState, useTransition } from "react";
 import { Check, ChevronRight, Copy, Loader2, Plus, Rocket, Search, Sparkles, Trash2, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
 import { createRelease, deleteRelease, markReleased, setTaskRelease, suggestReleaseNotes, updateRelease } from "@/lib/actions/releases";
@@ -304,7 +305,7 @@ function NewReleasePanel({
   tasks,
   activeSprintTaskIds,
   claudeEnabled,
-  onClose,
+  onClose: onCloseProp,
 }: {
   projectId: string;
   /** Ärenden som inte redan ligger i en release */
@@ -313,6 +314,7 @@ function NewReleasePanel({
   claudeEnabled: boolean;
   onClose: () => void;
 }) {
+  const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [notes, setNotes] = useState("");
@@ -322,13 +324,6 @@ function NewReleasePanel({
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const [drafting, startDrafting] = useTransition();
-  const panel = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
 
   const inSprint = new Set(activeSprintTaskIds);
   const q = query.trim().toLowerCase();
@@ -359,165 +354,156 @@ function NewReleasePanel({
     });
 
   return (
-    <>
-      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
-      <aside
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Ny release"
-        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col border-l border-line bg-surface shadow-2xl"
-      >
-        <header className="flex items-center gap-2 border-b border-line px-6 py-3">
-          <Rocket size={16} className="text-muted" />
-          <h2 className="font-medium">Ny release</h2>
-          <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
-            <X size={18} />
-          </button>
-        </header>
+    <Slideover onClose={onClose} closing={closing} label="Ny release" width={520}>
+    <header className="flex items-center gap-2 border-b border-line px-6 py-3">
+      <Rocket size={16} className="text-muted" />
+      <h2 className="font-medium">Ny release</h2>
+      <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+        <X size={18} />
+      </button>
+    </header>
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
-          <div className="flex gap-3">
-            <label className="min-w-0 flex-1">
-              <span className="block text-xs text-ink-2">Namn</span>
-              <input
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="t.ex. 1.2"
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
-              />
-            </label>
-            <label>
-              <span className="block text-xs text-ink-2">Releasedatum</span>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="mt-1 rounded-lg border border-line px-3 py-2 text-sm text-ink-2 outline-none focus:border-primary"
-              />
-            </label>
-          </div>
+    <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
+      <div className="flex gap-3">
+        <label className="min-w-0 flex-1">
+          <span className="block text-xs text-ink-2">Namn</span>
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="t.ex. 1.2"
+            className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </label>
+        <label>
+          <span className="block text-xs text-ink-2">Releasedatum</span>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="mt-1 rounded-lg border border-line px-3 py-2 text-sm text-ink-2 outline-none focus:border-primary"
+          />
+        </label>
+      </div>
 
-          <div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-xs text-ink-2">Ärenden som ingår</span>
-              <span className="text-xs text-muted">{picked.size} valda</span>
-            </div>
-            <label className="relative mt-1 block">
-              <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Sök ärende…"
-                aria-label="Sök ärende att lägga i releasen"
-                className="w-full rounded-lg border border-line py-1.5 pl-8 pr-3 text-sm outline-none focus:border-primary"
-              />
-            </label>
-            {tasks.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">Alla ärenden ligger redan i en release.</p>
-            ) : (
-              <div className="mt-2 space-y-3">
-                {groups.map((g) => {
-                  const allOn = g.items.every((t) => picked.has(t.id));
-                  return (
-                    <div key={g.key}>
-                      <div className="flex items-center justify-between px-1">
-                        <span className="text-[11px] font-medium uppercase tracking-wider text-muted">{g.label}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPicked((prev) => {
-                              const next = new Set(prev);
-                              g.items.forEach((t) => (allOn ? next.delete(t.id) : next.add(t.id)));
-                              return next;
-                            })
-                          }
-                          className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-subtle hover:text-ink"
-                        >
-                          {allOn ? "Avmarkera alla" : "Välj alla"}
-                        </button>
-                      </div>
-                      <ul className="mt-1 divide-y divide-line rounded-lg border border-line">
-                        {g.items.map((t) => (
-                          <li key={t.id}>
-                            <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-subtle">
-                              <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} className="accent-primary" />
-                              {t.key && <span className="w-14 shrink-0 text-xs text-muted">{t.key}</span>}
-                              <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                              <span className="shrink-0 text-xs text-muted">{TASK_STATUS[t.status]}</span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
-                {!showAll && !q && otherCount > 0 && (
-                  <button type="button" onClick={() => setShowAll(true)} className="px-1 text-xs text-muted hover:text-ink hover:underline">
-                    Visa övriga ärenden ({otherCount})
-                  </button>
-                )}
-                {groups.length === 0 && (q || showAll) && <p className="px-1 text-sm text-muted">Inga ärenden matchar.</p>}
-              </div>
+      <div>
+        <div className="flex items-baseline justify-between">
+          <span className="text-xs text-ink-2">Ärenden som ingår</span>
+          <span className="text-xs text-muted">{picked.size} valda</span>
+        </div>
+        <label className="relative mt-1 block">
+          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Sök ärende…"
+            aria-label="Sök ärende att lägga i releasen"
+            className="w-full rounded-lg border border-line py-1.5 pl-8 pr-3 text-sm outline-none focus:border-primary"
+          />
+        </label>
+        {tasks.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">Alla ärenden ligger redan i en release.</p>
+        ) : (
+          <div className="mt-2 space-y-3">
+            {groups.map((g) => {
+              const allOn = g.items.every((t) => picked.has(t.id));
+              return (
+                <div key={g.key}>
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted">{g.label}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPicked((prev) => {
+                          const next = new Set(prev);
+                          g.items.forEach((t) => (allOn ? next.delete(t.id) : next.add(t.id)));
+                          return next;
+                        })
+                      }
+                      className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-subtle hover:text-ink"
+                    >
+                      {allOn ? "Avmarkera alla" : "Välj alla"}
+                    </button>
+                  </div>
+                  <ul className="mt-1 divide-y divide-line rounded-lg border border-line">
+                    {g.items.map((t) => (
+                      <li key={t.id}>
+                        <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-subtle">
+                          <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} className="accent-primary" />
+                          {t.key && <span className="w-14 shrink-0 text-xs text-muted">{t.key}</span>}
+                          <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                          <span className="shrink-0 text-xs text-muted">{TASK_STATUS[t.status]}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+            {!showAll && !q && otherCount > 0 && (
+              <button type="button" onClick={() => setShowAll(true)} className="px-1 text-xs text-muted hover:text-ink hover:underline">
+                Visa övriga ärenden ({otherCount})
+              </button>
             )}
+            {groups.length === 0 && (q || showAll) && <p className="px-1 text-sm text-muted">Inga ärenden matchar.</p>}
           </div>
+        )}
+      </div>
 
-          <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="release-notes" className="text-xs text-ink-2">
-                Kommentar
-              </label>
-              {claudeEnabled && (
-                <button
-                  type="button"
-                  disabled={drafting}
-                  onClick={() =>
-                    startDrafting(async () => {
-                      const res = await suggestReleaseNotes(name, [...picked]);
-                      if (res.error) return setError(res.error);
-                      setError(null);
-                      setNotes(res.text ?? "");
-                    })
-                  }
-                  title="Låt Claude skriva ett förslag utifrån valda ärenden"
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-primary hover:bg-primary-soft disabled:opacity-60"
-                >
-                  {drafting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-                  {drafting ? "Claude skriver…" : "Låt Claude skriva"}
-                </button>
-              )}
-            </div>
-            <textarea
-              id="release-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={6}
-              placeholder="Vad är nytt i den här releasen?"
-              className="mt-1 w-full resize-y rounded-lg border border-line px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary"
-            />
-          </div>
-
-          {error && (
-            <Notice tone="error">{error}</Notice>
+      <div>
+        <div className="flex items-center justify-between">
+          <label htmlFor="release-notes" className="text-xs text-ink-2">
+            Kommentar
+          </label>
+          {claudeEnabled && (
+            <button
+              type="button"
+              disabled={drafting}
+              onClick={() =>
+                startDrafting(async () => {
+                  const res = await suggestReleaseNotes(name, [...picked]);
+                  if (res.error) return setError(res.error);
+                  setError(null);
+                  setNotes(res.text ?? "");
+                })
+              }
+              title="Låt Claude skriva ett förslag utifrån valda ärenden"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-primary hover:bg-primary-soft disabled:opacity-60"
+            >
+              {drafting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+              {drafting ? "Claude skriver…" : "Låt Claude skriva"}
+            </button>
           )}
         </div>
+        <textarea
+          id="release-notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={6}
+          placeholder="Vad är nytt i den här releasen?"
+          className="mt-1 w-full resize-y rounded-lg border border-line px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary"
+        />
+      </div>
 
-        <footer className="flex justify-end gap-2 border-t border-line px-6 py-3">
-          <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
-            Avbryt
-          </button>
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving || !name.trim()}
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
-          >
-            {saving ? "Skapar…" : "Skapa release"}
-          </button>
-        </footer>
-      </aside>
-    </>
+      {error && (
+        <Notice tone="error">{error}</Notice>
+      )}
+    </div>
+
+    <footer className="flex justify-end gap-2 border-t border-line px-6 py-3">
+      <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
+        Avbryt
+      </button>
+      <button
+        type="button"
+        onClick={save}
+        disabled={saving || !name.trim()}
+        className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+      >
+        {saving ? "Skapar…" : "Skapa release"}
+      </button>
+    </footer>
+    </Slideover>
   );
 }

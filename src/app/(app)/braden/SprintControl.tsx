@@ -152,9 +152,10 @@ export function SprintControl({
   );
 }
 
-/** "5 dagar kvar" / "Sista dagen" / "2 dagar över". */
+/** "5 dagar kvar" / "Sista dagen". Efter slutdatum visas bara datumet. */
 function DaysLeft({ endsOn, todayISO }: { endsOn: string; todayISO: string }) {
   const days = Math.round((Date.parse(endsOn) - Date.parse(todayISO)) / 86_400_000);
-  const text = days > 1 ? `${days} dagar kvar` : days === 1 ? "1 dag kvar" : days === 0 ? "Sista dagen" : `${-days} ${days === -1 ? "dag" : "dagar"} över`;
+  if (days < 0) return null;
+  const text = days > 1 ? `${days} dagar kvar` : days === 1 ? "1 dag kvar" : "Sista dagen";
   return <span className={`text-xs ${days < 0 ? "font-medium text-alert" : days <= 2 ? "text-sun-900" : "text-muted"}`}>{text}</span>;
 }

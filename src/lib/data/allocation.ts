@@ -14,7 +14,7 @@ const SPRINT_DAYS = 14;
 export type AllocationWeek = { start: string; number: number; label: string; current: boolean };
 
 /** Planerat för en person, ett projekt och en vecka. */
-export type AllocationBlock = { id: string; hours: number; note: string | null };
+export type AllocationBlock = { id: string; hours: number; note: string | null; taskId?: string | null };
 
 export type AllocationItem = {
   projectId: string;
@@ -36,6 +36,8 @@ export type AllocationView = {
   weeks: AllocationWeek[];
   people: AllocationPerson[];
   projects: { id: string; name: string; code: string | null }[];
+  /** Öppna ärenden per projekt, för att koppla blockerad tid till ett ärende (valfritt) */
+  tasks: { id: string; projectId: string; label: string }[];
   /** cells[personId][veckans måndag] = planerat per projekt */
   cells: Record<string, Record<string, AllocationItem[]>>;
 };
@@ -123,20 +125,21 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
   let peopleQuery = supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).order("full_name");
   let blockQuery = supabase
     .from("allocations")
-    .select("id, user_id, project_id, week_start, hours, note, kind")
+    .select("id, user_id, project_id, week_start, hours, note, kind, task_id")
     .gte("week_start", weeks[0].start)
     .lte("week_start", weeks[weeks.length - 1].start);
   if (onlyUserId) {
     peopleQuery = peopleQuery.eq("id", onlyUserId);
     blockQuery = blockQuery.eq("user_id", onlyUserId);
   }
-  const [{ data: peopleRows, error: peopleError }, { data: sprintRows }, { data: blockRows, error: blockError }, { data: settingRows }] =
+  const [{ data: peopleRows, error: peopleError }, { data: sprintRows }, { data: blockRows, error: blockError }, { data: settingRows }, { data: taskRows }] =
     await Promise.all([
       peopleQuery,
       supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]),
       blockQuery,
       // Egen kapacitet om personen satt den (kolumnen finns kanske inte – då används standard)
       supabase.from("user_settings").select("user_id, daily_hours"),
+      supabase.from("tasks").select("id, project_id, title, number, projects(code)").neq("status", "done").order("number", { ascending: false }).limit(1000),
     ]);
   if (peopleError) console.error("getAllocationView profiles:", peopleError.message);
   if (blockError) console.error("getAllocationView allocations:", blockError.message);
@@ -188,7 +191,7 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
   }
 
   // 2) Blockad tid och justerad sprinttid
-  type Row = { id: string; user_id: string; project_id: string; week_start: string; hours: number | string; note: string | null; kind: string | null };
+  type Row = { id: string; user_id: string; project_id: string; week_start: string; hours: number | string; note: string | null; kind: string | null; task_id: string | null };
   for (const b of (blockRows ?? []) as Row[]) {
     const hours = Number(b.hours);
     if (!weekSet.has(b.week_start)) continue;
@@ -197,11 +200,16 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
       item.sprint = hours;
       item.sprintAdjusted = true;
     } else if (hours > 0) {
-      addBlock(cells, b.user_id, b.week_start, b.project_id, { id: b.id, hours, note: b.note });
+      addBlock(cells, b.user_id, b.week_start, b.project_id, { id: b.id, hours, note: b.note, taskId: b.task_id });
     }
   }
 
-  return { weeks, people, projects, cells };
+  const tasks = ((taskRows ?? []) as unknown as { id: string; project_id: string; title: string; number: number | null; projects: { code: string | null } | { code: string | null }[] | null }[]).map((t) => {
+    const code = (Array.isArray(t.projects) ? t.projects[0]?.code : t.projects?.code) ?? null;
+    return { id: t.id, projectId: t.project_id, label: `${code && t.number ? `${code}-${t.number} ` : ""}${t.title}` };
+  });
+
+  return { weeks, people, projects, tasks, cells };
 }
 
 // ---------------------------------------------------------------------
@@ -228,5 +236,5 @@ function demoView(weeks: AllocationWeek[], projects: AllocationView["projects"],
   put(sara, 0, "internt", 6, 30);
   put(sara, 1, "internt", 0, 36);
   put(sara, 2, "webb", 0, 12);
-  return { weeks, people: DEMO_PEOPLE.map((p) => ({ ...p, capacity })), projects, cells };
+  return { weeks, people: DEMO_PEOPLE.map((p) => ({ ...p, capacity })), projects, tasks: [], cells };
 }

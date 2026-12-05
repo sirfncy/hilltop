@@ -158,7 +158,7 @@ export function NotesView({
           <p className="mt-1 text-sm text-muted">Skriv en ny med knappen ovanför.</p>
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-4">
           {shown.map((n) => (
             <li key={n.id}>
               <button
@@ -243,8 +243,8 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/30 p-4" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={label} onMouseDown={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-line bg-surface shadow-2xl">
+    <div className="fade-in fixed inset-0 z-50 grid place-items-center bg-ink/10 p-4" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={label} onMouseDown={(e) => e.stopPropagation()} className="dialog max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-line bg-surface shadow-2xl">
         {children}
       </div>
     </div>
@@ -280,15 +280,15 @@ function SaveDialog({ projects, onCancel, onSave }: { projects: Project[]; onCan
           <legend className="text-sm font-medium">Vem ska se den?</legend>
           <div className="mt-1.5 grid gap-2">
             {[
-              { v: false, icon: Lock, t: "Bara jag", d: "Privat. Du kan ändå tagga någon med @." },
-              { v: true, icon: Globe, t: "Alla", d: projectId ? "Alla i projektet. Den syns också under Dokument på projektet." : "Alla i Hilltop kan läsa den." },
+              { v: false, icon: Lock, t: "Bara jag", d: "" },
+              { v: true, icon: Globe, t: "Alla", d: projectId ? "" : "Alla i Hilltop kan läsa den." },
             ].map((o) => (
               <label key={String(o.v)} className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 ${shared === o.v ? "border-primary bg-primary-soft" : "border-line hover:bg-subtle"}`}>
                 <input type="radio" name="note-who" checked={shared === o.v} onChange={() => setShared(o.v)} className="mt-1 accent-primary" />
                 <o.icon size={16} className="mt-0.5 shrink-0 text-muted" />
                 <span>
                   <span className="block text-sm font-medium">{o.t}</span>
-                  <span className="block text-xs text-muted">{o.d}</span>
+                  {o.d && <span className="block text-xs text-muted">{o.d}</span>}
                 </span>
               </label>
             ))}

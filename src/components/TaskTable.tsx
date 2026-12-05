@@ -1,0 +1,317 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { CalendarDays, Check, ListTree, MessageSquare } from "lucide-react";
+import { AssigneeMenu } from "@/components/AssigneeMenu";
+import { EpicMenu } from "@/components/EpicMenu";
+import { hoursText, parseHours } from "@/components/HoursField";
+import { SeenIcon, formatSeen } from "@/components/Seen";
+import { AiBadge, PriorityMenu, useClickOutside } from "@/components/TaskBits";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { getProjectColumns, type TaskPatch } from "@/lib/actions/tasks";
+import type { EpicColor } from "@/lib/epicColors";
+import { formatHours } from "@/lib/format";
+import type { BoardCard, Epic, Person, StatusColumn } from "@/lib/types";
+
+/** Allt som behövs för att ändra ett ärende direkt i listan (kommer från `useTaskCards`). */
+export type TaskEditing = {
+  people: Person[];
+  epics: Epic[];
+  patch: (cardId: string, change: TaskPatch) => Promise<void>;
+  move: (cardId: string, column: StatusColumn) => Promise<void>;
+  addEpic: (projectId: string, name: string, color?: EpicColor) => Promise<Epic | null>;
+};
+
+/** Gemensamma kolumnbredder för alla ärendelistor (Mitt arbete, projektets ärenden, brädets tabell). */
+export const TASK_COL = {
+  key: "w-20 shrink-0",
+  epic: "hidden w-28 shrink-0 lg:block",
+  estimate: "hidden w-14 shrink-0 lg:block",
+  prio: "hidden w-10 shrink-0 lg:block",
+  due: "hidden w-20 shrink-0 2xl:block",
+  status: "w-24 shrink-0",
+  person: "w-14 shrink-0",
+} as const;
+
+const STATUS: Record<BoardCard["status"], { label: string; tag: string; dot: string }> = {
+  inbox: { label: "Inkorg", tag: "text-ink-2", dot: "border border-line-strong bg-surface" },
+  todo: { label: "Att göra", tag: "text-ink-2", dot: "border border-line-strong bg-surface" },
+  in_progress: { label: "Pågår", tag: "text-sun-900", dot: "bg-sun-700" },
+  done: { label: "Klart", tag: "text-leaf-900", dot: "bg-leaf-700" },
+};
+
+const shortDate = (d: string) => new Date(d + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+
+/** Rubrikrad med samma kolumner som raderna. `lead` ger plats för dra-handtag, `trail` för en meny sist. */
+export function TaskColumnsHeader({ lead = false, trail = false }: { lead?: boolean; trail?: boolean }) {
+  const h = "text-xs font-medium text-muted";
+  return (
+    <div aria-hidden className={`flex items-center gap-3 rounded-t-xl border-b border-line bg-subtle/50 py-2 pr-4 ${lead ? "pl-2" : "pl-5"}`}>
+      {lead && <span className="w-3.5 shrink-0" />}
+      <span className={`${TASK_COL.key} ${h}`}>Nyckel</span>
+      <span className={`min-w-0 flex-1 ${h}`}>Ärende</span>
+      <span className={`${TASK_COL.epic} ${h}`}>Epic</span>
+      <span className={`${TASK_COL.estimate} ${h} text-right`}>Estimat</span>
+      <span className={`${TASK_COL.prio} ${h}`}>Prio</span>
+      <span className={`${TASK_COL.due} ${h}`}>Förfaller</span>
+      <span className={`${TASK_COL.status} ${h}`}>Status</span>
+      <span className={`${TASK_COL.person} ${h}`} />
+      {trail && <span className="w-6 shrink-0" />}
+    </div>
+  );
+}
+
+/** Behållare för en lista med ärenderader. Ingen overflow-hidden – annars klipps rullgardinerna. */
+export function TaskList({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${className}`}>{children}</ul>;
+}
+
+/** Cell som går att redigera: klick och tangenter ska inte öppna ärendet eller starta en dragning. */
+function Cell({ className, children }: { className: string; children: React.ReactNode }) {
+  return (
+    <span
+      className={className}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      onDragStart={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+// Kolumnerna hämtas en gång per projekt och återanvänds av alla rader
+const columnCache = new Map<string, Promise<StatusColumn[]>>();
+const loadColumns = (projectId: string) => {
+  let p = columnCache.get(projectId);
+  if (!p) {
+    p = getProjectColumns(projectId).catch(() => {
+      columnCache.delete(projectId);
+      return [];
+    });
+    columnCache.set(projectId, p);
+  }
+  return p;
+};
+
+/** Status som liten tagg. Klick visar projektets kolumner; ett val flyttar ärendet dit. */
+function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column: StatusColumn) => void }) {
+  const [open, setOpen] = useState(false);
+  const [columns, setColumns] = useState<StatusColumn[] | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useClickOutside(root, open, () => setOpen(false));
+  const current = columns?.find((c) => c.id === card.board_column_id);
+  const tone = STATUS[current?.task_status ?? card.status];
+  const label = current?.name ?? STATUS[card.status].label;
+
+  const toggle = () => {
+    if (!open && !columns) loadColumns(card.project_id).then(setColumns);
+    setOpen((o) => !o);
+  };
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        draggable={false}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`Status: ${label}. Byt status`}
+        onClick={toggle}
+        className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium hover:bg-subtle ${tone.tag}`}
+      >
+        <span className={`size-2 shrink-0 rounded-full ${tone.dot}`} aria-hidden />
+        <span className="truncate">{label}</span>
+      </button>
+      {open && (
+        <ul role="listbox" aria-label="Välj status" className="absolute right-0 z-30 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
+          {!columns && <li className="px-2 py-1.5 text-sm text-muted">Hämtar…</li>}
+          {columns?.length === 0 && <li className="px-2 py-1.5 text-sm text-muted">Inga kolumner</li>}
+          {columns?.map((c) => {
+            const t = STATUS[c.task_status ?? "todo"];
+            return (
+              <li key={c.id} role="option" aria-selected={c.id === card.board_column_id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    if (c.id !== card.board_column_id) onMove(c);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle"
+                >
+                  <span className={`size-2 shrink-0 rounded-full ${t.dot}`} aria-hidden />
+                  <span className="flex-1 truncate">{c.name}</span>
+                  {c.id === card.board_column_id && <Check size={14} className="text-primary" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Estimatet som text; klick gör det till ett fält (Enter eller klick utanför sparar, Esc avbryter). */
+function EstimateCell({ value, onChange }: { value: number | null; onChange: (hours: number | null) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const cancelled = useRef(false);
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        draggable={false}
+        aria-label={value != null ? `Estimat: ${formatHours(value)}. Ändra` : "Inget estimat. Ange estimat"}
+        onClick={() => {
+          cancelled.current = false;
+          setText(value != null ? hoursText(value) : "");
+          setEditing(true);
+        }}
+        className="w-full rounded-md px-1.5 py-1 text-right text-xs tabular-nums text-muted hover:bg-subtle hover:text-ink"
+      >
+        {value != null ? formatHours(value) : <span className="text-line-strong">–</span>}
+      </button>
+    );
+  }
+
+  const commit = () => {
+    setEditing(false);
+    if (cancelled.current) return;
+    if (text.trim() === "") return value != null ? onChange(null) : undefined;
+    const h = parseHours(text);
+    if (h == null || h < 0) return;
+    if (h !== value) onChange(h);
+  };
+
+  return (
+    <input
+      autoFocus
+      value={text}
+      inputMode="decimal"
+      aria-label="Estimat i timmar"
+      placeholder="1,5"
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          cancelled.current = true;
+          e.currentTarget.blur();
+        }
+      }}
+      className="w-full rounded-md border border-primary bg-surface px-1.5 py-1 text-right text-xs tabular-nums outline-none"
+    />
+  );
+}
+
+/**
+ * En ärenderad, samma överallt. Status, epic, estimat, prio och tilldelad ändras direkt i raden;
+ * klick på resten öppnar ärendet. `lead` och `trail` ger plats för t.ex. dra-handtag och egen meny.
+ */
+export function TaskRow({
+  card: t,
+  editing,
+  open,
+  onOpen,
+  onContextMenu,
+  showProject = false,
+  lead,
+  trail,
+  drag,
+}: {
+  card: BoardCard & { project_name?: string };
+  editing: TaskEditing;
+  open: boolean;
+  onOpen: () => void;
+  onContextMenu?: (e: React.MouseEvent) => void;
+  /** Visa projektets namn bredvid titeln (när listan blandar projekt) */
+  showProject?: boolean;
+  lead?: React.ReactNode;
+  trail?: React.ReactNode;
+  drag?: { draggable: boolean; dragging: boolean; onDragStart: () => void; onDragEnd: () => void };
+}) {
+  const tz = useTimeZone();
+  const done = t.status === "done";
+  const { people, epics, patch, move, addEpic } = editing;
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`${t.key ?? ""} ${t.title}. Öppna`}
+      onClick={onOpen}
+      onContextMenu={onContextMenu}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      draggable={drag?.draggable}
+      onDragStart={(e) => {
+        if (!drag) return;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", t.id);
+        drag.onDragStart();
+      }}
+      onDragEnd={drag?.onDragEnd}
+      className={`group flex cursor-pointer items-center gap-3 py-2 pr-4 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none ${lead ? "pl-2" : "pl-5"} ${
+        open ? "bg-subtle" : ""
+      } ${drag?.dragging ? "opacity-40" : ""}`}
+    >
+      {lead}
+      <span className={TASK_COL.key}>
+        {t.key && <span className="rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{t.key}</span>}
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className={`truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
+        {t.ai_generated && <AiBadge />}
+        {t.subtasks.total > 0 && (
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted" title={`${t.subtasks.done} av ${t.subtasks.total} deluppgifter klara`}>
+            <ListTree size={12} />
+            {t.subtasks.done}/{t.subtasks.total}
+          </span>
+        )}
+        {(t.comment_count ?? 0) > 0 && (
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted">
+            <MessageSquare size={12} aria-hidden />
+            {t.comment_count}
+            <span className="sr-only"> kommentarer</span>
+          </span>
+        )}
+        {showProject && t.project_name && <span className="hidden shrink-0 truncate text-xs text-muted lg:inline lg:max-w-40">{t.project_name}</span>}
+      </span>
+      <Cell className={TASK_COL.epic}>
+        <EpicMenu compact epics={epics.filter((e) => e.project_id === t.project_id)} value={t.epic_id} onChange={(epic_id) => patch(t.id, { epic_id })} onCreate={(name, color) => addEpic(t.project_id, name, color)} />
+      </Cell>
+      <Cell className={TASK_COL.estimate}>
+        <EstimateCell value={t.estimate_hours} onChange={(estimate_hours) => patch(t.id, { estimate_hours })} />
+      </Cell>
+      <Cell className={TASK_COL.prio}>
+        <PriorityMenu compact value={t.priority} onChange={(priority) => patch(t.id, { priority })} />
+      </Cell>
+      <span className={`${TASK_COL.due} text-xs text-muted`}>
+        {t.due_date && (
+          <span className="inline-flex items-center gap-1">
+            <CalendarDays size={12} />
+            {shortDate(t.due_date)}
+          </span>
+        )}
+      </span>
+      <Cell className={TASK_COL.status}>
+        <StatusCell card={t} onMove={(column) => move(t.id, column)} />
+      </Cell>
+      <span className={`${TASK_COL.person} flex items-center`}>
+        {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`Sedd av ${t.assignee_name ?? "tilldelad"} · ${formatSeen(t.assignee_seen_at, tz)}`} />}
+        <AssigneeMenu people={people} value={t.assignee_id} onChange={(assignee_id) => patch(t.id, { assignee_id })} />
+      </span>
+      {trail}
+    </div>
+  );
+}
+

@@ -7,11 +7,9 @@ import { PageHeader } from "@/components/PageHeader";
 import {
   getCommentSuggestions,
   getMyFlex,
-  getMyWeekAllocation,
   getPendingTime,
   getProjectsWithTasks,
   getWeekTime,
-  type AllocationRow,
   type FlexBalance,
 } from "@/lib/data/time";
 import { PendingTime } from "./PendingTime";
@@ -61,8 +59,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     daySummaryEnabled(),
     getMyVacation(),
   ]);
-  const [allocation, commented, flex] = await Promise.all([
-    getMyWeekAllocation(weekStart, entries),
+  const [commented, flex] = await Promise.all([
     getCommentSuggestions(weekStart, entries),
     getMyFlex(weeklyHours / 5),
   ]);
@@ -134,7 +131,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
         }
       />
 
-      <WeekStats total={weekTotal} worked={workedTotal} target={target} redWeekdays={redWeekdays} billable={billableHours} flex={flex} allocation={allocation} />
+      <WeekStats total={weekTotal} worked={workedTotal} target={target} redWeekdays={redWeekdays} billable={billableHours} flex={flex} />
 
       <PendingTime items={pending} projects={projects} />
 
@@ -152,7 +149,6 @@ function WeekStats({
   redWeekdays,
   billable,
   flex,
-  allocation,
 }: {
   total: number;
   /** Registrerad tid utan röda dagar – grund för debiterbart */
@@ -161,11 +157,10 @@ function WeekStats({
   redWeekdays: number;
   billable: number;
   flex: FlexBalance | null;
-  allocation: AllocationRow[];
 }) {
   const diff = total - target;
   const pct = worked ? Math.round((billable / worked) * 100) : 0;
-  const tile = "rounded-xl border border-line bg-surface px-4 py-3";
+  const tile = "flex flex-col rounded-xl border border-line bg-surface px-4 py-3";
   return (
     <section aria-label="Veckan i siffror" className="mb-8 space-y-3">
       <dl className="grid grid-cols-3 gap-3">
@@ -180,23 +175,27 @@ function WeekStats({
             </span>
             {diff > 0 && <span className="text-sm font-normal text-leaf-900"> ({signed(diff)} över)</span>}
           </dd>
-          <dd className="mt-1.5 h-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
-            <div className="h-full bg-leaf-700" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
-          </dd>
           {diff > 0 && <dd className="mt-1 text-xs text-leaf-900">Det som är över går till flex</dd>}
           {redWeekdays > 0 && (
             <dd className="text-xs text-epic-red-fg">
               Varav {redWeekdays === 1 ? "1 röd dag" : `${redWeekdays} röda dagar`} ({fmtHours(total - worked)}), ifyllt automatiskt
             </dd>
           )}
+          <dd className="mt-auto pt-3" aria-hidden>
+            <div className="h-2 overflow-hidden rounded-full bg-subtle">
+              <div className="h-full bg-leaf-700" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
+            </div>
+          </dd>
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">Debiterbart</dt>
           <dd className="mt-0.5 text-xl font-medium tabular-nums">{worked ? `${pct} %` : "–"}</dd>
           <dd className="text-xs text-muted">{worked ? `${fmtHours(billable).replace("–", "0 h")} av ${fmtHours(worked)}` : "Ingen tid än"}</dd>
           {worked > 0 && (
-            <dd className="mt-1.5 h-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
-              <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+            <dd className="mt-auto pt-3" aria-hidden>
+              <div className="h-2 overflow-hidden rounded-full bg-subtle">
+                <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+              </div>
             </dd>
           )}
         </div>
@@ -209,36 +208,6 @@ function WeekStats({
         </div>
       </dl>
 
-      {allocation.length > 0 && (
-        <div className={tile}>
-          <h2 className="text-xs text-muted">Allokering den här veckan</h2>
-          <ul className="mt-2 space-y-2">
-            {allocation.map((a) => {
-              const over = a.logged - a.allocated;
-              return (
-                <li key={a.project_id} className="flex items-center gap-3 text-sm">
-                  <span className="w-48 shrink-0 truncate">
-                    {a.code && <span className="mr-1.5 text-[11px] font-medium text-muted">{a.code}</span>}
-                    {a.name}
-                  </span>
-                  <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
-                    <span
-                      className={`absolute inset-y-0 left-0 ${over > 0 ? "bg-sun-700" : "bg-leaf-700"}`}
-                      style={{ width: `${a.allocated ? Math.min(100, (a.logged / a.allocated) * 100) : 100}%` }}
-                    />
-                  </span>
-                  <span className="w-24 shrink-0 text-right tabular-nums text-ink-2">
-                    {fmtHours(a.logged).replace("–", "0 h")} / {fmtHours(a.allocated).replace("–", "0 h")}
-                  </span>
-                  <span className={`w-28 shrink-0 text-right text-xs ${over > 0 ? "text-sun-900" : "text-muted"}`}>
-                    {a.allocated === 0 ? "Ej allokerad" : over === 0 ? "Enligt plan" : over > 0 ? `${fmtHours(over)} mer` : `${fmtHours(-over)} mindre`}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }

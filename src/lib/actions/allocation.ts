@@ -19,6 +19,7 @@ export async function addBlock(input: {
   weeks: string[];
   hoursPerWeek: number;
   note: string;
+  taskId?: string | null;
 }): Promise<Result> {
   const { userId, projectId, weeks } = input;
   const hours = round(input.hoursPerWeek);
@@ -31,7 +32,7 @@ export async function addBlock(input: {
   const note = input.note.trim().slice(0, 300) || null;
   const { error } = await supabase
     .from("allocations")
-    .insert(weeks.map((week_start) => ({ user_id: userId, project_id: projectId, week_start, hours, note, kind: "block" })));
+    .insert(weeks.map((week_start) => ({ user_id: userId, project_id: projectId, week_start, hours, note, kind: "block", task_id: input.taskId || null })));
   if (error) {
     console.error("addBlock:", error.message);
     return { error: SAVE_ERROR };

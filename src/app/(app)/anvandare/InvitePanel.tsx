@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { Slideover, useSlideoverClose } from "@/components/Slideover";
+import { useState, useTransition } from "react";
 import { UserPlus, X } from "lucide-react";
 import { inviteUser } from "@/lib/actions/users";
 import { Notice } from "@/components/Notice";
@@ -25,7 +26,8 @@ export function InviteButton({ canInvite }: { canInvite: boolean }) {
   );
 }
 
-function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () => void }) {
+function InvitePanel({ canInvite, onClose: onCloseProp }: { canInvite: boolean; onClose: () => void }) {
+  const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
@@ -36,125 +38,111 @@ function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () =
   const [pending, startTransition] = useTransition();
   const complete = Boolean(name.trim() && email.trim() && company.trim());
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
-
   return (
-    <>
-      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Bjud in användare"
-        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-line bg-surface shadow-2xl"
-      >
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
-          <h2 className="font-display text-lg font-medium">Bjud in användare</h2>
-          <button type="button" onClick={onClose} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
-            <X size={18} />
-          </button>
-        </div>
+    <Slideover onClose={onClose} closing={closing} label="Bjud in användare" width={420}>
+    <div className="flex items-center justify-between border-b border-line px-6 py-4">
+      <h2 className="font-display text-lg font-medium">Bjud in användare</h2>
+      <button type="button" onClick={onClose} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+        <X size={18} />
+      </button>
+    </div>
 
-        <form
-          className="flex flex-1 flex-col"
-          onSubmit={(e) => {
-            e.preventDefault();
-            startTransition(async () => {
-              const res = await inviteUser({ email, fullName: name, company, userType, role });
-              if (res.error) return setError(res.error);
-              setError(null);
-              setSent(email.trim());
-              setName("");
-              setEmail("");
-              setCompany("");
-              setUserType("anstalld");
-              setRole("medarbetare");
-            });
-          }}
+    <form
+      className="flex flex-1 flex-col"
+      onSubmit={(e) => {
+        e.preventDefault();
+        startTransition(async () => {
+          const res = await inviteUser({ email, fullName: name, company, userType, role });
+          if (res.error) return setError(res.error);
+          setError(null);
+          setSent(email.trim());
+          setName("");
+          setEmail("");
+          setCompany("");
+          setUserType("anstalld");
+          setRole("medarbetare");
+        });
+      }}
+    >
+      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        {sent && (
+          <Notice tone="success">Inbjudan skickad till {sent}. Du kan bjuda in fler.</Notice>
+        )}
+        <label className="block text-xs text-ink-2">
+          Namn
+          <input autoFocus required value={name} onChange={(e) => setName(e.target.value)} placeholder="Förnamn Efternamn" className={field} />
+        </label>
+        <label className="block text-xs text-ink-2">
+          E-post
+          <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="namn@foretag.se" className={field} />
+        </label>
+        <label className="block text-xs text-ink-2">
+          Företag
+          <input required value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Företagets namn" className={field} />
+        </label>
+        <fieldset>
+          <legend className="text-xs text-ink-2">Typ</legend>
+          <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
+            {(
+              [
+                { value: "anstalld", label: "Anställd" },
+                { value: "kund", label: "Kund" },
+              ] as const
+            ).map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={userType === o.value}
+                onClick={() => setUserType(o.value)}
+                className={`rounded-lg border px-3 py-2 text-left text-sm ${userType === o.value ? "border-primary bg-primary-soft font-medium" : "border-line hover:border-line-strong"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="text-xs text-ink-2">Roll</legend>
+          <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
+            {(
+              [
+                { value: "medarbetare", label: "Användare" },
+                { value: "admin", label: "Admin" },
+              ] as const
+            ).map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={role === o.value}
+                onClick={() => setRole(o.value)}
+                className={`rounded-lg border px-3 py-2 text-left text-sm ${role === o.value ? "border-primary bg-primary-soft font-medium" : "border-line hover:border-line-strong"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {!canInvite && <p className="text-xs text-muted">Inbjudningar kräver SUPABASE_SECRET_KEY i .env.local.</p>}
+        {error && (
+          <Notice tone="error">{error}</Notice>
+        )}
+      </div>
+
+      <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
+        <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
+          Stäng
+        </button>
+        <button
+          type="submit"
+          disabled={!complete || pending || !canInvite}
+          className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
-          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-            {sent && (
-              <Notice tone="success">Inbjudan skickad till {sent}. Du kan bjuda in fler.</Notice>
-            )}
-            <label className="block text-xs text-ink-2">
-              Namn
-              <input autoFocus required value={name} onChange={(e) => setName(e.target.value)} placeholder="Förnamn Efternamn" className={field} />
-            </label>
-            <label className="block text-xs text-ink-2">
-              E-post
-              <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="namn@foretag.se" className={field} />
-            </label>
-            <label className="block text-xs text-ink-2">
-              Företag
-              <input required value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Företagets namn" className={field} />
-            </label>
-            <fieldset>
-              <legend className="text-xs text-ink-2">Typ</legend>
-              <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { value: "anstalld", label: "Anställd" },
-                    { value: "kund", label: "Kund" },
-                  ] as const
-                ).map((o) => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={userType === o.value}
-                    onClick={() => setUserType(o.value)}
-                    className={`rounded-lg border px-3 py-2 text-left text-sm ${userType === o.value ? "border-primary bg-primary-soft font-medium" : "border-line hover:border-line-strong"}`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend className="text-xs text-ink-2">Roll</legend>
-              <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { value: "medarbetare", label: "Användare" },
-                    { value: "admin", label: "Admin" },
-                  ] as const
-                ).map((o) => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={role === o.value}
-                    onClick={() => setRole(o.value)}
-                    className={`rounded-lg border px-3 py-2 text-left text-sm ${role === o.value ? "border-primary bg-primary-soft font-medium" : "border-line hover:border-line-strong"}`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            {!canInvite && <p className="text-xs text-muted">Inbjudningar kräver SUPABASE_SECRET_KEY i .env.local.</p>}
-            {error && (
-              <Notice tone="error">{error}</Notice>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
-            <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
-              Stäng
-            </button>
-            <button
-              type="submit"
-              disabled={!complete || pending || !canInvite}
-              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
-            >
-              {pending ? "Skickar…" : "Skicka inbjudan"}
-            </button>
-          </div>
-        </form>
-      </aside>
-    </>
+          {pending ? "Skickar…" : "Skicka inbjudan"}
+        </button>
+      </div>
+    </form>
+    </Slideover>
   );
 }

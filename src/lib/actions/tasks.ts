@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getBoardView } from "@/lib/data/projects";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
 import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
@@ -336,6 +337,21 @@ export async function deleteEpic(epicId: string): Promise<Result> {
   if (!data?.length) return { error: "Bara projektets medlemmar och admin kan ta bort epics." };
   refresh();
   return {};
+}
+
+/** Projektets statuskolumner – används av statusväljaren direkt i listorna. */
+export async function getProjectColumns(projectId: string): Promise<StatusColumn[]> {
+  if (!isSupabaseConfigured) {
+    const { columns } = await getBoardView(null);
+    return columns.map((c) => ({ id: c.byProject[projectId] ?? Object.values(c.byProject)[0] ?? c.key, name: c.name, task_status: c.task_status }));
+  }
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("board_columns")
+    .select("id, name, position, task_status, boards!inner(project_id)")
+    .eq("boards.project_id", projectId)
+    .order("position", { ascending: true });
+  return (data ?? []).map((c) => ({ id: c.id, name: c.name, task_status: c.task_status }));
 }
 
 /**

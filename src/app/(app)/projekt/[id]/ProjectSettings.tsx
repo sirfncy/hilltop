@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Slideover, useSlideoverClose } from "@/components/Slideover";
+import { useState, useTransition } from "react";
 import { FolderOpen, Plus, Settings, Trash2, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
 import type { Person, Project, Subproject } from "@/lib/types";
@@ -38,23 +39,16 @@ function SettingsPanel({
   project,
   people,
   subprojects,
-  onClose,
+  onClose: onCloseProp,
 }: {
   project: Project;
   people: Person[];
   subprojects: Subproject[];
   onClose: () => void;
 }) {
+  const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const panel = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    panel.current?.focus();
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
 
   const run: Run = (action) =>
     startTransition(async () => {
@@ -65,94 +59,84 @@ function SettingsPanel({
   const personOptions = people.map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? "Okänd" }));
 
   return (
-    <>
-      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
-      <aside
-        ref={panel}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Projektinställningar"
-        className="slideover fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-line bg-surface shadow-2xl outline-none"
-      >
-        <header className="flex items-center gap-2 border-b border-line px-6 py-3">
-          <Settings size={16} className="text-muted" />
-          <h2 className="font-medium">Inställningar</h2>
-          <span className="truncate text-xs text-muted">{project.name}</span>
-          <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
-            <X size={18} />
-          </button>
-        </header>
+    <Slideover onClose={onClose} closing={closing} label="Projektinställningar" width={460}>
+    <header className="flex items-center gap-2 border-b border-line px-6 py-3">
+      <Settings size={16} className="text-muted" />
+      <h2 className="font-medium">Inställningar</h2>
+      <span className="truncate text-xs text-muted">{project.name}</span>
+      <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+        <X size={18} />
+      </button>
+    </header>
 
-        <div className={`flex-1 space-y-8 overflow-y-auto px-6 py-6 ${pending ? "opacity-70" : ""}`}>
-          {error && (
-            <Notice tone="error">{error}</Notice>
-          )}
+    <div className={`flex-1 space-y-8 overflow-y-auto px-6 py-6 ${pending ? "opacity-70" : ""}`}>
+      {error && (
+        <Notice tone="error">{error}</Notice>
+      )}
 
-          <Field label="Status" hint={project.status === "pausat" ? "Pausade projekt syns bara under Projekt." : undefined}>
-            <Segmented
-              label="Status"
-              value={project.status === "pausat" ? "pausat" : "aktivt"}
-              options={[
-                ["aktivt", "Aktivt"],
-                ["pausat", "Pausat"],
-              ]}
-              onChange={(status) => run(() => updateProjectSettings(project.id, { status }))}
-            />
-          </Field>
+      <Field label="Status" hint={project.status === "pausat" ? "Pausade projekt syns bara under Projekt." : undefined}>
+        <Segmented
+          label="Status"
+          value={project.status === "pausat" ? "pausat" : "aktivt"}
+          options={[
+            ["aktivt", "Aktivt"],
+            ["pausat", "Pausat"],
+          ]}
+          onChange={(status) => run(() => updateProjectSettings(project.id, { status }))}
+        />
+      </Field>
 
-          <Field label="Arbetssätt" hint={project.work_mode === "continuous" ? "Inga sprintar – allt som inte är klart ligger på brädet." : "Ärenden planeras i sprintar."}>
-            <Segmented
-              label="Arbetssätt"
-              value={project.work_mode}
-              options={[
-                ["sprint", "Sprintar"],
-                ["continuous", "Löpande"],
-              ]}
-              onChange={(work_mode) => run(() => updateProjectSettings(project.id, { work_mode }))}
-            />
-          </Field>
+      <Field label="Arbetssätt" hint={project.work_mode === "continuous" ? "Inga sprintar – allt som inte är klart ligger på brädet." : "Ärenden planeras i sprintar."}>
+        <Segmented
+          label="Arbetssätt"
+          value={project.work_mode}
+          options={[
+            ["sprint", "Sprintar"],
+            ["continuous", "Löpande"],
+          ]}
+          onChange={(work_mode) => run(() => updateProjectSettings(project.id, { work_mode }))}
+        />
+      </Field>
 
-          <label className="flex cursor-pointer items-center justify-between gap-4">
-            <span>
-              <span className="block text-sm font-medium">Debiterbar kund</span>
-              <span className="block text-xs text-muted">
-                {project.billable ? "Tid kan faktureras kunden." : "Tid faktureras aldrig – valet syns inte vid tidrapportering."}
-              </span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={project.billable}
-              onChange={(e) => {
-                const billable = e.target.checked;
-                run(() => updateProjectSettings(project.id, { billable }));
-              }}
-              className="peer sr-only"
-            />
-            <span
-              aria-hidden
-              className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-surface after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-focus"
-            />
-          </label>
+      <label className="flex cursor-pointer items-center justify-between gap-4">
+        <span>
+          <span className="block text-sm font-medium">Debiterbar kund</span>
+          <span className="block text-xs text-muted">
+            {project.billable ? "Tid kan faktureras kunden." : "Tid faktureras aldrig – valet syns inte vid tidrapportering."}
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={project.billable}
+          onChange={(e) => {
+            const billable = e.target.checked;
+            run(() => updateProjectSettings(project.id, { billable }));
+          }}
+          className="peer sr-only"
+        />
+        <span
+          aria-hidden
+          className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-surface after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-focus"
+        />
+      </label>
 
-          <Field label="Projektledare">
-            <SearchSelect
-              label="Projektledare"
-              placeholder="Välj person…"
-              emptyLabel="Ingen projektledare"
-              options={personOptions}
-              value={project.project_manager_id ?? ""}
-              onChange={(id) => run(() => updateProjectSettings(project.id, { project_manager_id: id || null }))}
-            />
-          </Field>
+      <Field label="Projektledare">
+        <SearchSelect
+          label="Projektledare"
+          placeholder="Välj person…"
+          emptyLabel="Ingen projektledare"
+          options={personOptions}
+          value={project.project_manager_id ?? ""}
+          onChange={(id) => run(() => updateProjectSettings(project.id, { project_manager_id: id || null }))}
+        />
+      </Field>
 
-          <DriveFolder key={project.drive_folder_id ?? "none"} project={project} run={run} />
+      <DriveFolder key={project.drive_folder_id ?? "none"} project={project} run={run} />
 
-          <Subprojects projectId={project.id} items={subprojects} run={run} />
-        </div>
-      </aside>
-    </>
+      <Subprojects projectId={project.id} items={subprojects} run={run} />
+    </div>
+    </Slideover>
   );
 }
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { Slideover, useSlideoverClose } from "@/components/Slideover";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Bell, CalendarClock, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Palmtree, Settings2, Sparkles, UserRoundPlus, X } from "lucide-react";
+import { AtSign, Bell, CalendarClock, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Palmtree, Settings, Sparkles, UserRoundPlus, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
@@ -104,23 +105,17 @@ export function InboxFeed({ data }: { data: InboxData }) {
             onClick={() => setPanel(true)}
             aria-label="Välj vad som visas"
             title="Välj vad som visas"
-            className="rounded-md p-2 text-muted hover:bg-subtle hover:text-ink"
+            className="rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink"
           >
-            <Settings2 size={18} strokeWidth={1.8} />
+            <Settings size={16} />
           </button>
         }
       />
 
-      {!data.google && (
-        <Notice className="mb-6">
-          Koppla Google under Inställningar för att få mötesinbjudningar och mejl i Inbox.
-        </Notice>
-      )}
-
       {groups.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted">Inget nytt just nu.</p>
       ) : (
-        <div className="max-w-3xl space-y-8">
+        <div className="space-y-8">
           {groups.map(([day, items]) => (
             <section key={day}>
               <h2 className="pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{dayLabel(day, data.todayISO)}</h2>
@@ -272,23 +267,18 @@ function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; labe
   );
 }
 
-function FilterPanel({ off, onToggle, error, onClose }: { off: Set<string>; onToggle: (key: string) => void; error: string | null; onClose: () => void }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
+function FilterPanel({ off, onToggle, error, onClose: onCloseProp }: { off: Set<string>; onToggle: (key: string) => void; error: string | null; onClose: () => void }) {
+  const { close: onClose, closing } = useSlideoverClose(onCloseProp);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-ink/10" onClick={onClose} aria-hidden />
-      <aside role="dialog" aria-label="Välj vad som visas i Inbox" className="relative flex w-full max-w-sm flex-col overflow-y-auto border-l border-line bg-surface shadow-lg">
-        <div className="flex items-center justify-between px-6 py-5">
+    <Slideover onClose={onClose} closing={closing} label="Välj vad som visas i Inbox" width={420}>
+      <div className="flex flex-1 flex-col overflow-y-auto">
+        <header className="flex items-center gap-2 border-b border-line px-6 py-3">
           <h2 className="font-display text-lg font-medium">Visa i Inbox</h2>
-          <button type="button" onClick={onClose} aria-label="Stäng" className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink">
-            <X size={16} />
+          <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+            <X size={18} />
           </button>
-        </div>
+        </header>
         <ul className="divide-y divide-line border-y border-line">
           {SOURCES.map((s) => (
             <li key={s.key}>
@@ -314,7 +304,7 @@ function FilterPanel({ off, onToggle, error, onClose }: { off: Set<string>; onTo
         </ul>
         <p className="px-6 py-4 text-xs text-muted">Notiserna i klockan påverkas inte – de fungerar som förut.</p>
         {error && <Notice tone="error" className="mx-6">{error}</Notice>}
-      </aside>
-    </div>
+      </div>
+    </Slideover>
   );
 }

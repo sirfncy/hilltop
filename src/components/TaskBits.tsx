@@ -33,7 +33,7 @@ export function PriorityIcon({ priority, size = 14 }: { priority: Priority; size
 }
 
 /** Tagg som öppnar en lista med prioriteter. */
-export function PriorityMenu({ value, onChange }: { value: Priority; onChange: (p: Priority) => void }) {
+export function PriorityMenu({ value, onChange, compact = false }: { value: Priority; onChange: (p: Priority) => void; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useClickOutside(root, open, () => setOpen(false));
@@ -46,11 +46,12 @@ export function PriorityMenu({ value, onChange }: { value: Priority; onChange: (
         aria-expanded={open}
         aria-label={`Prioritet: ${PRIORITY_LABEL[value]}. Byt`}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm hover:bg-subtle"
+        title={compact ? PRIORITY_LABEL[value] : undefined}
+        className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm hover:bg-subtle`}
       >
         <PriorityIcon priority={value} />
-        {PRIORITY_LABEL[value]}
-        <ChevronDown size={12} className="text-muted" aria-hidden />
+        {!compact && PRIORITY_LABEL[value]}
+        {!compact && <ChevronDown size={12} className="text-muted" aria-hidden />}
       </button>
       {open && (
         <ul role="listbox" aria-label="Välj prioritet" className="absolute left-0 z-30 mt-1 w-40 rounded-lg border border-line bg-surface p-1 shadow-lg">

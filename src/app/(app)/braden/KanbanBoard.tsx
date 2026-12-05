@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { CalendarDays, Columns3, Download, ExternalLink, Layers, ListTree, MessageSquare, Plus, Table2, Undo2 } from "lucide-react";
-import { AssigneeMenu, Avatar } from "@/components/AssigneeMenu";
+import { CalendarDays, Columns3, Download, ExternalLink, Layers, ListTree, Plus, Table2, Undo2 } from "lucide-react";
+import { AssigneeMenu } from "@/components/AssigneeMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { FilterMenu } from "@/components/FilterMenu";
 import { EpicChip } from "@/components/EpicMenu";
 import { SeenIcon, formatSeen } from "@/components/Seen";
 import { TaskPanel } from "@/components/TaskPanel";
+import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/components/TaskTable";
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
-import { AiBadge, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
+import { AiBadge, PriorityIcon, useClickOutside } from "@/components/TaskBits";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Sprint, TaskRef } from "@/lib/types";
@@ -20,7 +21,6 @@ import { setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
-import { formatInTz } from "@/lib/timezone";
 
 type DropTarget = { columnKey: string; index: number };
 
@@ -61,7 +61,7 @@ export function KanbanBoard({
   /** Ärende att öppna direkt (från en notis) */
   initialOpen?: (TaskRef & { project_id: string | null }) | null;
 }) {
-  const { cards, setCards, epics, patch, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people, initialOpen);
+  const { cards, setCards, epics, patch, move, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people, initialOpen);
   const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
@@ -224,15 +224,6 @@ export function KanbanBoard({
         <div className="ml-auto flex items-center gap-2">
           {sprintMode ? (
             <>
-              {canManageSprint && (
-                <button
-                  type="button"
-                  onClick={() => setPrepOpen(true)}
-                  className="rounded-md border border-line bg-surface px-2.5 py-1 text-sm text-ink-2 hover:border-line-strong hover:text-ink"
-                >
-                  Förbered sprint
-                </button>
-              )}
               <SprintControl
                 projectId={projectId}
                 sprint={activeSprint}
@@ -277,6 +268,8 @@ export function KanbanBoard({
           cards={shownCards}
           columns={columns}
           keyOf={keyOf}
+          editing={{ people, epics, patch, move, addEpic }}
+          openId={panel?.card.id ?? null}
           onOpen={(id) => setOpenId(id)}
           onContext={(e, card) => {
             e.preventDefault();
@@ -578,104 +571,44 @@ function ViewButton({ active, label, onClick, children }: { active: boolean; lab
   );
 }
 
-const shortDate = (iso: string, tz: string) => formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" });
-
-/** Brädet som tabell: ett ärende per rad. */
+/** Brädet som tabell: samma rader som i Mitt arbete och projektets ärenden. */
 function BoardTable({
   cards,
   columns,
   keyOf,
+  editing,
+  openId,
   onOpen,
   onContext,
 }: {
   cards: BoardCard[];
   columns: BoardColumn[];
   keyOf: Map<string, string>;
+  editing: TaskEditing;
+  openId: string | null;
   onOpen: (id: string) => void;
   onContext: (e: React.MouseEvent, card: BoardCard) => void;
 }) {
-  const tz = useTimeZone();
   const order = new Map(columns.map((c, i) => [c.key, i]));
   const rows = [...cards].sort(
     (a, b) =>
       (order.get(keyOf.get(a.board_column_id) ?? "") ?? 0) - (order.get(keyOf.get(b.board_column_id) ?? "") ?? 0) ||
       a.sort_order - b.sort_order,
   );
-  const th = "px-3 py-2 text-left text-xs font-medium text-muted";
   return (
-    <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-line bg-surface">
-      <table className="w-full min-w-[820px] border-collapse text-sm">
-        <thead className="sticky top-0 bg-surface">
-          <tr className="border-b border-line">
-            <th className={th}>Ärende</th>
-            <th className={`${th} w-20`}>Kommentarer</th>
-            <th className={`${th} w-44`}>Tilldelad</th>
-            <th className={`${th} w-32`}>Skapad</th>
-            <th className={`${th} w-24`}>Prio</th>
-            <th className={`${th} w-32`}>Status</th>
-            <th className={`${th} w-24 text-right`}>Estimat</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && (
-            <tr>
-              <td colSpan={7} className="px-3 py-10 text-center text-muted">
-                Inga ärenden.
-              </td>
-            </tr>
-          )}
-          {rows.map((c) => {
-            const column = columns.find((col) => col.key === keyOf.get(c.board_column_id));
-            return (
-              <tr
-                key={c.id}
-                tabIndex={0}
-                onClick={() => onOpen(c.id)}
-                onContextMenu={(e) => onContext(e, c)}
-                onKeyDown={(e) => e.key === "Enter" && onOpen(c.id)}
-                className="cursor-pointer border-b border-line last:border-0 hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none"
-              >
-                <td className="px-3 py-2.5">
-                  <span className="flex items-center gap-2">
-                    {c.key && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{c.key}</span>}
-                    <span className={`truncate ${c.status === "done" ? "text-muted line-through" : ""}`}>{c.title}</span>
-                    {c.ai_generated && <AiBadge />}
-                  </span>
-                </td>
-                <td className="px-3 py-2.5 text-muted">
-                  {(c.comment_count ?? 0) > 0 && (
-                    <span className="inline-flex items-center gap-1">
-                      <MessageSquare size={13} aria-hidden />
-                      {c.comment_count}
-                      <span className="sr-only"> kommentarer</span>
-                    </span>
-                  )}
-                </td>
-                <td className="px-3 py-2.5">
-                  <span className="flex items-center gap-2">
-                    <Avatar name={c.assignee_name} />
-                    <span className={`truncate ${c.assignee_name ? "" : "text-muted"}`}>{c.assignee_name ?? "Ej tilldelad"}</span>
-                  </span>
-                </td>
-                <td className="px-3 py-2.5 text-muted">{c.created_at ? shortDate(c.created_at, tz) : ""}</td>
-                <td className="px-3 py-2.5">
-                  <span className="inline-flex items-center gap-1.5 text-ink-2">
-                    <PriorityIcon priority={c.priority} size={13} />
-                    {PRIORITY_LABEL[c.priority]}
-                  </span>
-                </td>
-                <td className="px-3 py-2.5">
-                  <span className="inline-flex items-center gap-1.5">
-                    <StatusDot status={column?.task_status ?? c.status} />
-                    {column?.name ?? ""}
-                  </span>
-                </td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-ink-2">{c.estimate_hours != null ? formatHours(c.estimate_hours) : ""}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+      {rows.length === 0 ? (
+        <p className="rounded-xl border border-line bg-surface px-5 py-10 text-center text-muted">Inga ärenden.</p>
+      ) : (
+        <TaskList>
+          <li><TaskColumnsHeader /></li>
+          {rows.map((c) => (
+            <li key={c.id} className="last:rounded-b-xl">
+              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} />
+            </li>
+          ))}
+        </TaskList>
+      )}
     </div>
   );
 }
