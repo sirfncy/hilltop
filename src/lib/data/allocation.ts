@@ -14,12 +14,20 @@ const SPRINT_DAYS = 14;
 export type AllocationWeek = { start: string; number: number; label: string; current: boolean };
 
 /** Planerat för en person, ett projekt och en vecka. */
+export type AllocationBlock = { id: string; hours: number; note: string | null };
+
 export type AllocationItem = {
   projectId: string;
-  /** Uppskattning från öppna ärenden i aktiva/planerade sprintar, utspridd över sprintens veckor */
+  /** Sprinttid: ärenden i aktiva/planerade sprintar delat lika på sprintens veckor – eller det personen dragit den till */
   sprint: number;
-  /** Manuellt blockad tid (tabellen allocations) */
+  /** Automatiskt beräknad sprinttid (utan justering) */
+  sprintAuto: number;
+  /** Personen har ändrat sprinttiden för den här veckan */
+  sprintAdjusted: boolean;
+  /** Summa blockad tid */
   block: number;
+  /** De enskilda blockaderna (tabellen allocations) */
+  blocks: AllocationBlock[];
 };
 
 export type AllocationPerson = Person & { capacity: number };
@@ -66,11 +74,23 @@ function sprintRanges(sprints: SprintRow[], today: Date) {
   return ranges;
 }
 
-function addTo(cells: AllocationView["cells"], personId: string, week: string, projectId: string, part: "sprint" | "block", hours: number) {
+function itemFor(cells: AllocationView["cells"], personId: string, week: string, projectId: string) {
   const list = ((cells[personId] ??= {})[week] ??= []);
   let item = list.find((i) => i.projectId === projectId);
-  if (!item) list.push((item = { projectId, sprint: 0, block: 0 }));
-  item[part] += hours;
+  if (!item) list.push((item = { projectId, sprint: 0, sprintAuto: 0, sprintAdjusted: false, block: 0, blocks: [] }));
+  return item;
+}
+
+function addSprint(cells: AllocationView["cells"], personId: string, week: string, projectId: string, hours: number) {
+  const item = itemFor(cells, personId, week, projectId);
+  item.sprint += hours;
+  item.sprintAuto += hours;
+}
+
+function addBlock(cells: AllocationView["cells"], personId: string, week: string, projectId: string, block: AllocationBlock) {
+  const item = itemFor(cells, personId, week, projectId);
+  item.block += block.hours;
+  item.blocks.push(block);
 }
 
 /**
@@ -103,7 +123,7 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
   let peopleQuery = supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).order("full_name");
   let blockQuery = supabase
     .from("allocations")
-    .select("user_id, project_id, week_start, hours")
+    .select("id, user_id, project_id, week_start, hours, note, kind")
     .gte("week_start", weeks[0].start)
     .lte("week_start", weeks[weeks.length - 1].start);
   if (onlyUserId) {
@@ -152,27 +172,33 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
       const range = ranges.get(t.sprint_id);
       const hours = Number(t.estimate_hours);
       if (!range || !(hours > 0)) continue;
-      // Det som är kvar sprids över återstående vardagar (från idag)
-      const from = range.from > today ? range.from : today;
-      const to = range.to < from ? from : range.to;
-      if (from > lastDay) continue;
-      const days = weekdaysPerWeek(from, to);
-      const total = [...days.values()].reduce((s, n) => s + n, 0);
-      if (total === 0) {
+      // Ärendets tid delas lika på sprintens veckor (2 veckor = 50/50)
+      const days = weekdaysPerWeek(range.from, range.to);
+      const weeksInSprint = [...days.keys()];
+      if (weeksInSprint.length === 0) {
         // Sprinten tar slut en helg – lägg allt i den veckan
-        addTo(cells, t.assignee_id, toISODate(startOfWeek(from)), t.project_id, "sprint", hours);
+        const wk = toISODate(startOfWeek(range.from));
+        if (weekSet.has(wk)) addSprint(cells, t.assignee_id, wk, t.project_id, hours);
         continue;
       }
-      for (const [week, n] of days) {
-        if (weekSet.has(week)) addTo(cells, t.assignee_id, week, t.project_id, "sprint", (hours * n) / total);
+      for (const week of weeksInSprint) {
+        if (weekSet.has(week)) addSprint(cells, t.assignee_id, week, t.project_id, hours / weeksInSprint.length);
       }
     }
   }
 
-  // 2) Manuellt blockad tid
-  for (const b of (blockRows ?? []) as { user_id: string; project_id: string; week_start: string; hours: number | string }[]) {
+  // 2) Blockad tid och justerad sprinttid
+  type Row = { id: string; user_id: string; project_id: string; week_start: string; hours: number | string; note: string | null; kind: string | null };
+  for (const b of (blockRows ?? []) as Row[]) {
     const hours = Number(b.hours);
-    if (hours > 0 && weekSet.has(b.week_start)) addTo(cells, b.user_id, b.week_start, b.project_id, "block", hours);
+    if (!weekSet.has(b.week_start)) continue;
+    if (b.kind === "sprint") {
+      const item = itemFor(cells, b.user_id, b.week_start, b.project_id);
+      item.sprint = hours;
+      item.sprintAdjusted = true;
+    } else if (hours > 0) {
+      addBlock(cells, b.user_id, b.week_start, b.project_id, { id: b.id, hours, note: b.note });
+    }
   }
 
   return { weeks, people, projects, cells };
@@ -185,11 +211,11 @@ function demoView(weeks: AllocationWeek[], projects: AllocationView["projects"],
   const [anna, erik, sara] = DEMO_PEOPLE.map((p) => p.id);
   const w = weeks.map((x) => x.start);
   const cells: AllocationView["cells"] = {};
+  let n = 0;
   const put = (person: string, week: number, projectId: string, sprint: number, block: number) => {
-    if (w[week]) {
-      addTo(cells, person, w[week], projectId, "sprint", sprint);
-      addTo(cells, person, w[week], projectId, "block", block);
-    }
+    if (!w[week]) return;
+    if (sprint > 0) addSprint(cells, person, w[week], projectId, sprint);
+    if (block > 0) addBlock(cells, person, w[week], projectId, { id: `demo-${n++}`, hours: block, note: null });
   };
   put(anna, 0, "webb", 24, 8);
   put(anna, 0, "internt", 3, 6);

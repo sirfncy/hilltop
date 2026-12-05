@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { FolderKanban, Trash2, X } from "lucide-react";
+import { Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { FilterMenu } from "@/components/FilterMenu";
 import { SearchSelect } from "@/components/SearchSelect";
 import { Avatar } from "@/components/AssigneeMenu";
-import { saveAllocation } from "@/lib/actions/allocation";
+import { addBlock, deleteBlock, saveSprintHours, updateBlock } from "@/lib/actions/allocation";
 import type { AllocationItem, AllocationPerson, AllocationView, AllocationWeek } from "@/lib/data/allocation";
 import { Notice } from "@/components/Notice";
 
@@ -16,33 +15,28 @@ const num = (h: number) => String(Math.round(h * 10) / 10).replace(".", ",");
 type Open = { person: AllocationPerson; week: AllocationWeek; rect: DOMRect };
 
 export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmin: boolean }) {
-  const [projectFilter, setProjectFilter] = useState("");
   const [open, setOpen] = useState<Open | null>(null);
+  const [blocking, setBlocking] = useState<{ personId: string; week: string } | null>(null);
 
-  const itemsFor = (personId: string, week: string) =>
-    (view.cells[personId]?.[week] ?? []).filter((i) => !projectFilter || i.projectId === projectFilter);
+  const itemsFor = (personId: string, week: string) => view.cells[personId]?.[week] ?? [];
+  const ownId = view.people[0]?.id ?? "";
 
   return (
     <div className="page">
       <PageHeader
         title="Allokering"
         actions={
-          <FilterMenu
-            label="Projekt"
-            icon={<FolderKanban size={14} aria-hidden />}
-            allLabel="Alla projekt"
-            options={view.projects.map((p) => ({ value: p.id, label: p.name, hint: p.code }))}
-            value={projectFilter}
-            onChange={setProjectFilter}
-            searchPlaceholder="Sök projekt…"
-          />
+          view.people.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setBlocking({ personId: isAdmin ? "" : ownId, week: view.weeks[0].start })}
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover"
+            >
+              <Plus size={14} aria-hidden /> Blockera tid
+            </button>
+          )
         }
       />
-      <p className="-mt-5 mb-8 max-w-2xl text-sm text-ink-2">
-        {isAdmin ? "Planerade timmar per person och vecka" : "Dina planerade timmar per vecka"} – uppskattningar från sprintar plus
-        blockad tid. Klicka på en ruta för att se fördelningen eller blockera tid.
-      </p>
-
       {view.people.length === 0 ? (
         <p className="text-sm text-muted">{isAdmin ? "Inga aktiva personer." : "Ingen allokering att visa."}</p>
       ) : (
@@ -95,24 +89,21 @@ export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmi
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted">
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-sun-100 ring-1 ring-sun-700" /> Nästan full
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-alert/20 ring-1 ring-alert" /> Överbokad
-        </span>
-      </div>
-
       {open && (
         <CellPopover
           key={`${open.person.id}-${open.week.start}`}
           open={open}
           items={itemsFor(open.person.id, open.week.start)}
           projects={view.projects}
+          onBlock={() => {
+            setBlocking({ personId: open.person.id, week: open.week.start });
+            setOpen(null);
+          }}
           onClose={() => setOpen(null)}
         />
       )}
+
+      {blocking && <BlockDialog view={view} isAdmin={isAdmin} initial={blocking} onClose={() => setBlocking(null)} />}
     </div>
   );
 }
@@ -163,26 +154,29 @@ function Cell({
   );
 }
 
+
 function CellPopover({
   open,
   items,
   projects,
+  onBlock,
   onClose,
 }: {
   open: Open;
   items: AllocationItem[];
   projects: AllocationView["projects"];
+  onBlock: () => void;
   onClose: () => void;
 }) {
   const { person, week, rect } = open;
   const ref = useRef<HTMLDivElement>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [newProject, setNewProject] = useState("");
-  const [newHours, setNewHours] = useState("");
 
   const total = items.reduce((s, i) => s + i.sprint + i.block, 0);
   const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? "Okänt projekt";
+  const sprintItems = items.filter((i) => i.sprint > 0 || i.sprintAdjusted);
+  const blockRows = items.flatMap((i) => i.blocks.map((b) => ({ ...b, projectId: i.projectId })));
 
   // Stäng vid klick utanför, Esc eller när sidan rullas (rutan flyttar sig då)
   useEffect(() => {
@@ -203,31 +197,22 @@ function CellPopover({
     };
   }, [onClose]);
 
-  function save(projectId: string, hours: number, after?: () => void) {
+  function run(task: () => Promise<{ error?: string }>) {
     setError(null);
     startTransition(async () => {
-      const res = await saveAllocation(person.id, projectId, week.start, hours);
+      const res = await task();
       if (res.error) setError(res.error);
-      else after?.();
-    });
-  }
-
-  function addBlock() {
-    const hours = Number(newHours.replace(",", "."));
-    if (!newProject) return setError("Välj ett projekt.");
-    if (!(hours > 0)) return setError("Ange antal timmar.");
-    const existing = items.find((i) => i.projectId === newProject)?.block ?? 0;
-    save(newProject, existing + hours, () => {
-      setNewProject("");
-      setNewHours("");
     });
   }
 
   // Placera under rutan, men inom fönstret
-  const width = 360;
+  const width = 380;
   const left = Math.max(16, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 16));
   const below = rect.bottom + 8;
-  const style = below + 320 > window.innerHeight ? { left, bottom: window.innerHeight - rect.top + 8, width } : { left, top: below, width };
+  const style =
+    below + 420 > window.innerHeight
+      ? { left, bottom: window.innerHeight - rect.top + 8, width, maxHeight: rect.top - 24 }
+      : { left, top: below, width, maxHeight: window.innerHeight - below - 16 };
 
   return (
     <div
@@ -235,7 +220,7 @@ function CellPopover({
       role="dialog"
       aria-label={`${person.full_name ?? "Person"}, vecka ${week.number}`}
       style={style}
-      className="fixed z-40 rounded-xl border border-line bg-surface p-4 shadow-lg"
+      className="fixed z-40 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-lg"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -249,79 +234,289 @@ function CellPopover({
         </button>
       </div>
 
-      {items.length > 0 ? (
-        <table className="mt-4 w-full text-sm">
-          <thead>
-            <tr className="text-xs text-muted">
-              <th className="pb-1.5 text-left font-normal">Projekt</th>
-              <th className="pb-1.5 text-right font-normal">Sprint</th>
-              <th className="pb-1.5 pl-3 text-right font-normal">Blockat</th>
-              <th className="w-7" />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.projectId} className="border-t border-line">
-                <td className="max-w-0 truncate py-1.5 pr-2 text-ink">{nameOf(i.projectId)}</td>
-                <td className="py-1.5 text-right text-ink-2">{i.sprint > 0 ? `${num(i.sprint)} h` : "–"}</td>
-                <td className="py-1.5 pl-3 text-right">
-                  <BlockInput key={i.block} value={i.block} disabled={pending} onSave={(h) => save(i.projectId, h)} />
-                </td>
-                <td className="py-1.5 text-right">
-                  {i.block > 0 && (
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => save(i.projectId, 0)}
-                      aria-label={`Ta bort blockad tid för ${nameOf(i.projectId)}`}
-                      className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink disabled:no-underline"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </td>
-              </tr>
+      {sprintItems.length > 0 && (
+        <div className="mt-4">
+          <div className="text-xs font-medium text-ink-2">Sprint</div>
+          <ul className="mt-1">
+            {sprintItems.map((i) => (
+              <li key={i.projectId} className="border-t border-line py-2 first:border-t-0">
+                <SprintRow
+                  key={`${i.sprint}-${i.sprintAdjusted}`}
+                  item={i}
+                  name={nameOf(i.projectId)}
+                  max={Math.max(person.capacity, i.sprint, i.sprintAuto)}
+                  disabled={pending}
+                  onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h))}
+                />
+              </li>
             ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="mt-4 text-sm text-muted">Inget planerat den här veckan.</p>
+          </ul>
+        </div>
       )}
 
-      <div className="mt-4 border-t border-line pt-4">
-        <div className="text-xs font-medium text-ink-2">Blockera tid</div>
-        <SearchSelect
-          label="Projekt"
-          placeholder="Välj projekt…"
-          options={projects.map((p) => ({ value: p.id, label: p.name }))}
-          value={newProject}
-          onChange={setNewProject}
-          disabled={pending}
+      {blockRows.length > 0 && (
+        <div className="mt-4">
+          <div className="text-xs font-medium text-ink-2">Blockerat</div>
+          <ul className="mt-1">
+            {blockRows.map((b) => (
+              <li key={b.id} className="flex items-center gap-2 border-t border-line py-1.5 first:border-t-0">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm text-ink">{nameOf(b.projectId)}</div>
+                  {b.note && <div className="truncate text-xs text-muted">{b.note}</div>}
+                </div>
+                <BlockInput key={b.hours} value={b.hours} disabled={pending} onSave={(h) => run(() => updateBlock(b.id, h))} />
+                <span className="text-xs text-muted">h</span>
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => run(() => deleteBlock(b.id))}
+                  aria-label={`Ta bort blockad för ${nameOf(b.projectId)}`}
+                  className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {sprintItems.length === 0 && blockRows.length === 0 && <p className="mt-4 text-sm text-muted">Inget planerat den här veckan.</p>}
+
+      {error && <Notice tone="error" className="mt-3">{error}</Notice>}
+
+      <button
+        type="button"
+        onClick={onBlock}
+        className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-subtle"
+      >
+        <Plus size={14} aria-hidden /> Blockera tid
+      </button>
+    </div>
+  );
+}
+
+/** Sprinttid för ett projekt: dra i reglaget eller skriv. Sparas när man släpper. */
+function SprintRow({
+  item,
+  name,
+  max,
+  disabled,
+  onSave,
+}: {
+  item: AllocationItem;
+  name: string;
+  max: number;
+  disabled: boolean;
+  onSave: (hours: number | null) => void;
+}) {
+  const [hours, setHours] = useState(item.sprint);
+  const commit = (h: number) => Math.abs(h - item.sprint) > 0.04 && onSave(h);
+
+  return (
+    <div>
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-sm text-ink">{name}</span>
+        <input
+          inputMode="decimal"
+          aria-label={`Sprinttimmar för ${name}`}
+          value={num(hours)}
+          disabled={disabled}
+          onChange={(e) => {
+            const h = Number(e.target.value.replace(",", "."));
+            if (Number.isFinite(h) && h >= 0) setHours(h);
+          }}
+          onBlur={() => commit(hours)}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="w-14 rounded-md border border-transparent px-1.5 py-0.5 text-right text-ink outline-none hover:border-line focus:border-primary"
         />
-        <div className="mt-2 flex items-center gap-2">
-          <label className="flex flex-1 items-center gap-2 rounded-lg border border-line px-3 py-2 focus-within:border-primary">
-            <input
-              inputMode="decimal"
-              aria-label="Timmar"
-              placeholder="Timmar"
-              value={newHours}
-              disabled={pending}
-              onChange={(e) => setNewHours(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && addBlock()}
-              className="w-full bg-transparent outline-none placeholder:text-muted"
-            />
-            <span className="text-muted">h</span>
-          </label>
+        <span className="text-xs text-muted">h</span>
+        {item.sprintAdjusted ? (
           <button
             type="button"
-            onClick={addBlock}
-            disabled={pending}
-            className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+            disabled={disabled}
+            onClick={() => onSave(null)}
+            aria-label="Återställ till automatisk fördelning"
+            title={`Återställ (${num(item.sprintAuto)} h)`}
+            className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
           >
-            {pending ? "Sparar…" : "Lägg till"}
+            <RotateCcw size={14} />
+          </button>
+        ) : (
+          <span className="size-6" aria-hidden />
+        )}
+      </div>
+      <input
+        type="range"
+        min={0}
+        max={Math.ceil(max)}
+        step={0.5}
+        value={Math.min(hours, Math.ceil(max))}
+        disabled={disabled}
+        aria-label={`Dra för att ändra sprinttid för ${name}`}
+        onChange={(e) => setHours(Number(e.target.value))}
+        onPointerUp={(e) => commit(Number(e.currentTarget.value))}
+        onKeyUp={(e) => commit(Number(e.currentTarget.value))}
+        className="mt-1 w-full accent-primary"
+      />
+    </div>
+  );
+}
+
+/** Blockera tid: projekt, kommentar, timmar per vecka och en eller flera veckor. */
+function BlockDialog({
+  view,
+  isAdmin,
+  initial,
+  onClose,
+}: {
+  view: AllocationView;
+  isAdmin: boolean;
+  initial: { personId: string; week: string };
+  onClose: () => void;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [personId, setPersonId] = useState(initial.personId);
+  const [projectId, setProjectId] = useState("");
+  const [note, setNote] = useState("");
+  const [hours, setHours] = useState("");
+  const [from, setFrom] = useState(initial.week);
+  const [to, setTo] = useState(initial.week);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [onClose]);
+
+  const starts = view.weeks.map((w) => w.start);
+  const chosen = starts.filter((w) => w >= from && w <= to);
+
+  function submit() {
+    const h = Number(hours.replace(",", "."));
+    if (!personId) return setError("Välj person.");
+    if (!projectId) return setError("Välj ett projekt.");
+    if (!(h > 0)) return setError("Ange timmar per vecka.");
+    if (chosen.length === 0) return setError("Slutveckan kan inte vara före startveckan.");
+    setError(null);
+    startTransition(async () => {
+      const res = await addBlock({ userId: personId, projectId, weeks: chosen, hoursPerWeek: h, note });
+      if (res.error) setError(res.error);
+      else onClose();
+    });
+  }
+
+  const weekLabel = (w: AllocationWeek) => `v. ${w.number} · ${w.label}`;
+  const field = "w-full rounded-lg border border-line bg-transparent px-3 py-2 outline-none focus:border-primary";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-label="Blockera tid" className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-lg">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-lg font-medium text-ink">Blockera tid</h2>
+          <button type="button" onClick={onClose} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+            <X size={16} />
           </button>
         </div>
-        {error && <Notice tone="error" className="mt-2">{error}</Notice>}
+
+        <div className="mt-5 space-y-4">
+          {isAdmin && (
+            <SearchSelect
+              label="Person"
+              placeholder="Välj person…"
+              options={view.people.map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? "Person" }))}
+              value={personId}
+              onChange={setPersonId}
+              disabled={pending}
+            />
+          )}
+          <SearchSelect
+            label="Projekt"
+            placeholder="Välj projekt…"
+            options={view.projects.map((p) => ({ value: p.id, label: p.name }))}
+            value={projectId}
+            onChange={setProjectId}
+            disabled={pending}
+          />
+          <label className="block text-sm text-ink-2">
+            Kommentar
+            <input
+              value={note}
+              maxLength={300}
+              disabled={pending}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="t.ex. Workshop med kund"
+              className={`mt-1 ${field} placeholder:text-muted`}
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-sm text-ink-2">
+              Från vecka
+              <select
+                value={from}
+                disabled={pending}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  if (to < e.target.value) setTo(e.target.value);
+                }}
+                className={`mt-1 ${field}`}
+              >
+                {view.weeks.map((w) => (
+                  <option key={w.start} value={w.start}>
+                    {weekLabel(w)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm text-ink-2">
+              Till och med
+              <select value={to} disabled={pending} onChange={(e) => setTo(e.target.value)} className={`mt-1 ${field}`}>
+                {view.weeks
+                  .filter((w) => w.start >= from)
+                  .map((w) => (
+                    <option key={w.start} value={w.start}>
+                      {weekLabel(w)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          </div>
+          <label className="block text-sm text-ink-2">
+            Timmar per vecka
+            <input
+              inputMode="decimal"
+              value={hours}
+              disabled={pending}
+              onChange={(e) => setHours(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && submit()}
+              placeholder="t.ex. 8"
+              className={`mt-1 ${field} placeholder:text-muted`}
+            />
+          </label>
+        </div>
+
+        {error && <Notice tone="error" className="mt-4">{error}</Notice>}
+
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <span className="text-xs text-muted">
+            {chosen.length > 1 ? `${chosen.length} veckor` : chosen.length === 1 ? "1 vecka" : ""}
+            {chosen.length > 0 && Number(hours.replace(",", ".")) > 0 ? ` · ${num(chosen.length * Number(hours.replace(",", ".")))} h totalt` : ""}
+          </span>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-subtle">
+              Avbryt
+            </button>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={pending}
+              className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+            >
+              {pending ? "Sparar…" : "Blockera"}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
