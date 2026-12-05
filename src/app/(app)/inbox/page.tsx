@@ -1,17 +1,21 @@
-import { Placeholder } from "@/components/Placeholder";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { ListSkeleton } from "@/components/Skeletons";
+import { getInbox } from "@/lib/data/inbox";
+import { InboxFeed } from "./InboxFeed";
 
 export const metadata = { title: "Inbox · Hilltop" };
 
 export default function Page() {
   return (
-    <Placeholder
-      title="Inbox"
-      description="Allt nytt som behöver sorteras: Jira-ärenden, mejl och förfrågningar."
-      ideas={[
-        "Nya Jira-ärenden tilldelade mig",
-        "Flaggade mejl från Gmail",
-        "Dra till Veckoplan för att planera",
-      ]}
-    />
+    <Suspense fallback={<div className="page"><ListSkeleton rows={6} /></div>}>
+      <Inbox />
+    </Suspense>
   );
+}
+
+async function Inbox() {
+  await connection();
+  const data = await getInbox();
+  return <InboxFeed data={data} />;
 }

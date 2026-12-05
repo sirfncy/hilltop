@@ -1,0 +1,181 @@
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createClient } from "@/lib/supabase/server";
+import { getNotifications, type AppNotification } from "@/lib/actions/notifications";
+import { getReminderStatus } from "@/lib/actions/settings";
+import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
+import { isWorkday } from "@/lib/holidays";
+
+export type InviteResponse = "needsAction" | "accepted" | "tentative" | "declined";
+
+export type InboxItem =
+  | { kind: "notification"; id: string; at: string; n: AppNotification }
+  | { kind: "invite"; id: string; at: string; eventId: string; title: string; start: string; end: string | null; organizer: string | null; link: string | null; response: InviteResponse }
+  | { kind: "reminder"; id: string; at: string; title: string; body: string; href: string }
+  | { kind: "mail"; id: string; at: string; from: string; subject: string; snippet: string; link: string };
+
+export type InboxData = { items: InboxItem[]; todayISO: string; google: boolean; off: string[] };
+
+const stockholmDate = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
+const fmtHours = (h: number) => `${Math.round(h * 100) / 100}`.replace(".", ",");
+
+/** Det som är bortvalt i Inbox: "notifications", "invites", "reminders", "mail" eller "n:<notistyp>". */
+async function getOff(): Promise<string[]> {
+  if (!isSupabaseConfigured) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_settings").select("inbox_prefs").maybeSingle();
+  const off = (data?.inbox_prefs as { off?: string[] } | null)?.off;
+  return Array.isArray(off) ? off : [];
+}
+
+async function reminders(now: Date, todayISO: string): Promise<InboxItem[]> {
+  const out: InboxItem[] = [];
+  const today = await getReminderStatus(todayISO);
+  if (!today.enabled) return out;
+  const nowHHMM = now.toLocaleTimeString("sv-SE", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit" });
+
+  // Förra arbetsdagen
+  const d = new Date(now);
+  let prev = "";
+  do {
+    d.setDate(d.getDate() - 1);
+    prev = stockholmDate(d);
+  } while (!isWorkday(prev));
+  const before = await getReminderStatus(prev);
+  if (before.logged < before.required) {
+    out.push({
+      kind: "reminder",
+      id: `time-${prev}`,
+      at: `${prev}T08:00:00+01:00`,
+      title: "Tid saknas för förra arbetsdagen",
+      body: `Du har registrerat ${fmtHours(before.logged)} av ${fmtHours(before.required)} timmar.`,
+      href: "/tidrapportering",
+    });
+  }
+  if (isWorkday(todayISO) && nowHHMM >= today.time && today.logged < today.required) {
+    out.push({
+      kind: "reminder",
+      id: `time-${todayISO}`,
+      at: now.toISOString(),
+      title: "Dags att registrera tid",
+      body: `Du har registrerat ${fmtHours(today.logged)} av ${fmtHours(today.required)} timmar idag.`,
+      href: "/tidrapportering",
+    });
+  }
+  return out;
+}
+
+type GEvent = {
+  id: string;
+  summary?: string;
+  status?: string;
+  htmlLink?: string;
+  created?: string;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+  attendees?: { self?: boolean; responseStatus?: InviteResponse }[];
+  organizer?: { displayName?: string; email?: string; self?: boolean };
+};
+
+async function invites(token: string, now: Date): Promise<InboxItem[]> {
+  const params = new URLSearchParams({
+    timeMin: now.toISOString(),
+    timeMax: new Date(now.getTime() + 30 * 86_400_000).toISOString(),
+    singleEvents: "true",
+    orderBy: "startTime",
+    maxResults: "100",
+  });
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const { items = [] } = (await res.json()) as { items?: GEvent[] };
+  return items
+    .filter((e) => e.status !== "cancelled" && e.start?.dateTime && e.attendees?.some((a) => a.self && a.responseStatus === "needsAction"))
+    .map((e): InboxItem => ({
+      kind: "invite",
+      id: `invite-${e.id}`,
+      at: e.created ?? e.start!.dateTime!,
+      eventId: e.id,
+      title: e.summary || "(Ingen titel)",
+      start: e.start!.dateTime!,
+      end: e.end?.dateTime ?? null,
+      organizer: e.organizer?.displayName ?? e.organizer?.email ?? null,
+      link: e.htmlLink ?? null,
+      response: "needsAction",
+    }));
+}
+
+async function mail(token: string): Promise<InboxItem[]> {
+  const base = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
+  const headers = { Authorization: `Bearer ${token}` };
+  const list = await fetch(`${base}?${new URLSearchParams({ q: "is:unread newer_than:7d", labelIds: "INBOX", maxResults: "15" })}`, { headers, cache: "no-store" });
+  if (!list.ok) return []; // t.ex. 403 = Google är kopplat utan mejlbehörighet
+  const { messages = [] } = (await list.json()) as { messages?: { id: string }[] };
+  const meta = new URLSearchParams([["format", "metadata"], ["metadataHeaders", "From"], ["metadataHeaders", "Subject"]]);
+  const full = await Promise.all(
+    messages.map(async (m) => {
+      const r = await fetch(`${base}/${encodeURIComponent(m.id)}?${meta}`, { headers, cache: "no-store" });
+      return r.ok ? ((await r.json()) as { id: string; snippet?: string; internalDate?: string; payload?: { headers?: { name: string; value: string }[] } }) : null;
+    }),
+  );
+  return full.filter((m): m is NonNullable<typeof m> => m !== null).map((m): InboxItem => {
+    const h = (name: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === name)?.value ?? "";
+    const from = h("from");
+    return {
+      kind: "mail",
+      id: `mail-${m.id}`,
+      at: new Date(Number(m.internalDate ?? Date.now())).toISOString(),
+      from: from.replace(/\s*<.*>$/, "").replace(/^"|"$/g, "") || from,
+      subject: h("subject") || "(Inget ämne)",
+      snippet: (m.snippet ?? "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
+      link: `https://mail.google.com/mail/u/0/#inbox/${m.id}`,
+    };
+  });
+}
+
+function demo(now: Date, todayISO: string): InboxData {
+  const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+  const inHours = (h: number) => new Date(now.getTime() + h * 3_600_000).toISOString();
+  const n = (id: string, type: AppNotification["type"], title: string, body: string, h: number, read = false): InboxItem => ({
+    kind: "notification",
+    id: `n-${id}`,
+    at: ago(h),
+    n: { id, type, title, body, task_id: null, project_id: null, actor_name: "Anna Lind", created_at: ago(h), read, absence: null },
+  });
+  return {
+    todayISO,
+    google: true,
+    off: [],
+    items: [
+      n("1", "assigned", "Du har fått ärendet HT-42", "Uppdatera startsidan efter workshopen", 1),
+      n("2", "mention", "Anna nämnde dig i HT-37", "”@du kan du titta på kontrasterna?”", 5, true),
+      { kind: "invite", id: "invite-1", at: ago(2), eventId: "demo", title: "Designgenomgång", start: inHours(26), end: inHours(27), organizer: "Anna Lind", link: null, response: "needsAction" },
+      { kind: "reminder", id: "time-demo", at: ago(0.2), title: "Dags att registrera tid", body: "Du har registrerat 4 av 8 timmar idag.", href: "/tidrapportering" },
+      { kind: "mail", id: "mail-1", at: ago(3), from: "Erik Berg", subject: "Underlag inför kundmötet", snippet: "Hej! Här kommer underlaget vi pratade om, hör av dig om något saknas.", link: "https://mail.google.com" },
+    ],
+  };
+}
+
+/** Allt som är relevant för dig: notiser, mötesinbjudningar, påminnelser och mejl – nyast först. */
+export async function getInbox(): Promise<InboxData> {
+  const now = new Date();
+  const todayISO = stockholmDate(now);
+  if (!isSupabaseConfigured) return demo(now, todayISO);
+
+  const token = googleConfigured ? await getGoogleAccessToken() : null;
+  const [notis, rem, inv, mails, off] = await Promise.all([
+    getNotifications().catch(() => ({ items: [] as AppNotification[] })),
+    reminders(now, todayISO).catch(() => []),
+    token ? invites(token, now).catch(() => []) : [],
+    token ? mail(token).catch(() => []) : [],
+    getOff(),
+  ]);
+  const items: InboxItem[] = [
+    ...notis.items.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
+    ...rem,
+    ...inv,
+    ...mails,
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return { items, todayISO, google: Boolean(token), off };
+}
