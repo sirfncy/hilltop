@@ -15,6 +15,9 @@ import { ReminderSettings } from "./ReminderSettings";
 import { DesignSettings } from "./DesignSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { getCurrentProfile } from "@/lib/auth";
+import { getLocale } from "@/lib/locale";
+import { t as tr, type Locale } from "@/lib/i18n";
+import { LanguageSettings } from "./LanguageSettings";
 
 export const metadata = { title: "Inställningar · Hilltop" };
 
@@ -50,8 +53,7 @@ type TabKey = (typeof TABS)[number]["key"];
 export default function Page({ searchParams }: PageProps<"/installningar">) {
   return (
     <div className="page">
-      <PageHeader title="Inställningar" />
-      <Suspense fallback={<ListSkeleton header={false} rows={4} />}>
+      <Suspense fallback={<><PageHeader title="Inställningar" /><ListSkeleton header={false} rows={4} /></>}>
         <Settings searchParams={searchParams} />
       </Suspense>
     </div>
@@ -59,7 +61,7 @@ export default function Page({ searchParams }: PageProps<"/installningar">) {
 }
 
 async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "searchParams">) {
-  const params = await searchParams;
+  const [params, locale] = await Promise.all([searchParams, getLocale()]);
   const tabs = TABS;
   const google = typeof params.google === "string" ? params.google : undefined;
   const slack = typeof params.slack === "string" ? params.slack : undefined;
@@ -68,7 +70,8 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
 
   return (
     <div>
-      <nav aria-label="Inställningar" className="mb-10 flex gap-6 overflow-x-auto border-b border-line">
+      <PageHeader title={tr(locale, "Inställningar")} />
+      <nav aria-label={tr(locale, "Inställningar")} className="mb-10 flex gap-6 overflow-x-auto border-b border-line">
         {tabs.map((t) => (
           <Link
             key={t.key}
@@ -78,41 +81,53 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {t.label}
+            {tr(locale, t.label)}
           </Link>
         ))}
       </nav>
 
-      {tab === "profil" && <Profile />}
+      {tab === "profil" && <Profile locale={locale} />}
       {tab === "integrationer" && <Integrations google={google} slack={slack} />}
-      {tab === "notiser" && <Notifications />}
+      {tab === "notiser" && <Notifications locale={locale} />}
       {tab === "design" && <DesignSettings />}
     </div>
   );
 }
 
-async function Profile() {
+async function Profile({ locale }: { locale: Locale }) {
   const profile = await getCurrentProfile();
   if (!profile) return null;
   return (
-    <ProfileSettings
-      userId={profile.id}
-      name={profile.full_name}
-      avatarUrl={profile.avatar_url ?? null}
-      demo={!isSupabaseConfigured}
-    />
+    <div className="space-y-10">
+      <ProfileSettings
+        userId={profile.id}
+        name={profile.full_name}
+        avatarUrl={profile.avatar_url ?? null}
+        demo={!isSupabaseConfigured}
+        locale={locale}
+      />
+      <LanguageSettings locale={locale} />
+    </div>
   );
 }
 
-async function Notifications() {
-  const [reminder, dailyHours, prefs] = await Promise.all([getReminderSettings(), getDailyHours(), getNotifyPrefs()]);
+async function Notifications({ locale }: { locale: Locale }) {
+  const [reminder, dailyHours, prefs, claude, intake, profile] = await Promise.all([
+    getReminderSettings(),
+    getDailyHours(),
+    getNotifyPrefs(),
+    getClaudeConnection(),
+    getAiIntakeSettings(),
+    getCurrentProfile(),
+  ]);
+  const claudeConnected = claude.tokens.length > 0 || intake.gmail.enabled;
   return (
     <section>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Notiser i Hilltop</h2>
+      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Notiser i Hilltop")}</h2>
       <div className="mb-10 mt-3">
-        <NotifySettings prefs={prefs} />
+        <NotifySettings prefs={prefs} locale={locale} claudeConnected={claudeConnected} isAdmin={profile?.role === "admin"} />
       </div>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">Påminnelser</h2>
+      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Påminnelser")}</h2>
       <div className="mt-3">
         <ReminderSettings enabled={reminder.enabled} time={reminder.time} dailyHours={dailyHours} />
       </div>

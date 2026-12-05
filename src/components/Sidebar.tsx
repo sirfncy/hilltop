@@ -6,26 +6,22 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronsUpDown, LogOut, Menu, Settings, UserRound, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
+import { t, type Locale } from "@/lib/i18n";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
 import { NotificationBell } from "./NotificationBell";
-
-const roleLabel: Record<Profile["role"], string> = {
-  admin: "Admin",
-  projektledare: "Användare",
-  medarbetare: "Användare",
-  ekonomi: "Ekonomi",
-};
 
 export function Sidebar({
   profile,
   demo,
   devAccounts,
+  locale = "sv",
 }: {
   profile: Profile;
   demo: boolean;
   /** Bara under lokal utveckling: konton att växla mellan. */
   devAccounts?: Profile[] | null;
+  locale?: Locale;
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -47,12 +43,12 @@ export function Sidebar({
         <li key={item.href}>
           <span
             aria-disabled="true"
-            title="Kommer snart"
+            title={t(locale, "Kommer snart")}
             className="flex cursor-default select-none items-center gap-3 rounded-md px-3 py-2 text-muted/70"
           >
             <Icon size={18} strokeWidth={1.8} className="text-muted/50" />
-            {item.label}
-            <span className="sr-only"> (kommer snart)</span>
+            {t(locale, item.label)}
+            <span className="sr-only"> {t(locale, "(kommer snart)")}</span>
           </span>
         </li>
       );
@@ -68,7 +64,7 @@ export function Sidebar({
           }`}
         >
           <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
-          {item.label}
+          {t(locale, item.label)}
         </Link>
       </li>
     );
@@ -88,7 +84,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          aria-label="Öppna menyn"
+          aria-label={t(locale, "Öppna menyn")}
           aria-expanded={mobileOpen}
           className="-ml-1.5 rounded-md p-1.5 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
         >
@@ -119,7 +115,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          aria-label="Stäng menyn"
+          aria-label={t(locale, "Stäng menyn")}
           className="-mr-1.5 ml-auto rounded-md p-1.5 text-muted hover:text-ink md:hidden"
         >
           <X size={18} />
@@ -137,7 +133,7 @@ export function Sidebar({
       </nav>
 
       <div className="flex items-center gap-1 border-t border-ink/10 px-2 py-2">
-        <ProfileMenu profile={profile} demo={demo} />
+        <ProfileMenu profile={profile} demo={demo} locale={locale} />
         {devAccounts && (
           <span className="pr-2">
             <DevAccountSwitcher accounts={devAccounts} currentId={profile.id} />
@@ -151,7 +147,7 @@ export function Sidebar({
 }
 
 /** Profilen längst ner: meny med Min profil, Inställningar och Logga ut. */
-function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
+function ProfileMenu({ profile, demo, locale }: { profile: Profile; demo: boolean; locale: Locale }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const name = profile.full_name ?? profile.email ?? "?";
@@ -187,7 +183,7 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{name}</span>
-          <span className="block text-xs text-muted">{roleLabel[profile.role]}</span>
+          <span className="block text-xs text-muted">{profile.role === "admin" ? "Admin" : profile.role === "ekonomi" ? (locale === "en" ? "Finance" : "Ekonomi") : t(locale, "Användare")}</span>
         </span>
         <ChevronsUpDown size={14} className="shrink-0 text-muted" />
       </button>
@@ -201,7 +197,7 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-ink-2 hover:bg-subtle hover:text-ink"
           >
             <UserRound size={16} className="text-muted" />
-            Min profil
+            {t(locale, "Min profil")}
           </Link>
           <Link
             role="menuitem"
@@ -210,11 +206,11 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-ink-2 hover:bg-subtle hover:text-ink"
           >
             <Settings size={16} className="text-muted" />
-            Inställningar
+            {t(locale, "Inställningar")}
           </Link>
           <hr className="mx-1 my-1 border-line" />
           {demo ? (
-            <p className="px-2.5 py-2 text-xs text-muted">Demoläge – ingen inloggning.</p>
+            <p className="px-2.5 py-2 text-xs text-muted">{t(locale, "Demoläge – ingen inloggning.")}</p>
           ) : (
             <form action="/auth/signout" method="post">
               <button
@@ -222,7 +218,7 @@ function ProfileMenu({ profile, demo }: { profile: Profile; demo: boolean }) {
                 className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-ink-2 hover:bg-subtle hover:text-ink"
               >
                 <LogOut size={16} className="text-muted" />
-                Logga ut
+                {t(locale, "Logga ut")}
               </button>
             </form>
           )}

@@ -89,7 +89,7 @@ export function Integrations({
 // Byggstenar
 // ---------------------------------------------------------------------------
 
-function Card({ icon, name, action, children }: { icon: ReactNode; name: string; action: ReactNode; children?: ReactNode }) {
+export function Card({ icon, name, action, children }: { icon: ReactNode; name: string; action: ReactNode; children?: ReactNode }) {
   return (
     <section className="rounded-xl border border-line bg-surface">
       <div className="flex items-center gap-3 px-5 py-4">
@@ -141,10 +141,10 @@ function Toggle({
 const primary = "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
 const secondary = "rounded-md border border-line px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent";
 
-function Unavailable() {
+export function Unavailable({ title = NOT_SET_UP, label = "Koppla" }: { title?: string; label?: string } = {}) {
   return (
-    <button type="button" disabled title={NOT_SET_UP} className={primary}>
-      Koppla
+    <button type="button" disabled title={title} className={primary}>
+      {label}
     </button>
   );
 }

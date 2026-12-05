@@ -7,6 +7,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
+import { getLocale } from "@/lib/locale";
 import { devSwitcherEnabled } from "@/lib/dev/admin";
 import type { Profile } from "@/lib/types";
 
@@ -32,7 +33,7 @@ async function SidebarWithProfile() {
   await connection(); // inloggningen läses per besök, inte vid bygget
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
-  return <Sidebar profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} />;
+  return <Sidebar profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} locale={await getLocale()} />;
 }
 
 /** Konton för kontoväxlaren – bara under lokal utveckling. */
