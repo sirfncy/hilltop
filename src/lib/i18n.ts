@@ -12,6 +12,7 @@ const en: Record<string, string> = {
   // Meny
   Inbox: "Inbox",
   "Mitt arbete": "My work",
+  "Anteckningar": "Notes",
   Veckoplan: "Week plan",
   Projekt: "Projects",
   Bräden: "Boards",

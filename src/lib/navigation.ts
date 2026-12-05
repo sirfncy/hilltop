@@ -1,6 +1,7 @@
 import {
   Inbox,
   UserRound,
+  StickyNote,
   CalendarDays,
   FolderKanban,
   KanbanSquare,
@@ -29,6 +30,7 @@ export type NavItem = {
 export const mainNav: NavItem[] = [
   { label: "Inbox", href: "/inbox", icon: Inbox },
   { label: "Mitt arbete", href: "/mitt-arbete", icon: UserRound },
+  { label: "Anteckningar", href: "/anteckningar", icon: StickyNote },
   { label: "Veckoplan", href: "/veckoplan", icon: CalendarDays },
   { label: "Projekt", href: "/projekt", icon: FolderKanban },
   { label: "Bräden", href: "/braden", icon: KanbanSquare },

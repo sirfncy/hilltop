@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { getMyRole, getPeople } from "@/lib/data/people";
 import { getBoardView, getProject } from "@/lib/data/projects";
 import { getProjectDocuments, getProjectDriveFiles, getProjectMembers, getProjectSprints, getSubprojects } from "@/lib/data/projectExtras";
+import { getProjectNotes } from "@/lib/data/notes";
 import { releaseNotesEnabled } from "@/lib/releaseNotes";
 import { PausedBadge } from "../ProjectSearchList";
 import { ProjectSettingsButton } from "./ProjectSettings";
@@ -56,10 +57,11 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
     getSubprojects(id),
   ]);
   if (!project) notFound();
-  const [releases, drive, claudeNotes] = await Promise.all([
+  const [releases, drive, claudeNotes, notes] = await Promise.all([
     getReleases(id, releaseTasks),
     tab === "dokument" ? getProjectDriveFiles(project.drive_folder_id) : Promise.resolve(null),
     tab === "releaser" ? releaseNotesEnabled() : Promise.resolve(false),
+    getProjectNotes(id),
   ]);
   const isAdmin = role === "admin";
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
@@ -116,7 +118,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
           { key: "arenden", label: "Ärenden", count: openCount, href: `/projekt/${project.id}` },
           { key: "epics", label: "Epics", count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
           { key: "releaser", label: "Releaser", count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
-          { key: "dokument", label: "Dokument", count: documents.length || null, href: `/projekt/${project.id}?flik=dokument` },
+          { key: "dokument", label: "Dokument", count: documents.length + notes.length || null, href: `/projekt/${project.id}?flik=dokument` },
           { key: "anvandare", label: "Användare", count: members.members.length, href: `/projekt/${project.id}?flik=anvandare` },
         ].map((t) => (
           <Link
@@ -158,7 +160,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             claudeEnabled={claudeNotes}
           />
         )}
-        {tab === "dokument" && <ProjectDocuments projectId={project.id} documents={documents} drive={drive} driveFolder={project.drive_folder_id ? { id: project.drive_folder_id, name: project.drive_folder_name } : null} />}
+        {tab === "dokument" && <ProjectDocuments projectId={project.id} documents={documents} notes={notes} drive={drive} driveFolder={project.drive_folder_id ? { id: project.drive_folder_id, name: project.drive_folder_name } : null} />}
         {tab === "anvandare" && <ProjectMembers projectId={project.id} members={members.members} others={members.others} meId={me?.id ?? null} />}
         {tab === "epics" && (
           <EpicManager

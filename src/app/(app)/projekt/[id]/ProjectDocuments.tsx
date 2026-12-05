@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, Presentation, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, NotebookPen, Presentation, Trash2 } from "lucide-react";
 import { addProjectDocument, deleteProjectDocument } from "@/lib/actions/projectExtras";
 import type { DriveListing, ProjectDocument } from "@/lib/data/projectExtras";
+import type { Note } from "@/lib/data/notes";
 import { Notice } from "@/components/Notice";
 
 const ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
@@ -15,12 +17,15 @@ export function ProjectDocuments({
   documents,
   drive,
   driveFolder,
+  notes = [],
 }: {
   projectId: string;
   documents: ProjectDocument[];
   /** Filer ur projektets Drive-mapp (null = ingen mapp kopplad) */
   drive: DriveListing | null;
   driveFolder: { id: string; name: string | null } | null;
+  /** Anteckningar som delats med projektet */
+  notes?: Note[];
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -29,9 +34,30 @@ export function ProjectDocuments({
 
   return (
     <div className="space-y-10">
+      {notes.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-medium">Anteckningar</h2>
+          <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+            {notes.map((n) => (
+              <li key={n.id}>
+                <Link href={`/anteckningar?anteckning=${n.id}`} className="group flex items-center gap-3 px-5 py-2.5 hover:bg-subtle">
+                  <NotebookPen size={18} className="shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm group-hover:underline">{n.body.trim().split("\n")[0]}</span>
+                    <span className="block text-xs text-muted">
+                      {n.author_name ?? "Okänd"} · {new Date(n.created_at).toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric" })}
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">Anteckning</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {driveFolder && <DriveFiles projectId={projectId} folder={driveFolder} drive={drive} />}
     <section className="space-y-4">
-      {driveFolder && <h2 className="font-medium">Länkar</h2>}
+      {(driveFolder || notes.length > 0) && <h2 className="font-medium">Länkar</h2>}
       <p className="text-sm text-muted">Klistra in länken från Google Docs eller Sheets (Dela → Kopiera länk). Alla i projektet hittar dem här.</p>
       {error && (
         <Notice tone="error">{error}</Notice>

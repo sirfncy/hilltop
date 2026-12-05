@@ -1,0 +1,79 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+
+type Result = { error?: string };
+const DEMO = { error: "Demoläge – inget sparas." };
+const UUID = /^[0-9a-f-]{36}$/;
+
+function refresh(projectId?: string | null) {
+  revalidatePath("/anteckningar");
+  if (projectId) revalidatePath(`/projekt/${projectId}`, "page");
+}
+
+async function notify(noteId: string, userIds: string[]) {
+  const ids = [...new Set(userIds)].filter((u) => UUID.test(u));
+  if (!ids.length) return;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("notify_note_mentions", { p_note: noteId, p_users: ids });
+  if (error) console.error("notify_note_mentions:", error.message);
+}
+
+/** Sparar en ny anteckning. `mentions` = personer som taggats med @ och får en notis. */
+export async function createNote(input: { body: string; projectId: string | null; shared: boolean; mentions: string[] }): Promise<Result & { id?: string }> {
+  if (!input.body.trim()) return { error: "Skriv något först." };
+  if (input.projectId && !UUID.test(input.projectId)) return { error: "Ogiltigt projekt." };
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const mentions = [...new Set(input.mentions)].filter((u) => UUID.test(u));
+  const { data, error } = await supabase
+    .from("notes")
+    .insert({ body: input.body.trim(), project_id: input.projectId, shared: input.shared, mentions })
+    .select("id")
+    .single();
+  if (error || !data) return { error: "Anteckningen kunde inte sparas. Är databasändringen körd?" };
+  await notify(data.id, mentions);
+  refresh(input.projectId);
+  return { id: data.id };
+}
+
+/** Ändrar texten (och vilka som är taggade). Nytt taggade får en notis. */
+export async function updateNote(id: string, body: string, mentions: string[], newlyMentioned: string[]): Promise<Result> {
+  if (!UUID.test(id)) return { error: "Ogiltig anteckning." };
+  if (!body.trim()) return { error: "Anteckningen kan inte vara tom." };
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("notes")
+    .update({ body: body.trim(), mentions: [...new Set(mentions)].filter((u) => UUID.test(u)) })
+    .eq("id", id)
+    .select("project_id")
+    .single();
+  if (error || !data) return { error: "Anteckningen kunde inte sparas." };
+  await notify(id, newlyMentioned);
+  refresh(data.project_id);
+  return {};
+}
+
+/** Byter mellan privat och delad. */
+export async function setNoteShared(id: string, shared: boolean): Promise<Result> {
+  if (!UUID.test(id)) return { error: "Ogiltig anteckning." };
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("notes").update({ shared }).eq("id", id).select("project_id").single();
+  if (error || !data) return { error: "Det gick inte att ändra vem som ser anteckningen." };
+  refresh(data.project_id);
+  return {};
+}
+
+export async function deleteNote(id: string): Promise<Result> {
+  if (!UUID.test(id)) return { error: "Ogiltig anteckning." };
+  if (!isSupabaseConfigured) return DEMO;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("notes").delete().eq("id", id).select("project_id");
+  if (error || !data?.length) return { error: "Anteckningen kunde inte tas bort." };
+  refresh(data[0].project_id);
+  return {};
+}

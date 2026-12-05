@@ -53,6 +53,7 @@ export function NotificationBell() {
       markNotificationsRead(n.id);
     }
     if (n.type === "time_approval" || n.type.startsWith("absence_")) router.push("/tidrapportering");
+    else if (n.note_id) router.push(`/anteckningar?anteckning=${n.note_id}`);
     else if (n.task_id) router.push(`/braden?${n.project_id ? `projekt=${n.project_id}&` : ""}arende=${n.task_id}`);
   }
 

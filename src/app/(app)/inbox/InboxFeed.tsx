@@ -51,6 +51,7 @@ function dayLabel(day: string, today: string) {
 
 function notificationHref(n: AppNotification) {
   if (n.type === "time_approval" || n.type.startsWith("absence_")) return "/tidrapportering";
+  if (n.note_id) return `/anteckningar?anteckning=${n.note_id}`;
   if (n.task_id) return `/braden?${n.project_id ? `projekt=${n.project_id}&` : ""}arende=${n.task_id}`;
   return null;
 }

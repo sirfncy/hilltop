@@ -19,6 +19,7 @@ export type AppNotification = {
   title: string;
   body: string | null;
   task_id: string | null;
+  note_id?: string | null;
   project_id: string | null;
   actor_name: string | null;
   created_at: string;
@@ -39,7 +40,8 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
   await supabase.rpc("ensure_deadline_notifications");
   const base = "id, type, title, body, task_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email)";
   const query = (sel: string) => supabase.from("notifications").select(sel).eq("user_id", auth.user!.id).order("created_at", { ascending: false }).limit(30);
-  let { data, error } = await query(`${base}, absence:absence_requests(id, status)`);
+  let { data, error } = await query(`${base}, note_id, absence:absence_requests(id, status)`);
+  if (error) ({ data, error } = await query(`${base}, absence:absence_requests(id, status)`)); // innan anteckningsmigrationen är körd
   if (error) ({ data, error } = await query(base)); // innan migrationen för ledighetsnotiser är körd
   if (error || !data) {
     console.error("getNotifications:", error?.message);
@@ -51,6 +53,7 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
     title: string;
     body: string | null;
     task_id: string | null;
+    note_id?: string | null;
     project_id: string | null;
     created_at: string;
     read_at: string | null;
@@ -65,6 +68,7 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
       title: n.title,
       body: n.body,
       task_id: n.task_id,
+      note_id: n.note_id ?? null,
       project_id: n.project_id,
       actor_name: a ? (a.full_name ?? a.email) : null,
       created_at: n.created_at,
