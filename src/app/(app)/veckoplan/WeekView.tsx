@@ -7,11 +7,12 @@ import { createPlannedTask, setPlannerDone } from "@/lib/actions/planner";
 import type { Person, Task } from "@/lib/types";
 import { MeetingDialog } from "./MeetingDialog";
 import { Notice } from "@/components/Notice";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { clockInTz, zonedToUtc } from "@/lib/timezone";
 
 const START_HOUR = 8;
 const END_HOUR = 17;
 const HOUR_PX = 64;
-const TZ = "Europe/Stockholm";
 const SOURCE_LABEL: Record<Task["source"], string> = {
   manual: "",
   jira: "Jira",
@@ -26,12 +27,11 @@ type Day = { name: string; iso: string; dayOfMonth: number };
 type ProjectOption = { id: string; name: string; code: string | null };
 type Draft = { date: string; start: string | null; end: string | null };
 
-/** Klockslag i svensk tid, så att server och webbläsare räknar likadant. */
-function clock(iso: string) {
-  const parts = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso));
-  const h = Number(parts.find((p) => p.type === "hour")?.value ?? 0);
-  const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
-  return { h, m, label: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` };
+/** Klockslag i användarens tidszon, så att server och webbläsare räknar likadant. */
+function clock(iso: string, tz: string) {
+  const label = clockInTz(iso, tz);
+  const [h, m] = label.split(":").map(Number);
+  return { h, m, label };
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -60,6 +60,7 @@ export function WeekView({
   demo: boolean;
   people: Person[];
 }) {
+  const tz = useTimeZone();
   const [meeting, setMeeting] = useState(false);
   // Bockar som ändrats här men inte hunnit komma tillbaka från servern
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -180,7 +181,7 @@ export function WeekView({
             </div>
             {days.map((d) => (
               <DayColumn key={d.iso} onPick={(hour) => setDraft({ date: d.iso, start: toTime(hour), end: toTime(hour + 0.5) })}>
-                {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at)).map(({ task: t, startH, endH, col, cols }) => {
+                {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
                   const top = (startH - START_HOUR) * HOUR_PX;
                   const height = Math.max((endH - startH) * HOUR_PX, 24);
                   return (
@@ -228,8 +229,8 @@ export function WeekView({
   );
 }
 
-const hourOf = (iso: string) => {
-  const c = clock(iso);
+const hourOf = (iso: string, tz: string) => {
+  const c = clock(iso, tz);
   return c.h + c.m / 60;
 };
 
@@ -237,11 +238,11 @@ const hourOf = (iso: string) => {
  * Placerar dagens tidsatta saker. Det som överlappar i tid läggs bredvid varandra
  * (som i Google Kalender), så två ärenden samtidigt syns båda.
  */
-function layoutDay(items: Task[]) {
+function layoutDay(items: Task[], tz: string) {
   const placed = items
     .map((task) => {
-      const startH = hourOf(task.start_at!);
-      const endH = Math.max(task.end_at ? hourOf(task.end_at) : startH + 0.5, startH + 0.25);
+      const startH = hourOf(task.start_at!, tz);
+      const endH = Math.max(task.end_at ? hourOf(task.end_at, tz) : startH + 0.5, startH + 0.25);
       return { task, startH, endH, col: 0, cols: 1 };
     })
     .sort((a, b) => a.startH - b.startH || b.endH - a.endH);
@@ -295,6 +296,7 @@ function DayColumn({ children, onPick }: { children: React.ReactNode; onPick: (h
 }
 
 function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: boolean; timed?: boolean; short?: boolean; onToggle: (done: boolean) => void }) {
+  const tz = useTimeZone();
   const tone = done
     ? "border-transparent bg-subtle text-muted"
     : task.is_event
@@ -317,8 +319,8 @@ function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: bo
         <div className={`leading-snug ${short ? "truncate" : ""} ${done ? "line-through" : "font-medium"}`}>{task.title}</div>
         {timed && !short && task.start_at && (
           <div className="mt-0.5 text-[11px] text-muted">
-            {clock(task.start_at).label}
-            {task.end_at && `–${clock(task.end_at).label}`}
+            {clock(task.start_at, tz).label}
+            {task.end_at && `–${clock(task.end_at, tz).label}`}
             {task.source !== "manual" && ` · ${SOURCE_LABEL[task.source]}`}
           </div>
         )}
@@ -340,6 +342,7 @@ function NewTaskDialog({
   demo: boolean;
   onClose: () => void;
 }) {
+  const tz = useTimeZone();
   const dialog = useRef<HTMLDialogElement>(null);
   const [timed, setTimed] = useState(Boolean(draft.start));
   const [error, setError] = useState<string | null>(null);
@@ -365,7 +368,7 @@ function NewTaskDialog({
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           const date = String(f.get("date"));
-          const at = (name: string) => (timed && f.get(name) ? new Date(`${date}T${f.get(name)}`).toISOString() : null);
+          const at = (name: string) => (timed && f.get(name) ? zonedToUtc(date, String(f.get(name)), tz) : null);
           startTransition(async () => {
             const res = await createPlannedTask({
               title: String(f.get("title") ?? ""),

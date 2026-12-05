@@ -10,6 +10,8 @@ import { featureOn } from "@/lib/integrations";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getRecentMeetings } from "@/lib/google";
 import { ANTHROPIC_MODEL, anthropicConfigured } from "@/lib/intake/claude";
+import { clockInTz, dayRangeUtc } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 
 /** Ska knappen visas? Demoläge: ja, med påhittad text. */
 export async function daySummaryEnabled(): Promise<boolean> {
@@ -57,9 +59,11 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { error: "Inte inloggad." };
   const me = auth.user.id;
-  const from = new Date(`${dateISO}T00:00:00`);
-  const to = new Date(from.getTime() + 24 * 3600 * 1000);
-  const [fromISO, toISO] = [from.toISOString(), to.toISOString()];
+  // Dagen i användarens tidszon (00:00–24:00 lokal tid) som UTC-tidpunkter
+  const tz = await getTimeZone();
+  const range = dayRangeUtc(dateISO, tz);
+  const [from, to] = [new Date(range.from), new Date(range.to)];
+  const [fromISO, toISO] = [range.from, range.to];
   const taskSel = "id, project_id, title, number, projects(code, name)";
 
   const [comments, touched, created, logged, meetings] = await Promise.all([
@@ -83,7 +87,7 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
     getRecentMeetings(from, to).catch(() => []),
   ]);
 
-  const lines: string[] = [`Dag: ${from.toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`];
+  const lines: string[] = [`Dag: ${new Date(`${dateISO}T12:00:00Z`).toLocaleDateString("sv-SE", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" })}`];
 
   const touchedRows = (touched.data ?? []) as unknown as (NonNullable<TaskRef> & { status: string; completed_at: string | null; scheduled_date: string | null })[];
   lines.push("<arenden>");
@@ -98,7 +102,7 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
   lines.push("<kommentarer>");
   const commentRows = (comments.data ?? []) as unknown as { body: string; created_at: string; tasks: TaskRef }[];
   for (const c of commentRows) {
-    const time = new Date(c.created_at).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+    const time = clockInTz(c.created_at, tz);
     lines.push(`- ${time} på ${label(c.tasks)}: ${clip(c.body.replace(/\s+/g, " ").trim(), 300)}`);
   }
   if (!commentRows.length) lines.push("(inga)");

@@ -4,6 +4,8 @@ import { getNotifications, type AppNotification } from "@/lib/actions/notificati
 import { getReminderStatus } from "@/lib/actions/settings";
 import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
 import { isWorkday } from "@/lib/holidays";
+import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 
 export type InviteResponse = "needsAction" | "accepted" | "tentative" | "declined";
 
@@ -15,7 +17,6 @@ export type InboxItem =
 
 export type InboxData = { items: InboxItem[]; todayISO: string; google: boolean; off: string[] };
 
-const stockholmDate = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
 const fmtHours = (h: number) => `${Math.round(h * 100) / 100}`.replace(".", ",");
 
 /** Det som är bortvalt i Inbox: "notifications", "invites", "reminders", "mail" eller "n:<notistyp>". */
@@ -27,25 +28,22 @@ async function getOff(): Promise<string[]> {
   return Array.isArray(off) ? off : [];
 }
 
-async function reminders(now: Date, todayISO: string): Promise<InboxItem[]> {
+async function reminders(now: Date, todayISO: string, tz: string): Promise<InboxItem[]> {
   const out: InboxItem[] = [];
   const today = await getReminderStatus(todayISO);
   if (!today.enabled) return out;
-  const nowHHMM = now.toLocaleTimeString("sv-SE", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit" });
+  const nowHHMM = clockInTz(now, tz);
 
   // Förra arbetsdagen
-  const d = new Date(now);
-  let prev = "";
-  do {
-    d.setDate(d.getDate() - 1);
-    prev = stockholmDate(d);
-  } while (!isWorkday(prev));
+  let prev = todayISO;
+  do prev = shiftISODate(prev, -1);
+  while (!isWorkday(prev));
   const before = await getReminderStatus(prev);
   if (before.logged < before.required) {
     out.push({
       kind: "reminder",
       id: `time-${prev}`,
-      at: `${prev}T08:00:00+01:00`,
+      at: zonedToUtc(prev, "08:00", tz),
       title: "Tid saknas för förra arbetsdagen",
       body: `Du har registrerat ${fmtHours(before.logged)} av ${fmtHours(before.required)} timmar.`,
       href: "/tidrapportering",
@@ -160,13 +158,14 @@ function demo(now: Date, todayISO: string): InboxData {
 /** Allt som är relevant för dig: notiser, mötesinbjudningar, påminnelser och mejl – nyast först. */
 export async function getInbox(): Promise<InboxData> {
   const now = new Date();
-  const todayISO = stockholmDate(now);
+  const tz = await getTimeZone();
+  const todayISO = todayInTz(tz);
   if (!isSupabaseConfigured) return demo(now, todayISO);
 
   const token = googleConfigured ? await getGoogleAccessToken() : null;
   const [notis, rem, inv, mails, off] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
-    reminders(now, todayISO).catch(() => []),
+    reminders(now, todayISO, tz).catch(() => []),
     token ? invites(token, now).catch(() => []) : [],
     token ? mail(token).catch(() => []) : [],
     getOff(),

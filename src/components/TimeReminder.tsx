@@ -6,16 +6,16 @@ import { useRouter } from "next/navigation";
 import { Clock, X } from "lucide-react";
 import { getReminderStatus } from "@/lib/actions/settings";
 import { isWorkday } from "@/lib/holidays";
+import { clockInTz, todayDateInTz, todayInTz } from "@/lib/timezone";
+import { useTimeZone } from "./TimeZoneProvider";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const nowHHMM = () => {
-  const d = new Date();
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-/** Förra arbetsdagen: igår, eller fredag om det är måndag. Röda dagar hoppas över. */
-const previousWorkday = () => {
-  const d = new Date();
+/** Klockan just nu i användarens tidszon. */
+const nowHHMM = (tz: string) => clockInTz(new Date(), tz);
+/** Förra arbetsdagen (i användarens tidszon): igår, eller fredag om det är måndag. Röda dagar hoppas över. */
+const previousWorkday = (tz: string) => {
+  const d = todayDateInTz(tz);
   do d.setDate(d.getDate() - 1);
   while (!isWorkday(isoOf(d)));
   return d;
@@ -49,6 +49,7 @@ type Reminder = { kind: "kvall" | "morgon"; logged: number; required: number; da
 export function TimeReminder() {
   const [reminder, setReminder] = useState<Reminder | null>(null);
   const router = useRouter();
+  const tz = useTimeZone();
 
   useEffect(() => {
     let settings: { enabled: boolean; time: string } | null = null;
@@ -70,12 +71,12 @@ export function TimeReminder() {
 
     const check = async () => {
       if (busy) return;
-      const now = new Date();
-      if (!isWorkday(isoOf(now))) return; // helg eller röd dag
+      const today = todayInTz(tz);
+      if (!isWorkday(today)) return; // helg eller röd dag
       if (settings && !settings.enabled) return;
-      const time = nowHHMM();
-      const today = isoOf(now);
-      const prev = previousWorkday();
+      const time = nowHHMM(tz);
+      const now = todayDateInTz(tz);
+      const prev = previousWorkday(tz);
       const morningKey = storageKey("morgon", isoOf(prev));
       const eveningKey = storageKey("kvall", today);
       const morningDue = time >= MORNING && !alreadyShown(morningKey);
@@ -98,7 +99,7 @@ export function TimeReminder() {
         if (eveningDue) {
           const status = await getReminderStatus(today);
           settings = { enabled: status.enabled, time: status.time };
-          if (!status.enabled || nowHHMM() < status.time) return;
+          if (!status.enabled || nowHHMM(tz) < status.time) return;
           markShown(eveningKey);
           if (status.logged < status.required) show({ kind: "kvall", logged: status.logged, required: status.required, dayLabel: "idag" }, eveningKey);
         }
@@ -112,10 +113,10 @@ export function TimeReminder() {
     check();
     const timer = setInterval(check, 60_000);
     return () => clearInterval(timer);
-  }, [router]);
+  }, [router, tz]);
 
   if (!reminder) return null;
-  const href = reminder.kind === "morgon" ? `/tidrapportering?vecka=${isoOf(previousWorkday())}` : "/tidrapportering";
+  const href = reminder.kind === "morgon" ? `/tidrapportering?vecka=${isoOf(previousWorkday(tz))}` : "/tidrapportering";
   return (
     <div role="status" className="fixed bottom-5 right-5 z-50 flex w-80 items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-xl">
       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sun-100 text-sun-900">

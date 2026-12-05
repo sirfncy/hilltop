@@ -6,6 +6,8 @@ import { AtSign, Bell, CalendarClock, CalendarX, Check, Clock, Palmtree, Sparkle
 import { getNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
 import { decideAbsence } from "@/lib/actions/absence";
 import { useClickOutside } from "./TaskBits";
+import { useTimeZone } from "./TimeZoneProvider";
+import { formatInTz } from "@/lib/timezone";
 
 const ICON: Record<NotificationType, typeof Bell> = {
   assigned: UserRoundPlus,
@@ -21,6 +23,7 @@ const POLL_MS = 45_000;
 
 /** Klocka med antal olästa. Hämtar nya notiser med jämna mellanrum. */
 export function NotificationBell() {
+  const tz = useTimeZone();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
@@ -109,7 +112,7 @@ export function NotificationBell() {
                       {n.body && <span className="block truncate text-xs text-ink-2">{n.body}</span>}
                       <span className="block text-[11px] text-muted">
                         {n.actor_name && `${n.actor_name} · `}
-                        {new Date(n.created_at).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                        {formatInTz(n.created_at, tz, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </span>
                     {!n.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Oläst" />}

@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { getCurrentProfile } from "@/lib/auth";
 import { getAllocationView } from "@/lib/data/allocation";
 import { AllocationGrid } from "./AllocationGrid";
+import { getTimeZone } from "@/lib/timezone-server";
+import { todayDateInTz } from "@/lib/timezone";
 
 export const metadata = { title: "Allokering · Hilltop" };
 
@@ -20,6 +22,6 @@ async function Allocation() {
   const profile = await getCurrentProfile();
   const isAdmin = profile?.role === "admin";
   // Admin ser allas allokering, andra bara sin egen
-  const view = await getAllocationView(new Date(), isAdmin ? null : (profile?.id ?? "00000000-0000-0000-0000-000000000000"));
+  const view = await getAllocationView(todayDateInTz(await getTimeZone()), isAdmin ? null : (profile?.id ?? "00000000-0000-0000-0000-000000000000"));
   return <AllocationGrid view={view} isAdmin={isAdmin} />;
 }

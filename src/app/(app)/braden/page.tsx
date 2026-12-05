@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { todayInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 import { BoardSkeleton } from "@/components/Skeletons";
 import { getMyRole, getPeople } from "@/lib/data/people";
 import { getCurrentProfile } from "@/lib/auth";
@@ -63,7 +65,7 @@ async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchPar
           workMode={settings?.work_mode ?? "sprint"}
           meId={me?.id ?? null}
           initialOpen={openRef}
-          todayISO={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" })}
+          todayISO={todayInTz(await getTimeZone())}
         />
       )}
     </div>

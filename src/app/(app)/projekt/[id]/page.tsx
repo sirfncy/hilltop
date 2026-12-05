@@ -14,7 +14,8 @@ import { PausedBadge } from "../ProjectSearchList";
 import { ProjectSettingsButton } from "./ProjectSettings";
 import { getReleases, getReleaseTasks } from "@/lib/data/releases";
 import { getCurrentProfile } from "@/lib/auth";
-import { isoDaysFromToday } from "@/lib/week";
+import { todayInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 import { EpicManager } from "./EpicManager";
 import { NewTask } from "./NewTask";
 import { ProjectDocuments } from "./ProjectDocuments";
@@ -66,7 +67,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   const isAdmin = role === "admin";
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
   const paused = project.status === "pausat";
-  const suggestedEnd = isoDaysFromToday(sprints.active ? 27 : 13); // två veckor (efter den pågående, om det finns en)
+  const suggestedEnd = todayInTz(await getTimeZone(), sprints.active ? 27 : 13); // två veckor (efter den pågående, om det finns en)
   const nameOf = (pid: string | null) => {
     const p = people.find((x) => x.id === pid);
     return p ? (p.full_name ?? p.email) : null;

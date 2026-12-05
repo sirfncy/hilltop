@@ -16,6 +16,8 @@ import { AiBadge, Lightbox, MentionText, MentionTextarea, PriorityMenu, findMent
 import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
 import { PanelSkeleton } from "./Skeletons";
 import { AddMenu, TaskLinks, type AddKind } from "./TaskLinks";
+import { useTimeZone } from "./TimeZoneProvider";
+import { formatInTz } from "@/lib/timezone";
 
 const STATUS_LABEL: Record<BoardCard["status"], string> = {
   inbox: "Inkorg",
@@ -56,6 +58,7 @@ export function TaskPanel({
   /** Den inloggades id – förvald person på nya deluppgifter */
   meId?: string | null;
 }) {
+  const tz = useTimeZone();
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [image, setImage] = useState<{ src: string; name: string } | null>(null);
@@ -204,9 +207,9 @@ export function TaskPanel({
                   {detail.reads.length === 0 ? (
                     <span className="text-muted">Ingen annan ännu</span>
                   ) : (
-                    <span title={detail.reads.map((r) => `${r.name ?? "Okänd"} · ${formatSeen(r.seen_at)}`).join("\n")}>
+                    <span title={detail.reads.map((r) => `${r.name ?? "Okänd"} · ${formatSeen(r.seen_at, tz)}`).join("\n")}>
                       <AvatarStack people={detail.reads.map((r) => ({ name: r.name }))} />
-                      <span className="sr-only">{detail.reads.map((r) => `${r.name} ${formatSeen(r.seen_at)}`).join(", ")}</span>
+                      <span className="sr-only">{detail.reads.map((r) => `${r.name} ${formatSeen(r.seen_at, tz)}`).join(", ")}</span>
                     </span>
                   )}
                 </dd>
@@ -361,7 +364,7 @@ export function TaskPanel({
                       <div className="flex items-baseline gap-2">
                         <span className="text-sm font-medium">{c.author_name ?? "Okänd"}</span>
                         <time className="text-xs text-muted" dateTime={c.created_at}>
-                          {formatTime(c.created_at)}
+                          {formatTime(c.created_at, tz)}
                         </time>
                         <CommentSeen comment={c} detail={detail} />
                       </div>
@@ -718,8 +721,8 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
   );
 }
 
-function formatTime(iso: string) {
-  return new Date(iso).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function formatTime(iso: string, tz: string) {
+  return formatInTz(iso, tz, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function formatSize(bytes: number) {

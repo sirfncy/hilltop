@@ -8,6 +8,8 @@ import { getCalendarEvents } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { WeekView } from "./WeekView";
+import { getTimeZone } from "@/lib/timezone-server";
+import { dayRangeUtc, todayDateInTz } from "@/lib/timezone";
 
 export const metadata = { title: "Veckoplan · Hilltop" };
 
@@ -23,11 +25,12 @@ export default function VeckoplanPage() {
 
 async function Week() {
   await connection(); // rendera vid varje besök, så "idag" alltid stämmer
-  const today = new Date();
+  const tz = await getTimeZone();
+  const today = todayDateInTz(tz); // användarens lokala datum
   const weekStart = startOfWeek(today);
   const [ownTasks, events, projects, people] = await Promise.all([
     getWeekTasks(weekStart),
-    getCalendarEvents(weekStart, addDays(weekStart, 5)),
+    getCalendarEvents(new Date(dayRangeUtc(toISODate(weekStart), tz).from), new Date(dayRangeUtc(toISODate(addDays(weekStart, 4)), tz).to)),
     getProjects(),
     getPeople(),
   ]);

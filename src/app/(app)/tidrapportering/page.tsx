@@ -26,6 +26,8 @@ import { AbsenceList } from "./AbsenceList";
 import { WeekBoard, type WeekDay } from "./WeekBoard";
 import { fmtHours } from "@/lib/format";
 import { holidayName } from "@/lib/holidays";
+import { getTimeZone } from "@/lib/timezone-server";
+import { todayDateInTz } from "@/lib/timezone";
 
 export const metadata = { title: "Tidrapportering · Hilltop" };
 
@@ -44,9 +46,10 @@ export default function Page({ searchParams }: PageProps<"/tidrapportering">) {
 async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "searchParams">) {
   await connection();
   const { vecka } = await searchParams;
-  const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : new Date();
-  const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? new Date() : picked);
-  const todayISO = toISODate(new Date());
+  const today = todayDateInTz(await getTimeZone()); // användarens lokala datum
+  const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : today;
+  const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? today : picked);
+  const todayISO = toISODate(today);
   const [entries, projects, weeklyHours, pending, profile, absence, toDecide, summaryOn, vacation] = await Promise.all([
     getWeekTime(weekStart),
     getProjectsWithTasks(),
@@ -67,7 +70,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   const suggestions = commented.filter((s) => !pending.some((p) => p.task_id === s.task_id && p.date === s.date));
   const dailyHours = weeklyHours / 5;
   const isAdmin = profile?.role === "admin";
-  const isCurrentWeek = toISODate(weekStart) === toISODate(startOfWeek(new Date()));
+  const isCurrentWeek = toISODate(weekStart) === toISODate(startOfWeek(today));
 
   const days: WeekDay[] = DAY_NAMES.map((name, i) => {
     const date = addDays(weekStart, i);

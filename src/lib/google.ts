@@ -2,6 +2,8 @@ import { featureOn } from "@/lib/integrations";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Task } from "@/lib/types";
+import { dateInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 
 /**
  * Koppling till Google (bara på servern).
@@ -154,6 +156,7 @@ export async function getCalendarEvents(from: Date, to: Date): Promise<Task[]> {
     return [];
   }
   const { items = [] } = (await res.json()) as { items?: GoogleEvent[] };
+  const tz = await getTimeZone();
 
   // Händelser du har bockat av som klara
   const { data: doneRows } = await supabase
@@ -172,7 +175,7 @@ export async function getCalendarEvents(from: Date, to: Date): Promise<Task[]> {
         title: e.summary || "(Ingen titel)",
         status: done.has(e.id) ? "done" : "todo",
         source: "calendar",
-        scheduled_date: allDay ? (e.start?.date ?? null) : toLocalDate(startISO),
+        scheduled_date: allDay ? (e.start?.date ?? null) : toLocalDate(startISO, tz),
         start_at: allDay ? null : startISO,
         end_at: allDay ? null : (e.end?.dateTime ?? null),
         is_event: true,
@@ -180,10 +183,8 @@ export async function getCalendarEvents(from: Date, to: Date): Promise<Task[]> {
     });
 }
 
-/** YYYY-MM-DD i svensk tid för en tidpunkt. */
-function toLocalDate(iso: string) {
-  return new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
-}
+/** YYYY-MM-DD i användarens tidszon för en tidpunkt. */
+const toLocalDate = (iso: string, tz: string) => dateInTz(iso, tz);
 
 export type Meeting = { id: string; title: string; date: string; hours: number };
 
@@ -207,6 +208,7 @@ export async function getRecentMeetings(from: Date, to: Date): Promise<Meeting[]
   });
   if (!res.ok) return [];
   const { items = [] } = (await res.json()) as { items?: GoogleEvent[] };
+  const tz = await getTimeZone();
   return items
     .filter(
       (e) =>
@@ -222,7 +224,7 @@ export async function getRecentMeetings(from: Date, to: Date): Promise<Meeting[]
       return {
         id: e.id,
         title: e.summary || "(Möte utan titel)",
-        date: toLocalDate(e.start!.dateTime!),
+        date: toLocalDate(e.start!.dateTime!, tz),
         hours: Math.min(24, Math.max(0.25, Math.round(minutes / 15) / 4)),
       };
     });
@@ -244,12 +246,13 @@ export type MeetingInvite = {
 export async function createMeeting(invite: MeetingInvite): Promise<{ link?: string; meet?: string; error?: string }> {
   const accessToken = await getGoogleAccessToken();
   if (!accessToken) return { error: "Koppla Google under Inställningar först." };
+  const tz = await getTimeZone();
   const body = {
     summary: invite.title,
     description: invite.description || undefined,
     location: invite.online ? undefined : invite.room?.name || invite.location || undefined,
-    start: { dateTime: invite.start, timeZone: "Europe/Stockholm" },
-    end: { dateTime: invite.end, timeZone: "Europe/Stockholm" },
+    start: { dateTime: invite.start, timeZone: tz },
+    end: { dateTime: invite.end, timeZone: tz },
     attendees: [
       ...invite.attendees.map((email) => ({ email })),
       ...(invite.room && !invite.online ? [{ email: invite.room.id, resource: true }] : []),
@@ -319,7 +322,7 @@ export async function getBusy(ids: string[], start: string, end: string): Promis
   const res = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ timeMin: start, timeMax: end, timeZone: "Europe/Stockholm", items: ids.map((id) => ({ id })) }),
+    body: JSON.stringify({ timeMin: start, timeMax: end, timeZone: await getTimeZone(), items: ids.map((id) => ({ id })) }),
     cache: "no-store",
   });
   if (!res.ok) {

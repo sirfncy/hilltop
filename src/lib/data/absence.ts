@@ -4,6 +4,8 @@ import { getCurrentProfile } from "@/lib/auth";
 import { addDays, toISODate } from "@/lib/week";
 
 import type { Absence, AbsenceKind, AbsenceStatus, VacationBalance } from "@/lib/absence";
+import { todayInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 
 export * from "@/lib/absence";
 
@@ -36,7 +38,7 @@ export async function getMyAbsence(weekStart: Date): Promise<{ week: Absence[]; 
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { week: [], year: [] };
   const weekEnd = toISODate(addDays(weekStart, 6));
-  const yearStart = `${new Date().getFullYear()}-01-01`;
+  const yearStart = `${todayInTz(await getTimeZone()).slice(0, 4)}-01-01`; // i år, i din tidszon
   const { data, error } = await supabase
     .from("absence_requests")
     .select("id, kind, start_date, end_date, hours_per_day, note, status")

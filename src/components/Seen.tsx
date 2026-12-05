@@ -1,7 +1,9 @@
 import { Eye } from "lucide-react";
+import { formatInTz } from "@/lib/timezone";
 
-export function formatSeen(iso: string) {
-  return new Date(iso).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** Datum + klockslag i användarens tidszon (tz från useTimeZone). */
+export function formatSeen(iso: string, tz: string) {
+  return formatInTz(iso, tz, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 /** Litet öga som visar att något är sett. Texten syns när man håller musen över. */

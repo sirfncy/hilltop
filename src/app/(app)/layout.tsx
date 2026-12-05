@@ -8,6 +8,8 @@ import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { getLocale } from "@/lib/locale";
+import { getTimeZone } from "@/lib/timezone-server";
+import { TimeZoneProvider } from "@/components/TimeZoneProvider";
 import { devSwitcherEnabled } from "@/lib/dev/admin";
 import type { Profile } from "@/lib/types";
 
@@ -23,7 +25,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <SidebarWithProfile />
       </Suspense>
       <main className="relative z-10 min-w-0 flex-1 overflow-auto">
-        <Suspense fallback={<div className="page"><ListSkeleton /></div>}>{children}</Suspense>
+        <Suspense fallback={<div className="page"><ListSkeleton /></div>}>
+          <WithTimeZone>{children}</WithTimeZone>
+        </Suspense>
       </main>
     </div>
   );
@@ -33,7 +37,17 @@ async function SidebarWithProfile() {
   await connection(); // inloggningen läses per besök, inte vid bygget
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
-  return <Sidebar profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} locale={await getLocale()} />;
+  return (
+    <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
+      <Sidebar profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} locale={await getLocale()} />
+    </TimeZoneProvider>
+  );
+}
+
+/** Användarens tidszon till alla klientkomponenter (useTimeZone). */
+async function WithTimeZone({ children }: { children: React.ReactNode }) {
+  await connection();
+  return <TimeZoneProvider timeZone={await getTimeZone()}>{children}</TimeZoneProvider>;
 }
 
 /** Konton för kontoväxlaren – bara under lokal utveckling. */

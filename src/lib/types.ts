@@ -6,6 +6,8 @@ export type Profile = {
   email: string | null;
   role: AppRole;
   avatar_url?: string | null;
+  /** IANA-tidszon, t.ex. Europe/Stockholm eller Asia/Karachi */
+  time_zone?: string | null;
 };
 
 export type Task = {

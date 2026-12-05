@@ -1,4 +1,8 @@
-/** Hjälpfunktioner för datum och veckor (måndag som första dag). */
+/**
+ * Hjälpfunktioner för datum och veckor (måndag som första dag).
+ * Date-objekten här står för kalenderdagar. Utgå från todayDateInTz(tz) i
+ * "@/lib/timezone" – inte new Date() – så att "idag" är användarens lokala dag.
+ */
 
 export function startOfWeek(date: Date) {
   const d = new Date(date);
@@ -25,9 +29,4 @@ export function isoWeekNumber(date: Date) {
   d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-}
-
-/** Dagens datum plus ett antal dagar, YYYY-MM-DD i svensk tid. */
-export function isoDaysFromToday(days: number) {
-  return new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
 }

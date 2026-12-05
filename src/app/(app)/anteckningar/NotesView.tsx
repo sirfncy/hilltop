@@ -8,10 +8,12 @@ import { MentionText, MentionTextarea, findMentions } from "@/components/TaskBit
 import { createNote, deleteNote, setNoteShared, updateNote } from "@/lib/actions/notes";
 import type { Note } from "@/lib/data/notes";
 import type { Person } from "@/lib/types";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { formatInTz } from "@/lib/timezone";
 
 type Project = { id: string; name: string };
 
-const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Stockholm" });
+const dateLabel = (iso: string, tz: string) => formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" });
 const titleOf = (body: string) => body.trim().split("\n")[0].slice(0, 120);
 
 export function NotesView({
@@ -31,6 +33,7 @@ export function NotesView({
   demo: boolean;
   openId: string | null;
 }) {
+  const tz = useTimeZone();
   const [notes, setNotes] = useState(initial);
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -166,7 +169,7 @@ export function NotesView({
                 <span className="line-clamp-1 text-sm font-medium">{titleOf(n.body)}</span>
                 <span className="mt-1.5 line-clamp-4 whitespace-pre-line text-sm text-ink-2">{n.body.split("\n").slice(1).join("\n").trim() || " "}</span>
                 <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs text-muted">
-                  <span>{dateLabel(n.created_at)}</span>
+                  <span>{dateLabel(n.created_at, tz)}</span>
                   <Badge note={n} meId={meId} />
                   {n.project_name ? (
                     <span className="inline-flex items-center gap-1">
@@ -330,6 +333,7 @@ function NoteDialog({
   onDelete: (id: string) => void;
   onError: (msg: string | null) => void;
 }) {
+  const tz = useTimeZone();
   const [text, setText] = useState(note.body);
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -354,7 +358,7 @@ function NoteDialog({
     <Modal label="Anteckning" onClose={onClose}>
       <div className="flex items-start justify-between gap-4 px-6 pt-5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-          <span>Skapad {dateLabel(note.created_at)}</span>
+          <span>Skapad {dateLabel(note.created_at, tz)}</span>
           {note.author_name && !mine && <span>av {note.author_name}</span>}
           {note.project_name ? (
             <span className="inline-flex items-center gap-1"><FolderOpen size={12} />{note.project_name}</span>

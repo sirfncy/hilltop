@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
 import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
+import { todayInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 
 type Result = { error?: string };
 
@@ -394,7 +396,7 @@ export async function suggestTimeOnDone(taskId: string): Promise<void> {
       user_id: user.id,
       project_id: task.project_id,
       task_id: taskId,
-      date: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" }),
+      date: todayInTz(await getTimeZone()), // användarens lokala dag
       hours: Math.min(24, Math.round(rest * 4) / 4),
       status: "pending",
       source_key: `done:${taskId}`,

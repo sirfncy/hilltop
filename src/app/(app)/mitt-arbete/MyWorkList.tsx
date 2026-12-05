@@ -11,6 +11,7 @@ import type { MyWorkCard } from "@/lib/data/myWork";
 import { formatHours } from "@/lib/format";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import type { BoardCard, Epic, Person } from "@/lib/types";
+import { useTimeZone } from "@/components/TimeZoneProvider";
 
 const STATUS: Record<BoardCard["status"], { label: string; tone: string }> = {
   inbox: { label: "Inkorg", tone: "bg-subtle text-ink-2" },
@@ -35,6 +36,7 @@ export function MyWorkList({
   people: Person[];
   meId: string | null;
 }) {
+  const tz = useTimeZone();
   const { cards, epics, patch, addEpic, error, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const all = cards as MyWorkCard[];
   const sections = [
@@ -95,7 +97,7 @@ export function MyWorkList({
                           </span>
                         )}
                         <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS[t.status].tone}`}>{STATUS[t.status].label}</span>
-                        {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`Sedd av ${t.assignee_name ?? "tilldelad"} · ${formatSeen(t.assignee_seen_at)}`} />}
+                        {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`Sedd av ${t.assignee_name ?? "tilldelad"} · ${formatSeen(t.assignee_seen_at, tz)}`} />}
                         <AssigneeMenu people={people} value={t.assignee_id} onChange={(assignee_id) => patch(t.id, { assignee_id })} />
                       </div>
                     </li>

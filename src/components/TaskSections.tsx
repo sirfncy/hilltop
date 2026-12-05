@@ -18,6 +18,8 @@ import type { ChecklistItem, Person, TaskRef } from "@/lib/types";
 import { AssigneeMenu } from "./AssigneeMenu";
 import { QuickCreate } from "./QuickCreate";
 import { useClickOutside } from "./TaskBits";
+import { useTimeZone } from "./TimeZoneProvider";
+import { todayInTz } from "@/lib/timezone";
 
 const heading = "text-xs font-medium uppercase tracking-wider text-muted";
 
@@ -374,7 +376,8 @@ function TaskPicker({
 
 // ---------- Deadline ----------
 export function DeadlineInput({ value, onSave }: { value: string | null; onSave: (date: string | null) => void }) {
-  const today = new Date().toLocaleDateString("sv-SE");
+  const tz = useTimeZone();
+  const today = todayInTz(tz);
   const overdue = value != null && value < today;
   return (
     <span className="inline-flex items-center gap-1">

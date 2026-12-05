@@ -13,6 +13,8 @@ import type { Feature, FeaturePrefs } from "@/lib/integrations";
 import type { ClaudeConnectionStatus } from "@/lib/mcp/tokens";
 import { disconnectGoogle } from "./actions";
 import { Notice } from "@/components/Notice";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { formatInTz } from "@/lib/timezone";
 
 type Msg = { text: string; ok?: boolean } | null;
 export type GoogleStatus = "unavailable" | "disconnected" | "connected" | "reconnect";
@@ -254,11 +256,12 @@ function GmailToggle({ intake, googleOn }: { intake: AiIntakeSettingsProps; goog
 
 /** Admin: mötesrummen hämtas från organisationens rumskatalog i Google och uppdateras varje dygn. */
 function RoomsRow({ status, googleOn }: { status: RoomSyncStatus; googleOn: boolean }) {
+  const tz = useTimeZone();
   const [msg, setMsg] = useState<Msg>(null);
   const [consent, setConsent] = useState(false);
   const [pending, startTransition] = useTransition();
   const synced = status.syncedAt
-    ? `${status.count} rum · hämtade ${new Date(status.syncedAt).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}`
+    ? `${status.count} rum · hämtade ${formatInTz(status.syncedAt, tz, { day: "numeric", month: "short" })}`
     : null;
 
   return (

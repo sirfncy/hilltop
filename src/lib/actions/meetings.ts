@@ -7,6 +7,8 @@ import { getRooms } from "@/lib/data/rooms";
 import { featureOn } from "@/lib/integrations";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { ROOM_SYNC_MAX_AGE_MS, syncRooms } from "@/lib/rooms";
+import { clockInTz, zonedToUtc } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 
 /** Rummen hämtas om från Google (med samma admins koppling) om listan är äldre än ett dygn. */
 async function refreshRoomsIfOld() {
@@ -32,12 +34,9 @@ export type MeetingInput = {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Svensk lokal tid → ISO med rätt tidszon (sommar/vintertid). */
-function stockholmISO(date: string, time: string) {
-  const guess = new Date(`${date}T${time}:00Z`);
-  const local = new Date(guess.toLocaleString("en-US", { timeZone: "Europe/Stockholm" }));
-  const utc = new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
-  return new Date(guess.getTime() - (local.getTime() - utc.getTime())).toISOString();
+/** Dag + klockslag i användarens tidszon → exakt tidpunkt (UTC). */
+async function localISO(date: string, time: string) {
+  return zonedToUtc(date, time, await getTimeZone());
 }
 
 /** Skapar mötet i Google Kalender och skickar inbjudan. Digitalt = Google Meet-länk. */
@@ -55,8 +54,8 @@ export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: 
 
   const res = await createMeeting({
     title: input.title.trim(),
-    start: stockholmISO(input.date, input.start),
-    end: stockholmISO(input.date, input.end),
+    start: await localISO(input.date, input.start),
+    end: await localISO(input.date, input.end),
     attendees,
     description: input.description.trim(),
     location: input.location.trim(),
@@ -85,8 +84,6 @@ export type Availability = {
   checked: number;
 };
 
-const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString("sv-SE", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit" });
 
 /** Kollar om deltagare och rum redan är bokade under mötets tid. null = går inte att kolla just nu. */
 export async function checkAvailability(input: {
@@ -101,8 +98,10 @@ export async function checkAvailability(input: {
   if (input.end <= input.start) return null;
   const ids = [...new Set(input.attendees.map((a) => a.trim().toLowerCase()).filter((a) => EMAIL.test(a)))].slice(0, 40);
   if (input.roomId) ids.push(input.roomId);
-  const res = await getBusy(ids, stockholmISO(input.date, input.start), stockholmISO(input.date, input.end));
+  const tz = await getTimeZone();
+  const res = await getBusy(ids, zonedToUtc(input.date, input.start, tz), zonedToUtc(input.date, input.end, tz));
   if (!res) return null;
+  const clock = (iso: string) => clockInTz(iso, tz);
   return {
     busy: res.busy.map((b) => ({ id: b.id, times: b.periods.map((p) => `${clock(p.start)}–${clock(p.end)}`) })),
     unknown: res.unknown,

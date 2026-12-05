@@ -4,6 +4,8 @@ import { addDays, toISODate } from "@/lib/week";
 import { getRecentMeetings } from "@/lib/google";
 import { featureOn } from "@/lib/integrations";
 import { isWorkday } from "@/lib/holidays";
+import { dateInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 
 export type TimeEntry = {
   id: string;
@@ -233,7 +235,7 @@ export type FlexBalance = { balance: number; since: string | null };
 export async function getMyFlex(dailyHours: number): Promise<FlexBalance | null> {
   if (!isSupabaseConfigured) return { balance: 6.5, since: "2026-11-30" };
   const supabase = await createClient();
-  const today = toISODate(new Date());
+  const today = todayInTz(await getTimeZone());
   const { data: auth } = await supabase.auth.getUser();
   const [{ data, error }, { data: todayRows }, { data: awayRows }] = await Promise.all([
     supabase.rpc("my_flex"),
@@ -314,29 +316,30 @@ export type TimeSuggestion = {
   comments: number;
 };
 
-const stockholmDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
 
 /**
  * Ärenden du kommenterat under veckan – du har troligen jobbat med dem den dagen.
  * Ärenden som redan har tid samma dag föreslås inte.
  */
 export async function getCommentSuggestions(weekStart: Date, entries: TimeEntry[]): Promise<TimeSuggestion[]> {
+  const tz = await getTimeZone();
   if (!isSupabaseConfigured) {
-    const today = toISODate(new Date());
+    const today = todayInTz(tz);
     const inWeek = today >= toISODate(weekStart) && today <= toISODate(addDays(weekStart, 6));
     return inWeek ? [{ date: today, project_id: "demo-web", task_id: "demo-t12", task_key: "WEB-12", task_title: "Ny startsida", comments: 2 }] : [];
   }
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return [];
-  const from = new Date(`${toISODate(weekStart)}T00:00:00`);
-  const to = addDays(from, 7);
+  // Veckan i användarens tidszon: måndag 00:00 till nästa måndag 00:00 lokal tid
+  const from = dayRangeUtc(toISODate(weekStart), tz).from;
+  const to = dayRangeUtc(toISODate(addDays(weekStart, 6)), tz).to;
   const { data, error } = await supabase
     .from("task_comments")
     .select("created_at, tasks(id, number, title, project_id, projects(code))")
     .eq("author_id", auth.user.id)
-    .gte("created_at", from.toISOString())
-    .lt("created_at", to.toISOString())
+    .gte("created_at", from)
+    .lt("created_at", to)
     .limit(200);
   if (error) {
     console.error("getCommentSuggestions:", error.message);
@@ -346,7 +349,7 @@ export async function getCommentSuggestions(weekStart: Date, entries: TimeEntry[
   for (const c of data) {
     const t = c.tasks as unknown as { id: string; number: number | null; title: string; project_id: string | null; projects: { code: string | null } | null } | null;
     if (!t?.project_id) continue;
-    const date = stockholmDate(c.created_at);
+    const date = dateInTz(c.created_at, tz);
     if (entries.some((e) => e.date === date && e.task_id === t.id)) continue;
     const key = `${date}:${t.id}`;
     const prev = out.get(key);

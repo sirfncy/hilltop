@@ -9,8 +9,9 @@ import { Notice } from "@/components/Notice";
 import { markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
 import { respondToInvite, saveInboxPrefs } from "@/lib/actions/inbox";
 import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
 
-const TZ = "Europe/Stockholm";
 const NOTI_ICON: Record<NotificationType, typeof Bell> = {
   assigned: UserRoundPlus,
   mention: AtSign,
@@ -39,14 +40,14 @@ const SOURCES = [
 ] as const;
 
 const sourceOf = (i: InboxItem) => (i.kind === "notification" ? "notifications" : i.kind === "invite" ? "invites" : i.kind === "reminder" ? "reminders" : "mail");
-const dayOf = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: TZ });
-const clock = (iso: string) => new Date(iso).toLocaleTimeString("sv-SE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+const dayOf = (iso: string, tz: string) => dateInTz(iso, tz);
+const clock = (iso: string, tz: string) => clockInTz(iso, tz);
 
 function dayLabel(day: string, today: string) {
   const diff = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
   if (diff === 0) return "Idag";
   if (diff === 1) return "Igår";
-  return new Date(day).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" });
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("sv-SE", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 }
 
 function notificationHref(n: AppNotification) {
@@ -58,6 +59,7 @@ function notificationHref(n: AppNotification) {
 
 /** Flödet med allt som är relevant för dig. Kugghjulet öppnar en sidopanel där man väljer vad som ska visas. */
 export function InboxFeed({ data }: { data: InboxData }) {
+  const tz = useTimeZone();
   const [off, setOff] = useState(new Set(data.off));
   const [panel, setPanel] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,11 +86,11 @@ export function InboxFeed({ data }: { data: InboxData }) {
   const groups = useMemo(() => {
     const map = new Map<string, InboxItem[]>();
     for (const i of visible) {
-      const d = dayOf(i.at);
+      const d = dayOf(i.at, tz);
       map.set(d, [...(map.get(d) ?? []), i]);
     }
     return [...map.entries()];
-  }, [visible]);
+  }, [visible, tz]);
 
   return (
     <div className="page">
@@ -148,6 +150,7 @@ function Shell({ icon: Icon, unread, children, action }: { icon: typeof Bell; un
 }
 
 function Row({ item }: { item: InboxItem }) {
+  const tz = useTimeZone();
   switch (item.kind) {
     case "notification":
       return <NotificationRow n={item.n} at={item.at} />;
@@ -181,13 +184,14 @@ function Row({ item }: { item: InboxItem }) {
         >
           <p className="truncate text-sm font-medium">{item.subject}</p>
           <p className="truncate text-xs text-ink-2">{item.snippet}</p>
-          <p className="text-[11px] text-muted">{item.from} · {clock(item.at)}</p>
+          <p className="text-[11px] text-muted">{item.from} · {clock(item.at, tz)}</p>
         </Shell>
       );
   }
 }
 
 function NotificationRow({ n, at }: { n: AppNotification; at: string }) {
+  const tz = useTimeZone();
   const [read, setRead] = useState(n.read);
   const router = useRouter();
   const href = notificationHref(n);
@@ -212,7 +216,7 @@ function NotificationRow({ n, at }: { n: AppNotification; at: string }) {
     >
       <p className={`text-sm ${read ? "text-ink-2" : "font-medium"}`}>{n.title}</p>
       {n.body && <p className="truncate text-xs text-ink-2">{n.body}</p>}
-      <p className="text-[11px] text-muted">{n.actor_name && `${n.actor_name} · `}{clock(at)}</p>
+      <p className="text-[11px] text-muted">{n.actor_name && `${n.actor_name} · `}{clock(at, tz)}</p>
     </Shell>
   );
 }
@@ -220,10 +224,11 @@ function NotificationRow({ n, at }: { n: AppNotification; at: string }) {
 const ANSWERS: Record<Exclude<InviteResponse, "needsAction">, string> = { accepted: "Du har tackat ja", tentative: "Du har svarat kanske", declined: "Du har tackat nej" };
 
 function InviteRow({ item }: { item: Extract<InboxItem, { kind: "invite" }> }) {
+  const tz = useTimeZone();
   const [response, setResponse] = useState<InviteResponse>(item.response);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const when = `${new Date(item.start).toLocaleDateString("sv-SE", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" })} ${clock(item.start)}${item.end ? `–${clock(item.end)}` : ""}`;
+  const when = `${formatInTz(item.start, tz, { weekday: "short", day: "numeric", month: "short" })} ${clock(item.start, tz)}${item.end ? `–${clock(item.end, tz)}` : ""}`;
   const answer = (r: "accepted" | "tentative" | "declined") =>
     startTransition(async () => {
       const res = await respondToInvite(item.eventId, r);

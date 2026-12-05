@@ -1,4 +1,5 @@
 import { canSeeProject, canSeeTask, visibleTasks, TASK_COLUMNS, type McpContext, type TaskRow } from "./access";
+import { safeTz, todayInTz } from "@/lib/timezone";
 
 /**
  * Verktygen Claude får använda i Hilltop. Varje verktyg kontrollerar själv
@@ -55,9 +56,10 @@ function str(v: unknown): string | undefined {
   return undefined;
 }
 
-/** Dagens datum i Sverige, YYYY-MM-DD. */
-function todayStockholm() {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date());
+/** Dagens datum i användarens tidszon (från profilen), YYYY-MM-DD. */
+async function todayFor(ctx: McpContext) {
+  const { data } = await ctx.db.from("profiles").select("time_zone").eq("id", ctx.userId).maybeSingle();
+  return todayInTz(safeTz((data as { time_zone?: string } | null)?.time_zone));
 }
 
 function isValidDate(s: string) {
@@ -325,7 +327,7 @@ export const TOOLS: Tool[] = [
       const hours = parseHours(args.hours);
       if (hours === null || hours <= 0 || hours > 24) return fail("Ange tiden som ett antal timmar mellan 0,25 och 24.");
       if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-9) return fail("Tid rapporteras i kvartar, t.ex. 0.25, 0.5, 1.75.");
-      const date = str(args.date) ?? todayStockholm();
+      const date = str(args.date) ?? (await todayFor(ctx));
       if (!isValidDate(date)) return fail("Datumet ska vara på formen YYYY-MM-DD.");
 
       const res = await resolveTask(ctx, taskInput);
@@ -539,7 +541,7 @@ export const TOOLS: Tool[] = [
       additionalProperties: false,
     },
     async run(ctx, args) {
-      const today = todayStockholm();
+      const today = await todayFor(ctx);
       const from = str(args.from) ?? mondayOf(today);
       const to = str(args.to) ?? addDaysISO(mondayOf(today), 6);
       if (!isValidDate(from) || !isValidDate(to)) return fail("Datum ska vara på formen YYYY-MM-DD.");

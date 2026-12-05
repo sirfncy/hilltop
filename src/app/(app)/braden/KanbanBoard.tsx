@@ -19,6 +19,8 @@ import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { Notice } from "@/components/Notice";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { formatInTz } from "@/lib/timezone";
 
 type DropTarget = { columnKey: string; index: number };
 
@@ -457,6 +459,7 @@ function Card({
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
+  const tz = useTimeZone();
   const done = card.status === "done";
   const due = card.due_date
     ? new Date(card.due_date + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" })
@@ -518,7 +521,7 @@ function Card({
           )}
           <span className="ml-auto flex items-center gap-1.5">
             {card.assignee_id && card.assignee_seen_at && (
-              <SeenIcon label={`Sedd av ${card.assignee_name ?? "tilldelad"} · ${formatSeen(card.assignee_seen_at)}`} />
+              <SeenIcon label={`Sedd av ${card.assignee_name ?? "tilldelad"} · ${formatSeen(card.assignee_seen_at, tz)}`} />
             )}
             <AssigneeMenu people={people} value={card.assignee_id} onChange={onAssign} />
           </span>
@@ -575,7 +578,7 @@ function ViewButton({ active, label, onClick, children }: { active: boolean; lab
   );
 }
 
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric" });
+const shortDate = (iso: string, tz: string) => formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" });
 
 /** Brädet som tabell: ett ärende per rad. */
 function BoardTable({
@@ -591,6 +594,7 @@ function BoardTable({
   onOpen: (id: string) => void;
   onContext: (e: React.MouseEvent, card: BoardCard) => void;
 }) {
+  const tz = useTimeZone();
   const order = new Map(columns.map((c, i) => [c.key, i]));
   const rows = [...cards].sort(
     (a, b) =>
@@ -653,7 +657,7 @@ function BoardTable({
                     <span className={`truncate ${c.assignee_name ? "" : "text-muted"}`}>{c.assignee_name ?? "Ej tilldelad"}</span>
                   </span>
                 </td>
-                <td className="px-3 py-2.5 text-muted">{c.created_at ? shortDate(c.created_at) : ""}</td>
+                <td className="px-3 py-2.5 text-muted">{c.created_at ? shortDate(c.created_at, tz) : ""}</td>
                 <td className="px-3 py-2.5">
                   <span className="inline-flex items-center gap-1.5 text-ink-2">
                     <PriorityIcon priority={c.priority} size={13} />

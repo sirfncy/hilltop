@@ -11,5 +11,11 @@
   (neutraler överallt, `primary` för CTA/aktivt, `leaf-*` för tasks). Inga hårdkodade färger.
 - UI-text på svenska.
 - Databasändringar: ny fil i `supabase/migrations/`, alltid med RLS-policies. Roller: admin, projektledare, medarbetare, ekonomi.
+- Tidszoner: teamet finns i Sverige (Europe/Stockholm) och Pakistan (Asia/Karachi). Exakta tidpunkter (möten,
+  kommentarer) sparas som UTC (`timestamptz`) och visas i användarens tidszon. Rena kalenderdagar (tidrapportering,
+  frånvaro, allokering) sparas som `date` (YYYY-MM-DD) utifrån användarens lokala datum, så de aldrig glider en dag.
+  Använd `src/lib/timezone.ts` (`todayInTz`, `todayDateInTz`, `formatInTz`, `clockInTz`, `zonedToUtc`, `dayRangeUtc`),
+  `getTimeZone()` på servern och `useTimeZone()` i klientkomponenter. Aldrig `new Date()` som "idag", aldrig
+  hårdkodad `Europe/Stockholm`. I SQL: `public.user_today()` i stället för `current_date`.
 - Utan env-variabler körs appen i demoläge (`isSupabaseConfigured`) – behåll det.
 - Verifiera med `npm run build` och en skärmdump innan du säger att något är klart.

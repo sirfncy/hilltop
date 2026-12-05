@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { todayInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 
 type Result = { error?: string };
 
@@ -87,7 +89,7 @@ export async function setPlannerDone(
 
     entry = {
       source_key: `task:${task.id}`,
-      date: task.scheduled_date ?? new Date().toISOString().slice(0, 10),
+      date: task.scheduled_date ?? todayInTz(await getTimeZone()),
       hours: hoursBetween(task.start_at, task.end_at),
       description: task.title,
       task_id: task.id,

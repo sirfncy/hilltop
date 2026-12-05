@@ -7,6 +7,8 @@ import { addProjectDocument, deleteProjectDocument } from "@/lib/actions/project
 import type { DriveListing, ProjectDocument } from "@/lib/data/projectExtras";
 import type { Note } from "@/lib/data/notes";
 import { Notice } from "@/components/Notice";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { formatInTz } from "@/lib/timezone";
 
 const ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
 const KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google Slides", other: "Länk" };
@@ -27,6 +29,7 @@ export function ProjectDocuments({
   /** Anteckningar som delats med projektet */
   notes?: Note[];
 }) {
+  const tz = useTimeZone();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [url, setUrl] = useState("");
@@ -45,7 +48,7 @@ export function ProjectDocuments({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm group-hover:underline">{n.body.trim().split("\n")[0]}</span>
                     <span className="block text-xs text-muted">
-                      {n.author_name ?? "Okänd"} · {new Date(n.created_at).toLocaleDateString("sv-SE", { day: "numeric", month: "short", year: "numeric" })}
+                      {n.author_name ?? "Okänd"} · {formatInTz(n.created_at, tz, { day: "numeric", month: "short", year: "numeric" })}
                     </span>
                   </span>
                   <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">Anteckning</span>
@@ -137,6 +140,7 @@ const DRIVE_KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google
 
 /** Allt i projektets Google Drive-mapp – läses in automatiskt med ditt Google-konto. */
 function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: { id: string; name: string | null }; drive: DriveListing | null }) {
+  const tz = useTimeZone();
   const folderUrl = `https://drive.google.com/drive/folders/${folder.id}`;
   const files = drive?.files ?? [];
   const problem = drive?.problem;
@@ -189,7 +193,7 @@ function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: {
                           <span className="block truncate text-sm group-hover:underline">{f.name}</span>
                           <span className="block text-xs text-muted">
                             {DRIVE_KIND[f.kind]}
-                            {f.modified && ` · ändrad ${new Date(f.modified).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}`}
+                            {f.modified && ` · ändrad ${formatInTz(f.modified, tz, { day: "numeric", month: "short" })}`}
                           </span>
                         </span>
                         <ArrowUpRight size={14} className="shrink-0 text-muted" />

@@ -7,6 +7,8 @@ import { Avatar } from "@/components/AssigneeMenu";
 import { deleteUser, revokeInvite, setUserActive, setUserRole } from "@/lib/actions/users";
 import type { AdminUser } from "@/lib/settings";
 import { Notice } from "@/components/Notice";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { formatInTz } from "@/lib/timezone";
 
 function useRun() {
   const [error, setError] = useState<string | null>(null);
@@ -136,10 +138,11 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
   );
 }
 
-const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("sv-SE", { day: "numeric", month: "short" }) : "");
+const date = (iso: string | null, tz: string) => (iso ? formatInTz(iso, tz, { day: "numeric", month: "short" }) : "");
 
 /** Fliken Inbjudna: har fått en inbjudan men inte loggat in än. */
 export function InvitedList({ users }: { users: AdminUser[] }) {
+  const tz = useTimeZone();
   const { error, pending, run } = useRun();
   const [confirming, setConfirming] = useState<string | null>(null);
 
@@ -156,7 +159,7 @@ export function InvitedList({ users }: { users: AdminUser[] }) {
               <span className="block truncate text-xs text-muted">{sub(u)}</span>
             </span>
             <span className="shrink-0 text-xs text-muted">
-              {u.role === "admin" ? "Admin · " : ""}Inbjuden {date(u.invited_at)}
+              {u.role === "admin" ? "Admin · " : ""}Inbjuden {date(u.invited_at, tz)}
             </span>
             {confirming === u.id ? (
               <span className="flex items-center gap-1 text-xs">
