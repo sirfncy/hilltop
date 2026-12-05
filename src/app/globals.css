@@ -62,6 +62,10 @@
   /* Dekorativt moln – subtilt mörkare nyans av canvas */
   --color-cloud: #dae8ec;
 
+  /* Inloggningssidan */
+  --color-login-bg: #bdd7dc;
+  --color-login-wave: #aac9ce;
+
   /* Systemfärger */
   --color-success: #68dec5;
   --color-focus: #61d3ef;
