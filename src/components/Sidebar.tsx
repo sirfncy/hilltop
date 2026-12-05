@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronsUpDown, LogOut, Menu, Settings, UserRound, X } from "lucide-react";
+import { ChevronsUpDown, LogOut, Menu, Settings, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
@@ -196,17 +196,8 @@ function ProfileMenu({ profile, demo, locale }: { profile: Profile; demo: boolea
             onClick={() => setOpen(false)}
             className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-ink-2 hover:bg-subtle hover:text-ink"
           >
-            <UserRound size={16} className="text-muted" />
-            {t(locale, "Min profil")}
-          </Link>
-          <Link
-            role="menuitem"
-            href="/installningar?flik=integrationer"
-            onClick={() => setOpen(false)}
-            className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-ink-2 hover:bg-subtle hover:text-ink"
-          >
             <Settings size={16} className="text-muted" />
-            {t(locale, "Inställningar")}
+            {t(locale, "Profilinställningar")}
           </Link>
           <hr className="mx-1 my-1 border-line" />
           {demo ? (

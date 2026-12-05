@@ -19,7 +19,7 @@ import { getLocale } from "@/lib/locale";
 import { t as tr, type Locale } from "@/lib/i18n";
 import { LanguageSettings } from "./LanguageSettings";
 
-export const metadata = { title: "Inställningar · Hilltop" };
+export const metadata = { title: "Profilinställningar · Hilltop" };
 
 const MESSAGES: Record<string, { text: string; ok?: boolean }> = {
   kopplad: { text: "Google Kalender är kopplad. Dina möten syns nu i veckoplanen.", ok: true },
@@ -53,7 +53,7 @@ type TabKey = (typeof TABS)[number]["key"];
 export default function Page({ searchParams }: PageProps<"/installningar">) {
   return (
     <div className="page">
-      <Suspense fallback={<><PageHeader title="Inställningar" /><ListSkeleton header={false} rows={4} /></>}>
+      <Suspense fallback={<><PageHeader title="Profilinställningar" /><ListSkeleton header={false} rows={4} /></>}>
         <Settings searchParams={searchParams} />
       </Suspense>
     </div>
@@ -70,8 +70,8 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
 
   return (
     <div>
-      <PageHeader title={tr(locale, "Inställningar")} />
-      <nav aria-label={tr(locale, "Inställningar")} className="mb-10 flex gap-6 overflow-x-auto border-b border-line">
+      <PageHeader title={tr(locale, "Profilinställningar")} />
+      <nav aria-label={tr(locale, "Profilinställningar")} className="mb-10 flex gap-6 overflow-x-auto border-b border-line">
         {tabs.map((t) => (
           <Link
             key={t.key}

@@ -36,7 +36,7 @@ const en: Record<string, string> = {
   Profilbild: "Profile picture",
   Namn: "Name",
   Språk: "Language",
-  "Välj vilket språk som visas i Hilltop.": "Choose the language Hilltop is shown in.",
+  Profilinställningar: "Profile settings",
   Spara: "Save",
   "Sparar…": "Saving…",
   Sparat: "Saved",

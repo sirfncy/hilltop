@@ -11,7 +11,6 @@ export function LanguageSettings({ locale }: { locale: Locale }) {
   return (
     <section>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{t(value, "Språk")}</h2>
-      <p className="mt-2 text-sm text-muted">{t(value, "Välj vilket språk som visas i Hilltop.")}</p>
       <div role="radiogroup" aria-label={t(value, "Språk")} className="mt-4 inline-flex rounded-lg border border-line bg-surface p-0.5">
         {LOCALES.map((l) => (
           <button
