@@ -29,6 +29,7 @@ function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () =
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
+  const [userType, setUserType] = useState<"anstalld" | "kund">("anstalld");
   const [role, setRole] = useState<"medarbetare" | "admin">("medarbetare");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
@@ -62,13 +63,14 @@ function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () =
           onSubmit={(e) => {
             e.preventDefault();
             startTransition(async () => {
-              const res = await inviteUser({ email, fullName: name, company, role });
+              const res = await inviteUser({ email, fullName: name, company, userType, role });
               if (res.error) return setError(res.error);
               setError(null);
               setSent(email.trim());
               setName("");
               setEmail("");
               setCompany("");
+              setUserType("anstalld");
               setRole("medarbetare");
             });
           }}
@@ -89,6 +91,28 @@ function InvitePanel({ canInvite, onClose }: { canInvite: boolean; onClose: () =
               Företag
               <input required value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Företagets namn" className={field} />
             </label>
+            <fieldset>
+              <legend className="text-xs text-ink-2">Typ</legend>
+              <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { value: "anstalld", label: "Anställd" },
+                    { value: "kund", label: "Kund" },
+                  ] as const
+                ).map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={userType === o.value}
+                    onClick={() => setUserType(o.value)}
+                    className={`rounded-lg border px-3 py-2 text-left text-sm ${userType === o.value ? "border-primary bg-primary-soft font-medium" : "border-line hover:border-line-strong"}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             <fieldset>
               <legend className="text-xs text-ink-2">Roll</legend>
               <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">

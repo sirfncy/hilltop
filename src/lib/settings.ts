@@ -43,6 +43,7 @@ export type AdminUser = {
   full_name: string | null;
   email: string | null;
   company: string | null;
+  user_type: "anstalld" | "kund";
   role: string;
   active: boolean;
   avatar_url: string | null;
@@ -56,7 +57,7 @@ export async function getAllUsers(): Promise<AdminUser[]> {
   if (!isSupabaseConfigured) return [];
   const supabase = await createClient();
   const [{ data }, { data: status }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, company, role, active, avatar_url").order("active", { ascending: false }).order("full_name"),
+    supabase.from("profiles").select("id, full_name, email, company, user_type, role, active, avatar_url").is("anonymized_at", null).order("active", { ascending: false }).order("full_name"),
     supabase.rpc("admin_user_status"),
   ]);
   type Status = { id: string; invited_at: string | null; last_sign_in_at: string | null };

@@ -59,7 +59,7 @@ export async function setUserRole(userId: string, role: "admin" | "medarbetare")
 }
 
 /** Admin: bjuder in en ny användare via e-post (får en länk för att välja lösenord). Namn, e-post och företag krävs. */
-export async function inviteUser(input: { email: string; fullName: string; company: string; role?: "admin" | "medarbetare" }): Promise<Result> {
+export async function inviteUser(input: { email: string; fullName: string; company: string; userType?: "anstalld" | "kund"; role?: "admin" | "medarbetare" }): Promise<Result> {
   const clean = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim().slice(0, 120);
   const company = input.company.trim().slice(0, 120);
@@ -85,7 +85,7 @@ export async function inviteUser(input: { email: string; fullName: string; compa
   }
   if (invited.user) {
     const role = input.role === "admin" ? "admin" : "medarbetare";
-    const { error: profileError } = await admin.from("profiles").update({ full_name: fullName, company, role }).eq("id", invited.user.id);
+    const { error: profileError } = await admin.from("profiles").update({ full_name: fullName, company, role, user_type: input.userType === "kund" ? "kund" : "anstalld" }).eq("id", invited.user.id);
     if (profileError) console.error("inviteUser profile:", profileError.message);
   }
   refresh();
@@ -148,6 +148,69 @@ export async function revokeInvite(userId: string): Promise<Result> {
   if (error) {
     console.error("revokeInvite:", error.message);
     return { error: "Inbjudan kunde inte dras tillbaka." };
+  }
+  refresh();
+  return {};
+}
+
+/**
+ * Admin: tar bort en användare helt. Inloggningen i Supabase raderas, men allt personen
+ * har gjort (tid, kommentarer, anteckningar …) finns kvar, kopplat till "Borttagen användare".
+ */
+export async function deleteUser(userId: string): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  const { user, isAdmin } = await me();
+  if (!isAdmin) return { error: "Bara admin kan ta bort användare." };
+  if (userId === user.id) return { error: "Du kan inte ta bort dig själv." };
+  if (!serviceConfigured) return { error: "SUPABASE_SECRET_KEY saknas i .env.local." };
+  const admin = createServiceClient();
+
+  // 1. Spärra inloggningen direkt, så inget hinner hända om något längre ned misslyckas.
+  const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+  if (banError) return { error: "Användaren kunde inte tas bort." };
+
+  // 2. Anonymisera profilen (raden behålls så att historiken har något att peka på).
+  const { error: anonError } = await admin
+    .from("profiles")
+    .update({
+      full_name: "Borttagen användare",
+      email: null,
+      avatar_url: null,
+      company: null,
+      jira_account_id: null,
+      severa_user_guid: null,
+      role: "medarbetare",
+      active: false,
+      anonymized_at: new Date().toISOString(),
+    })
+    .eq("id", userId);
+  if (anonError) {
+    console.error("deleteUser anonymize:", anonError.message);
+    return { error: "Användaren kunde inte anonymiseras." };
+  }
+
+  // 3. Rensa rent personligt: medlemskap, kopplingar, inställningar, notiser, API-nycklar.
+  for (const [table, column] of [
+    ["project_members", "user_id"],
+    ["google_connections", "user_id"],
+    ["user_settings", "user_id"],
+    ["notifications", "user_id"],
+    ["api_tokens", "user_id"],
+    ["task_reads", "user_id"],
+  ] as const) {
+    const { error } = await admin.from(table).delete().eq(column, userId);
+    if (error) console.error(`deleteUser ${table}:`, error.message);
+  }
+
+  // Profilbilden är personlig data och tas bort ur lagringen.
+  const { data: files } = await admin.storage.from("avatars").list(userId);
+  if (files?.length) await admin.storage.from("avatars").remove(files.map((f) => `${userId}/${f.name}`));
+
+  // 4. Ta bort inloggningen i Supabase.
+  const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
+  if (deleteError) {
+    console.error("deleteUser auth:", deleteError.message);
+    return { error: "Profilen är anonymiserad och inloggningen spärrad, men kontot kunde inte raderas helt." };
   }
   refresh();
   return {};

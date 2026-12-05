@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Search } from "lucide-react";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { Avatar } from "@/components/AssigneeMenu";
-import { revokeInvite, setUserActive, setUserRole } from "@/lib/actions/users";
+import { deleteUser, revokeInvite, setUserActive, setUserRole } from "@/lib/actions/users";
 import type { AdminUser } from "@/lib/settings";
 import { Notice } from "@/components/Notice";
 
@@ -24,15 +25,57 @@ const sub = (u: AdminUser) => [u.email, u.company].filter(Boolean).join(" · ");
 export function UserList({ users, meId }: { users: AdminUser[]; meId: string | null }) {
   const { error, pending, run } = useRun();
   const [confirming, setConfirming] = useState<string | null>(null);
-  const active = users.filter((u) => u.active);
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState<"alla" | "anstalld" | "kund">("alla");
+  const q = query.trim().toLowerCase();
+  const active = users.filter(
+    (u) =>
+      u.active &&
+      (type === "alla" || u.user_type === type) &&
+      (!q || [u.full_name, u.email, u.company].some((v) => v?.toLowerCase().includes(q))),
+  );
   const removed = users.filter((u) => !u.active);
+  const count = (t: "anstalld" | "kund") => users.filter((u) => u.active && u.user_type === t).length;
+  const filters = [
+    { key: "alla", label: "Alla", n: users.filter((u) => u.active).length },
+    { key: "anstalld", label: "Anställda", n: count("anstalld") },
+    { key: "kund", label: "Kunder", n: count("kund") },
+  ] as const;
 
   return (
     <div className="space-y-4">
       {error && <Notice tone="error">{error}</Notice>}
 
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="relative min-w-[220px] flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Sök namn, e-post eller företag"
+            aria-label="Sök användare"
+            className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
+          />
+        </label>
+        <div role="radiogroup" aria-label="Typ av användare" className="flex gap-1 rounded-lg bg-subtle p-0.5">
+          {filters.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              role="radio"
+              aria-checked={type === f.key}
+              onClick={() => setType(f.key)}
+              className={`rounded-md px-3 py-1 text-sm transition-colors ${type === f.key ? "bg-surface font-medium text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+            >
+              {f.label} <span className="text-xs text-muted">{f.n}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
-        {active.length === 0 && <li className="px-5 py-3 text-sm text-muted">Inga användare.</li>}
+        {active.length === 0 && <li className="px-5 py-3 text-sm text-muted">{q || type !== "alla" ? "Inga träffar." : "Inga användare."}</li>}
         {active.map((u) => (
           <li key={u.id} className="flex items-center gap-3 px-5 py-2.5">
             <AvatarUpload userId={u.id} name={u.full_name ?? u.email} src={u.avatar_url} />
@@ -43,6 +86,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
               </span>
               <span className="block truncate text-xs text-muted">{sub(u)}</span>
             </span>
+            <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? "Kund" : "Anställd"}</span>
             <select
               value={u.role === "admin" ? "admin" : "medarbetare"}
               disabled={u.id === meId}
@@ -55,8 +99,9 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
             </select>
             {u.id !== meId &&
               (confirming === u.id ? (
-                <span className="flex items-center gap-1 text-xs">
-                  <button type="button" onClick={() => (setConfirming(null), run(() => setUserActive(u.id, false)))} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
+                <span className="flex items-center gap-2 text-xs">
+                  <span className="max-w-[220px] text-muted">Inloggningen raderas. Det personen gjort behålls, anonymiserat.</span>
+                  <button type="button" onClick={() => (setConfirming(null), run(() => deleteUser(u.id)))} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
                     Ta bort
                   </button>
                   <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle">
