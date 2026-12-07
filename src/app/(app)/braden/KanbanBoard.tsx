@@ -315,7 +315,7 @@ export function KanbanBoard({
           }}
           footer={
             todoColumn && (
-              <div className="mt-2 flex flex-wrap items-center gap-1 [&>*]:mx-0">
+              <div className="mt-2 flex flex-wrap items-start gap-1 [&>*]:mx-0 [&>*]:mb-0">
                 <AddCard people={people} meId={meId} onAdd={(task) => add(todoColumn, task)} />
                 {importTarget && (
                   <ImportTask projectId={projectId} sprint={importTarget} onImported={(task) => importedToBoard(todoColumn, importTarget, task)} onError={setError} />
