@@ -119,7 +119,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             key={t.key}
             href={t.href}
             aria-current={t.key === tab ? "page" : undefined}
-            className={`-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-sm transition-colors ${
+            className={`-mb-px rounded-none inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-sm transition-colors ${
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
