@@ -33,7 +33,7 @@ export const mainNav: NavItem[] = [
   { label: "Bräden", href: "/braden", icon: KanbanSquare },
   { label: "Allokering", href: "/allokering", icon: Users },
   { label: "Tidrapportering", href: "/tidrapportering", icon: Clock },
-  { label: "Fakturering", href: "/fakturering", icon: Receipt, roles: ["admin", "projektledare", "ekonomi"] },
+  { label: "Fakturering", href: "/fakturering", icon: Receipt, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
   { label: "Support", href: "/support", icon: LifeBuoy, comingSoon: true },
 ];
 
