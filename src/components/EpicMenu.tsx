@@ -107,12 +107,14 @@ export function EpicMenu({
         }}
         aria-label={`Epic: ${current?.name ?? "ingen"}. Byt epic`}
         title={current ? `Epic: ${current.name}` : "Välj epic"}
-        className={compact ? "flex max-w-full items-center rounded-md px-1 py-0.5 text-[11px] hover:bg-subtle" : `ml-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow hover:shadow-sm ${
+        className={compact ? `flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-shadow hover:shadow-sm hover:ring-2 hover:ring-primary-200 ${
+          current ? epicColor(current.color).chip : "border-dashed border-line-strong text-muted"
+        }` : `ml-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow hover:shadow-sm ${
           current ? epicColor(current.color).chip : "border-dashed border-line-strong text-muted hover:text-ink"
         }`}
       >
         {compact ? (
-          current ? <EpicChip name={current.name} color={current.color} /> : <span className="px-1 text-line-strong" aria-hidden>–</span>
+          current ? <span className="truncate">{current.name}</span> : <span aria-hidden>–</span>
         ) : (
           <>
             {current ? <Layers size={12} className="shrink-0" aria-hidden /> : <Plus size={12} className="shrink-0" aria-hidden />}

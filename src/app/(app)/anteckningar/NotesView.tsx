@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { FolderOpen, Globe, Lock, NotebookPen, Plus, Trash2, X } from "lucide-react";
+import { FolderOpen, Globe, Lock, Plus, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { MentionText, MentionTextarea, findMentions } from "@/components/TaskBits";
@@ -38,7 +38,6 @@ export function NotesView({
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState("");
   const [asking, setAsking] = useState(false);
-  const [filter, setFilter] = useState<"all" | "free" | string>("all");
   const [openNote, setOpenNote] = useState<string | null>(openId && initial.some((n) => n.id === openId) ? openId : null);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,13 +49,6 @@ export function NotesView({
   }
 
   const sorted = useMemo(() => [...notes].sort((a, b) => b.created_at.localeCompare(a.created_at)), [notes]);
-  const folders = useMemo(() => {
-    const map = new Map<string, { name: string; count: number }>();
-    for (const n of notes) if (n.project_id) map.set(n.project_id, { name: n.project_name ?? "Projekt", count: (map.get(n.project_id)?.count ?? 0) + 1 });
-    return [...map.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name, "sv"));
-  }, [notes]);
-  const freeCount = notes.filter((n) => !n.project_id).length;
-  const shown = sorted.filter((n) => (filter === "all" ? true : filter === "free" ? !n.project_id : n.project_id === filter));
   const current = notes.find((n) => n.id === openNote) ?? null;
 
   async function save(projectId: string | null, shared: boolean): Promise<string | null> {
@@ -134,32 +126,18 @@ export function NotesView({
         </section>
       )}
 
-      {notes.length > 0 && (
-        <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Visa">
-          <Pill active={filter === "all"} onClick={() => setFilter("all")}>
-            Alla <span className="text-muted">{notes.length}</span>
-          </Pill>
-          <Pill active={filter === "free"} onClick={() => setFilter("free")}>
-            Fristående <span className="text-muted">{freeCount}</span>
-          </Pill>
-          {folders.map(([id, f]) => (
-            <Pill key={id} active={filter === id} onClick={() => setFilter(id)}>
-              <FolderOpen size={14} className="text-muted" />
-              {f.name} <span className="text-muted">{f.count}</span>
-            </Pill>
-          ))}
-        </div>
-      )}
-
-      {shown.length === 0 ? (
-        <div className="grid place-items-center rounded-xl border border-dashed border-line-strong px-6 py-16 text-center">
-          <NotebookPen size={28} strokeWidth={1.5} className="text-muted" />
-          <p className="mt-3 text-sm font-medium">{notes.length === 0 ? "Inga anteckningar än" : "Inga anteckningar här"}</p>
-          <p className="mt-1 text-sm text-muted">Skriv en ny med knappen ovanför.</p>
-        </div>
-      ) : (
-        <ul className="grid gap-4">
-          {shown.map((n) => (
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <li>
+          <button
+            type="button"
+            onClick={() => setComposing(true)}
+            className="flex h-full min-h-36 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong p-4 text-sm text-muted transition-colors hover:border-primary hover:bg-subtle hover:text-ink"
+          >
+            <Plus size={20} aria-hidden />
+            Ny anteckning
+          </button>
+        </li>
+          {sorted.map((n) => (
             <li key={n.id}>
               <button
                 type="button"
@@ -183,8 +161,7 @@ export function NotesView({
               </button>
             </li>
           ))}
-        </ul>
-      )}
+      </ul>
 
       {asking && <SaveDialog projects={projects} onCancel={() => setAsking(false)} onSave={save} />}
 
@@ -205,21 +182,6 @@ export function NotesView({
         />
       )}
     </>
-  );
-}
-
-function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${
-        active ? "border-primary bg-primary-soft font-medium text-ink" : "border-line bg-surface text-ink-2 hover:bg-subtle"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 

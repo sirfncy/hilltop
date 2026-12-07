@@ -20,7 +20,7 @@ import type { Profile } from "@/lib/types";
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="relative isolate flex h-full flex-col overflow-hidden md:flex-row">
-      <CloudDecoration className="pointer-events-none absolute bottom-0 right-[-8%] -z-10 w-[120%] text-[var(--color-cloud)]" />
+      <CloudDecoration className="pointer-events-none absolute bottom-0 right-[-8%] -z-10 w-[120%] text-[var(--color-cloud)] opacity-60" />
       <Suspense fallback={<aside className="grain hidden w-60 shrink-0 border-r border-line bg-nav md:block xl:w-64" />}>
         <SidebarWithProfile />
       </Suspense>

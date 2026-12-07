@@ -34,10 +34,10 @@ export const TASK_COL = {
 } as const;
 
 const STATUS: Record<BoardCard["status"], { label: string; tag: string; dot: string }> = {
-  inbox: { label: "Inkorg", tag: "text-ink-2", dot: "border border-line-strong bg-surface" },
-  todo: { label: "Att göra", tag: "text-ink-2", dot: "border border-line-strong bg-surface" },
-  in_progress: { label: "Pågår", tag: "text-sun-900", dot: "bg-sun-700" },
-  done: { label: "Klart", tag: "text-leaf-900", dot: "bg-leaf-700" },
+  inbox: { label: "Inkorg", tag: "border-line bg-subtle text-ink-2", dot: "border border-line-strong bg-surface" },
+  todo: { label: "Att göra", tag: "border-line bg-subtle text-ink-2", dot: "border border-line-strong bg-surface" },
+  in_progress: { label: "Pågår", tag: "border-sun-700/40 bg-sun-100 text-sun-900", dot: "bg-sun-700" },
+  done: { label: "Klart", tag: "border-leaf-700/30 bg-leaf-100 text-leaf-900", dot: "bg-leaf-700" },
 };
 
 const shortDate = (d: string) => new Date(d + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
@@ -121,7 +121,7 @@ function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column: Status
         aria-expanded={open}
         aria-label={`Status: ${label}. Byt status`}
         onClick={toggle}
-        className={`inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium hover:bg-subtle ${tone.tag}`}
+        className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow hover:shadow-sm hover:ring-2 hover:ring-primary-200 ${tone.tag}`}
       >
         <span className={`size-2 shrink-0 rounded-full ${tone.dot}`} aria-hidden />
         <span className="truncate">{label}</span>
@@ -172,7 +172,7 @@ function EstimateCell({ value, onChange }: { value: number | null; onChange: (ho
           setText(value != null ? hoursText(value) : "");
           setEditing(true);
         }}
-        className="w-full rounded-md px-1.5 py-1 text-right text-xs tabular-nums text-muted hover:bg-subtle hover:text-ink"
+        className="w-full rounded-md px-1.5 py-1 text-right text-xs tabular-nums text-muted transition-colors hover:bg-line hover:text-ink"
       >
         {value != null ? formatHours(value) : <span className="text-line-strong">–</span>}
       </button>
@@ -306,7 +306,7 @@ export function TaskRow({
       <Cell className={TASK_COL.status}>
         <StatusCell card={t} onMove={(column) => move(t.id, column)} />
       </Cell>
-      <span className={`${TASK_COL.person} flex items-center`}>
+      <span className={`${TASK_COL.person} flex items-center justify-end gap-0.5`}>
         {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`Sedd av ${t.assignee_name ?? "tilldelad"} · ${formatSeen(t.assignee_seen_at, tz)}`} />}
         <AssigneeMenu people={people} value={t.assignee_id} onChange={(assignee_id) => patch(t.id, { assignee_id })} />
       </span>
