@@ -144,6 +144,14 @@ export async function setPlannerDone(
   return { needsApproval: done && !!entry.hours && !entry.project_id };
 }
 
+/** Kollar dag och tider för något som läggs in i veckoplanen. */
+function checkSlot(input: { date: string; start_at: string; end_at: string }): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return "Välj en dag.";
+  if (!input.start_at || !input.end_at) return "Välj start- och sluttid.";
+  if (new Date(input.end_at) <= new Date(input.start_at)) return "Sluttiden måste vara efter starttiden.";
+  return null;
+}
+
 /** Skapar ett ärende direkt i veckoplanen, tilldelat dig. */
 export async function createPlannedTask(input: {
   title: string;
@@ -156,9 +164,8 @@ export async function createPlannedTask(input: {
 }): Promise<Result> {
   const title = input.title.trim();
   if (!title) return { error: "Skriv vad som ska göras." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { error: "Välj en dag." };
-  if (!input.start_at || !input.end_at) return { error: "Välj start- och sluttid." };
-  if (new Date(input.end_at) <= new Date(input.start_at)) return { error: "Sluttiden måste vara efter starttiden." };
+  const invalid = checkSlot(input);
+  if (invalid) return { error: invalid };
   if (!isSupabaseConfigured) return DEMO;
 
   const { supabase, user } = await requireUser();
@@ -178,6 +185,97 @@ export async function createPlannedTask(input: {
   if (input.todoId && /^[0-9a-f-]{36}$/.test(input.todoId)) {
     await supabase.from("inbox_todos").delete().eq("id", input.todoId);
     revalidatePath("/inbox");
+  }
+  refresh();
+  return {};
+}
+
+/** Något som redan finns och kan läggas in i veckoplanen. */
+export type PlannableItem = {
+  kind: "todo" | "task";
+  id: string;
+  title: string;
+  /** t.ex. HIL-3 */
+  key: string | null;
+  project: string | null;
+};
+
+/** Dina snabbuppgifter och dina öppna ärenden – det man kan välja bland i veckoplanen. */
+export async function getPlannable(): Promise<{ items: PlannableItem[]; error?: string }> {
+  if (!isSupabaseConfigured) return { items: [] };
+  const { supabase, user } = await requireUser();
+  const [todos, tasks] = await Promise.all([
+    supabase.from("inbox_todos").select("id, title").eq("done", false).order("created_at", { ascending: true }),
+    supabase
+      .from("tasks")
+      .select("id, title, number, jira_issue_key, projects(name, code)")
+      .eq("assignee_id", user.id)
+      .neq("status", "done")
+      .eq("is_event", false)
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
+  if (todos.error || tasks.error) return { items: [], error: "Kunde inte hämta dina ärenden." };
+  const items: PlannableItem[] = [
+    ...(todos.data ?? []).map((t): PlannableItem => ({ kind: "todo", id: t.id, title: t.title, key: null, project: null })),
+    ...(tasks.data ?? []).map((t): PlannableItem => {
+      const project = t.projects as unknown as { name: string; code: string | null } | null;
+      return {
+        kind: "task",
+        id: t.id,
+        title: t.title,
+        key: t.jira_issue_key ?? (project?.code && t.number ? `${project.code}-${t.number}` : null),
+        project: project?.name ?? null,
+      };
+    }),
+  ];
+  return { items };
+}
+
+/**
+ * Lägger in något som redan finns på en dag och tid i veckoplanen.
+ *  · Snabbuppgift: blir ett ärende utan projekt (med beskrivning och estimat) och tas bort från snabbuppgifterna.
+ *  · Ärende: får dag och tid. Allt annat på ärendet lämnas orört.
+ */
+export async function scheduleExisting(input: {
+  kind: "todo" | "task";
+  id: string;
+  date: string;
+  start_at: string;
+  end_at: string;
+}): Promise<Result> {
+  if (!/^[0-9a-f-]{36}$/.test(input.id)) return { error: "Ogiltig post." };
+  const invalid = checkSlot(input);
+  if (invalid) return { error: invalid };
+  if (!isSupabaseConfigured) return DEMO;
+
+  const { supabase, user } = await requireUser();
+  const slot = { scheduled_date: input.date, start_at: input.start_at, end_at: input.end_at };
+
+  if (input.kind === "todo") {
+    const { data: todo } = await supabase.from("inbox_todos").select("title, description, estimate_hours").eq("id", input.id).maybeSingle();
+    if (!todo) return { error: "Hittade inte snabbuppgiften." };
+    const { error } = await supabase.from("tasks").insert({
+      title: todo.title,
+      description: todo.description,
+      estimate_hours: todo.estimate_hours,
+      project_id: null,
+      status: "todo",
+      assignee_id: user.id,
+      ...slot,
+    });
+    if (error) {
+      console.error("scheduleExisting(todo):", error.message);
+      return { error: "Ärendet kunde inte sparas." };
+    }
+    await supabase.from("inbox_todos").delete().eq("id", input.id);
+    revalidatePath("/mitt-arbete");
+  } else {
+    const { data, error } = await supabase.from("tasks").update(slot).eq("id", input.id).eq("assignee_id", user.id).select("id");
+    if (error || !data?.length) {
+      if (error) console.error("scheduleExisting(task):", error.message);
+      return { error: "Ärendet kunde inte planeras in." };
+    }
   }
   refresh();
   return {};

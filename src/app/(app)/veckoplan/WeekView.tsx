@@ -6,13 +6,14 @@ import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Video, X } from "lucide-react";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { PageHeader } from "@/components/PageHeader";
-import { createPlannedTask, setPlannerDone } from "@/lib/actions/planner";
+import { createPlannedTask, getPlannable, scheduleExisting, setPlannerDone, type PlannableItem } from "@/lib/actions/planner";
 import type { Person, Task } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
 import { MeetingDialog } from "./MeetingDialog";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, zonedToUtc } from "@/lib/timezone";
+import { t, type Locale } from "@/lib/i18n";
 
 const START_HOUR = 8;
 const END_HOUR = 18;
@@ -61,6 +62,7 @@ export function WeekView({
   nextWeek,
   isCurrentWeek,
   absences,
+  locale,
 }: {
   eyebrow: string;
   title: string;
@@ -74,6 +76,7 @@ export function WeekView({
   nextWeek: string;
   isCurrentWeek: boolean;
   absences: Absence[];
+  locale: Locale;
 }) {
   const tz = useTimeZone();
   const [meeting, setMeeting] = useState<Draft | null>(null);
@@ -272,7 +275,7 @@ export function WeekView({
 
       </div>
 
-      {draft && <NewTaskDialog key={`${draft.date}-${draft.start}-${draft.todo?.id ?? ""}`} draft={draft} days={days} projects={projects} demo={demo} onClose={() => setDraft(null)} />}
+      {draft && <NewTaskDialog key={`${draft.date}-${draft.start}-${draft.todo?.id ?? ""}`} draft={draft} days={days} projects={projects} demo={demo} locale={locale} onClose={() => setDraft(null)} />}
     </div>
   );
 }
@@ -382,12 +385,14 @@ function NewTaskDialog({
   days,
   projects,
   demo,
+  locale,
   onClose,
 }: {
   draft: Draft;
   days: Day[];
   projects: ProjectOption[];
   demo: boolean;
+  locale: Locale;
   onClose: () => void;
 }) {
   const tz = useTimeZone();
@@ -397,6 +402,25 @@ function NewTaskDialog({
   const [end, setEnd] = useState(draft.end);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // "Nytt" skapar ett ärende, "Befintligt" lägger in en snabbuppgift eller ett ärende som redan finns
+  const [mode, setMode] = useState<"new" | "existing">("new");
+  const [items, setItems] = useState<PlannableItem[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<PlannableItem | null>(null);
+
+  function chooseMode(next: "new" | "existing") {
+    setMode(next);
+    setError(null);
+    if (next === "existing" && items === null) {
+      getPlannable().then((res) => {
+        setItems(res.items);
+        setLoadError(res.error ?? null);
+      });
+    }
+  }
+  const q = query.trim().toLowerCase();
+  const shown = (items ?? []).filter((i) => !q || `${i.key ?? ""} ${i.title} ${i.project ?? ""}`.toLowerCase().includes(q));
 
   return (
     <dialog
@@ -417,6 +441,22 @@ function NewTaskDialog({
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
+          if (mode === "existing") {
+            if (!picked) return setError(t(locale, "Välj vilket ärende som ska läggas in."));
+            const chosen = picked;
+            startTransition(async () => {
+              const res = await scheduleExisting({
+                kind: chosen.kind,
+                id: chosen.id,
+                date,
+                start_at: zonedToUtc(date, start, tz),
+                end_at: zonedToUtc(date, end, tz),
+              });
+              if (res.error) return setError(res.error);
+              dialog.current?.close();
+            });
+            return;
+          }
           startTransition(async () => {
             const res = await createPlannedTask({
               title: String(f.get("title") ?? ""),
@@ -433,14 +473,31 @@ function NewTaskDialog({
       >
         <div className="flex items-start justify-between">
           <h2 id="new-task-title" className="font-display text-lg font-medium">
-            Nytt ärende
+            {t(locale, "Lägg in ärende")}
           </h2>
           <button type="button" onClick={() => dialog.current?.close()} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={16} />
           </button>
         </div>
 
-        <label className="mt-5 block">
+        <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-subtle p-1" role="tablist" aria-label={t(locale, "Lägg in ärende")}>
+          {(["new", "existing"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => chooseMode(m)}
+              className={`rounded-md py-1.5 text-sm ${mode === m ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-2 hover:text-ink"}`}
+            >
+              {t(locale, m === "new" ? "Nytt" : "Befintligt")}
+            </button>
+          ))}
+        </div>
+
+        {mode === "new" ? (
+          <>
+        <label className="mt-4 block">
           <span className="block text-xs text-ink-2">Vad ska göras?</span>
           <input name="title" required defaultValue={draft.todo?.title} className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary" />
         </label>
@@ -457,6 +514,38 @@ function NewTaskDialog({
             ))}
           </select>
         </label>
+
+          </>
+        ) : (
+          <div className="mt-4">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t(locale, "Sök snabbuppgift eller ärende")}
+              aria-label={t(locale, "Sök snabbuppgift eller ärende")}
+              className="w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
+            />
+            <div className="mt-2 max-h-56 overflow-auto rounded-lg border border-line" role="listbox" aria-label={t(locale, "Befintliga ärenden")}>
+              {items === null && !loadError && <p className="px-3 py-3 text-sm text-muted">{t(locale, "Hämtar …")}</p>}
+              {loadError && <p className="px-3 py-3 text-sm text-epic-red-fg">{loadError}</p>}
+              {items !== null && !loadError && shown.length === 0 && <p className="px-3 py-3 text-sm text-muted">{t(locale, "Inget att välja.")}</p>}
+              {shown.map((i) => (
+                <button
+                  key={`${i.kind}-${i.id}`}
+                  type="button"
+                  role="option"
+                  aria-selected={picked?.id === i.id}
+                  onClick={() => setPicked(i)}
+                  className={`flex w-full items-baseline gap-2 border-b border-line/70 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-subtle ${picked?.id === i.id ? "bg-primary-soft text-primary" : ""}`}
+                >
+                  <span className="min-w-0 flex-1 truncate">{i.title}</span>
+                  <span className="shrink-0 text-xs text-muted">{i.kind === "todo" ? t(locale, "Snabbuppgift") : (i.key ?? i.project ?? "")}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="mt-4">
           <span className="block text-xs text-ink-2">Dag</span>

@@ -10,6 +10,7 @@ import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { getMyAbsence } from "@/lib/data/absence";
 import { WeekView } from "./WeekView";
 import { getTimeZone } from "@/lib/timezone-server";
+import { getLocale } from "@/lib/locale";
 import { dayRangeUtc, todayDateInTz } from "@/lib/timezone";
 
 export const metadata = { title: "Veckoplan · Hilltop" };
@@ -26,7 +27,7 @@ export default function VeckoplanPage({ searchParams }: { searchParams: Promise<
 
 async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   await connection(); // rendera vid varje besök, så "idag" alltid stämmer
-  const tz = await getTimeZone();
+  const [tz, locale] = await Promise.all([getTimeZone(), getLocale()]);
   const today = todayDateInTz(tz); // användarens lokala datum
   const v = (await searchParams).v;
   const m = v?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -56,6 +57,7 @@ async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> })
       projects={projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))}
       demo={!isSupabaseConfigured}
       people={people}
+      locale={locale}
     />
   );
 }
