@@ -28,7 +28,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     if (!title) return;
     const tempId = `tmp-${Date.now()}`;
     const prev = todos;
-    setTodos([{ id: tempId, title, done: false }, ...todos]);
+    setTodos([...todos, { id: tempId, title, done: false }]);
     setText("");
     startTransition(async () => {
       const res = await addInboxTodo(title);
@@ -62,27 +62,12 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
 
   return (
     <section className="mb-10" aria-label={t(locale, "Snabbuppgifter")}>
-      <h2 className="pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{t(locale, "Snabbuppgifter")}</h2>
+      <h2 className="mb-3 font-medium">
+        {t(locale, "Snabbuppgifter")} <span className="font-normal text-muted">({todos.filter((x) => !x.done).length})</span>
+      </h2>
       <div className="rounded-xl border border-line bg-surface">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            add();
-          }}
-          className="flex items-center gap-3 px-5 py-3"
-        >
-          <Plus size={16} className="shrink-0 text-muted" />
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={300}
-            placeholder={t(locale, "Lägg till något som behöver göras")}
-            aria-label={t(locale, "Lägg till något som behöver göras")}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
-          />
-        </form>
         {todos.length > 0 && (
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className="divide-y divide-line">
             {[...open, ...done].map((todo) => (
               <li key={todo.id} className="group flex items-center gap-3 px-5 py-2.5">
                 <button
@@ -126,6 +111,23 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
             ))}
           </ul>
         )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+          className={`flex items-center gap-3 px-5 py-3 ${todos.length > 0 ? "border-t border-line" : ""}`}
+        >
+          <Plus size={16} className="shrink-0 text-muted" />
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={300}
+            placeholder={t(locale, "Lägg till något som behöver göras")}
+            aria-label={t(locale, "Lägg till något som behöver göras")}
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+          />
+        </form>
       </div>
       {error && <p role="alert" className="mt-2 text-xs text-alert">{error}</p>}
     </section>

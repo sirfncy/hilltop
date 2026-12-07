@@ -46,7 +46,7 @@ async function getOff(): Promise<string[]> {
 export async function getTodos(): Promise<InboxTodo[]> {
   if (!isSupabaseConfigured) return [];
   const supabase = await createClient();
-  const { data } = await supabase.from("inbox_todos").select("id, title, done").order("created_at", { ascending: false });
+  const { data } = await supabase.from("inbox_todos").select("id, title, done").order("created_at", { ascending: true });
   return (data ?? []) as InboxTodo[];
 }
 

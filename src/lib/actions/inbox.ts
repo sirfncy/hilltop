@@ -168,12 +168,12 @@ export async function createTaskFromMail(input: MailTaskInput): Promise<Result &
 const TODO_ID = /^[0-9a-f-]{36}$/;
 
 /** Lägger till något att göra i din lista överst i Inbox. */
-export async function addInboxTodo(title: string): Promise<Result & { id?: string }> {
+export async function addInboxTodo(title: string, extra?: { description?: string | null; estimate_hours?: number | null }): Promise<Result & { id?: string }> {
   const clean = title.trim().slice(0, 300);
   if (!clean) return { error: "Skriv vad som ska göras." };
   if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
   const supabase = await createClient();
-  const { data, error } = await supabase.from("inbox_todos").insert({ title: clean }).select("id").single();
+  const { data, error } = await supabase.from("inbox_todos").insert({ title: clean, description: extra?.description?.trim() || null, estimate_hours: extra?.estimate_hours ?? null }).select("id").single();
   if (error || !data) return { error: "Kunde inte spara." };
   revalidatePath("/mitt-arbete");
   return { id: data.id };
@@ -203,9 +203,9 @@ export async function planInboxTodo(id: string, projectId: string): Promise<Resu
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { error: "Inte inloggad." };
-  const { data: todo } = await supabase.from("inbox_todos").select("title").eq("id", id).maybeSingle();
+  const { data: todo } = await supabase.from("inbox_todos").select("title, description, estimate_hours").eq("id", id).maybeSingle();
   if (!todo) return { error: "Hittade inte saken." };
-  const { error } = await supabase.from("tasks").insert({ title: todo.title, project_id: projectId, status: "inbox", assignee_id: auth.user.id });
+  const { error } = await supabase.from("tasks").insert({ title: todo.title, description: todo.description, estimate_hours: todo.estimate_hours, project_id: projectId, status: "inbox", assignee_id: auth.user.id });
   if (error) return { error: "Ärendet kunde inte skapas." };
   await supabase.from("inbox_todos").delete().eq("id", id);
   revalidatePath("/braden");

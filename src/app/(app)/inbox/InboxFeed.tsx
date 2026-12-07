@@ -188,7 +188,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
         <div className="space-y-8">
           {groups.map(([day, items]) => (
             <section key={day}>
-              <h2 className="pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{dayLabel(day, data.todayISO)}</h2>
+              <h2 className="mb-3 font-medium">{dayLabel(day, data.todayISO)}</h2>
               <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
                 {items.map((i) => (
                   <li key={i.id}>

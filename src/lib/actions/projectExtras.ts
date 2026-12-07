@@ -124,7 +124,7 @@ export async function deleteProjectDocument(projectId: string, id: string): Prom
 
 export async function createProjectTask(
   projectId: string,
-  input: { title: string; assignee_id: string | null; estimate_hours: number | null },
+  input: { title: string; assignee_id: string | null; estimate_hours: number | null; description?: string | null; epic_id?: string | null },
 ): Promise<Result> {
   const title = input.title.trim();
   if (!title) return { error: "Skriv en titel." };
@@ -136,6 +136,8 @@ export async function createProjectTask(
     project_id: projectId,
     assignee_id: input.assignee_id === undefined ? auth.user?.id : input.assignee_id,
     estimate_hours: input.estimate_hours,
+    description: input.description?.trim() || null,
+    epic_id: input.epic_id || null,
     status: "inbox", // databasen lägger det i brädets första kolumn och tar dess status
   });
   if (error) return { error: "Ärendet kunde inte sparas." };

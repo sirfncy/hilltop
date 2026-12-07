@@ -198,7 +198,7 @@ function Badge({ note, meId }: { note: Note; meId: string }) {
   );
 }
 
-function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ label, onClose, children, size = "max-w-2xl" }: { label: string; onClose: () => void; children: React.ReactNode; size?: string }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
@@ -206,7 +206,7 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
   }, [onClose]);
   return (
     <div className="fade-in fixed inset-0 z-50 grid place-items-center bg-ink/10 p-4" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={label} onMouseDown={(e) => e.stopPropagation()} className="dialog max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-line bg-surface shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={label} onMouseDown={(e) => e.stopPropagation()} className={`dialog max-h-[90vh] w-full ${size} overflow-y-auto rounded-xl border border-line bg-surface shadow-2xl`}>
         {children}
       </div>
     </div>
@@ -221,8 +221,8 @@ function SaveDialog({ projects, onCancel, onSave }: { projects: Project[]; onCan
   const [pending, startTransition] = useTransition();
 
   return (
-    <Modal label="Spara anteckning" onClose={onCancel}>
-      <div className="max-w-md p-6">
+    <Modal label="Spara anteckning" onClose={onCancel} size="max-w-md">
+      <div className="p-6">
         <h2 className="font-display text-lg font-medium">Spara anteckningen</h2>
 
         <label className="mt-5 block text-sm font-medium" htmlFor="note-project">Hör den till ett projekt?</label>
@@ -230,7 +230,7 @@ function SaveDialog({ projects, onCancel, onSave }: { projects: Project[]; onCan
           id="note-project"
           value={projectId}
           onChange={(e) => setProjectId(e.target.value)}
-          className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-primary"
+          className="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary"
         >
           <option value="">Nej, ingen koppling</option>
           {projects.map((p) => (
@@ -240,18 +240,15 @@ function SaveDialog({ projects, onCancel, onSave }: { projects: Project[]; onCan
 
         <fieldset className="mt-5">
           <legend className="text-sm font-medium">Vem ska se den?</legend>
-          <div className="mt-1.5 grid gap-2">
+          <div className="mt-2 grid gap-2">
             {[
-              { v: false, icon: Lock, t: "Bara jag", d: "" },
-              { v: true, icon: Globe, t: "Alla", d: projectId ? "" : "Alla i Hilltop kan läsa den." },
+              { v: false, icon: Lock, t: "Bara jag" },
+              { v: true, icon: Globe, t: "Alla" },
             ].map((o) => (
-              <label key={String(o.v)} className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 ${shared === o.v ? "border-primary bg-primary-soft" : "border-line hover:bg-subtle"}`}>
-                <input type="radio" name="note-who" checked={shared === o.v} onChange={() => setShared(o.v)} className="mt-1 accent-primary" />
-                <o.icon size={16} className="mt-0.5 shrink-0 text-muted" />
-                <span>
-                  <span className="block text-sm font-medium">{o.t}</span>
-                  {o.d && <span className="block text-xs text-muted">{o.d}</span>}
-                </span>
+              <label key={String(o.v)} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 ${shared === o.v ? "border-primary bg-primary-soft" : "border-line hover:bg-subtle"}`}>
+                <input type="radio" name="note-who" checked={shared === o.v} onChange={() => setShared(o.v)} className="accent-primary" />
+                <o.icon size={16} className="shrink-0 text-muted" />
+                <span className="text-sm font-medium">{o.t}</span>
               </label>
             ))}
           </div>
