@@ -23,7 +23,8 @@ export function statsPeriod(view: "vecka" | "manad", anchor: Date): StatsPeriod 
   };
 }
 
-export type StatsRow = { id: string; name: string; code: string | null; planned: number; worked: number };
+export type StatsSub = { id: string; name: string; worked: number };
+export type StatsRow = { id: string; name: string; code: string | null; planned: number; worked: number; subs: StatsSub[] };
 
 /**
  * Per projekt: planerat (estimat på öppna ärenden i sprint eller att göra) och arbetade timmar.
@@ -31,18 +32,26 @@ export type StatsRow = { id: string; name: string; code: string | null; planned:
  */
 export async function getStats(period: StatsPeriod, personId: string | null, today: Date): Promise<StatsRow[]> {
   const projects = await getProjects({ includePaused: true });
-  const rows = new Map<string, StatsRow>(projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0 }]));
+  const rows = new Map<string, StatsRow>(projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0, subs: [] }]));
 
   if (!isSupabaseConfigured) {
     const demo: Record<string, [number, number]> = {};
     projects.forEach((p, i) => (demo[p.id] = [[24, 18], [8, 9.5], [16, 12]][i % 3] as [number, number]));
     const factor = period.view === "manad" ? 4 : 1;
-    for (const r of rows.values()) [r.planned, r.worked] = (demo[r.id] ?? [0, 0]).map((v) => v * factor) as [number, number];
+    for (const r of rows.values()) {
+      [r.planned, r.worked] = (demo[r.id] ?? [0, 0]).map((v) => v * factor) as [number, number];
+      if (r.worked > 0) {
+        r.subs = [
+          { id: `${r.id}-a`, name: "Design", worked: Math.round(r.worked * 0.6 * 100) / 100 },
+          { id: `${r.id}-b`, name: "Utveckling", worked: Math.round(r.worked * 0.4 * 100) / 100 },
+        ];
+      }
+    }
     return [...rows.values()];
   }
 
   const supabase = await createClient();
-  let time = supabase.from("time_entries").select("project_id, hours").eq("status", "approved").gte("date", period.from).lte("date", period.to).limit(20000);
+  let time = supabase.from("time_entries").select("project_id, subproject_id, hours").eq("status", "approved").gte("date", period.from).lte("date", period.to).limit(20000);
   if (personId) time = time.eq("user_id", personId);
 
   const { data: sprintRows } = await supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]);
@@ -58,7 +67,12 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   tasks = sprints.length ? tasks.or(`status.eq.todo,sprint_id.in.(${sprints.map((s) => s.id).join(",")})`) : tasks.eq("status", "todo");
   if (personId) tasks = tasks.eq("assignee_id", personId);
 
-  const [{ data: timeRows, error: te }, { data: taskRows, error: ke }] = await Promise.all([time, tasks]);
+  const [{ data: timeRows, error: te }, { data: taskRows, error: ke }, { data: subRows }] = await Promise.all([
+    time,
+    tasks,
+    supabase.from("subprojects").select("id, project_id, name").order("name"),
+  ]);
+  const subName = new Map((subRows ?? []).map((sp) => [sp.id as string, sp.name as string]));
   if (te) console.error("getStats time:", te.message);
   if (ke) console.error("getStats tasks:", ke.message);
 
@@ -66,11 +80,24 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   const to = parse(period.to);
   const get = (id: string) => rows.get(id);
 
-  for (const e of (timeRows ?? []) as { project_id: string | null; hours: number | string }[]) {
-    if (e.project_id) {
-      const r = get(e.project_id);
-      if (r) r.worked += Number(e.hours);
+  for (const e of (timeRows ?? []) as { project_id: string | null; subproject_id: string | null; hours: number | string }[]) {
+    if (!e.project_id) continue;
+    const r = get(e.project_id);
+    if (!r) continue;
+    const h = Number(e.hours);
+    r.worked += h;
+    const subId = e.subproject_id && subName.has(e.subproject_id) ? e.subproject_id : null;
+    if (subId) {
+      const sub = r.subs.find((x) => x.id === subId);
+      if (sub) sub.worked += h;
+      else r.subs.push({ id: subId, name: subName.get(subId)!, worked: h });
     }
+  }
+  for (const r of rows.values()) {
+    // Tid utan delprojekt visas som egen rad så att summan stämmer
+    const inSubs = r.subs.reduce((s, x) => s + x.worked, 0);
+    if (r.subs.length && r.worked - inSubs > 0.001) r.subs.push({ id: `${r.id}-none`, name: "Utan delprojekt", worked: r.worked - inSubs });
+    r.subs.sort((a, b) => a.name.localeCompare(b.name, "sv"));
   }
   const todayISO = toISODate(today);
   for (const t of (taskRows ?? []) as { project_id: string; sprint_id: string | null; estimate_hours: number | string }[]) {

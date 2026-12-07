@@ -13,6 +13,7 @@ import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
 import { isoWeekNumber } from "@/lib/week";
 import { StatsToolbar } from "./StatsToolbar";
+import { StatsRowItem } from "./StatsRowItem";
 
 export const metadata = { title: "Statistik & rapporter · Hilltop" };
 
@@ -75,14 +76,7 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-b border-line last:border-0">
-                <td className="px-5 py-3">
-                  {r.name}
-                  {r.code && <span className="ml-2 text-xs text-muted">{r.code}</span>}
-                </td>
-                <td className="px-5 py-3 text-right tabular-nums text-ink-2">{cell(r.planned)}</td>
-                <td className="px-5 py-3 text-right tabular-nums">{cell(r.worked)}</td>
-              </tr>
+              <StatsRowItem key={r.id} row={r} planned={cell(r.planned)} worked={cell(r.worked)} subs={r.subs.map((x) => ({ id: x.id, name: t(locale, x.name), worked: cell(x.worked) }))} showLabel={t(locale, "Visa delprojekt")} hideLabel={t(locale, "Dölj delprojekt")} />
             ))}
             {rows.length === 0 && (
               <tr>

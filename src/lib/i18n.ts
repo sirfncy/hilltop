@@ -102,6 +102,11 @@ const en: Record<string, string> = {
   Planerat: "Planned",
   Arbetstimmar: "Hours worked",
   Totalt: "Total",
+  "Utan delprojekt": "No subproject",
+  Delprojekt: "Subprojects",
+  "Visa delprojekt": "Show subprojects",
+  "Dölj delprojekt": "Hide subprojects",
+  Utveckling: "Development",
   "Inga projekt än.": "No projects yet.",
   // Integrationer
   "Lägg till Hilltop i Claude → Inställningar → Connectors": "Add Hilltop in Claude → Settings → Connectors",
