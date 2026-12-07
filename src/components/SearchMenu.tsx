@@ -180,7 +180,7 @@ export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) 
               aria-label={t(locale, "Sök")}
               className="dialog fixed left-1/2 top-24 z-[70] flex max-h-[min(34rem,calc(100dvh-8rem))] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
             >
-              <div className="flex items-center gap-3 border-b border-line px-4">
+              <div className="flex items-center gap-3 border-b border-line px-4 transition-shadow focus-within:shadow-[inset_0_-2px_0_var(--color-primary)]">
                 <Search size={18} className="shrink-0 text-muted" />
                 <input
                   ref={input}
@@ -199,7 +199,7 @@ export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) 
                   aria-expanded={flat.length > 0}
                   aria-controls="search-results"
                   aria-activedescendant={flat.length ? `search-row-${current}` : undefined}
-                  className="min-w-0 flex-1 bg-transparent py-3.5 text-sm outline-none placeholder:text-muted"
+                  className="min-w-0 flex-1 bg-transparent py-3.5 text-sm outline-none focus-visible:shadow-none! focus-visible:outline-none! placeholder:text-muted"
                 />
                 {loading && <span className="text-xs text-muted">{t(locale, "Söker …")}</span>}
                 <button type="button" onClick={close} aria-label={t(locale, "Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
