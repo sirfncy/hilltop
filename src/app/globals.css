@@ -178,6 +178,12 @@ html[data-accent="yellow"] {
 }
 
 /* Pekare på allt som går att klicka på (Tailwind v4 nollställer det till pil) */
+/* Ligger i "components" så att Tailwinds egna rounded-* alltid vinner, men nollställningen i "base" inte gör det */
+@layer components {
+  /* Fokusramen följer elementets hörn – därför får det som saknar egen rundning en liten som standard */
+  button, a, input, textarea, select, summary, [tabindex] { border-radius: 0.375rem; }
+}
+
 @layer base {
   button:not(:disabled),
   [role="button"],

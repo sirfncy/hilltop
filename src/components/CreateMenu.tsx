@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Sparkles, Users, X } from "lucide-react";
-import { Avatar } from "@/components/AssigneeMenu";
 import { getCreateOptions } from "@/lib/actions/create";
 import { addInboxTodo } from "@/lib/actions/inbox";
 import { createProjectTask } from "@/lib/actions/projectExtras";
@@ -138,7 +137,7 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
                   onChange={(e) => setTitle(e.target.value)}
                   maxLength={300}
                   placeholder={t(locale, placeholder)}
-                  className="w-full bg-transparent font-display text-2xl font-medium outline-none placeholder:text-muted/60"
+                  className="w-full bg-transparent font-display text-2xl font-medium outline-none! shadow-none! placeholder:text-muted/60"
                 />
                 <textarea
                   aria-label={t(locale, "Beskrivning")}
@@ -146,7 +145,7 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
                   onChange={(e) => setDescription(e.target.value)}
                   rows={4}
                   placeholder={t(locale, "Lägg till en beskrivning …")}
-                  className="mt-3 w-full resize-none bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted/70"
+                  className="mt-3 w-full resize-none bg-transparent text-sm leading-relaxed outline-none! shadow-none! placeholder:text-muted/70"
                 />
               </div>
 
@@ -177,10 +176,7 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="mb-1 flex items-center gap-1.5 text-xs text-ink-2">
-                    {t(locale, "Tilldelad")}
-                    {isTask && <Avatar name={options?.people.find((p) => p.id === assigneeId)?.full_name ?? null} src={options?.people.find((p) => p.id === assigneeId)?.avatar_url} />}
-                  </span>
+                  <span className="mb-1 block text-xs text-ink-2">{t(locale, "Tilldelad")}</span>
                   <select value={isTask ? assigneeId : meId} onChange={(e) => setAssigneeId(e.target.value)} disabled={!isTask} className={FIELD}>
                     <option value="">{t(locale, "Ingen")}</option>
                     {options?.people.map((p) => (
