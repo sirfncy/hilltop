@@ -41,7 +41,7 @@ export const mainNav: NavItem[] = [
 
 /** Administration – visas under ett streck, bara för dem som har rätt roll. */
 export const adminNav: NavItem[] = [
-  { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
+  { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"] },
   { label: "Användare", href: "/anvandare", icon: UserCog, roles: ["admin"] },
 ];
 
