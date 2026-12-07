@@ -12,6 +12,11 @@ const en: Record<string, string> = {
   // Meny
   "Rensa": "Clear",
   "Rensa alla notiser": "Clear all notifications",
+  "Att göra": "To do",
+  "Lägg till något som behöver göras": "Add something that needs doing",
+  "Planera till projekt": "Plan into a project",
+  "Välj projekt": "Choose project",
+  "Ta bort": "Remove",
   Inbox: "Inbox",
   "Mitt arbete": "My work",
   "Anteckningar": "Notes",

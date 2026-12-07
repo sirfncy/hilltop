@@ -10,7 +10,6 @@ import { t, type Locale } from "@/lib/i18n";
 import { LinkSpinner } from "./Spinner";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
-import { NotificationBell } from "./NotificationBell";
 
 export function Sidebar({
   profile,
@@ -94,11 +93,6 @@ export function Sidebar({
           <Menu size={20} />
         </button>
         {brand}
-        {!demo && (
-          <span className="ml-auto">
-            <NotificationBell />
-          </span>
-        )}
       </div>
       {mobileOpen && <div className="fixed inset-0 z-40 bg-ink/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
@@ -110,11 +104,6 @@ export function Sidebar({
       <div className="flex items-center px-5 pb-6 pt-6">
         <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
         {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
-        {!demo && (
-          <span className="-mr-1.5 ml-auto hidden md:inline">
-            <NotificationBell />
-          </span>
-        )}
         <button
           type="button"
           onClick={() => setMobileOpen(false)}

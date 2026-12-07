@@ -29,7 +29,9 @@ export type InboxData = {
   projects: { id: string; name: string; code: string | null }[];
   people: Person[];
   me: string | null;
+  todos: InboxTodo[];
 };
+export type InboxTodo = { id: string; title: string; done: boolean };
 
 const fmtHours = (h: number) => `${Math.round(h * 100) / 100}`.replace(".", ",");
 
@@ -40,6 +42,13 @@ async function getOff(): Promise<string[]> {
   const { data } = await supabase.from("user_settings").select("inbox_prefs").maybeSingle();
   const off = (data?.inbox_prefs as { off?: string[] } | null)?.off;
   return Array.isArray(off) ? off : [];
+}
+
+export async function getTodos(): Promise<InboxTodo[]> {
+  if (!isSupabaseConfigured) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("inbox_todos").select("id, title, done").order("created_at", { ascending: false });
+  return (data ?? []) as InboxTodo[];
 }
 
 /** Sådant du dolt i Inbox (id:n). */
@@ -177,6 +186,10 @@ function demo(now: Date, todayISO: string): InboxData {
     projects: [{ id: "p1", name: "Hilltop", code: "HT" }],
     people: [],
     me: null,
+    todos: [
+      { id: "t1", title: "Boka tid med kunden om offerten", done: false },
+      { id: "t2", title: "Läsa igenom nya riktlinjerna", done: true },
+    ],
     items: [
       n("1", "assigned", "Du har fått ärendet HT-42", "Uppdatera startsidan efter workshopen", 1),
       n("2", "mention", "Anna nämnde dig i HT-37", "”@du kan du titta på kontrasterna?”", 5, true),
@@ -195,7 +208,7 @@ export async function getInbox(): Promise<InboxData> {
   if (!isSupabaseConfigured) return demo(now, todayISO);
 
   const token = googleConfigured ? await getGoogleAccessToken() : null;
-  const [notis, rem, inv, mails, off, hidden, projects, people, auth] = await Promise.all([
+  const [notis, rem, inv, mails, off, hidden, projects, people, auth, todos] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
     reminders(now, todayISO, tz).catch(() => []),
     token ? invites(token, now).catch(() => []) : [],
@@ -205,6 +218,7 @@ export async function getInbox(): Promise<InboxData> {
     getProjects().catch(() => []),
     getPeople().catch(() => []),
     createClient().then((c) => c.auth.getUser()),
+    getTodos().catch(() => []),
   ]);
   const hide = new Set(hidden);
   const items: InboxItem[] = [
@@ -224,5 +238,6 @@ export async function getInbox(): Promise<InboxData> {
     projects: projects.map((p) => ({ id: p.id, name: p.name, code: p.code })),
     people,
     me: auth.data.user?.id ?? null,
+    todos,
   };
 }

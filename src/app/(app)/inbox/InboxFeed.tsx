@@ -2,6 +2,7 @@
 
 import { LinkSpinner } from "@/components/Spinner";
 import { MailTaskDialog } from "./MailTaskDialog";
+import { TodoList } from "./TodoList";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
@@ -180,6 +181,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           </Link>
         </Notice>
       )}
+      <TodoList initial={data.todos} projects={data.projects} locale={locale} />
       {data.mailProblem && !off.has("mail") && <MailProblemNotice problem={data.mailProblem} locale={locale} />}
 
       {groups.length === 0 ? (
@@ -430,7 +432,6 @@ function FilterPanel({ off, onToggle, error, onClose: onCloseProp }: { off: Set<
             </li>
           ))}
         </ul>
-        <p className="px-6 py-4 text-xs text-muted">Notiserna i klockan påverkas inte – de fungerar som förut.</p>
         {error && <Notice tone="error" className="mx-6">{error}</Notice>}
       </div>
     </Slideover>

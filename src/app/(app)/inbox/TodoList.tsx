@@ -1,0 +1,133 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Check, FolderInput, Plus, X } from "lucide-react";
+import { addInboxTodo, deleteInboxTodo, planInboxTodo, setInboxTodoDone } from "@/lib/actions/inbox";
+import type { InboxTodo } from "@/lib/data/inbox";
+import { t, type Locale } from "@/lib/i18n";
+
+type Project = { id: string; name: string; code: string | null };
+
+/** Att-göra-lista överst i Inbox. Sakerna kan senare planeras till ett projekt. */
+export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; projects: Project[]; locale: Locale }) {
+  const [todos, setTodos] = useState(initial);
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [planning, setPlanning] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  const fail = (msg: string | undefined, restore: () => void) => {
+    if (msg) {
+      setError(msg);
+      restore();
+    } else setError(null);
+  };
+
+  const add = () => {
+    const title = text.trim();
+    if (!title) return;
+    const tempId = `tmp-${Date.now()}`;
+    const prev = todos;
+    setTodos([{ id: tempId, title, done: false }, ...todos]);
+    setText("");
+    startTransition(async () => {
+      const res = await addInboxTodo(title);
+      if (res.error || !res.id) fail(res.error ?? "Kunde inte spara.", () => setTodos(prev));
+      else {
+        setError(null);
+        setTodos((cur) => cur.map((x) => (x.id === tempId ? { ...x, id: res.id! } : x)));
+      }
+    });
+  };
+  const toggle = (todo: InboxTodo) => {
+    const prev = todos;
+    setTodos(todos.map((x) => (x.id === todo.id ? { ...x, done: !x.done } : x)));
+    startTransition(async () => fail((await setInboxTodoDone(todo.id, !todo.done)).error, () => setTodos(prev)));
+  };
+  const remove = (id: string) => {
+    const prev = todos;
+    setTodos(todos.filter((x) => x.id !== id));
+    startTransition(async () => fail((await deleteInboxTodo(id)).error, () => setTodos(prev)));
+  };
+  const plan = (id: string, projectId: string) => {
+    if (!projectId) return;
+    const prev = todos;
+    setPlanning(null);
+    setTodos(todos.filter((x) => x.id !== id));
+    startTransition(async () => fail((await planInboxTodo(id, projectId)).error, () => setTodos(prev)));
+  };
+
+  const open = todos.filter((x) => !x.done);
+  const done = todos.filter((x) => x.done);
+
+  return (
+    <section className="mb-10" aria-label={t(locale, "Att göra")}>
+      <h2 className="pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{t(locale, "Att göra")}</h2>
+      <div className="rounded-xl border border-line bg-surface">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+          className="flex items-center gap-3 px-5 py-3"
+        >
+          <Plus size={16} className="shrink-0 text-muted" />
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={300}
+            placeholder={t(locale, "Lägg till något som behöver göras")}
+            aria-label={t(locale, "Lägg till något som behöver göras")}
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+          />
+        </form>
+        {todos.length > 0 && (
+          <ul className="divide-y divide-line border-t border-line">
+            {[...open, ...done].map((todo) => (
+              <li key={todo.id} className="group flex items-center gap-3 px-5 py-2.5">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={todo.done}
+                  aria-label={todo.title}
+                  onClick={() => toggle(todo)}
+                  className={`flex size-4 shrink-0 items-center justify-center rounded border ${todo.done ? "border-primary bg-primary text-white" : "border-line-strong hover:border-primary"}`}
+                >
+                  {todo.done && <Check size={11} strokeWidth={3} />}
+                </button>
+                <span className={`min-w-0 flex-1 text-sm ${todo.done ? "text-muted line-through" : ""}`}>{todo.title}</span>
+                {planning === todo.id ? (
+                  <select
+                    autoFocus
+                    defaultValue=""
+                    onChange={(e) => plan(todo.id, e.target.value)}
+                    onBlur={() => setPlanning(null)}
+                    aria-label={t(locale, "Välj projekt")}
+                    className="max-w-48 rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink-2"
+                  >
+                    <option value="" disabled>{t(locale, "Välj projekt")}</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                    {!todo.done && projects.length > 0 && (
+                      <button type="button" onClick={() => setPlanning(todo.id)} title={t(locale, "Planera till projekt")} aria-label={t(locale, "Planera till projekt")} className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink">
+                        <FolderInput size={14} />
+                      </button>
+                    )}
+                    <button type="button" onClick={() => remove(todo.id)} title={t(locale, "Ta bort")} aria-label={t(locale, "Ta bort")} className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink">
+                      <X size={14} />
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {error && <p role="alert" className="mt-2 text-xs text-alert">{error}</p>}
+    </section>
+  );
+}

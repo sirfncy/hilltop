@@ -151,6 +151,8 @@ export async function createPlannedTask(input: {
   date: string;
   start_at: string;
   end_at: string;
+  /** Sak från att-göra-listan i Inbox som läggs in – tas bort från listan när ärendet är skapat */
+  todoId?: string;
 }): Promise<Result> {
   const title = input.title.trim();
   if (!title) return { error: "Skriv vad som ska göras." };
@@ -172,6 +174,10 @@ export async function createPlannedTask(input: {
   if (error) {
     console.error("createPlannedTask:", error.message);
     return { error: "Ärendet kunde inte sparas." };
+  }
+  if (input.todoId && /^[0-9a-f-]{36}$/.test(input.todoId)) {
+    await supabase.from("inbox_todos").delete().eq("id", input.todoId);
+    revalidatePath("/inbox");
   }
   refresh();
   return {};

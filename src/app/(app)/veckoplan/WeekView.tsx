@@ -4,6 +4,7 @@ import { LinkSpinner } from "@/components/Spinner";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Plus, Video, X } from "lucide-react";
+import type { InboxTodo } from "@/lib/data/inbox";
 import { PageHeader } from "@/components/PageHeader";
 import { createPlannedTask, setPlannerDone } from "@/lib/actions/planner";
 import type { Person, Task } from "@/lib/types";
@@ -28,7 +29,7 @@ const SOURCE_LABEL: Record<Task["source"], string> = {
 
 type Day = { name: string; iso: string; dayOfMonth: number };
 type ProjectOption = { id: string; name: string; code: string | null };
-type Draft = { date: string; start: string; end: string };
+type Draft = { date: string; start: string; end: string; todo?: InboxTodo };
 type Pending = { task: Task };
 
 /** Klockslag i användarens tidszon, så att server och webbläsare räknar likadant. */
@@ -60,6 +61,7 @@ export function WeekView({
   nextWeek,
   isCurrentWeek,
   absences,
+  todos,
 }: {
   eyebrow: string;
   title: string;
@@ -73,6 +75,7 @@ export function WeekView({
   nextWeek: string;
   isCurrentWeek: boolean;
   absences: Absence[];
+  todos: InboxTodo[];
 }) {
   const tz = useTimeZone();
   const [meeting, setMeeting] = useState<Draft | null>(null);
@@ -285,9 +288,31 @@ export function WeekView({
           </div>
         </div>
 
+        {todos.length > 0 && (
+          <aside className="hidden w-64 shrink-0 overflow-auto rounded-xl border border-line bg-surface lg:block" aria-label="Att göra">
+            <h2 className="px-4 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Att göra</h2>
+            <p className="px-4 pb-2 text-xs text-muted">Från din Inbox. Lägg in i veckan med +.</p>
+            <ul className="divide-y divide-line border-t border-line">
+              {todos.map((todo) => (
+                <li key={todo.id} className="flex items-start gap-2 px-4 py-2.5">
+                  <span className="min-w-0 flex-1 text-sm leading-snug">{todo.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDraft({ ...defaultDraft, todo })}
+                    aria-label={`Lägg in ”${todo.title}” i veckan`}
+                    title="Lägg in i veckan"
+                    className="shrink-0 rounded-md border border-line p-1 text-ink-2 hover:bg-subtle hover:text-ink"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
       </div>
 
-      {draft && <NewTaskDialog key={`${draft.date}-${draft.start}`} draft={draft} days={days} projects={projects} demo={demo} onClose={() => setDraft(null)} />}
+      {draft && <NewTaskDialog key={`${draft.date}-${draft.start}-${draft.todo?.id ?? ""}`} draft={draft} days={days} projects={projects} demo={demo} onClose={() => setDraft(null)} />}
     </div>
   );
 }
@@ -439,6 +464,7 @@ function NewTaskDialog({
               date,
               start_at: zonedToUtc(date, start, tz),
               end_at: zonedToUtc(date, end, tz),
+              todoId: draft.todo?.id,
             });
             if (res.error) return setError(res.error);
             dialog.current?.close();
@@ -456,7 +482,7 @@ function NewTaskDialog({
 
         <label className="mt-5 block">
           <span className="block text-xs text-ink-2">Vad ska göras?</span>
-          <input name="title" required className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary" />
+          <input name="title" required defaultValue={draft.todo?.title} className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary" />
         </label>
 
         <label className="mt-4 block">
