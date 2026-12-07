@@ -24,6 +24,10 @@ function readToken(request: NextRequest) {
   return bearer ?? request.nextUrl.searchParams.get("token") ?? "";
 }
 
+function challenge(request: NextRequest) {
+  return `Bearer resource_metadata="${request.nextUrl.origin}/.well-known/oauth-protected-resource/api/mcp"`;
+}
+
 export async function POST(request: NextRequest) {
   let body: unknown;
   try {
@@ -46,9 +50,8 @@ export async function POST(request: NextRequest) {
   const ctx = await authenticate(readToken(request)).catch(() => null);
   if (!ctx) {
     // resource_metadata får Claude att öppna inloggningen (OAuth) i stället för att be om en nyckel
-    const metadata = `${request.nextUrl.origin}/.well-known/oauth-protected-resource/api/mcp`;
     return json(rpcError(firstId, ERR.unauthorized, "Ogiltig eller borttagen API-nyckel. Skapa en ny under Inställningar i Hilltop."), 401, {
-      "WWW-Authenticate": `Bearer resource_metadata="${metadata}"`,
+      "WWW-Authenticate": challenge(request),
     });
   }
 
@@ -63,8 +66,17 @@ export async function POST(request: NextRequest) {
   return json(batch ? responses : responses[0]);
 }
 
-/** Ingen server-till-klient-ström: bara POST stöds. */
-function methodNotAllowed() {
+/**
+ * Ingen server-till-klient-ström: bara POST stöds. Utan nyckel svarar vi ändå 401 med
+ * inloggningslänken, så att klienter som provar GET först också hittar OAuth.
+ */
+async function methodNotAllowed(request: NextRequest) {
+  if (serviceConfigured) {
+    const ctx = await authenticate(readToken(request)).catch(() => null);
+    if (!ctx) {
+      return new Response(null, { status: 401, headers: { "WWW-Authenticate": challenge(request) } });
+    }
+  }
   return new Response(null, { status: 405, headers: { Allow: "POST" } });
 }
 

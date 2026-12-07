@@ -102,6 +102,13 @@ const en: Record<string, string> = {
   Totalt: "Total",
   "Inga projekt än.": "No projects yet.",
   // Integrationer
+  "Lägg till Hilltop i Claude → Inställningar → Connectors": "Add Hilltop in Claude → Settings → Connectors",
+  "Välj Lägg till anpassad connector, klistra in adressen och logga in med ditt Hilltop-konto.":
+    "Choose Add custom connector, paste the address and sign in with your Hilltop account.",
+  "Adress till Claude": "Address for Claude",
+  "Kunde inte kopiera – markera adressen och kopiera själv.": "Couldn't copy – select the address and copy it yourself.",
+  Kopiera: "Copy",
+  Kopierad: "Copied",
   "Claude skapar ärenden från Slack": "Claude creates tasks from Slack",
   "Claude läser meddelanden där appen är inbjuden och gör ärenden av uppgifter.": "Claude reads messages where the app is invited and turns to-dos into tasks.",
   "Claude väljer projekt. Om osäker:": "Claude picks the project. If unsure:",

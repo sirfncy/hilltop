@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { Building2, CalendarDays, Check, Copy, Hash, Landmark, Send, Sparkles } from "lucide-react";
 import { FilterMenu } from "@/components/FilterMenu";
-import { createApiToken, deleteAllApiTokens } from "@/lib/actions/apiTokens";
+import { deleteAllApiTokens } from "@/lib/actions/apiTokens";
 import { disconnectSlack, saveAiIntake, saveSlackBotToken, setSlackProject } from "@/lib/actions/intake";
 import { syncRoomsNow } from "@/lib/actions/rooms";
 import type { RoomSyncStatus } from "@/lib/data/rooms";
@@ -50,7 +50,7 @@ export function Integrations({
 
       <Card icon={<CalendarDays size={18} />} name="Google" action={<GoogleAction status={google} />} />
 
-      <ClaudeCard status={claude.status} connected={claude.connected} />
+      <ClaudeCard status={claude.status} connected={claude.connected} locale={locale} />
 
       {rooms && (
         <div className="pt-6">
@@ -250,76 +250,61 @@ function RoomsRow({ status, googleOn }: { status: RoomSyncStatus; googleOn: bool
 // Claude
 // ---------------------------------------------------------------------------
 
-function ClaudeCard({ status, connected }: { status: ClaudeConnectionStatus; connected: boolean }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+const noSubscribe = () => () => {};
 
-  const connect = () =>
-    startTransition(async () => {
-      const res = await createApiToken("Claude");
-      if (res.error || !res.token) return setError(res.error ?? "Kopplingen kunde inte skapas.");
-      setError(null);
-      setCopied(false);
-      setUrl(`${window.location.origin}/api/mcp?token=${res.token}`);
-      setDone(true);
-    });
+/**
+ * Claude kopplas med inloggning (OAuth): connectorn läggs till i Claude med adressen nedan,
+ * utan nyckel, och var och en loggar in med sitt Hilltop-konto. Ingen nyckel visas här.
+ */
+function ClaudeCard({ status, connected, locale }: { status: ClaudeConnectionStatus; connected: boolean; locale: Locale }) {
+  const tr = (text: string) => t(locale, text);
+  const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
+  const url = `${origin}/api/mcp`;
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loggedOut, setLoggedOut] = useState(false);
+  const isConnected = connected && !loggedOut;
 
   const action =
-    status !== "ready" ? (
-      <Unavailable />
-    ) : connected ? (
-      <Disconnect action={deleteAllApiTokens} onDone={() => { setUrl(null); setDone(false); }} />
-    ) : (
-      <button type="button" disabled={pending} onClick={connect} className={primary}>
-        {pending ? "Kopplar…" : "Koppla"}
-      </button>
-    );
+    status !== "ready" ? <Unavailable /> : isConnected ? <Disconnect action={deleteAllApiTokens} onDone={() => setLoggedOut(true)} /> : null;
+
+  if (status !== "ready" || isConnected) return <Card icon={<Sparkles size={18} />} name="Claude" action={action} />;
 
   return (
     <Card icon={<Sparkles size={18} />} name="Claude" action={action}>
-      {(url || error) && (
-        <li className="bg-subtle px-5 py-5">
-          {error && <Notice tone="error">{error}</Notice>}
-          {url && (
-            <>
-              {done && (
-                <div className="mb-5">
-                  <Notice tone="success">Claude är nu kopplat.</Notice>
-                </div>
-              )}
-              <p className="text-sm font-medium">Klistra in adressen i Claude → Inställningar → Connectors</p>
-              <p className="text-xs text-muted">Visas bara nu och innehåller din nyckel – dela den inte.</p>
-              <div className="mt-4 flex items-center gap-2">
-                <input
-                  readOnly
-                  value={url}
-                  aria-label="Adress till Claude"
-                  onFocus={(e) => e.currentTarget.select()}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-mono text-xs text-ink-2 outline-none focus:border-primary"
-                />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(url);
-                      setCopied(true);
-                    } catch {
-                      setError("Kunde inte kopiera – markera adressen och kopiera själv.");
-                    }
-                  }}
-                  className={`${primary} flex items-center gap-1.5`}
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  {copied ? "Kopierad" : "Kopiera"}
-                </button>
-              </div>
-            </>
-          )}
-        </li>
-      )}
+      <li className="bg-subtle px-5 py-5">
+        {error && (
+          <div className="mb-4">
+            <Notice tone="error">{error}</Notice>
+          </div>
+        )}
+        <p className="text-sm font-medium">{tr("Lägg till Hilltop i Claude → Inställningar → Connectors")}</p>
+        <p className="text-xs text-muted">{tr("Välj Lägg till anpassad connector, klistra in adressen och logga in med ditt Hilltop-konto.")}</p>
+        <div className="mt-4 flex items-center gap-2">
+          <input
+            readOnly
+            value={url}
+            aria-label={tr("Adress till Claude")}
+            onFocus={(e) => e.currentTarget.select()}
+            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-1.5 font-mono text-xs text-ink-2 outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                setCopied(true);
+              } catch {
+                setError(tr("Kunde inte kopiera – markera adressen och kopiera själv."));
+              }
+            }}
+            className={`${primary} flex items-center gap-1.5`}
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+            {copied ? tr("Kopierad") : tr("Kopiera")}
+          </button>
+        </div>
+      </li>
     </Card>
   );
 }
