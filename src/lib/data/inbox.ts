@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getNotifications, type AppNotification } from "@/lib/actions/notifications";
 import { getReminderStatus } from "@/lib/actions/settings";
 import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
+import { getFeaturePrefs } from "@/lib/integrations";
 import { isWorkday } from "@/lib/holidays";
 import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -162,12 +163,14 @@ export async function getInbox(): Promise<InboxData> {
   const todayISO = todayInTz(tz);
   if (!isSupabaseConfigured) return demo(now, todayISO);
 
-  const token = googleConfigured ? await getGoogleAccessToken() : null;
+  const [token, prefs] = await Promise.all([googleConfigured ? getGoogleAccessToken() : null, getFeaturePrefs()]);
+  const showInvites = prefs.inbox_invites ?? true;
+  const showMail = prefs.inbox_mail ?? true;
   const [notis, rem, inv, mails, off] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
     reminders(now, todayISO, tz).catch(() => []),
-    token ? invites(token, now).catch(() => []) : [],
-    token ? mail(token).catch(() => []) : [],
+    token && showInvites ? invites(token, now).catch(() => []) : [],
+    token && showMail ? mail(token).catch(() => []) : [],
     getOff(),
   ]);
   const items: InboxItem[] = [

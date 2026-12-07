@@ -141,6 +141,7 @@ export async function saveFeaturePref(feature: Feature, on: boolean): Promise<Re
   revalidatePath("/installningar");
   revalidatePath("/veckoplan");
   revalidatePath("/tidrapportering");
+  revalidatePath("/inbox");
   return {};
 }
 

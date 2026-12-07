@@ -2,7 +2,16 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 /** Funktioner som går att slå av och på under Inställningar → Integrationer. Allt är på från början. */
-export const FEATURES = ["calendar_week", "calendar_time", "calendar_busy", "claude_time", "claude_tasks", "claude_day_summary"] as const;
+export const FEATURES = [
+  "calendar_week",
+  "calendar_time",
+  "calendar_busy",
+  "inbox_mail",
+  "inbox_invites",
+  "claude_time",
+  "claude_tasks",
+  "claude_day_summary",
+] as const;
 export type Feature = (typeof FEATURES)[number];
 export type FeaturePrefs = Partial<Record<Feature, boolean>>;
 
