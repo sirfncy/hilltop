@@ -10,10 +10,13 @@ import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { Integrations as IntegrationList, type GoogleStatus } from "./Integrations";
 import { NotifySettings } from "./NotifySettings";
 import { EmailSettings } from "./EmailSettings";
+import { InboxSettings } from "./InboxSettings";
+import { getOff } from "@/lib/data/inbox";
 import { ReminderSettings } from "./ReminderSettings";
 import { DesignSettings } from "./DesignSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { getCurrentProfile } from "@/lib/auth";
+import { getMyBirthday } from "@/lib/data/birthday";
 import { getLocale } from "@/lib/locale";
 import { t as tr, type Locale } from "@/lib/i18n";
 import { LanguageSettings } from "./LanguageSettings";
@@ -76,7 +79,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
             key={t.key}
             href={t.key === "profil" ? "/installningar" : `/installningar?flik=${t.key}`}
             aria-current={t.key === tab ? "page" : undefined}
-            className={`-mb-px rounded-none inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pb-3 text-sm transition-colors ${
+            className={`-mb-px rounded-none inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-[3px] pb-3 text-sm transition-colors ${
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
@@ -95,7 +98,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
 }
 
 async function Profile({ locale }: { locale: Locale }) {
-  const profile = await getCurrentProfile();
+  const [profile, birthday] = await Promise.all([getCurrentProfile(), getMyBirthday()]);
   if (!profile) return null;
   return (
     <div className="space-y-10">
@@ -103,6 +106,7 @@ async function Profile({ locale }: { locale: Locale }) {
         userId={profile.id}
         name={profile.full_name}
         avatarUrl={profile.avatar_url ?? null}
+        birthday={birthday}
         demo={!isSupabaseConfigured}
         locale={locale}
       />
@@ -112,13 +116,14 @@ async function Profile({ locale }: { locale: Locale }) {
 }
 
 async function Notifications({ locale }: { locale: Locale }) {
-  const [reminder, dailyHours, prefs, emailPrefs, claude, profile] = await Promise.all([
+  const [reminder, dailyHours, prefs, emailPrefs, claude, profile, inboxOff] = await Promise.all([
     getReminderSettings(),
     getDailyHours(),
     getNotifyPrefs(),
     getEmailPrefs(),
     getClaudeConnection(),
     getCurrentProfile(),
+    getOff(),
   ]);
   const claudeConnected = claude.tokens.length > 0;
   return (
@@ -126,6 +131,10 @@ async function Notifications({ locale }: { locale: Locale }) {
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Notiser i Hilltop")}</h2>
       <div className="mb-10 mt-3">
         <NotifySettings prefs={prefs} locale={locale} claudeConnected={claudeConnected} isAdmin={profile?.role === "admin"} />
+      </div>
+      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Visa i Inbox")}</h2>
+      <div className="mb-10 mt-3">
+        <InboxSettings off={inboxOff} locale={locale} />
       </div>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Mejl")}</h2>
       <div className="mb-10 mt-3">

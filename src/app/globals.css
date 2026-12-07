@@ -200,6 +200,12 @@ html[data-accent="yellow"] {
     cursor: pointer;
   }
 
+  /* Lite större kryssrutor (reglage, role="switch", har egen form) */
+  input[type="checkbox"]:not([role="switch"]) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
   /* Egen regel: förstår en webbläsare inte :has() ska övriga regler ändå gälla */
   li:has(> a[href]),
   li:has(> button:not(:disabled)),
@@ -299,4 +305,30 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
 /* Respektera "minska rörelse" */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+/* @-taggar: egen färg och fetare stil. Fetheten görs med kontur så att bredden (och därmed markören i textfältet) inte ändras. */
+.mention-chip {
+  color: var(--color-epic-blue-fg);
+  background-color: var(--color-epic-blue-bg);
+  border-radius: 0.25rem;
+  box-shadow: 0 0 0 2px var(--color-epic-blue-bg);
+  -webkit-text-stroke: 0.6px currentColor;
+  animation: mention-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes mention-pop {
+  from {
+    color: var(--color-ink);
+    background-color: transparent;
+    box-shadow: 0 0 0 0 var(--color-epic-blue-bg);
+    -webkit-text-stroke-width: 0;
+  }
+  55% {
+    box-shadow: 0 0 0 6px var(--color-epic-blue-bg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mention-chip {
+    animation: none;
+  }
 }

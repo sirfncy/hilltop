@@ -248,7 +248,7 @@ export function SprintPrepPanel({
                       type="checkbox"
                       checked={selected.has(t.id)}
                       onChange={(e) => toggle([t.id], e.target.checked)}
-                      className="size-4 shrink-0 accent-primary"
+                      className="shrink-0 accent-primary"
                     />
                     {t.key && <span className="shrink-0 text-xs text-muted">{t.key}</span>}
                     <span className="min-w-0 flex-1 truncate">{t.title}</span>

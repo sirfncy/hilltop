@@ -76,9 +76,9 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
                   aria-checked={todo.done}
                   aria-label={todo.title}
                   onClick={() => toggle(todo)}
-                  className={`flex size-4 shrink-0 items-center justify-center rounded border ${todo.done ? "border-primary bg-primary text-white" : "border-line-strong hover:border-primary"}`}
+                  className={`flex size-5 shrink-0 items-center justify-center rounded border ${todo.done ? "border-primary bg-primary text-white" : "border-line-strong hover:border-primary"}`}
                 >
-                  {todo.done && <Check size={11} strokeWidth={3} />}
+                  {todo.done && <Check size={13} strokeWidth={3} />}
                 </button>
                 <span className={`min-w-0 flex-1 text-sm ${todo.done ? "text-muted line-through" : ""}`}>{todo.title}</span>
                 {planning === todo.id ? (

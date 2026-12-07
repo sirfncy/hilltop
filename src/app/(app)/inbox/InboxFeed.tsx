@@ -2,19 +2,21 @@
 
 import { LinkSpinner } from "@/components/Spinner";
 import { MailTaskDialog } from "./MailTaskDialog";
-import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Bell, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Settings, Sparkles, UserRoundPlus, X } from "lucide-react";
+import { AtSign, Baby, Bell, Cake, CalendarOff, ChevronDown, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Sparkles, UserRoundPlus, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
-import { hideInboxItem, respondToInvite, saveInboxPrefs } from "@/lib/actions/inbox";
+import { hideInboxItem, respondToInvite } from "@/lib/actions/inbox";
 import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
+import { AvatarStack } from "@/components/AssigneeMenu";
+import { ABSENCE_STYLE, type AbsenceKind } from "@/lib/absence";
+import type { AwayCluster } from "@/lib/data/birthday";
 
 const NOTI_ICON: Record<NotificationType, typeof Bell> = {
   assigned: UserRoundPlus,
@@ -27,25 +29,8 @@ const NOTI_ICON: Record<NotificationType, typeof Bell> = {
   absence_decided: Palmtree,
   absence_cancelled: CalendarX,
 };
-const NOTI_LABEL: Record<NotificationType, string> = {
-  assigned: "Tilldelade ärenden",
-  mention: "Nämnd med @",
-  comment: "Nya kommentarer",
-  deadline: "Deadline idag",
-  ai_task: "Ärenden från Claude",
-  time_approval: "Tid att godkänna",
-  absence_request: "Ansökningar om ledighet",
-  absence_decided: "Beslut om ledighet",
-  absence_cancelled: "Borttagen ledighet",
-};
-const SOURCES = [
-  { key: "notifications", label: "Notiser", hint: "Ärenden, @-nämningar och beslut" },
-  { key: "invites", label: "Mötesinbjudningar", hint: "Från Google Kalender" },
-  { key: "reminders", label: "Påminnelser", hint: "Till exempel att registrera tid" },
-  { key: "mail", label: "Mejl", hint: "Olästa från Gmail" },
-] as const;
-
-const sourceOf = (i: InboxItem) => (i.kind === "notification" ? "notifications" : i.kind === "invite" ? "invites" : i.kind === "reminder" ? "reminders" : "mail");
+const sourceOf = (i: InboxItem) =>
+  i.kind === "notification" ? "notifications" : i.kind === "invite" ? "invites" : i.kind === "reminder" ? "reminders" : i.kind === "birthday" ? "birthdays" : i.kind === "away" ? "away" : "mail";
 const dayOf = (iso: string, tz: string) => dateInTz(iso, tz);
 const clock = (iso: string, tz: string) => clockInTz(iso, tz);
 
@@ -84,27 +69,12 @@ function notificationHref(n: AppNotification) {
 /** Flödet med allt som är relevant för dig. Kugghjulet öppnar en sidopanel där man väljer vad som ska visas. */
 export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale }) {
   const tz = useTimeZone();
-  const [off, setOff] = useState(new Set(data.off));
-  const [panel, setPanel] = useState(false);
+  const off = useMemo(() => new Set(data.off), [data.off]);
   const [cleared, setCleared] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ mail: Extract<InboxItem, { kind: "mail" }>; mode: "task" | "plan" } | null>(null);
   const [done, setDone] = useState<{ text: string; href: string } | null>(null);
   const [, startTransition] = useTransition();
-
-  const toggle = (key: string) => {
-    const next = new Set(off);
-    if (!next.delete(key)) next.add(key);
-    const prev = off;
-    setOff(next);
-    startTransition(async () => {
-      const res = await saveInboxPrefs([...next]);
-      if (res.error) {
-        setError(res.error);
-        setOff(prev);
-      } else setError(null);
-    });
-  };
 
   const visible = useMemo(
     () => data.items.filter((i) => !cleared.has(i.id) && !off.has(sourceOf(i)) && !(i.kind === "notification" && off.has(`n:${i.n.type}`))),
@@ -160,15 +130,6 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
               {t(locale, "Rensa alla notiser")}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setPanel(true)}
-            aria-label="Välj vad som visas"
-            title="Välj vad som visas"
-            className="rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink"
-          >
-            <Settings size={16} />
-          </button>
           </div>
         }
       />
@@ -180,6 +141,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           </Link>
         </Notice>
       )}
+      {error && <Notice tone="error" className="mb-6">{error}</Notice>}
       {data.mailProblem && !off.has("mail") && <MailProblemNotice problem={data.mailProblem} locale={locale} />}
 
       {groups.length === 0 ? (
@@ -192,7 +154,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
               <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
                 {items.map((i) => (
                   <li key={i.id}>
-                    <Row item={i} locale={locale} onClear={() => clearIds([i.id])} onHide={() => hide(i.id)} onMail={(mail, mode) => setDialog({ mail, mode })} />
+                    <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => clearIds([i.id])} onHide={() => hide(i.id)} onMail={(mail, mode) => setDialog({ mail, mode })} />
                   </li>
                 ))}
               </ul>
@@ -216,15 +178,34 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           }}
         />
       )}
-      {panel && <FilterPanel off={off} onToggle={toggle} error={error} onClose={() => setPanel(false)} />}
     </div>
   );
 }
 
-function Shell({ icon: Icon, unread, children, action }: { icon: typeof Bell; unread?: boolean; children: React.ReactNode; action?: React.ReactNode }) {
+function Shell({
+  icon: Icon,
+  big,
+  unread,
+  children,
+  action,
+}: {
+  icon?: typeof Bell;
+  /** Stor ikon i en färgad ruta – för sådant som inte är en uppgift åt dig (födelsedagar, ledighet) */
+  big?: { icon: typeof Bell; tone: string };
+  unread?: boolean;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  const Big = big?.icon;
   return (
-    <div className="flex items-start gap-3 px-5 py-3.5">
-      <Icon size={16} className={`mt-0.5 shrink-0 ${unread ? "text-primary" : "text-muted"}`} />
+    <div className={`flex items-start gap-3 px-5 ${big ? "py-4" : "py-3.5"}`}>
+      {Big ? (
+        <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${big!.tone}`}>
+          <Big size={22} strokeWidth={1.8} />
+        </span>
+      ) : (
+        Icon && <Icon size={16} className={`mt-0.5 shrink-0 ${unread ? "text-primary" : "text-muted"}`} />
+      )}
       <div className="min-w-0 flex-1">{children}</div>
       {action}
     </div>
@@ -241,12 +222,14 @@ function HideButton({ onClick, locale }: { onClick: () => void; locale: Locale }
 
 function Row({
   item,
+  todayISO,
   locale,
   onClear,
   onHide,
   onMail,
 }: {
   item: InboxItem;
+  todayISO: string;
   locale: Locale;
   onClear: () => void;
   onHide: () => void;
@@ -276,6 +259,18 @@ function Row({
           <p className="text-xs text-ink-2">{item.body}</p>
         </Shell>
       );
+    case "birthday":
+      return (
+        <Shell
+          big={{ icon: Cake, tone: "bg-primary-soft text-primary" }}
+          action={<HideButton onClick={onHide} locale={locale} />}
+        >
+          <p className="text-sm font-medium">{item.person.name} {t(locale, "fyller år idag")}</p>
+          <p className="text-xs text-ink-2">{t(locale, "Dags att gratulera!")}</p>
+        </Shell>
+      );
+    case "away":
+      return <AwayRow cluster={item.cluster} todayISO={todayISO} locale={locale} onHide={onHide} />;
     case "mail":
       return (
         <Shell
@@ -346,6 +341,83 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
   );
 }
 
+const AWAY_ICON: Record<"semester" | "ledighet" | "foraldraledighet", typeof Bell> = { semester: Palmtree, ledighet: CalendarOff, foraldraledighet: Baby };
+const firstName = (n: string) => n.split(" ")[0];
+
+/** "Anna", "Anna och Erik", "Anna, Erik och Sara" – eller "Anna, Erik och 3 till" när det är många. */
+function nameList(names: string[], locale: Locale, max = 3) {
+  const and = locale === "en" ? "and" : "och";
+  if (names.length <= max) return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names[names.length - 1]}`;
+  const rest = names.length - (max - 1);
+  return `${names.slice(0, max - 1).join(", ")} ${and} ${rest} ${locale === "en" ? "more" : "till"}`;
+}
+
+function awayTitle(kind: AbsenceKind, people: AwayCluster["people"], locale: Locale) {
+  const many = people.length > 1;
+  const verb =
+    kind === "semester" ? t(locale, "är på semester") : kind === "foraldraledighet" ? t(locale, many ? "är föräldralediga" : "är föräldraledig") : t(locale, many ? "är lediga" : "är ledig");
+  const who = people.length > 3 ? `${people.length} ${t(locale, "kollegor")}` : nameList(people.map((p) => firstName(p.name)), locale);
+  return `${who} ${verb}`;
+}
+
+function dateSpan(start: string, end: string, locale: Locale) {
+  const f = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", { timeZone: "UTC", ...o });
+  if (start === end) return f(start, { day: "numeric", month: "short" });
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${f(start, { day: "numeric" })}–${f(end, { day: "numeric", month: "short" })}`;
+  return `${f(start, { day: "numeric", month: "short" })} – ${f(end, { day: "numeric", month: "short" })}`;
+}
+
+/** Kollegor som är lediga. Många samtidigt slås ihop till en rad (med avatarer och en lista man kan veckla ut). */
+function AwayRow({ cluster, todayISO, locale, onHide }: { cluster: AwayCluster; todayISO: string; locale: Locale; onHide: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { kind, people } = cluster;
+  const ongoing = cluster.start <= todayISO;
+  const when = ongoing ? `${t(locale, "Till och med")} ${dateSpan(cluster.end, cluster.end, locale)}` : dateSpan(cluster.start, cluster.end, locale);
+  const many = people.length > 1;
+  return (
+    <Shell
+      big={{ icon: AWAY_ICON[kind as keyof typeof AWAY_ICON] ?? CalendarOff, tone: ABSENCE_STYLE[kind] }}
+      action={
+        <span className="flex shrink-0 items-center gap-1">
+          {many && (
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle"
+            >
+              {t(locale, open ? "Dölj lista" : "Visa vilka")}
+              <ChevronDown size={12} className={open ? "rotate-180" : ""} />
+            </button>
+          )}
+          <HideButton onClick={onHide} locale={locale} />
+        </span>
+      }
+    >
+      <p className="text-sm font-medium">{awayTitle(kind, people, locale)}</p>
+      <p className="text-xs text-ink-2">
+        {when}
+        {many && people.length > 3 && ` · ${nameList(people.map((p) => firstName(p.name)), locale, 3)}`}
+      </p>
+      {many && !open && (
+        <span className="mt-1.5 block">
+          <AvatarStack size="md" people={people.slice(0, 6).map((p) => ({ name: p.name, src: p.avatar }))} />
+        </span>
+      )}
+      {open && (
+        <ul className="mt-2 space-y-1 text-xs">
+          {people.map((p) => (
+            <li key={p.id} className="flex items-baseline gap-2">
+              <span className="font-medium text-ink-2">{p.name}</span>
+              <span className="text-muted">{dateSpan(p.start, p.end, locale)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Shell>
+  );
+}
+
 const ANSWERS: Record<Exclude<InviteResponse, "needsAction">, string> = { accepted: "Du har tackat ja", tentative: "Du har svarat kanske", declined: "Du har tackat nej" };
 
 function InviteRow({ item, locale, onHide }: { item: Extract<InboxItem, { kind: "invite" }>; locale: Locale; onHide: () => void }) {
@@ -384,54 +456,5 @@ function InviteRow({ item, locale, onHide }: { item: Extract<InboxItem, { kind: 
       )}
       {error && <p role="alert" className="mt-1 text-xs text-alert">{error}</p>}
     </Shell>
-  );
-}
-
-function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onClick} className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-primary" : "bg-line-strong"}`}>
-      <span className={`absolute top-0.5 size-4 rounded-full bg-surface shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
-    </button>
-  );
-}
-
-function FilterPanel({ off, onToggle, error, onClose: onCloseProp }: { off: Set<string>; onToggle: (key: string) => void; error: string | null; onClose: () => void }) {
-  const { close: onClose, closing } = useSlideoverClose(onCloseProp);
-
-  return (
-    <Slideover onClose={onClose} closing={closing} label="Välj vad som visas i Inbox" width={420}>
-      <div className="flex flex-1 flex-col overflow-y-auto">
-        <header className="flex items-center gap-2 border-b border-line px-6 py-3">
-          <h2 className="font-display text-lg font-medium">Visa i Inbox</h2>
-          <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
-            <X size={18} />
-          </button>
-        </header>
-        <ul className="divide-y divide-line border-y border-line">
-          {SOURCES.map((s) => (
-            <li key={s.key}>
-              <div className="flex items-center gap-4 px-6 py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{s.label}</span>
-                  <span className="block text-xs text-muted">{s.hint}</span>
-                </span>
-                <Switch on={!off.has(s.key)} onClick={() => onToggle(s.key)} label={s.label} />
-              </div>
-              {s.key === "notifications" && !off.has("notifications") && (
-                <ul className="pb-2">
-                  {(Object.keys(NOTI_LABEL) as NotificationType[]).map((t) => (
-                    <li key={t} className="flex items-center gap-4 py-1.5 pl-10 pr-6">
-                      <span className="flex-1 text-sm text-ink-2">{NOTI_LABEL[t]}</span>
-                      <Switch on={!off.has(`n:${t}`)} onClick={() => onToggle(`n:${t}`)} label={NOTI_LABEL[t]} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
-        {error && <Notice tone="error" className="mx-6">{error}</Notice>}
-      </div>
-    </Slideover>
   );
 }

@@ -36,11 +36,39 @@ export function ProjectDocuments({
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
 
+  // Varje sort av dokument får en egen flik, så att inget hamnar långt ner. Tomma sorter visas inte (utom Länkar, där man lägger till).
+  const tabs = [
+    ...(driveFolder ? [{ key: "files", label: "Filer", count: drive?.files.length ?? 0 }] : []),
+    ...(notes.length > 0 ? [{ key: "notes", label: "Anteckningar", count: notes.length }] : []),
+    { key: "links", label: "Länkar", count: documents.length },
+  ];
+  const [picked, setPicked] = useState(tabs[0].key);
+  const tab = tabs.some((x) => x.key === picked) ? picked : tabs[0].key;
+
   return (
-    <div className="space-y-10">
-      {notes.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-medium">Anteckningar</h2>
+    <div className="space-y-6">
+      {tabs.length > 1 && (
+      <div role="tablist" aria-label="Dokumenttyp" className="flex gap-6 overflow-x-auto border-b border-line">
+        {tabs.map((x) => (
+          <button
+            key={x.key}
+            type="button"
+            role="tab"
+            aria-selected={x.key === tab}
+            onClick={() => setPicked(x.key)}
+            className={`-mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-none border-b-[3px] pb-3 text-sm transition-colors ${
+              x.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
+            }`}
+          >
+            {x.label}
+            {x.count > 0 && <span className="text-xs text-muted">{x.count}</span>}
+          </button>
+        ))}
+      </div>
+      )}
+
+      {tab === "notes" && (
+        <section>
           <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {notes.map((n) => (
               <li key={n.id}>
@@ -61,9 +89,9 @@ export function ProjectDocuments({
           </ul>
         </section>
       )}
-      {driveFolder && <DriveFiles projectId={projectId} folder={driveFolder} drive={drive} />}
+      {tab === "files" && driveFolder && <DriveFiles projectId={projectId} folder={driveFolder} drive={drive} />}
+      {tab === "links" && (
     <section className="space-y-4">
-      {(driveFolder || notes.length > 0) && <h2 className="font-medium">Länkar</h2>}
       {error && (
         <Notice tone="error">{error}</Notice>
       )}
@@ -133,6 +161,7 @@ export function ProjectDocuments({
         </button>
       </form>
     </section>
+      )}
     </div>
   );
 }

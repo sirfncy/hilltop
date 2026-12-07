@@ -95,6 +95,9 @@ export function Sidebar({
           <Menu size={20} />
         </button>
         {brand}
+        {/* Sök och skapa ligger ute i toppbalken på mobil, inte gömda i menyn */}
+        <SearchMenu role={profile.role} locale={locale} shortcut={false} />
+        <CreateMenu meId={profile.id} locale={locale} />
       </div>
       {mobileOpen && <div className="fixed inset-0 z-40 bg-ink/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
@@ -106,13 +109,15 @@ export function Sidebar({
       <div className="flex items-center px-5 pb-6 pt-6">
         <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
         {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
-        <SearchMenu role={profile.role} locale={locale} />
-        <CreateMenu meId={profile.id} locale={locale} />
+        <span className="hidden md:contents">
+          <SearchMenu role={profile.role} locale={locale} />
+          <CreateMenu meId={profile.id} locale={locale} />
+        </span>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label={t(locale, "Stäng menyn")}
-          className="-mr-1.5 ml-1 rounded-md p-1.5 text-muted hover:text-ink md:hidden"
+          className="-mr-1.5 ml-auto rounded-md p-1.5 text-muted hover:text-ink md:hidden"
         >
           <X size={18} />
         </button>

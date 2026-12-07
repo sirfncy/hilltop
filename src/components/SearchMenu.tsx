@@ -44,7 +44,7 @@ const GROUPS: { key: Group; label: string; icon: LucideIcon }[] = [
 type Row = { id: string; group: Group; title: string; detail: string | null; href: string | null; url?: string; icon: LucideIcon };
 
 /** Sökknappen vid loggan (och Ctrl/⌘ + K): realtidssök över allt, sorterat i kategorier. */
-export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) {
+export function SearchMenu({ role, locale, shortcut = true }: { role: AppRole; locale: Locale; /** Ctrl/⌘ + K. Av för den extra knappen i mobilens toppbalk, så att bara en lyssnar. */ shortcut?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -67,6 +67,7 @@ export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) 
 
   // Genväg: Ctrl/⌘ + K
   useEffect(() => {
+    if (!shortcut) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -75,7 +76,7 @@ export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) 
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [shortcut]);
 
   useEffect(() => {
     if (!open) return;

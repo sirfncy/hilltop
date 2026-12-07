@@ -45,6 +45,26 @@ export async function setMyName(fullName: string): Promise<Result> {
   return {};
 }
 
+/** Sparar din födelsedag (bara dag och månad – året sätts till 2000, så ingen ålder syns). null tar bort den. */
+export async function setMyBirthday(month: number | null, day: number | null): Promise<Result> {
+  if (!isSupabaseConfigured) return DEMO;
+  let value: string | null = null;
+  if (month !== null || day !== null) {
+    if (!Number.isInteger(month) || !Number.isInteger(day) || month! < 1 || month! > 12 || day! < 1 || day! > 31) return { error: "Välj både dag och månad." };
+    const d = new Date(Date.UTC(2000, month! - 1, day!));
+    if (d.getUTCMonth() !== month! - 1) return { error: "Det datumet finns inte." };
+    value = `2000-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+  const { supabase, user } = await me();
+  const { error } = await supabase.from("profiles").update({ birthday: value }).eq("id", user.id);
+  if (error) {
+    console.error("setMyBirthday:", error.message);
+    return { error: "Födelsedagen kunde inte sparas." };
+  }
+  refresh();
+  return {};
+}
+
 /** Admin: byter roll. Två roller: admin och användare (medarbetare). */
 export async function setUserRole(userId: string, role: "admin" | "medarbetare"): Promise<Result> {
   if (!isSupabaseConfigured) return DEMO;

@@ -113,6 +113,15 @@ export function findMentions(text: string, people: Person[]): string[] {
   return people.filter((p) => nameOf(p) && text.includes(`@${nameOf(p)}`)).map((p) => p.id);
 }
 
+/** Delar upp text i vanlig text och @Namn (jämna index = text, udda = tagg). */
+function splitMentions(text: string, people: Person[]): string[] | null {
+  const names = people.map(nameOf).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!names.length || !text.includes("@")) return null;
+  const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(@(?:${escaped.join("|")}))`, "g"));
+  return parts.length > 1 ? parts : null;
+}
+
 /**
  * Textfält där @ öppnar en lista med personer. Valet skrivs in som "@Förnamn Efternamn".
  * Fungerar som en vanlig textarea i övrigt (alla props skickas vidare).
@@ -160,10 +169,38 @@ export function MentionTextarea({
     });
   }
 
+  const parts = splitMentions(value, people);
+  const mirror = useRef<HTMLDivElement>(null);
+
   return (
     <div className="relative">
+      {/* Lager under fältet som visar texten med taggarna färgade. Texten i fältet är då genomskinlig, men markören syns. */}
+      {parts && (
+        <div
+          ref={mirror}
+          aria-hidden
+          className={`${rest.className ?? ""} pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words`}
+          style={{ borderColor: "transparent", background: "none", boxShadow: "none" }}
+        >
+          {parts.map((part, i) =>
+            i % 2 === 1 ? (
+              <span key={`${i}-${part}`} className="mention-chip">
+                {part}
+              </span>
+            ) : (
+              part
+            ),
+          )}
+          {"\n"}
+        </div>
+      )}
       <textarea
         {...rest}
+        className={`${rest.className ?? ""} ${parts ? "relative bg-transparent! text-transparent! caret-ink placeholder:text-muted" : ""}`}
+        onScroll={(e) => {
+          if (mirror.current) mirror.current.scrollTop = e.currentTarget.scrollTop;
+          rest.onScroll?.(e);
+        }}
         ref={ref}
         value={value}
         onChange={(e) => {
@@ -218,17 +255,15 @@ export function MentionTextarea({
   );
 }
 
-/** Text där @Namn (personer i listan) visas i blått. */
+/** Text där @Namn (personer i listan) visas med färg och fetare stil. */
 export function MentionText({ text, people }: { text: string; people: Person[] }) {
-  const names = people.map(nameOf).filter(Boolean).sort((a, b) => b.length - a.length);
-  if (!names.length || !text.includes("@")) return <>{text}</>;
-  const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const parts = text.split(new RegExp(`(@(?:${escaped.join("|")}))`, "g"));
+  const parts = splitMentions(text, people);
+  if (!parts) return <>{text}</>;
   return (
     <>
       {parts.map((part, i) =>
         i % 2 === 1 ? (
-          <span key={i} className="rounded bg-epic-blue-bg px-0.5 font-medium text-epic-blue-fg">
+          <span key={i} className="mention-chip">
             {part}
           </span>
         ) : (

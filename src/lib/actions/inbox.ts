@@ -13,7 +13,7 @@ export async function saveInboxPrefs(off: string[]): Promise<Result> {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { error: "Inte inloggad." };
-  const clean = off.filter((k) => /^(notifications|invites|reminders|mail|n:[a-z_]+)$/.test(k));
+  const clean = off.filter((k) => /^(notifications|invites|reminders|mail|birthdays|away|n:[a-z_]+)$/.test(k));
   const { error } = await supabase.from("user_settings").upsert({ user_id: auth.user.id, inbox_prefs: { off: clean } }, { onConflict: "user_id" });
   return error ? { error: "Valet kunde inte sparas." } : {};
 }

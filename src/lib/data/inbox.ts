@@ -7,6 +7,7 @@ import { getProjects } from "@/lib/data/projects";
 import { getPeople } from "@/lib/data/people";
 import type { Person } from "@/lib/types";
 import { isWorkday } from "@/lib/holidays";
+import { getBirthdaysOn, getTeamAway, type AwayCluster, type Birthday } from "@/lib/data/birthday";
 import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 
@@ -16,6 +17,8 @@ export type InboxItem =
   | { kind: "notification"; id: string; at: string; n: AppNotification }
   | { kind: "invite"; id: string; at: string; eventId: string; title: string; start: string; end: string | null; organizer: string | null; link: string | null; response: InviteResponse }
   | { kind: "reminder"; id: string; at: string; title: string; body: string; href: string }
+  | { kind: "birthday"; id: string; at: string; person: Birthday }
+  | { kind: "away"; id: string; at: string; cluster: AwayCluster }
   | { kind: "mail"; id: string; at: string; from: string; subject: string; snippet: string; link: string };
 
 /** Varför mejlen inte kunde hämtas: Gmail avstängt i Google Cloud, saknad behörighet eller annat fel */
@@ -35,7 +38,7 @@ export type InboxTodo = { id: string; title: string; done: boolean };
 const fmtHours = (h: number) => `${Math.round(h * 100) / 100}`.replace(".", ",");
 
 /** Det som är bortvalt i Inbox: "notifications", "invites", "reminders", "mail" eller "n:<notistyp>". */
-async function getOff(): Promise<string[]> {
+export async function getOff(): Promise<string[]> {
   if (!isSupabaseConfigured) return [];
   const supabase = await createClient();
   const { data } = await supabase.from("user_settings").select("inbox_prefs").maybeSingle();
@@ -169,7 +172,26 @@ async function mail(token: string): Promise<{ items: InboxItem[]; problem: MailP
   return { items, problem: null };
 }
 
+/** Födelsedagar idag – en rad per person, med id som ändras varje år så att "dölj" inte gäller för alltid. */
+async function birthdays(todayISO: string, tz: string): Promise<InboxItem[]> {
+  const people = await getBirthdaysOn(todayISO);
+  return people.map((person): InboxItem => ({ kind: "birthday", id: `birthday-${person.id}-${todayISO.slice(0, 4)}`, at: zonedToUtc(todayISO, "00:00", tz), person }));
+}
+
+/** Kollegor som är lediga de närmaste två veckorna, klustrade per sort av ledighet. */
+async function away(todayISO: string, tz: string): Promise<InboxItem[]> {
+  const clusters = await getTeamAway(todayISO, shiftISODate(todayISO, 14));
+  return clusters.map((cluster): InboxItem => ({
+    kind: "away",
+    id: `away-${cluster.kind}-${cluster.start}-${cluster.end}-${cluster.people.length}`,
+    // Pågående ledighet hör till idag, kommande till den dag den börjar
+    at: zonedToUtc(cluster.start > todayISO ? cluster.start : todayISO, "00:01", tz),
+    cluster,
+  }));
+}
+
 function demo(now: Date, todayISO: string): InboxData {
+  const day = (n: number) => shiftISODate(todayISO, n);
   const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const inHours = (h: number) => new Date(now.getTime() + h * 3_600_000).toISOString();
   const n = (id: string, type: AppNotification["type"], title: string, body: string, h: number, read = false): InboxItem => ({
@@ -189,6 +211,24 @@ function demo(now: Date, todayISO: string): InboxData {
       n("1", "assigned", "Du har fått ärendet HT-42", "Uppdatera startsidan efter workshopen", 1),
       n("2", "mention", "Anna nämnde dig i HT-37", "”@du kan du titta på kontrasterna?”", 5, true),
       { kind: "invite", id: "invite-1", at: ago(2), eventId: "demo", title: "Designgenomgång", start: inHours(26), end: inHours(27), organizer: "Anna Lind", link: null, response: "needsAction" },
+      { kind: "birthday", id: "birthday-demo", at: ago(0.1), person: { id: "demo-b", name: "Erik Berg", avatar: null } },
+      {
+        kind: "away",
+        id: "away-demo-1",
+        at: ago(0.3),
+        cluster: {
+          kind: "semester",
+          start: day(0),
+          end: day(9),
+          people: [
+            { id: "a", name: "Anna Lind", avatar: null, start: day(0), end: day(4) },
+            { id: "b", name: "Sara Nord", avatar: null, start: day(1), end: day(9) },
+            { id: "c", name: "Omar Khan", avatar: null, start: day(2), end: day(6) },
+            { id: "d", name: "Maja Ek", avatar: null, start: day(3), end: day(5) },
+          ],
+        },
+      },
+      { kind: "away", id: "away-demo-2", at: inHours(30), cluster: { kind: "foraldraledighet", start: day(1), end: day(60), people: [{ id: "e", name: "Maja Ek", avatar: null, start: day(1), end: day(60) }] } },
       { kind: "reminder", id: "time-demo", at: ago(0.2), title: "Dags att registrera tid", body: "Du har registrerat 4 av 8 timmar idag.", href: "/tidrapportering" },
       { kind: "mail", id: "mail-1", at: ago(3), from: "Erik Berg", subject: "Underlag inför kundmötet", snippet: "Hej! Här kommer underlaget vi pratade om, hör av dig om något saknas.", link: "https://mail.google.com" },
     ],
@@ -203,7 +243,7 @@ export async function getInbox(): Promise<InboxData> {
   if (!isSupabaseConfigured) return demo(now, todayISO);
 
   const token = googleConfigured ? await getGoogleAccessToken() : null;
-  const [notis, rem, inv, mails, off, hidden, projects, people, auth] = await Promise.all([
+  const [notis, rem, inv, mails, off, hidden, projects, people, auth, bdays, awayItems] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
     reminders(now, todayISO, tz).catch(() => []),
     token ? invites(token, now).catch(() => []) : [],
@@ -213,11 +253,15 @@ export async function getInbox(): Promise<InboxData> {
     getProjects().catch(() => []),
     getPeople().catch(() => []),
     createClient().then((c) => c.auth.getUser()),
+    birthdays(todayISO, tz).catch(() => []),
+    away(todayISO, tz).catch(() => []),
   ]);
   const hide = new Set(hidden);
   const items: InboxItem[] = [
     ...notis.items.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
     ...rem,
+    ...bdays,
+    ...awayItems,
     ...inv,
     ...mails.items,
   ]

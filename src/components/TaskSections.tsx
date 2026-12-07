@@ -32,11 +32,11 @@ function DoneBox({ done, label, onToggle }: { done: boolean; label: string; onTo
       aria-checked={done}
       aria-label={label}
       onClick={onToggle}
-      className={`grid size-4 shrink-0 place-items-center rounded-full border transition-colors ${
+      className={`grid size-5 shrink-0 place-items-center rounded-full border transition-colors ${
         done ? "border-leaf-700 bg-leaf-700 text-white" : "border-line-strong hover:border-leaf-700"
       }`}
     >
-      {done && <Check size={10} strokeWidth={3} />}
+      {done && <Check size={12} strokeWidth={3} />}
     </button>
   );
 }
