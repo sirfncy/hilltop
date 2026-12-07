@@ -175,7 +175,7 @@ export async function addInboxTodo(title: string): Promise<Result & { id?: strin
   const supabase = await createClient();
   const { data, error } = await supabase.from("inbox_todos").insert({ title: clean }).select("id").single();
   if (error || !data) return { error: "Kunde inte spara." };
-  revalidatePath("/inbox");
+  revalidatePath("/mitt-arbete");
   return { id: data.id };
 }
 
@@ -210,6 +210,6 @@ export async function planInboxTodo(id: string, projectId: string): Promise<Resu
   await supabase.from("inbox_todos").delete().eq("id", id);
   revalidatePath("/braden");
   revalidatePath(`/projekt/${projectId}`);
-  revalidatePath("/inbox");
+  revalidatePath("/mitt-arbete");
   return {};
 }

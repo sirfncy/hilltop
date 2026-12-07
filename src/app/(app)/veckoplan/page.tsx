@@ -8,7 +8,6 @@ import { getCalendarEvents } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { getMyAbsence } from "@/lib/data/absence";
-import { getTodos } from "@/lib/data/inbox";
 import { WeekView } from "./WeekView";
 import { getTimeZone } from "@/lib/timezone-server";
 import { dayRangeUtc, todayDateInTz } from "@/lib/timezone";
@@ -32,13 +31,12 @@ async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> })
   const v = (await searchParams).v;
   const m = v?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const weekStart = startOfWeek(m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : today);
-  const [ownTasks, events, projects, people, absence, todos] = await Promise.all([
+  const [ownTasks, events, projects, people, absence] = await Promise.all([
     getWeekTasks(weekStart),
     getCalendarEvents(new Date(dayRangeUtc(toISODate(weekStart), tz).from), new Date(dayRangeUtc(toISODate(addDays(weekStart, 4)), tz).to)),
     getProjects(),
     getPeople(),
     getMyAbsence(weekStart),
-    getTodos().catch(() => []),
   ]);
 
   return (
@@ -58,7 +56,6 @@ async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> })
       projects={projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))}
       demo={!isSupabaseConfigured}
       people={people}
-      todos={todos.filter((x) => !x.done)}
     />
   );
 }

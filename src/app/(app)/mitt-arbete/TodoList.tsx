@@ -8,7 +8,7 @@ import { t, type Locale } from "@/lib/i18n";
 
 type Project = { id: string; name: string; code: string | null };
 
-/** Att-göra-lista överst i Inbox. Sakerna kan senare planeras till ett projekt. */
+/** Snabbuppgifter överst i Mitt arbete: saker utan projekt. De kan senare planeras till ett projekt. */
 export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; projects: Project[]; locale: Locale }) {
   const [todos, setTodos] = useState(initial);
   const [text, setText] = useState("");
@@ -61,8 +61,8 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
   const done = todos.filter((x) => x.done);
 
   return (
-    <section className="mb-10" aria-label={t(locale, "Att göra")}>
-      <h2 className="pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{t(locale, "Att göra")}</h2>
+    <section className="mb-10" aria-label={t(locale, "Snabbuppgifter")}>
+      <h2 className="pb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{t(locale, "Snabbuppgifter")}</h2>
       <div className="rounded-xl border border-line bg-surface">
         <form
           onSubmit={(e) => {

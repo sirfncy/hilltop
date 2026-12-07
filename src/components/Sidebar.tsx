@@ -10,6 +10,7 @@ import { t, type Locale } from "@/lib/i18n";
 import { LinkSpinner } from "./Spinner";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
+import { CreateMenu } from "./CreateMenu";
 
 export function Sidebar({
   profile,
@@ -104,11 +105,12 @@ export function Sidebar({
       <div className="flex items-center px-5 pb-6 pt-6">
         <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
         {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
+        <CreateMenu meId={profile.id} locale={locale} />
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label={t(locale, "Stäng menyn")}
-          className="-mr-1.5 ml-auto rounded-md p-1.5 text-muted hover:text-ink md:hidden"
+          className="-mr-1.5 ml-1 rounded-md p-1.5 text-muted hover:text-ink md:hidden"
         >
           <X size={18} />
         </button>

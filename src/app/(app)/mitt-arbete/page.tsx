@@ -4,9 +4,13 @@ import { PageHeader } from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
 import { getMyWork } from "@/lib/data/myWork";
+import { getTodos } from "@/lib/data/inbox";
 import { getPeople } from "@/lib/data/people";
+import { getProjects } from "@/lib/data/projects";
+import { getLocale } from "@/lib/locale";
 import { MyWorkList } from "./MyWorkList";
 import { PersonSwitcher } from "./PersonSwitcher";
+import { TodoList } from "./TodoList";
 
 export const metadata = { title: "Mitt arbete · Hilltop" };
 
@@ -26,6 +30,8 @@ async function MyWork({ searchParams }: Pick<PageProps<"/mitt-arbete">, "searchP
   const viewed = isLead && typeof person === "string" ? people.find((p) => p.id === person) : undefined;
   const userId = viewed?.id ?? me?.id ?? "";
   const { cards, epics } = userId ? await getMyWork(userId) : { cards: [], epics: [] };
+  // Snabbuppgifter är privata: de visas bara på din egen sida
+  const [todos, projects, locale] = viewed ? [null, [], "sv" as const] : await Promise.all([getTodos().catch(() => []), getProjects(), getLocale()]);
 
   return (
     <div className="page">
@@ -33,6 +39,7 @@ async function MyWork({ searchParams }: Pick<PageProps<"/mitt-arbete">, "searchP
         title="Mitt arbete"
         actions={isLead && <PersonSwitcher people={people} value={viewed?.id ?? ""} />}
       />
+      {todos && <TodoList initial={todos} projects={projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))} locale={locale} />}
       <MyWorkList key={userId} cards={cards} epics={epics} people={people} meId={me?.id ?? null} />
     </div>
   );
