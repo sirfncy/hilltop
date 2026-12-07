@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Plus, Video, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
@@ -59,7 +59,6 @@ export function WeekView({
   nextWeek,
   isCurrentWeek,
   absences,
-  viewToggle,
 }: {
   eyebrow: string;
   title: string;
@@ -73,7 +72,6 @@ export function WeekView({
   nextWeek: string;
   isCurrentWeek: boolean;
   absences: Absence[];
-  viewToggle: ReactNode;
 }) {
   const tz = useTimeZone();
   const [meeting, setMeeting] = useState<Draft | null>(null);
@@ -140,7 +138,6 @@ export function WeekView({
         title={title}
         actions={
           <>
-            {viewToggle}
             <div className="mr-1 flex items-center gap-1">
               <Link href={`/veckoplan?v=${prevWeek}`} aria-label="Föregående vecka" className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
                 <ChevronLeft size={18} />

@@ -1,5 +1,6 @@
 import {
   Inbox,
+  UserRound,
   StickyNote,
   CalendarDays,
   FolderKanban,
@@ -27,8 +28,9 @@ export type NavItem = {
 /** Sidomenyn. (Inställningar ligger i användarmenyn längst ner.) Ändra ordning, namn eller rättigheter här. */
 export const mainNav: NavItem[] = [
   { label: "Inbox", href: "/inbox", icon: Inbox },
-  { label: "Veckoplan", href: "/veckoplan", icon: CalendarDays },
+  { label: "Mitt arbete", href: "/mitt-arbete", icon: UserRound },
   { label: "Anteckningar", href: "/anteckningar", icon: StickyNote },
+  { label: "Veckoplan", href: "/veckoplan", icon: CalendarDays },
   { label: "Projekt", href: "/projekt", icon: FolderKanban },
   { label: "Bräden", href: "/braden", icon: KanbanSquare },
   { label: "Allokering", href: "/allokering", icon: Users },
@@ -39,7 +41,7 @@ export const mainNav: NavItem[] = [
 
 /** Administration – visas under ett streck, bara för dem som har rätt roll. */
 export const adminNav: NavItem[] = [
-  { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"] },
+  { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
   { label: "Användare", href: "/anvandare", icon: UserCog, roles: ["admin"] },
 ];
 

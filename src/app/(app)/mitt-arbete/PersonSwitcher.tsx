@@ -16,7 +16,7 @@ export function PersonSwitcher({ people, value }: { people: Person[]; value: str
       searchPlaceholder="Sök person…"
       value={value}
       options={people.map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? "Namnlös" }))}
-      onChange={(id) => router.push(id ? `/veckoplan?vy=lista&person=${id}` : "/veckoplan?vy=lista")}
+      onChange={(id) => router.push(id ? `/mitt-arbete?person=${id}` : "/mitt-arbete")}
     />
   );
 }

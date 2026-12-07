@@ -9,12 +9,6 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { getMyAbsence } from "@/lib/data/absence";
 import { WeekView } from "./WeekView";
-import { ViewToggle } from "./ViewToggle";
-import { PageHeader } from "@/components/PageHeader";
-import { getCurrentProfile } from "@/lib/auth";
-import { getMyWork } from "@/lib/data/myWork";
-import { MyWorkList } from "../mitt-arbete/MyWorkList";
-import { PersonSwitcher } from "../mitt-arbete/PersonSwitcher";
 import { getTimeZone } from "@/lib/timezone-server";
 import { dayRangeUtc, todayDateInTz } from "@/lib/timezone";
 
@@ -22,48 +16,15 @@ export const metadata = { title: "Veckoplan · Hilltop" };
 
 const DAY_NAMES = ["Mån", "Tis", "Ons", "Tor", "Fre"];
 
-type SP = Promise<{ v?: string; vy?: string; person?: string | string[] }>;
-
-export default function VeckoplanPage({ searchParams }: { searchParams: SP }) {
+export default function VeckoplanPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   return (
     <Suspense fallback={<div className="page"><GridSkeleton /></div>}>
-      <Switch searchParams={searchParams} />
+      <Week searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Switch({ searchParams }: { searchParams: SP }) {
-  const { vy } = await searchParams;
-  return vy === "lista" ? <MyWork searchParams={searchParams} /> : <Week searchParams={searchParams} />;
-}
-
-/** Listvyn: mina ärenden (tidigare "Mitt arbete"). */
-async function MyWork({ searchParams }: { searchParams: SP }) {
-  const [{ person }] = await Promise.all([searchParams, connection()]);
-  const [me, people] = await Promise.all([getCurrentProfile(), getPeople()]);
-  const isLead = me?.role === "admin" || me?.role === "projektledare";
-  // Bara projektledare/admin får titta på andras arbete
-  const viewed = isLead && typeof person === "string" ? people.find((p) => p.id === person) : undefined;
-  const userId = viewed?.id ?? me?.id ?? "";
-  const { cards, epics } = userId ? await getMyWork(userId) : { cards: [], epics: [] };
-
-  return (
-    <div className="page">
-      <PageHeader
-        title="Veckoplan"
-        actions={
-          <>
-            <ViewToggle view="lista" />
-            {isLead && <PersonSwitcher people={people} value={viewed?.id ?? ""} />}
-          </>
-        }
-      />
-      <MyWorkList key={userId} cards={cards} epics={epics} people={people} meId={me?.id ?? null} />
-    </div>
-  );
-}
-
-async function Week({ searchParams }: { searchParams: SP }) {
+async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   await connection(); // rendera vid varje besök, så "idag" alltid stämmer
   const tz = await getTimeZone();
   const today = todayDateInTz(tz); // användarens lokala datum
@@ -95,7 +56,6 @@ async function Week({ searchParams }: { searchParams: SP }) {
       projects={projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))}
       demo={!isSupabaseConfigured}
       people={people}
-      viewToggle={<ViewToggle view="kalender" />}
     />
   );
 }
