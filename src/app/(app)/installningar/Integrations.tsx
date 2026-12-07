@@ -353,14 +353,18 @@ function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionS
   return (
     <Card icon={<Sparkles size={18} />} name="Claude" action={action}>
       {(url || error) && (
-        <li className="bg-subtle px-5 py-3">
+        <li className="bg-subtle px-5 py-5">
           {error && <Notice tone="error">{error}</Notice>}
           {url && (
             <>
-              {done && <Notice tone="success">Claude är nu kopplat.</Notice>}
+              {done && (
+                <div className="mb-5">
+                  <Notice tone="success">Claude är nu kopplat.</Notice>
+                </div>
+              )}
               <p className="text-sm font-medium">Klistra in adressen i Claude → Inställningar → Connectors</p>
               <p className="text-xs text-muted">Visas bara nu och innehåller din nyckel – dela den inte.</p>
-              <div className="mt-2 flex items-center gap-2">
+              <div className="mt-4 flex items-center gap-2">
                 <input
                   readOnly
                   value={url}
