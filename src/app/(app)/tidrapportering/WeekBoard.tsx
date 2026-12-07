@@ -61,7 +61,6 @@ export function WeekBoard({
                   <span className="text-sm text-muted">{d.label}</span>
                 </span>
                 <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
-                    <span className="h-full bg-epic-red-dot" style={{ width: `${Math.min(100, (d.holidayHours / dailyHours) * 100)}%` }} />
                     <span className="h-full bg-leaf-700" style={{ width: `${Math.min(100, (d.total / dailyHours) * 100)}%` }} />
                     <span className="h-full bg-line-strong" style={{ width: `${Math.min(100, (d.awayHours / dailyHours) * 100)}%` }} />
                 </span>
@@ -69,21 +68,16 @@ export function WeekBoard({
                   <Plus size={14} />
                   Lägg till
                 </span>
-                <span className={`w-16 shrink-0 text-right tabular-nums ${d.total + d.holidayHours ? "font-medium text-ink" : "text-muted"}`}>
-                  {fmtHours(d.total + d.holidayHours)}
+                <span className={`w-16 shrink-0 text-right tabular-nums ${d.total ? "font-medium text-ink" : "text-muted"}`}>
+                  {fmtHours(d.total)}
                 </span>
               </button>
 
               {(d.holiday || d.list.length > 0 || d.away.length > 0 || daySuggestions.length > 0) && (
-                <ul className="-mt-1.5 space-y-0.5 px-3 pb-3 sm:px-5 sm:pl-[11.25rem]">
+                <ul className="-mt-1.5 space-y-0.5 pb-3 pl-3 pr-2 sm:pl-[11.25rem] sm:pr-3">
                   {d.holiday && (
                     <li className="flex items-center gap-2 px-2 py-1 text-sm">
-                      <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">Röd dag</span>
-                      <span className="min-w-0 flex-1 truncate text-ink-2">
-                        {d.holiday}
-                        {d.holidayHours > 0 && <span className="text-muted"> · ifyllt automatiskt</span>}
-                      </span>
-                      <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(d.holidayHours)}</span>
+                      <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">{d.holiday}</span>
                     </li>
                   )}
                   {d.away.map((a) => (
@@ -92,7 +86,7 @@ export function WeekBoard({
                       <span className="min-w-0 flex-1 truncate text-ink-2">
                         {a.status !== "approved" && <span className="text-muted">{ABSENCE_STATUS_LABEL[a.status]}</span>}
                       </span>
-                      <span className="shrink-0 tabular-nums text-muted">{fmtHours(Math.min(a.hours_per_day ?? dailyHours, dailyHours))}</span>
+                      <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(Math.min(a.hours_per_day ?? dailyHours, dailyHours))}</span>
                     </li>
                   ))}
                   {d.list.map((e) => (

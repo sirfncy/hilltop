@@ -96,11 +96,12 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
       weekend,
     };
   });
-  const weekTotal = days.reduce((s, d) => s + d.total + d.holidayHours, 0);
+  const weekTotal = days.reduce((s, d) => s + d.total, 0);
   const workedTotal = days.reduce((s, d) => s + d.total, 0);
   const weekAway = days.reduce((s, d) => s + d.awayHours, 0);
-  const redWeekdays = days.filter((d) => d.holidayHours > 0).length;
-  const target = Math.max(0, weeklyHours - weekAway);
+  // Röda dagar på vardagar minskar veckans mål i stället för att fyllas i
+  const weekHoliday = days.reduce((s, d) => s + d.holidayHours, 0);
+  const target = Math.max(0, weeklyHours - weekAway - weekHoliday);
   const billableHours = entries.filter((e) => e.billable && e.project_id).reduce((s, e) => s + e.hours, 0);
 
   return (
@@ -121,7 +122,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
 
       {/* Tonas ned medan en ny vecka laddas (se WeekNav) */}
       <div className="transition-opacity duration-150 group-has-[[data-week-loading]]/week:pointer-events-none group-has-[[data-week-loading]]/week:opacity-50">
-      <WeekStats total={weekTotal} worked={workedTotal} target={target} redWeekdays={redWeekdays} billable={billableHours} flex={flex} />
+      <WeekStats total={weekTotal} worked={workedTotal} target={target} billable={billableHours} flex={flex} />
 
       <Suspense fallback={null}>
         <PendingSection />
@@ -145,7 +146,6 @@ function WeekStats({
   total,
   worked,
   target,
-  redWeekdays,
   billable,
   flex,
 }: {
@@ -153,7 +153,6 @@ function WeekStats({
   /** Registrerad tid utan röda dagar – grund för debiterbart */
   worked: number;
   target: number;
-  redWeekdays: number;
   billable: number;
   flex: FlexBalance | null;
 }) {
@@ -175,11 +174,6 @@ function WeekStats({
             {diff > 0 && <span className="text-sm font-normal text-leaf-900"> ({signed(diff)} över)</span>}
           </dd>
           {diff > 0 && <dd className="mt-1 text-xs text-leaf-900">Det som är över går till flex</dd>}
-          {redWeekdays > 0 && (
-            <dd className="text-xs text-epic-red-fg">
-              Varav {redWeekdays === 1 ? "1 röd dag" : `${redWeekdays} röda dagar`} ({fmtHours(total - worked)}), ifyllt automatiskt
-            </dd>
-          )}
           <dd className="mt-auto pt-3" aria-hidden>
             <div className="h-2 overflow-hidden rounded-full bg-subtle">
               <div className="h-full bg-leaf-700" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
