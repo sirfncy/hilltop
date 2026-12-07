@@ -178,10 +178,10 @@ export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) 
               role="dialog"
               aria-modal="true"
               aria-label={t(locale, "Sök")}
-              className="dialog fixed left-1/2 top-24 z-[70] flex max-h-[min(34rem,calc(100dvh-8rem))] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+              className="dialog fixed left-1/2 top-20 z-[70] flex max-h-[min(44rem,calc(100dvh-7rem))] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
             >
-              <div className="flex items-center gap-3 border-b border-line px-4 transition-shadow focus-within:shadow-[inset_0_-2px_0_var(--color-primary)]">
-                <Search size={18} className="shrink-0 text-muted" />
+              <div className="flex items-center gap-4 border-b border-line px-6 transition-shadow focus-within:shadow-[inset_0_-2px_0_var(--color-primary)]">
+                <Search size={22} className="shrink-0 text-muted" />
                 <input
                   ref={input}
                   autoFocus
@@ -199,25 +199,25 @@ export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) 
                   aria-expanded={flat.length > 0}
                   aria-controls="search-results"
                   aria-activedescendant={flat.length ? `search-row-${current}` : undefined}
-                  className="min-w-0 flex-1 bg-transparent py-3.5 text-sm outline-none focus-visible:shadow-none! focus-visible:outline-none! placeholder:text-muted"
+                  className="min-w-0 flex-1 bg-transparent py-5 text-lg outline-none focus-visible:shadow-none! focus-visible:outline-none! placeholder:text-muted"
                 />
-                {loading && <span className="text-xs text-muted">{t(locale, "Söker …")}</span>}
+                {loading && <span className="text-sm text-muted">{t(locale, "Söker …")}</span>}
                 <button type="button" onClick={close} aria-label={t(locale, "Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
-                  <X size={16} />
+                  <X size={20} />
                 </button>
               </div>
 
-              <div ref={list} id="search-results" role="listbox" className="overflow-y-auto p-2">
-                {!hasQuery && <p className="px-3 py-8 text-center text-sm text-muted">{t(locale, "Börja skriva för att söka i allt.")}</p>}
+              <div ref={list} id="search-results" role="listbox" className="overflow-y-auto p-3">
+                {!hasQuery && <p className="px-3 py-12 text-center text-base text-muted">{t(locale, "Börja skriva för att söka i allt.")}</p>}
                 {hasQuery && !loading && flat.length === 0 && (
-                  <p className="px-3 py-8 text-center text-sm text-muted">
+                  <p className="px-3 py-12 text-center text-base text-muted">
                     {t(locale, "Inga träffar för")} ”{query.trim()}”
                   </p>
                 )}
 
                 {sections.map((s) => (
                   <div key={s.key} className="mb-1" role="group" aria-label={t(locale, s.label)}>
-                    <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{t(locale, s.label)}</p>
+                    <p className="px-4 pb-1.5 pt-4 text-xs font-medium uppercase tracking-[0.12em] text-muted">{t(locale, s.label)}</p>
                     {s.rows.map((r) => {
                       const index = flat.indexOf(r);
                       const isActive = index === current;
@@ -233,14 +233,14 @@ export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) 
                           aria-disabled={!clickable}
                           onMouseMove={() => setActive(index)}
                           onClick={() => choose(r)}
-                          className={`flex items-center gap-3 rounded-md px-3 py-2 ${clickable ? "cursor-pointer" : "cursor-default"} ${isActive ? "bg-subtle" : ""}`}
+                          className={`flex items-center gap-4 rounded-lg px-4 py-3 ${clickable ? "cursor-pointer" : "cursor-default"} ${isActive ? "bg-subtle" : ""}`}
                         >
-                          <Icon size={16} strokeWidth={1.8} className={isActive ? "shrink-0 text-primary" : "shrink-0 text-muted"} />
+                          <Icon size={20} strokeWidth={1.8} className={isActive ? "shrink-0 text-primary" : "shrink-0 text-muted"} />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm text-ink">{r.title}</span>
-                            {r.detail && <span className="block truncate text-xs text-muted">{r.detail}</span>}
+                            <span className="block truncate text-base text-ink">{r.title}</span>
+                            {r.detail && <span className="block truncate text-sm text-muted">{r.detail}</span>}
                           </span>
-                          {r.url && <ExternalLink size={14} className="shrink-0 text-muted" />}
+                          {r.url && <ExternalLink size={16} className="shrink-0 text-muted" />}
                         </div>
                       );
                     })}
