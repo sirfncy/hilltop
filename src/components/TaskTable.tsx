@@ -306,7 +306,7 @@ export function TaskRow({
       <Cell className={TASK_COL.status}>
         <StatusCell card={t} onMove={(column) => move(t.id, column)} />
       </Cell>
-      <span className={`${TASK_COL.person} flex items-center justify-end gap-0.5`}>
+      <span className={`${TASK_COL.person} flex items-center justify-end gap-2`}>
         {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`Sedd av ${t.assignee_name ?? "tilldelad"} · ${formatSeen(t.assignee_seen_at, tz)}`} />}
         <AssigneeMenu people={people} value={t.assignee_id} onChange={(assignee_id) => patch(t.id, { assignee_id })} />
       </span>

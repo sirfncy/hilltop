@@ -76,7 +76,7 @@ export function FilterMenu({
   }
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className={`relative ${variant === "title" ? "min-w-0" : ""}`}>
       {variant === "title" ? (
         <h1>
           <button
@@ -87,7 +87,7 @@ export function FilterMenu({
             onClick={toggle}
             className="-ml-2 flex max-w-full items-center gap-2 rounded-lg px-2 py-0.5 font-display text-[28px] font-medium leading-tight tracking-tight transition-colors hover:bg-subtle"
           >
-            <span className="truncate">{selected?.label ?? allLabel}</span>
+            <span>{selected?.label ?? allLabel}</span>
             <ChevronDown size={22} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
           </button>
         </h1>
@@ -98,7 +98,7 @@ export function FilterMenu({
           aria-expanded={open}
           aria-label={`${label}: ${selected?.label ?? allLabel}`}
           onClick={toggle}
-          className={`flex max-w-64 items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm transition-colors ${
+          className={`flex max-w-64 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors ${
             selected ? "border-primary-200 bg-primary-soft text-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink"
           }`}
         >

@@ -177,6 +177,25 @@ html[data-accent="yellow"] {
   }
 }
 
+/* Pekare på allt som går att klicka på (Tailwind v4 nollställer det till pil) */
+@layer base {
+  button:not(:disabled),
+  [role="button"],
+  [role="option"],
+  [role="radio"],
+  [role="tab"],
+  a[href],
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  label[for],
+  label:has(> input:not(:disabled)) {
+    cursor: pointer;
+  }
+}
+
 /* Inaktiva knappar: grå och inte klickbara, inte bara genomskinliga */
 button:disabled {
   cursor: not-allowed;
