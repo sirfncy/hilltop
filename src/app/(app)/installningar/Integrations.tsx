@@ -76,7 +76,7 @@ export function Integrations({
       )}
       {error && <Notice tone="error">{error}</Notice>}
 
-      <Card icon={<CalendarDays size={18} />} name="Google" action={<GoogleAction status={google} />}>
+      <Card icon={<CalendarDays size={18} />} name="Google" action={<GoogleAction status={google} />} grouped>
         <Group label={tr("Kalender")} />
         <Toggle label={tr("Visa möten i veckoplanen")} hint={tr("Dina möten syns bredvid ärendena i veckan.")} reason={needGoogle} {...feature("calendar_week")} />
         <Toggle label={tr("Möten blir tid att godkänna")} hint={tr("Avslutade möten föreslås som tid i tidrapporteringen.")} reason={needGoogle} {...feature("calendar_time")} />
@@ -117,7 +117,20 @@ export function Integrations({
 // Byggstenar
 // ---------------------------------------------------------------------------
 
-export function Card({ icon, name, action, children }: { icon: ReactNode; name: string; action: ReactNode; children?: ReactNode }) {
+export function Card({
+  icon,
+  name,
+  action,
+  grouped,
+  children,
+}: {
+  icon: ReactNode;
+  name: string;
+  action: ReactNode;
+  /** Raderna är uppdelade med <Group> – då ritas inga linjer mellan varje rad */
+  grouped?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <section className="rounded-xl border border-line bg-surface">
       <div className="flex items-center gap-3 px-5 py-4">
@@ -125,14 +138,17 @@ export function Card({ icon, name, action, children }: { icon: ReactNode; name: 
         <h3 className="min-w-0 flex-1 font-medium">{name}</h3>
         <div className="flex shrink-0 items-center gap-2">{action}</div>
       </div>
-      {children && <ul className="divide-y divide-line border-t border-line">{children}</ul>}
+      {children && <ul className={grouped ? "pb-2" : "divide-y divide-line border-t border-line"}>{children}</ul>}
     </section>
   );
 }
 
 function Group({ label }: { label: string }) {
   return (
-    <li className="bg-subtle px-5 pb-1.5 pt-3 text-xs font-medium uppercase tracking-wider text-muted">{label}</li>
+    <li className="flex items-center gap-3 px-5 pb-1 pt-4 text-xs text-muted">
+      {label}
+      <span aria-hidden className="flex-1 border-t border-line" />
+    </li>
   );
 }
 
@@ -382,9 +398,9 @@ function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionS
     );
 
   return (
-    <Card icon={<Sparkles size={18} />} name="Claude" action={action}>
+    <Card icon={<Sparkles size={18} />} name="Claude" action={action} grouped>
       {(url || error) && (
-        <li className="bg-subtle px-5 py-5">
+        <li className="border-y border-line bg-subtle px-5 py-5">
           {error && <Notice tone="error">{error}</Notice>}
           {url && (
             <>
@@ -550,7 +566,7 @@ const DECISIONS: Record<string, string> = {
 function IntakeLog({ recent, tr }: { recent: AiIntakeSettingsProps["recent"]; tr: (s: string) => string }) {
   if (recent.length === 0) return null;
   return (
-    <li className="px-5 py-3">
+    <li className="mt-2 border-t border-line px-5 pt-3 pb-1">
       <details>
         <summary className="cursor-pointer text-sm text-muted hover:text-ink">{tr("Senast bedömt av Claude")}</summary>
         <ul className="mt-3 divide-y divide-line rounded-lg border border-line">
