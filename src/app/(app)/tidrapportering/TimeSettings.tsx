@@ -49,7 +49,6 @@ function SettingsPanel({ weeklyHours, onClose: onCloseProp }: { weeklyHours: num
         </button>
       </header>
       <div className="flex-1 overflow-y-auto px-6 py-6">
-        <p className="mb-5 text-sm text-muted">Gäller alla i Hilltop. Bara admin ser och kan ändra detta.</p>
         <WeeklyHoursSetting hours={weeklyHours} />
       </div>
     </Slideover>
