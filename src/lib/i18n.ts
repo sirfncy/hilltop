@@ -71,7 +71,7 @@ const en: Record<string, string> = {
   "I demoläget går det inte att byta bild.": "You can't change the picture in demo mode.",
   // Admin-inställningar
   "Bokföring och ekonomi – kopplas ihop med Hilltop.": "Accounting and finance – connected to Hilltop.",
-  Koppla: "Connect",
+  "Globala integrationer": "Global integrations",
   "Kommer snart – kopplingen är inte byggd än": "Coming soon – the connection isn't built yet",
   "Bara admin kan se inställningarna.": "Only admins can see these settings.",
 };

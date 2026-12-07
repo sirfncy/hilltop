@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { CalendarDays, Check, Copy, Hash, Mail, Sparkles } from "lucide-react";
+import { CalendarDays, Check, Copy, Hash, Landmark, Mail, Sparkles } from "lucide-react";
 import { FilterMenu } from "@/components/FilterMenu";
 import { createApiToken, deleteAllApiTokens } from "@/lib/actions/apiTokens";
 import { disconnectSlack, runGmailIntakeNow, saveAiIntake, saveSlackBotToken, setSlackProject } from "@/lib/actions/intake";
@@ -14,6 +14,7 @@ import type { ClaudeConnectionStatus } from "@/lib/mcp/tokens";
 import { disconnectGoogle } from "./actions";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
+import { t, type Locale } from "@/lib/i18n";
 import { formatInTz } from "@/lib/timezone";
 
 type Msg = { text: string; ok?: boolean } | null;
@@ -29,6 +30,7 @@ export function Integrations({
   claude,
   intake,
   rooms,
+  locale,
 }: {
   message: Msg;
   prefs: FeaturePrefs;
@@ -37,6 +39,7 @@ export function Integrations({
   intake: AiIntakeSettingsProps;
   /** Bara för admin: mötesrum hämtade från organisationen */
   rooms: RoomSyncStatus | null;
+  locale: Locale;
 }) {
   const [prefs, setPrefs] = useState(initialPrefs);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +86,13 @@ export function Integrations({
       {intake.slack && <SlackCard intake={intake} />}
 
       <IntakeLog recent={intake.recent} />
+
+      {rooms && (
+        <div className="pt-6">
+          <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Globala integrationer")}</h2>
+          <Card icon={<Landmark size={18} />} name="Fortnox" action={<Unavailable title={t(locale, "Kommer snart – kopplingen är inte byggd än")} label={t(locale, "Koppla")} />} />
+        </div>
+      )}
     </div>
   );
 }

@@ -11,7 +11,6 @@ import {
   LifeBuoy,
   BarChart3,
   UserCog,
-  Settings,
   type LucideIcon,
 } from "lucide-react";
 import type { AppRole } from "@/lib/types";
@@ -44,7 +43,6 @@ export const mainNav: NavItem[] = [
 export const adminNav: NavItem[] = [
   { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
   { label: "Användare", href: "/anvandare", icon: UserCog, roles: ["admin"] },
-  { label: "Inställningar", href: "/admin", icon: Settings, roles: ["admin"] },
 ];
 
 export function canSee(item: NavItem, role: AppRole) {

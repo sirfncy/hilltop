@@ -88,7 +88,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
       </nav>
 
       {tab === "profil" && <Profile locale={locale} />}
-      {tab === "integrationer" && <Integrations google={google} slack={slack} />}
+      {tab === "integrationer" && <Integrations google={google} slack={slack} locale={locale} />}
       {tab === "notiser" && <Notifications locale={locale} />}
       {tab === "design" && <DesignSettings />}
     </div>
@@ -141,7 +141,7 @@ async function Notifications({ locale }: { locale: Locale }) {
   );
 }
 
-async function Integrations({ google, slack }: { google?: string; slack?: string }) {
+async function Integrations({ google, slack, locale }: { google?: string; slack?: string; locale: Locale }) {
   const message = (google ? MESSAGES[google] : slack ? SLACK_MESSAGES[slack] : undefined) ?? null;
   const [connection, claude, intake, prefs, rooms] = await Promise.all([
     getGoogleConnection(),
@@ -167,6 +167,7 @@ async function Integrations({ google, slack }: { google?: string; slack?: string
       claude={{ status: claude.status, connected: claude.tokens.length > 0 }}
       intake={intake}
       rooms={intake.isAdmin ? rooms : null}
+      locale={locale}
     />
   );
 }
