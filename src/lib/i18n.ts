@@ -73,7 +73,6 @@ const en: Record<string, string> = {
   "I demoläget går det inte att byta bild.": "You can't change the picture in demo mode.",
   // Admin-inställningar
   "Bokföring och ekonomi – kopplas ihop med Hilltop.": "Accounting and finance – connected to Hilltop.",
-  "Globala integrationer": "Global integrations",
   // Claude-inloggning (OAuth)
   "Länken till kopplingen är ogiltig. Börja om från Claude.": "The connection link is invalid. Start over from Claude.",
   "Koppla Claude till Hilltop": "Connect Claude to Hilltop",

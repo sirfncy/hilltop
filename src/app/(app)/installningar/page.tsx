@@ -4,12 +4,9 @@ import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, GOOGLE_SCOPES, googleConfigured } from "@/lib/google";
-import { getRoomSyncStatus } from "@/lib/data/rooms";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
-import { postmarkConfigured } from "@/lib/email/postmark";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
-import { getAiIntakeSettings } from "@/lib/intake/settings";
 import { Integrations as IntegrationList, type GoogleStatus } from "./Integrations";
 import { NotifySettings } from "./NotifySettings";
 import { EmailSettings } from "./EmailSettings";
@@ -144,12 +141,7 @@ async function Notifications({ locale }: { locale: Locale }) {
 
 async function Integrations({ google, slack, locale }: { google?: string; slack?: string; locale: Locale }) {
   const message = (google ? MESSAGES[google] : slack ? SLACK_MESSAGES[slack] : undefined) ?? null;
-  const [connection, claude, intake, rooms] = await Promise.all([
-    getGoogleConnection(),
-    getClaudeConnection(),
-    getAiIntakeSettings(),
-    getRoomSyncStatus(),
-  ]);
+  const [connection, claude] = await Promise.all([getGoogleConnection(), getClaudeConnection()]);
 
   // Saknar kopplingen någon av rättigheterna vi ber om nu? Då behöver man koppla om.
   let googleStatus: GoogleStatus = !isSupabaseConfigured || !googleConfigured ? "unavailable" : connection ? "connected" : "disconnected";
@@ -164,9 +156,6 @@ async function Integrations({ google, slack, locale }: { google?: string; slack?
       message={message}
       google={googleStatus}
       claude={{ status: claude.status, connected: claude.tokens.length > 0 }}
-      intake={intake}
-      rooms={intake.isAdmin ? rooms : null}
-      postmark={postmarkConfigured}
       locale={locale}
     />
   );
