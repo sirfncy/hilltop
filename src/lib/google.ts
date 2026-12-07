@@ -373,12 +373,17 @@ function driveKind(mime: string): DriveFile["kind"] {
 
 type DriveItem = { id: string; name: string; mimeType: string; webViewLink?: string; modifiedTime?: string };
 
-async function driveGet<T>(token: string, path: string, params: Record<string, string>): Promise<{ ok: true; data: T } | { ok: false; status: number }> {
+async function driveGet<T>(token: string, path: string, params: Record<string, string>): Promise<{ ok: true; data: T } | { ok: false; status: number; reason?: string }> {
   const res = await fetch(`https://www.googleapis.com/drive/v3/${path}?${new URLSearchParams(params)}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
-  if (!res.ok) return { ok: false, status: res.status };
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: { message?: string; errors?: { reason?: string }[] } } | null;
+    const reason = body?.error?.errors?.[0]?.reason;
+    console.error(`Google Drive ${res.status} (${reason ?? "okänd orsak"}):`, body?.error?.message);
+    return { ok: false, status: res.status, reason };
+  }
   return { ok: true, data: (await res.json()) as T };
 }
 
@@ -413,6 +418,8 @@ export async function listDriveFolder(
       });
       if (!res.ok) {
         if (folder.depth > 0) break; // en undermapp som inte går att läsa hoppas över
+        // Drive API avstängt i Google Cloud (inte användarens fel) → "failed", inte "ge behörighet"
+        if (res.reason === "accessNotConfigured" || res.reason === "SERVICE_DISABLED") return { files: [], error: "failed" };
         return { files: [], error: res.status === 403 || res.status === 401 ? "no_access" : res.status === 404 ? "not_found" : "failed" };
       }
       for (const item of res.data.files) {

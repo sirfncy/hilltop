@@ -41,7 +41,7 @@ export function ProjectDocuments({
       {notes.length > 0 && (
         <section className="space-y-3">
           <h2 className="font-medium">Anteckningar</h2>
-          <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {notes.map((n) => (
               <li key={n.id}>
                 <Link href={`/anteckningar?anteckning=${n.id}`} className="group flex items-center gap-3 px-5 py-2.5 hover:bg-subtle">
@@ -64,7 +64,6 @@ export function ProjectDocuments({
       {driveFolder && <DriveFiles projectId={projectId} folder={driveFolder} drive={drive} />}
     <section className="space-y-4">
       {(driveFolder || notes.length > 0) && <h2 className="font-medium">Länkar</h2>}
-      <p className="text-sm text-muted">Klistra in länken från Google Docs eller Sheets (Dela → Kopiera länk). Alla i projektet hittar dem här.</p>
       {error && (
         <Notice tone="error">{error}</Notice>
       )}
@@ -185,7 +184,7 @@ function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: {
           {[...groups.entries()].map(([path, list]) => (
             <div key={path || "root"}>
               {path && <p className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-muted">{path}</p>}
-              <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+              <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
                 {list.map((f) => {
                   const Icon = DRIVE_ICON[f.kind];
                   return (
