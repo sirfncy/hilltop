@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { CalendarDays, Check, Copy, Hash, Landmark, Mail, Send, Sparkles } from "lucide-react";
+import { Building2, CalendarDays, Check, Copy, Hash, Landmark, Mail, Send, Sparkles } from "lucide-react";
 import { FilterMenu } from "@/components/FilterMenu";
 import { createApiToken, deleteAllApiTokens } from "@/lib/actions/apiTokens";
 import { disconnectSlack, runGmailIntakeNow, saveAiIntake, saveSlackBotToken, setSlackProject } from "@/lib/actions/intake";
@@ -22,7 +22,7 @@ export type GoogleStatus = "unavailable" | "disconnected" | "connected" | "recon
 
 const NOT_SET_UP = "Inte uppsatt än – nycklar saknas i .env.local";
 
-/** Integrationer: ikon, namn och koppla-knapp. Under varje: reglage för det som går att slå av och på. */
+/** Integrationer: ikon, namn och koppla-knapp. Under varje: reglage för det som går att slå av och på. Admin ser även Globala integrationer (gäller hela organisationen). */
 export function Integrations({
   message,
   prefs: initialPrefs,
@@ -77,7 +77,6 @@ export function Integrations({
         <Toggle label="Möten blir tid att godkänna" disabled={!googleOn} {...feature("calendar_time")} />
         <Toggle label="Visa om deltagare och rum är upptagna" disabled={!googleOn} {...feature("calendar_busy")} />
         <GmailToggle intake={intake} googleOn={googleOn} />
-        {rooms && <RoomsRow status={rooms} googleOn={googleOn} />}
       </Card>
 
       <ClaudeCard status={claude.status} connected={claude.connected}>
@@ -86,14 +85,16 @@ export function Integrations({
         <Toggle label="Sammanfatta min dag vid tidrapportering" disabled={!claude.connected} {...feature("claude_day_summary")} />
       </ClaudeCard>
 
-      {intake.slack && <SlackCard intake={intake} />}
-
       <IntakeLog recent={intake.recent} />
 
       {rooms && (
         <div className="pt-6">
           <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Globala integrationer")}</h2>
           <div className="space-y-4">
+            <Card icon={<Building2 size={18} />} name="Google Workspace" action={null}>
+              <RoomsRow status={rooms} googleOn={googleOn} />
+            </Card>
+            {intake.slack && <SlackCard intake={intake} />}
             <Card icon={<Send size={18} />} name="Postmark" action={postmark ? <span className="text-sm text-muted">{t(locale, "Kopplad")}</span> : <Unavailable />} />
             <Card icon={<Landmark size={18} />} name="Fortnox" action={<Unavailable title={t(locale, "Kommer snart – kopplingen är inte byggd än")} label={t(locale, "Koppla")} />} />
           </div>
@@ -324,6 +325,7 @@ function RoomsRow({ status, googleOn }: { status: RoomSyncStatus; googleOn: bool
 function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionStatus; connected: boolean; children: ReactNode }) {
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -334,13 +336,14 @@ function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionS
       setError(null);
       setCopied(false);
       setUrl(`${window.location.origin}/api/mcp?token=${res.token}`);
+      setDone(true);
     });
 
   const action =
     status !== "ready" ? (
       <Unavailable />
     ) : connected ? (
-      <Disconnect action={deleteAllApiTokens} onDone={() => setUrl(null)} />
+      <Disconnect action={deleteAllApiTokens} onDone={() => { setUrl(null); setDone(false); }} />
     ) : (
       <button type="button" disabled={pending} onClick={connect} className={primary}>
         {pending ? "Kopplar…" : "Koppla"}
@@ -354,6 +357,7 @@ function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionS
           {error && <Notice tone="error">{error}</Notice>}
           {url && (
             <>
+              {done && <Notice tone="success">Claude är nu kopplat.</Notice>}
               <p className="text-sm font-medium">Klistra in adressen i Claude → Inställningar → Connectors</p>
               <p className="text-xs text-muted">Visas bara nu och innehåller din nyckel – dela den inte.</p>
               <div className="mt-2 flex items-center gap-2">
@@ -435,6 +439,7 @@ function SlackCard({ intake }: { intake: AiIntakeSettingsProps }) {
               run(() => saveSlackBotToken(token), () => {
                 setToken("");
                 setTokenOpen(false);
+                setMsg({ text: "Slack är nu kopplat.", ok: true });
               });
             }}
           >
@@ -456,7 +461,7 @@ function SlackCard({ intake }: { intake: AiIntakeSettingsProps }) {
       )}
       {msg && (
         <li className="px-5 py-2">
-          <p role="alert" className="text-xs text-alert">{msg.text}</p>
+          <p role={msg.ok ? "status" : "alert"} className={`text-xs ${msg.ok ? "text-leaf-900" : "text-alert"}`}>{msg.text}</p>
         </li>
       )}
       <Toggle

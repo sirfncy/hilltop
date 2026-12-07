@@ -24,7 +24,7 @@ import { LanguageSettings } from "./LanguageSettings";
 export const metadata = { title: "Profilinställningar · Hilltop" };
 
 const MESSAGES: Record<string, { text: string; ok?: boolean }> = {
-  kopplad: { text: "Google Kalender är kopplad. Dina möten syns nu i veckoplanen.", ok: true },
+  kopplad: { text: "Google är nu kopplat.", ok: true },
   avbrutet: { text: "Kopplingen avbröts. Inget har sparats." },
   "saknar-kalender": { text: "Hilltop fick inte läsa kalendern. Försök igen och kryssa i rutan för kalendern hos Google." },
   "saknar-nycklar": { text: "Google-kopplingen är inte uppsatt än (nycklar saknas i .env.local)." },
@@ -37,7 +37,7 @@ const MESSAGES: Record<string, { text: string; ok?: boolean }> = {
 };
 
 const SLACK_MESSAGES: Record<string, { text: string; ok?: boolean }> = {
-  kopplad: { text: "Slack är kopplat. Bjud in appen i kanalerna Claude ska läsa.", ok: true },
+  kopplad: { text: "Slack är nu kopplat.", ok: true },
   avbrutet: { text: "Slack-kopplingen avbröts. Inget har sparats." },
   fel: { text: "Något gick fel vid Slack-kopplingen. Försök igen." },
   "saknar-nycklar": { text: "Slack är inte uppsatt än (SLACK_CLIENT_ID och SLACK_CLIENT_SECRET saknas)." },
