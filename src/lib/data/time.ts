@@ -168,13 +168,16 @@ export type PendingTime = {
   needs_hours: boolean;
 };
 
-/** Tidsförslag som väntar på ditt godkännande. Hämtar först in nya kalendermöten. */
-export async function getPendingTime(): Promise<PendingTime[]> {
+/**
+ * Tidsförslag som väntar på ditt godkännande.
+ * Med `sync` hämtas först nya kalendermöten in (långsamt – ett anrop till Google); utan går det snabbt.
+ */
+export async function getPendingTime(sync = true): Promise<PendingTime[]> {
   if (!isSupabaseConfigured) return [];
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return [];
-  await importMeetings(supabase, auth.user.id);
+  if (sync) await importMeetings(supabase, auth.user.id);
   const { data, error } = await supabase
     .from("time_entries")
     .select("id, date, hours, description, source_key, project_id, task_id, projects(code), tasks(number, title, estimate_hours)")

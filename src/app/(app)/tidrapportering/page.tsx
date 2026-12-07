@@ -1,8 +1,6 @@
-import { Suspense } from "react";
+import { Suspense, cache } from "react";
 import { GridSkeleton } from "@/components/Skeletons";
-import Link from "next/link";
 import { connection } from "next/server";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import {
   getCommentSuggestions,
@@ -22,6 +20,7 @@ import { daySummaryEnabled } from "@/lib/daySummary";
 import { AbsenceRequest } from "./AbsenceRequest";
 import { AbsenceList } from "./AbsenceList";
 import { WeekBoard, type WeekDay } from "./WeekBoard";
+import { WeekNav } from "./WeekNav";
 import { fmtHours } from "@/lib/format";
 import { holidayName } from "@/lib/holidays";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -30,6 +29,9 @@ import { todayDateInTz } from "@/lib/timezone";
 export const metadata = { title: "Tidrapportering · Hilltop" };
 
 const DAY_NAMES = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"];
+
+// Samma projektlista används av flera delar av sidan – hämta den bara en gång per sidladdning
+const projectsOnce = cache(getProjectsWithTasks);
 
 const signed = (h: number) => `${h > 0 ? "+" : h < 0 ? "−" : ""}${fmtHours(Math.abs(h)).replace("–", "0 h")}`;
 
@@ -48,20 +50,22 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : today;
   const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? today : picked);
   const todayISO = toISODate(today);
-  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, summaryOn, vacation] = await Promise.all([
-    getWeekTime(weekStart),
-    getProjectsWithTasks(),
-    getWeeklyHours(),
-    getPendingTime(),
+  // Allt hämtas samtidigt. Bara förslagen (kommentarer) beror på veckans tid, och flex på arbetstiden –
+  // de väntar på sitt eget underlag i stället för på hela den första omgången.
+  const weeklyHoursP = getWeeklyHours();
+  const entriesP = getWeekTime(weekStart);
+  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, summaryOn, vacation, commented, flex] = await Promise.all([
+    entriesP,
+    projectsOnce(),
+    weeklyHoursP,
+    getPendingTime(false), // utan kalenderimport – den sker i <PendingSection> så att dagbyte inte väntar på Google
     getCurrentProfile(),
     getMyAbsence(weekStart),
     getAbsenceToDecide(),
     daySummaryEnabled(),
     getMyVacation(),
-  ]);
-  const [commented, flex] = await Promise.all([
-    getCommentSuggestions(weekStart, entries),
-    getMyFlex(weeklyHours / 5),
+    entriesP.then((e) => getCommentSuggestions(weekStart, e)),
+    weeklyHoursP.then((h) => getMyFlex(h / 5)),
   ]);
   // Föreslå inte ett ärende som redan väntar under "Att godkänna" samma dag
   const suggestions = commented.filter((s) => !pending.some((p) => p.task_id === s.task_id && p.date === s.date));
@@ -98,31 +102,15 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   const redWeekdays = days.filter((d) => d.holidayHours > 0).length;
   const target = Math.max(0, weeklyHours - weekAway);
   const billableHours = entries.filter((e) => e.billable && e.project_id).reduce((s, e) => s + e.hours, 0);
-  const link = (offset: number) => `/tidrapportering?vecka=${toISODate(addDays(weekStart, offset))}`;
-  const navBtn = "rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink";
 
   return (
-    <div className="page">
+    <div className="page group/week">
       <PageHeader
         eyebrow={`${weekStart.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} – ${addDays(weekStart, 6).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}`}
         title={`Vecka ${isoWeekNumber(weekStart)}`}
         actions={
           <>
-            <Link href={link(-7)} aria-label="Förra veckan" title="Förra veckan" className={navBtn}>
-              <ChevronLeft size={16} />
-            </Link>
-            <Link
-              href="/tidrapportering"
-              aria-label="Denna vecka"
-              title="Denna vecka"
-              aria-current={isCurrentWeek ? "date" : undefined}
-              className={navBtn}
-            >
-              <CalendarDays size={16} />
-            </Link>
-            <Link href={link(7)} aria-label="Nästa vecka" title="Nästa vecka" className={navBtn}>
-              <ChevronRight size={16} />
-            </Link>
+            <WeekNav prev={toISODate(addDays(weekStart, -7))} next={toISODate(addDays(weekStart, 7))} isCurrentWeek={isCurrentWeek} />
             {isAdmin && <TimeSettings weeklyHours={weeklyHours} />}
             <span className="ml-2">
               <AbsenceRequest todayISO={todayISO} dailyHours={dailyHours} vacation={vacation} />
@@ -131,15 +119,26 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
         }
       />
 
+      {/* Tonas ned medan en ny vecka laddas (se WeekNav) */}
+      <div className="transition-opacity duration-150 group-has-[[data-week-loading]]/week:pointer-events-none group-has-[[data-week-loading]]/week:opacity-50">
       <WeekStats total={weekTotal} worked={workedTotal} target={target} redWeekdays={redWeekdays} billable={billableHours} flex={flex} />
 
-      <PendingTime items={pending} projects={projects} />
+      <Suspense fallback={null}>
+        <PendingSection />
+      </Suspense>
 
       <WeekBoard days={days} todayISO={todayISO} dailyHours={dailyHours} projects={projects} suggestions={suggestions} summaryOn={summaryOn} />
 
       <AbsenceList mine={absence.year} toDecide={toDecide} vacation={vacation} todayISO={todayISO} dailyHours={dailyHours} />
+      </div>
     </div>
   );
+}
+
+/** "Att godkänna". Hämtar först in nya kalendermöten, vilket tar en stund – därför visas det när det är klart. */
+async function PendingSection() {
+  const [items, projects] = await Promise.all([getPendingTime(true), projectsOnce()]);
+  return <PendingTime items={items} projects={projects} />;
 }
 
 function WeekStats({
