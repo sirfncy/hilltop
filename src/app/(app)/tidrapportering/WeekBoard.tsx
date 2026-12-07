@@ -30,14 +30,12 @@ export function WeekBoard({
   dailyHours,
   projects,
   suggestions,
-  summaryOn,
 }: {
   days: WeekDay[];
   todayISO: string;
   dailyHours: number;
   projects: ProjectWithTasks[];
   suggestions: TimeSuggestion[];
-  summaryOn: boolean;
 }) {
   const [panel, setPanel] = useState<PanelStart | null>(null);
   const close = useCallback(() => setPanel(null), []);
@@ -157,7 +155,6 @@ export function WeekBoard({
         <TimeEntryPanel
           key={`${panel.entry?.id ?? "ny"}-${panel.date}-${panel.taskId ?? ""}`}
           projects={projects}
-          summaryOn={summaryOn}
           suggestions={suggestions}
           start={panel}
           onClose={close}

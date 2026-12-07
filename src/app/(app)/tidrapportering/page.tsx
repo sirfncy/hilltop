@@ -18,6 +18,8 @@ import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { getAbsenceToDecide, getMyAbsence, getMyVacation } from "@/lib/data/absence";
 import { daySummaryEnabled } from "@/lib/daySummary";
 import { AbsenceRequest } from "./AbsenceRequest";
+import { ClaudeDay } from "./ClaudeDay";
+import { getLocale } from "@/lib/locale";
 import { AbsenceList } from "./AbsenceList";
 import { WeekBoard, type WeekDay } from "./WeekBoard";
 import { WeekNav } from "./WeekNav";
@@ -54,7 +56,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   // de väntar på sitt eget underlag i stället för på hela den första omgången.
   const weeklyHoursP = getWeeklyHours();
   const entriesP = getWeekTime(weekStart);
-  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, summaryOn, vacation, commented, flex] = await Promise.all([
+  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale] = await Promise.all([
     entriesP,
     projectsOnce(),
     weeklyHoursP,
@@ -66,6 +68,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     getMyVacation(),
     entriesP.then((e) => getCommentSuggestions(weekStart, e)),
     weeklyHoursP.then((h) => getMyFlex(h / 5)),
+    getLocale(),
   ]);
   // Föreslå inte ett ärende som redan väntar under "Att godkänna" samma dag
   const suggestions = commented.filter((s) => !pending.some((p) => p.task_id === s.task_id && p.date === s.date));
@@ -111,6 +114,11 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
         title={`Vecka ${isoWeekNumber(weekStart)}`}
         actions={
           <>
+            {claudeOn && (
+              <span className="mr-2">
+                <ClaudeDay todayISO={todayISO} projects={projects} suggestions={suggestions} locale={locale} />
+              </span>
+            )}
             <WeekNav prev={toISODate(addDays(weekStart, -7))} next={toISODate(addDays(weekStart, 7))} isCurrentWeek={isCurrentWeek} />
             {isAdmin && <TimeSettings weeklyHours={weeklyHours} />}
             <span className="ml-2">
@@ -128,7 +136,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
         <PendingSection />
       </Suspense>
 
-      <WeekBoard days={days} todayISO={todayISO} dailyHours={dailyHours} projects={projects} suggestions={suggestions} summaryOn={summaryOn} />
+      <WeekBoard days={days} todayISO={todayISO} dailyHours={dailyHours} projects={projects} suggestions={suggestions} />
 
       <AbsenceList mine={absence.year} toDecide={toDecide} vacation={vacation} todayISO={todayISO} dailyHours={dailyHours} />
       </div>

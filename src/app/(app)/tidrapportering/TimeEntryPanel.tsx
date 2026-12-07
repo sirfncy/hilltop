@@ -7,7 +7,6 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { HoursField, hoursText, isQuarter, parseHours } from "@/components/HoursField";
 import { createTimeEntry, deleteTimeEntry, updateTimeEntry } from "@/lib/actions/planner";
 import type { ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
-import { DaySummary } from "./DaySummary";
 import { Notice } from "@/components/Notice";
 
 export type PanelStart = {
@@ -22,13 +21,11 @@ export type PanelStart = {
 /** Sidopanel för att lägga till eller ändra tid. */
 export function TimeEntryPanel({
   projects,
-  summaryOn,
   suggestions,
   start,
   onClose: onCloseProp,
 }: {
   projects: ProjectWithTasks[];
-  summaryOn: boolean;
   suggestions: TimeSuggestion[];
   start: PanelStart;
   onClose: () => void;
@@ -62,7 +59,7 @@ export function TimeEntryPanel({
     (start.projectId || editing ? hoursInput.current : panel.current?.querySelector<HTMLSelectElement>("select"))?.focus();
   }, [start.projectId, editing]);
 
-  /** Väljer projekt + ärende med ett klick (från förslag eller Claude). */
+  /** Väljer projekt + ärende med ett klick (från förslag). */
   const pick = (p: string, t: string) => {
     if (p !== projectId) setSubprojectId("");
     setProjectId(p);
@@ -141,8 +138,6 @@ export function TimeEntryPanel({
             </div>
           </div>
         )}
-
-        {summaryOn && !editing && <DaySummary key={date} dateISO={date} onPick={(t) => pick(t.project_id, t.id)} pickedTaskId={taskId} />}
 
         <label className="block">
           <span className="block text-xs text-ink-2">Dag</span>
