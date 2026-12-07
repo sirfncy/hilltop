@@ -1,9 +1,10 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/config";
+import { safeNext } from "@/lib/mcp/oauth";
 
 export async function signIn(_: unknown, formData: FormData) {
   const supabase = await createClient();
@@ -12,15 +13,18 @@ export async function signIn(_: unknown, formData: FormData) {
     password: String(formData.get("password")),
   });
   if (error) return { error: "Fel e-post eller lösenord." };
-  redirect("/veckoplan");
+  redirect(safeNext(formData.get("next")) ?? "/veckoplan");
 }
 
 /** Skickar vidare till Google. Tillbaka landar man i /auth/callback, som kollar inbjudan. */
-export async function signInWithGoogle(_: unknown): Promise<{ error: string } | null> {
+export async function signInWithGoogle(_: unknown, formData?: FormData): Promise<{ error: string } | null> {
   const notEnabled = { error: "Google-inloggning är inte påslagen än. Logga in med e-post och lösenord så länge." };
   if (!(await googleEnabled())) return notEnabled;
   const h = await headers();
   const origin = h.get("origin") ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  // Claude-kopplingen: kom ihåg att vi ska tillbaka till godkännande-sidan efter Google
+  const next = safeNext(formData?.get("next"));
+  if (next) (await cookies()).set("login_next", next, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 600 });
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",

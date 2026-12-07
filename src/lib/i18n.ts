@@ -72,6 +72,15 @@ const en: Record<string, string> = {
   // Admin-inställningar
   "Bokföring och ekonomi – kopplas ihop med Hilltop.": "Accounting and finance – connected to Hilltop.",
   "Globala integrationer": "Global integrations",
+  // Claude-inloggning (OAuth)
+  "Länken till kopplingen är ogiltig. Börja om från Claude.": "The connection link is invalid. Start over from Claude.",
+  "Koppla Claude till Hilltop": "Connect Claude to Hilltop",
+  "Du är inloggad som": "You are signed in as",
+  "Claude får se dina projekt och ärenden, rapportera din tid och flytta ärenden – med samma rättigheter som du har i Hilltop.":
+    "Claude can see your projects and tasks, log your time and move tasks – with the same permissions you have in Hilltop.",
+  "Du kan när som helst koppla från under Inställningar → Integrationer.": "You can disconnect at any time under Settings → Integrations.",
+  Tillåt: "Allow",
+  Avbryt: "Cancel",
   Kopplad: "Connected",
   "Kommer snart – kopplingen är inte byggd än": "Coming soon – the connection isn't built yet",
   "Bara admin kan se inställningarna.": "Only admins can see these settings.",

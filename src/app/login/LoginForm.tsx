@@ -16,6 +16,7 @@ export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, null);
   const [googleState, googleAction, googlePending] = useActionState(signInWithGoogle, null);
   const urlError = ERRORS[params.get("fel") ?? ""];
+  const next = params.get("next") ?? "";
 
   const input =
     "w-full rounded-lg border border-line bg-surface px-3 py-2.5 outline-none transition-colors placeholder:text-disabled-ink focus:border-primary";
@@ -26,6 +27,7 @@ export function LoginForm() {
   return (
     <div>
       <form action={googleAction}>
+        <input type="hidden" name="next" value={next} />
         <button
           disabled={googlePending}
           className="flex w-full items-center justify-center gap-3 rounded-lg border border-line-strong bg-surface py-2.5 font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:text-disabled-ink"
@@ -40,6 +42,7 @@ export function LoginForm() {
         <span className="h-px flex-1 bg-line" />
       </div>
       <form action={action} className="space-y-4">
+        <input type="hidden" name="next" value={next} />
         <label className="block">
           <span className="mb-1.5 block text-sm text-ink-2">E-post</span>
           <input name="email" type="email" required autoComplete="email" placeholder="namn@foretag.se" className={input} />

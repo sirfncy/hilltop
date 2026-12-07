@@ -8,12 +8,14 @@ import { ERR, handleMessage, isRequest, rpcError, type JsonRpcResponse } from "@
  *   https://<din-hilltop>/api/mcp?token=hlt_…
  * Nyckeln skapas under Inställningar → Integrationer → Claude.
  * Nyckeln kan också skickas som "Authorization: Bearer hlt_…".
+ * Utan nyckel svarar vi 401 med en länk till OAuth-inloggningen (/oauth/authorize),
+ * så att en Claude-ägare kan lägga till connectorn utan nyckel i adressen.
  */
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 
-function json(body: JsonRpcResponse | JsonRpcResponse[], status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+function json(body: JsonRpcResponse | JsonRpcResponse[], status = 200, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...headers } });
 }
 
 function readToken(request: NextRequest) {
@@ -43,7 +45,11 @@ export async function POST(request: NextRequest) {
 
   const ctx = await authenticate(readToken(request)).catch(() => null);
   if (!ctx) {
-    return json(rpcError(firstId, ERR.unauthorized, "Ogiltig eller borttagen API-nyckel. Skapa en ny under Inställningar i Hilltop."), 401);
+    // resource_metadata får Claude att öppna inloggningen (OAuth) i stället för att be om en nyckel
+    const metadata = `${request.nextUrl.origin}/.well-known/oauth-protected-resource/api/mcp`;
+    return json(rpcError(firstId, ERR.unauthorized, "Ogiltig eller borttagen API-nyckel. Skapa en ny under Inställningar i Hilltop."), 401, {
+      "WWW-Authenticate": `Bearer resource_metadata="${metadata}"`,
+    });
   }
 
   const responses: JsonRpcResponse[] = [];

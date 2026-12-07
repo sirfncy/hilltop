@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { cookies } from "next/headers";
+import { safeNext } from "@/lib/mcp/oauth";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 
@@ -25,5 +27,8 @@ export async function GET(request: NextRequest) {
     return fail("inte_inbjuden");
   }
 
-  return NextResponse.redirect(`${origin}/veckoplan`);
+  const jar = await cookies();
+  const next = safeNext(jar.get("login_next")?.value);
+  jar.delete("login_next");
+  return NextResponse.redirect(`${origin}${next ?? "/veckoplan"}`);
 }

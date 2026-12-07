@@ -1,0 +1,60 @@
+import { createHash, randomBytes } from "node:crypto";
+import { createServiceClient } from "@/lib/supabase/service";
+
+/**
+ * OAuth för Claude-kopplingen (MCP): dynamisk registrering, godkännande-sida och
+ * kod → nyckel. Själva nyckeln är en vanlig API-nyckel (hlt_…) i api_tokens, så
+ * resten av kopplingen (behörigheter, "Koppla från") fungerar som förut.
+ */
+
+export const OAUTH_TOKEN_NAME = "Claude (inloggning)";
+export const CODE_LIFETIME_MS = 10 * 60 * 1000;
+
+export function sha256(value: string) {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+export function randomId(bytes = 24) {
+  return randomBytes(bytes).toString("base64url");
+}
+
+/** PKCE (S256): base64url(sha256(verifier)) ska vara samma som challenge. */
+export function pkceMatches(verifier: string, challenge: string) {
+  if (verifier.length < 43 || verifier.length > 128) return false;
+  return createHash("sha256").update(verifier, "utf8").digest("base64url") === challenge;
+}
+
+/** https, eller http mot den egna datorn (Claude Code). Inga andra adresser. */
+export function isAllowedRedirectUri(uri: string) {
+  try {
+    const u = new URL(uri);
+    if (u.hash) return false;
+    if (u.protocol === "https:") return true;
+    return u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export async function getClient(clientId: string) {
+  if (!clientId || clientId.length > 200) return null;
+  const { data } = await createServiceClient()
+    .from("oauth_clients")
+    .select("client_id, client_name, redirect_uris")
+    .eq("client_id", clientId)
+    .maybeSingle();
+  return (data as { client_id: string; client_name: string; redirect_uris: string[] } | null) ?? null;
+}
+
+/** Efter inloggning får man bara skickas vidare till godkännande-sidan, aldrig till en annan adress. */
+export function safeNext(next: unknown): string | null {
+  return typeof next === "string" && /^\/oauth\/authorize(\?|$)/.test(next) && !next.includes("//") ? next : null;
+}
+
+export function jsonResponse(body: unknown, status = 200) {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
+}
+
+export function oauthError(error: string, description: string, status = 400) {
+  return jsonResponse({ error, error_description: description }, status);
+}
