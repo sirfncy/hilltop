@@ -102,10 +102,6 @@ const en: Record<string, string> = {
   Totalt: "Total",
   "Inga projekt än.": "No projects yet.",
   // Integrationer
-  "Ger möten i veckoplanen, möten som tid att godkänna och koll på om deltagare och rum är upptagna. Slås på automatiskt när Google är kopplat.":
-    "Adds meetings to the week plan, meetings as time to approve, and checks whether attendees and rooms are busy. Turns on automatically when Google is connected.",
-  "Claude kan rapportera tid, skapa och flytta ärenden och sammanfatta din dag i tidrapporteringen. Slås på automatiskt när Claude är kopplat.":
-    "Claude can report time, create and move tasks, and summarize your day in time tracking. Turns on automatically when Claude is connected.",
   "Claude skapar ärenden från Slack": "Claude creates tasks from Slack",
   "Claude läser meddelanden där appen är inbjuden och gör ärenden av uppgifter.": "Claude reads messages where the app is invited and turns to-dos into tasks.",
   "Claude väljer projekt. Om osäker:": "Claude picks the project. If unsure:",

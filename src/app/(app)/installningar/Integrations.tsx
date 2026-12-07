@@ -41,7 +41,6 @@ export function Integrations({
   locale: Locale;
 }) {
   const googleOn = google === "connected" || google === "reconnect";
-  const tr = (text: string) => t(locale, text);
 
   return (
     <div className="space-y-4">
@@ -49,17 +48,9 @@ export function Integrations({
         <Notice tone={message.ok ? "success" : "warning"}>{message.text}</Notice>
       )}
 
-      <Card icon={<CalendarDays size={18} />} name="Google" action={<GoogleAction status={google} />} grouped>
-        <li className="px-5 pb-2 text-sm text-ink-2">
-          {tr("Ger möten i veckoplanen, möten som tid att godkänna och koll på om deltagare och rum är upptagna. Slås på automatiskt när Google är kopplat.")}
-        </li>
-      </Card>
+      <Card icon={<CalendarDays size={18} />} name="Google" action={<GoogleAction status={google} />} />
 
-      <ClaudeCard status={claude.status} connected={claude.connected}>
-        <li className="px-5 pb-2 text-sm text-ink-2">
-          {tr("Claude kan rapportera tid, skapa och flytta ärenden och sammanfatta din dag i tidrapporteringen. Slås på automatiskt när Claude är kopplat.")}
-        </li>
-      </ClaudeCard>
+      <ClaudeCard status={claude.status} connected={claude.connected} />
 
       {rooms && (
         <div className="pt-6">
@@ -86,14 +77,11 @@ export function Card({
   icon,
   name,
   action,
-  grouped,
   children,
 }: {
   icon: ReactNode;
   name: string;
   action: ReactNode;
-  /** Inga linjer mellan raderna (för kort med bara en beskrivning) */
-  grouped?: boolean;
   children?: ReactNode;
 }) {
   return (
@@ -103,7 +91,7 @@ export function Card({
         <h3 className="min-w-0 flex-1 font-medium">{name}</h3>
         <div className="flex shrink-0 items-center gap-2">{action}</div>
       </div>
-      {children && <ul className={grouped ? "pb-2" : "divide-y divide-line border-t border-line"}>{children}</ul>}
+      {children && <ul className="divide-y divide-line border-t border-line">{children}</ul>}
     </section>
   );
 }
@@ -262,7 +250,7 @@ function RoomsRow({ status, googleOn }: { status: RoomSyncStatus; googleOn: bool
 // Claude
 // ---------------------------------------------------------------------------
 
-function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionStatus; connected: boolean; children: ReactNode }) {
+function ClaudeCard({ status, connected }: { status: ClaudeConnectionStatus; connected: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [done, setDone] = useState(false);
@@ -291,9 +279,9 @@ function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionS
     );
 
   return (
-    <Card icon={<Sparkles size={18} />} name="Claude" action={action} grouped>
+    <Card icon={<Sparkles size={18} />} name="Claude" action={action}>
       {(url || error) && (
-        <li className="border-y border-line bg-subtle px-5 py-5">
+        <li className="bg-subtle px-5 py-5">
           {error && <Notice tone="error">{error}</Notice>}
           {url && (
             <>
@@ -332,7 +320,6 @@ function ClaudeCard({ status, connected, children }: { status: ClaudeConnectionS
           )}
         </li>
       )}
-      {children}
     </Card>
   );
 }
@@ -460,7 +447,7 @@ const DECISIONS: Record<string, string> = {
 function IntakeLog({ recent, tr }: { recent: AiIntakeSettingsProps["recent"]; tr: (s: string) => string }) {
   if (recent.length === 0) return null;
   return (
-    <li className="mt-2 border-t border-line px-5 pt-3 pb-1">
+    <li className="px-5 py-3">
       <details>
         <summary className="cursor-pointer text-sm text-muted hover:text-ink">{tr("Senast bedömt av Claude")}</summary>
         <ul className="mt-3 divide-y divide-line rounded-lg border border-line">
