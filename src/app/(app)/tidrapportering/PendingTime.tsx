@@ -66,6 +66,20 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
             Estimat {toText(item.estimate_hours)} h
           </span>
         )}
+        {needsProject && (
+          <div className="w-48 shrink-0">
+            <SearchSelect
+              label="Projekt"
+              options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code ?? undefined }))}
+              value={projectId}
+              onChange={(v) => {
+                setProjectId(v);
+                setError(null);
+              }}
+              placeholder="Välj projekt"
+            />
+          </div>
+        )}
         <label className="flex items-baseline gap-1 rounded-md border border-line px-2 py-1 focus-within:border-primary">
           <input
             value={hours}
@@ -103,20 +117,6 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
           <X size={15} />
         </button>
       </div>
-      {needsProject && (
-        <div className="mt-2 pl-[8.25rem]">
-          <SearchSelect
-            label="Projekt"
-            options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code ?? undefined }))}
-            value={projectId}
-            onChange={(v) => {
-              setProjectId(v);
-              setError(null);
-            }}
-            placeholder="Välj projekt"
-          />
-        </div>
-      )}
       {item.needs_hours && !error && <p className="mt-1.5 pl-[8.25rem] text-xs text-muted">Ärendet saknade estimat – fyll i hur lång tid det tog.</p>}
       {error && <p role="alert" className="mt-1.5 pl-[8.25rem] text-xs text-alert">{error}</p>}
     </li>
