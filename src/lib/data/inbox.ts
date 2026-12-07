@@ -3,6 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getNotifications, type AppNotification } from "@/lib/actions/notifications";
 import { getReminderStatus } from "@/lib/actions/settings";
 import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
+import { getProjects } from "@/lib/data/projects";
+import { getPeople } from "@/lib/data/people";
+import type { Person } from "@/lib/types";
 import { isWorkday } from "@/lib/holidays";
 import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -17,7 +20,16 @@ export type InboxItem =
 
 /** Varför mejlen inte kunde hämtas: Gmail avstängt i Google Cloud, saknad behörighet eller annat fel */
 export type MailProblem = "api_disabled" | "no_scope" | "failed";
-export type InboxData = { items: InboxItem[]; todayISO: string; google: boolean; off: string[]; mailProblem?: MailProblem | null };
+export type InboxData = {
+  items: InboxItem[];
+  todayISO: string;
+  google: boolean;
+  off: string[];
+  mailProblem?: MailProblem | null;
+  projects: { id: string; name: string; code: string | null }[];
+  people: Person[];
+  me: string | null;
+};
 
 const fmtHours = (h: number) => `${Math.round(h * 100) / 100}`.replace(".", ",");
 
@@ -28,6 +40,15 @@ async function getOff(): Promise<string[]> {
   const { data } = await supabase.from("user_settings").select("inbox_prefs").maybeSingle();
   const off = (data?.inbox_prefs as { off?: string[] } | null)?.off;
   return Array.isArray(off) ? off : [];
+}
+
+/** Sådant du dolt i Inbox (id:n). */
+async function getHidden(): Promise<string[]> {
+  if (!isSupabaseConfigured) return [];
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
+  const hidden = data?.inbox_hidden;
+  return Array.isArray(hidden) ? (hidden as string[]) : [];
 }
 
 async function reminders(now: Date, todayISO: string, tz: string): Promise<InboxItem[]> {
@@ -153,6 +174,9 @@ function demo(now: Date, todayISO: string): InboxData {
     todayISO,
     google: true,
     off: [],
+    projects: [{ id: "p1", name: "Hilltop", code: "HT" }],
+    people: [],
+    me: null,
     items: [
       n("1", "assigned", "Du har fått ärendet HT-42", "Uppdatera startsidan efter workshopen", 1),
       n("2", "mention", "Anna nämnde dig i HT-37", "”@du kan du titta på kontrasterna?”", 5, true),
@@ -171,18 +195,34 @@ export async function getInbox(): Promise<InboxData> {
   if (!isSupabaseConfigured) return demo(now, todayISO);
 
   const token = googleConfigured ? await getGoogleAccessToken() : null;
-  const [notis, rem, inv, mails, off] = await Promise.all([
+  const [notis, rem, inv, mails, off, hidden, projects, people, auth] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
     reminders(now, todayISO, tz).catch(() => []),
     token ? invites(token, now).catch(() => []) : [],
     token ? mail(token).catch(() => ({ items: [], problem: "failed" as const })) : { items: [], problem: null },
     getOff(),
+    getHidden(),
+    getProjects().catch(() => []),
+    getPeople().catch(() => []),
+    createClient().then((c) => c.auth.getUser()),
   ]);
+  const hide = new Set(hidden);
   const items: InboxItem[] = [
     ...notis.items.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
     ...rem,
     ...inv,
     ...mails.items,
-  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return { items, todayISO, google: Boolean(token), off, mailProblem: mails.problem };
+  ]
+    .filter((i) => !hide.has(i.id))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return {
+    items,
+    todayISO,
+    google: Boolean(token),
+    off,
+    mailProblem: mails.problem,
+    projects: projects.map((p) => ({ id: p.id, name: p.name, code: p.code })),
+    people,
+    me: auth.data.user?.id ?? null,
+  };
 }

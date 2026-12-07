@@ -1,15 +1,16 @@
 "use client";
 
 import { LinkSpinner } from "@/components/Spinner";
+import { MailTaskDialog } from "./MailTaskDialog";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Bell, CalendarClock, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Settings, Sparkles, UserRoundPlus, X } from "lucide-react";
+import { AtSign, Bell, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Settings, Sparkles, UserRoundPlus, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
-import { respondToInvite, saveInboxPrefs } from "@/lib/actions/inbox";
+import { hideInboxItem, respondToInvite, saveInboxPrefs } from "@/lib/actions/inbox";
 import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
@@ -87,6 +88,8 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
   const [panel, setPanel] = useState(false);
   const [cleared, setCleared] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<{ mail: Extract<InboxItem, { kind: "mail" }>; mode: "task" | "plan" } | null>(null);
+  const [done, setDone] = useState<{ text: string; href: string } | null>(null);
   const [, startTransition] = useTransition();
 
   const toggle = (key: string) => {
@@ -127,6 +130,18 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
       } else setError(null);
     });
   };
+  /** Döljer en sak (mejl, inbjudan, påminnelse) utan att läsa den. */
+  const hide = (id: string) => {
+    const prev = cleared;
+    setCleared(new Set([...cleared, id]));
+    startTransition(async () => {
+      const res = await hideInboxItem(id);
+      if (res.error) {
+        setError(res.error);
+        setCleared(prev);
+      } else setError(null);
+    });
+  };
   const clearable = visible.filter((i) => i.kind === "notification");
 
   return (
@@ -158,6 +173,13 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
         }
       />
 
+      {done && (
+        <Notice tone="success" className="mb-6" title={done.text}>
+          <Link href={done.href} className="text-primary hover:underline">
+            {done.href === "/veckoplan" ? t(locale, "Öppna veckoplanen") : t(locale, "Öppna brädet")}
+          </Link>
+        </Notice>
+      )}
       {data.mailProblem && !off.has("mail") && <MailProblemNotice problem={data.mailProblem} locale={locale} />}
 
       {groups.length === 0 ? (
@@ -170,7 +192,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
               <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
                 {items.map((i) => (
                   <li key={i.id}>
-                    <Row item={i} locale={locale} onClear={() => clearIds([i.id])} />
+                    <Row item={i} locale={locale} onClear={() => clearIds([i.id])} onHide={() => hide(i.id)} onMail={(mail, mode) => setDialog({ mail, mode })} />
                   </li>
                 ))}
               </ul>
@@ -179,6 +201,21 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
         </div>
       )}
 
+      {dialog && (
+        <MailTaskDialog
+          key={`${dialog.mail.id}-${dialog.mode}`}
+          mail={dialog.mail}
+          mode={dialog.mode}
+          data={data}
+          todayISO={data.todayISO}
+          locale={locale}
+          onClose={() => setDialog(null)}
+          onDone={(text, href) => {
+            setCleared((c) => new Set([...c, dialog.mail.id]));
+            setDone({ text, href });
+          }}
+        />
+      )}
       {panel && <FilterPanel off={off} onToggle={toggle} error={error} onClose={() => setPanel(false)} />}
     </div>
   );
@@ -194,22 +231,45 @@ function Shell({ icon: Icon, unread, children, action }: { icon: typeof Bell; un
   );
 }
 
-function Row({ item, locale, onClear }: { item: InboxItem; locale: Locale; onClear: () => void }) {
+function HideButton({ onClick, locale }: { onClick: () => void; locale: Locale }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={t(locale, "Dölj")} title={t(locale, "Dölj utan att läsa")} className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink">
+      <X size={14} />
+    </button>
+  );
+}
+
+function Row({
+  item,
+  locale,
+  onClear,
+  onHide,
+  onMail,
+}: {
+  item: InboxItem;
+  locale: Locale;
+  onClear: () => void;
+  onHide: () => void;
+  onMail: (mail: Extract<InboxItem, { kind: "mail" }>, mode: "task" | "plan") => void;
+}) {
   const tz = useTimeZone();
   switch (item.kind) {
     case "notification":
       return <NotificationRow n={item.n} at={item.at} locale={locale} onClear={onClear} />;
     case "invite":
-      return <InviteRow item={item} />;
+      return <InviteRow item={item} locale={locale} onHide={onHide} />;
     case "reminder":
       return (
         <Shell
           icon={Clock}
           unread
           action={
-            <Link href={item.href} className="shrink-0 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
-              <LinkSpinner size={12}>Registrera tid</LinkSpinner>
-            </Link>
+            <span className="flex shrink-0 items-center gap-1">
+              <Link href={item.href} className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
+                <LinkSpinner size={12}>Registrera tid</LinkSpinner>
+              </Link>
+              <HideButton onClick={onHide} locale={locale} />
+            </span>
           }
         >
           <p className="text-sm font-medium">{item.title}</p>
@@ -222,9 +282,18 @@ function Row({ item, locale, onClear }: { item: InboxItem; locale: Locale; onCle
           icon={Mail}
           unread
           action={
-            <a href={item.link} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
-              Öppna i Gmail <ExternalLink size={11} />
-            </a>
+            <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+              <button type="button" onClick={() => onMail(item, "task")} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-hover">
+                <ListPlus size={12} /> {t(locale, "Skapa ärende")}
+              </button>
+              <button type="button" onClick={() => onMail(item, "plan")} className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
+                <CalendarPlus size={12} /> {t(locale, "Lägg i veckoplan")}
+              </button>
+              <a href={item.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
+                Öppna i Gmail <ExternalLink size={11} />
+              </a>
+              <HideButton onClick={onHide} locale={locale} />
+            </span>
           }
         >
           <p className="truncate text-sm font-medium">{item.subject}</p>
@@ -279,7 +348,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
 
 const ANSWERS: Record<Exclude<InviteResponse, "needsAction">, string> = { accepted: "Du har tackat ja", tentative: "Du har svarat kanske", declined: "Du har tackat nej" };
 
-function InviteRow({ item }: { item: Extract<InboxItem, { kind: "invite" }> }) {
+function InviteRow({ item, locale, onHide }: { item: Extract<InboxItem, { kind: "invite" }>; locale: Locale; onHide: () => void }) {
   const tz = useTimeZone();
   const [response, setResponse] = useState<InviteResponse>(item.response);
   const [error, setError] = useState<string | null>(null);
@@ -296,7 +365,7 @@ function InviteRow({ item }: { item: Extract<InboxItem, { kind: "invite" }> }) {
     });
   const btn = "rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent";
   return (
-    <Shell icon={response === "needsAction" ? CalendarClock : CalendarCheck} unread={response === "needsAction"}>
+    <Shell icon={response === "needsAction" ? CalendarClock : CalendarCheck} unread={response === "needsAction"} action={<HideButton onClick={onHide} locale={locale} />}>
       <p className="text-sm font-medium">{item.title}</p>
       <p className="text-xs text-ink-2">{when}{item.organizer && ` · ${item.organizer}`}</p>
       {response === "needsAction" ? (

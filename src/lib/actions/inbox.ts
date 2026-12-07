@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { revalidatePath } from "next/cache";
 import { getGoogleAccessToken } from "@/lib/google";
 
 type Result = { error?: string };
@@ -35,4 +36,131 @@ export async function respondToInvite(eventId: string, response: "accepted" | "t
     return { error: res.status === 403 ? "Koppla om Google under Inställningar för att få svara." : "Svaret kunde inte skickas." };
   }
   return {};
+}
+
+/** Döljer en sak i Inbox (mejl, inbjudan eller påminnelse) utan att den behöver läsas. */
+export async function hideInboxItem(id: string): Promise<Result> {
+  if (!isSupabaseConfigured) return {};
+  if (!/^(mail|invite|time)-[\w-]+$/.test(id)) return { error: "Ogiltig post." };
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { error: "Inte inloggad." };
+  const { data } = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
+  const current = Array.isArray(data?.inbox_hidden) ? (data!.inbox_hidden as string[]) : [];
+  // Mejlen i Inbox är högst en vecka gamla, så listan behöver bara minnas de senaste
+  const next = [...current.filter((x) => x !== id), id].slice(-300);
+  const { error } = await supabase.from("user_settings").upsert({ user_id: auth.user.id, inbox_hidden: next }, { onConflict: "user_id" });
+  return error ? { error: "Kunde inte dölja." } : {};
+}
+
+type GPart = { mimeType?: string; body?: { data?: string }; parts?: GPart[] };
+
+const decode = (data?: string) => (data ? Buffer.from(data.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8") : "");
+
+function findPart(part: GPart | undefined, mime: string): string {
+  if (!part) return "";
+  if (part.mimeType === mime && part.body?.data) return decode(part.body.data);
+  for (const p of part.parts ?? []) {
+    const hit = findPart(p, mime);
+    if (hit) return hit;
+  }
+  return "";
+}
+
+function htmlToText(html: string) {
+  return html
+    .replace(/<(style|script)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+/** Hämtar mejlets text (ren text, annars HTML omvandlad) så att den kan sparas i ärendet. */
+async function mailText(token: string, messageId: string) {
+  const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=full`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const m = (await res.json()) as { snippet?: string; internalDate?: string; payload?: GPart & { headers?: { name: string; value: string }[] } };
+  const h = (name: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === name)?.value ?? "";
+  const body = (findPart(m.payload, "text/plain") || htmlToText(findPart(m.payload, "text/html")) || m.snippet || "")
+    .replace(/\r/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 20000);
+  return { from: h("from"), subject: h("subject"), date: h("date"), body };
+}
+
+export type MailTaskInput = {
+  messageId: string;
+  title: string;
+  /** Krävs när ett ärende skapas; valfritt när mejlet bara läggs i veckoplanen */
+  projectId: string | null;
+  assigneeId: string | null;
+  /** Läggs i veckoplanen om det är ifyllt */
+  plan?: { date: string; start_at: string; end_at: string };
+};
+
+/** Skapar ett ärende av ett mejl. Mejlets text och avsändare sparas i ärendet så alla kan läsa dem. */
+export async function createTaskFromMail(input: MailTaskInput): Promise<Result & { taskId?: string }> {
+  const title = input.title.trim();
+  if (!title) return { error: "Skriv en rubrik." };
+  if (!input.plan && !input.projectId) return { error: "Välj ett projekt." };
+  if (!/^[\w-]+$/.test(input.messageId)) return { error: "Ogiltigt mejl." };
+  if (input.plan) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.plan.date)) return { error: "Välj en dag." };
+    if (new Date(input.plan.end_at) <= new Date(input.plan.start_at)) return { error: "Sluttiden måste vara efter starttiden." };
+  }
+  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { error: "Inte inloggad." };
+  const token = await getGoogleAccessToken();
+  if (!token) return { error: "Koppla Google under Inställningar först." };
+  const mail = await mailText(token, input.messageId);
+  if (!mail) return { error: "Mejlet kunde inte hämtas från Gmail." };
+
+  const description = [
+    `Från: ${mail.from}`,
+    `Ämne: ${mail.subject}`,
+    mail.date && `Mottaget: ${mail.date}`,
+    `Mejlet i Gmail (fungerar bara för mottagaren): https://mail.google.com/mail/u/0/#inbox/${input.messageId}`,
+    "––––––––",
+    mail.body,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const assignee = input.assigneeId ?? auth.user.id;
+  const { data, error } = await supabase
+    .from("tasks")
+    .insert({
+      title,
+      description,
+      project_id: input.projectId,
+      status: input.projectId && !input.plan ? "inbox" : "todo",
+      source: "gmail",
+      external_id: input.messageId,
+      assignee_id: input.plan ? auth.user.id : assignee,
+      ...(input.plan && { scheduled_date: input.plan.date, start_at: input.plan.start_at, end_at: input.plan.end_at }),
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    console.error("createTaskFromMail:", error?.message);
+    return { error: "Ärendet kunde inte sparas." };
+  }
+  const hidden = await hideInboxItem(`mail-${input.messageId}`);
+  if (hidden.error) console.error("hideInboxItem:", hidden.error);
+  revalidatePath("/braden");
+  revalidatePath("/veckoplan");
+  if (input.projectId) revalidatePath(`/projekt/${input.projectId}`);
+  return { taskId: data.id };
 }
