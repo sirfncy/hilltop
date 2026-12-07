@@ -109,7 +109,7 @@ export function KanbanBoard({
   const timeSpent = shownCards.reduce((sum, c) => sum + c.time_spent, 0);
   const estimate = shownCards.reduce((sum, c) => sum + (c.estimate_hours ?? 0), 0);
 
-  // Personer som har ärenden på brädet (+ "Ej tilldelad" om det finns sådana)
+  // Personer som har ärenden på brädet
   const assigned = new Set(cards.map((c) => c.assignee_id ?? "none"));
 
   const codeOf = new Map(projects.map((p) => [p.id, p.code]));

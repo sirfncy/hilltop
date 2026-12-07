@@ -12,6 +12,7 @@ import { getSprintPrep, saveSprintPrep, type PrepTask } from "@/lib/actions/spri
 import type { Person, Sprint } from "@/lib/types";
 
 type Zone = "sprint" | "backlog";
+const NEW = "new";
 
 /**
  * Stor modal för att välja sprint: din sprint överst och backloggen under. Dra ärenden mellan dem
@@ -35,28 +36,33 @@ export function SprintPickModal({
   onClose: () => void;
 }) {
   const [tasks, setTasks] = useState<PrepTask[] | null>(null);
-  const [inSprint, setInSprint] = useState<Set<string>>(new Set());
+  // Vilken sprint varje ärende ligger i (null = backloggen)
+  const [placed, setPlaced] = useState<Record<string, string | null>>({});
+  const [planned, setPlanned] = useState<{ id: string; name: string; ends_on: string | null }[]>([]);
+  // Sprinten som konfigureras: en förberedd (dess id) eller "new" = en ny
+  const [selected, setSelected] = useState<string>(plannedSprint?.id ?? NEW);
   const [name, setName] = useState(plannedSprint?.name ?? `Sprint ${sprintCount + 1}`);
   // Förslag: två veckor (sista dagen = om 13 dagar)
-  const [endsOn, setEndsOn] = useState(plannedSprint?.ends_on ?? new Date(Date.parse(todayISO) + 13 * 86_400_000).toISOString().slice(0, 10));
+  const defaultEnd = new Date(Date.parse(todayISO) + 13 * 86_400_000).toISOString().slice(0, 10);
+  const [endsOn, setEndsOn] = useState(plannedSprint?.ends_on ?? defaultEnd);
   const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<Zone | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const sprintId = plannedSprint?.id ?? null;
 
   useEffect(() => {
     let alive = true;
     getSprintPrep(projectId).then((d) => {
       if (!alive) return;
       setTasks(d.backlog);
-      setInSprint(new Set(d.backlog.filter((x) => x.sprint_id && x.sprint_id === sprintId).map((x) => x.id)));
+      setPlanned(d.planned);
+      setPlaced(Object.fromEntries(d.backlog.map((x) => [x.id, x.sprint_id])));
     });
     return () => {
       alive = false;
     };
-  }, [projectId, sprintId]);
+  }, [projectId]);
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -64,23 +70,30 @@ export function SprintPickModal({
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  const sprintTasks = useMemo(() => (tasks ?? []).filter((x) => inSprint.has(x.id)), [tasks, inSprint]);
-  const backlogTasks = useMemo(() => (tasks ?? []).filter((x) => !inSprint.has(x.id) && matchesSearch(x, query)), [tasks, inSprint, query]);
+  const sprintTasks = useMemo(() => (tasks ?? []).filter((x) => placed[x.id] === selected), [tasks, placed, selected]);
+  const backlogTasks = useMemo(() => (tasks ?? []).filter((x) => !placed[x.id] && matchesSearch(x, query)), [tasks, placed, query]);
   const hours = sprintTasks.reduce((s, x) => s + x.hours, 0);
 
-  const place = (id: string, zone: Zone) =>
-    setInSprint((prev) => {
-      const next = new Set(prev);
-      if (zone === "sprint") next.add(id);
-      else next.delete(id);
-      return next;
-    });
+  const place = (id: string, zone: Zone) => setPlaced((prev) => ({ ...prev, [id]: zone === "sprint" ? selected : null }));
+
+  /** Byt till en annan förberedd sprint (eller en ny). Ej sparade flyttar nollställs. */
+  const choose = (key: string) => {
+    if (key === selected) return;
+    const s = planned.find((x) => x.id === key);
+    setSelected(key);
+    setName(s?.name ?? `Sprint ${sprintCount + 1}`);
+    setEndsOn(s?.ends_on ?? defaultEnd);
+    setPlaced(Object.fromEntries((tasks ?? []).map((x) => [x.id, x.sprint_id])));
+    setError(null);
+  };
 
   const done = () =>
     startTransition(async () => {
-      const saved = await saveSprintPrep(projectId, sprintId, name, endsOn || null, [...inSprint]);
-      if (saved.error) return setError(saved.error);
-      const res = await startSprint(projectId, name, endsOn || null);
+      const saved = await saveSprintPrep(projectId, selected === NEW ? null : selected, name, endsOn || null, sprintTasks.map((x) => x.id));
+      if (saved.error || !saved.id) return setError(saved.error ?? t(locale, "Sprinten kunde inte sparas."));
+      // Finns flera förberedda sprintar måste vi säga vilken som ska startas
+      const several = planned.length + (selected === NEW ? 1 : 0) > 1;
+      const res = await startSprint(projectId, name, endsOn || null, several ? saved.id : undefined);
       if (res.error) return setError(res.error);
       onClose();
     });
@@ -157,6 +170,18 @@ export function SprintPickModal({
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
+          {planned.length > 0 && (
+            <div role="group" aria-label={t(locale, "Förberedda sprintar")} className="flex flex-wrap items-center gap-1.5">
+              {planned.map((s) => (
+                <SprintChip key={s.id} active={selected === s.id} onClick={() => choose(s.id)}>
+                  {s.name} · {(tasks ?? []).filter((x) => x.sprint_id === s.id).length}
+                </SprintChip>
+              ))}
+              <SprintChip active={selected === NEW} onClick={() => choose(NEW)}>
+                <Plus size={12} aria-hidden /> {t(locale, "Ny sprint")}
+              </SprintChip>
+            </div>
+          )}
           <section aria-label={t(locale, "Din sprint")} {...zoneProps("sprint")}>
             <div className="flex items-center gap-3">
               <input
@@ -165,18 +190,15 @@ export function SprintPickModal({
                 aria-label={t(locale, "Sprintens namn")}
                 className="w-56 rounded-lg border border-line px-3 py-1.5 text-sm font-medium outline-none focus:border-primary"
               />
-              <label className="flex items-center gap-2 text-sm text-ink-2">
-                {t(locale, "Slutdatum")}
-                <input
-                  type="date"
-                  value={endsOn}
-                  onChange={(e) => setEndsOn(e.target.value)}
-                  className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink outline-none focus:border-primary"
-                />
-              </label>
-              <span className="text-xs text-muted">
-                {sprintTasks.length} {sprintTasks.length === 1 ? t(locale, "ärende") : t(locale, "ärenden")}
-                {hours > 0 && ` · ${formatHours(hours)}`}
+              <input
+                type="date"
+                value={endsOn}
+                onChange={(e) => setEndsOn(e.target.value)}
+                aria-label={t(locale, "Slutdatum")}
+                className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink outline-none focus:border-primary"
+              />
+              <span className="ml-auto text-sm text-ink-2">
+                {sprintTasks.length} {sprintTasks.length === 1 ? t(locale, "ärende") : t(locale, "ärenden")} · {formatHours(hours)}
               </span>
             </div>
             <ul className={`mt-2 flex min-h-20 flex-col divide-y divide-line rounded-xl border border-dashed bg-surface ${over === "sprint" ? "border-primary" : "border-line"}`}>
@@ -220,5 +242,20 @@ export function SprintPickModal({
         </footer>
       </div>
     </>
+  );
+}
+
+function SprintChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${
+        active ? "border-primary bg-primary-soft text-primary" : "border-line text-ink-2 hover:border-line-strong hover:text-ink"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

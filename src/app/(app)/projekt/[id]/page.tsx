@@ -14,10 +14,7 @@ import { PausedBadge } from "../ProjectSearchList";
 import { ProjectSettingsButton } from "./ProjectSettings";
 import { getReleases, getReleaseTasks } from "@/lib/data/releases";
 import { getCurrentProfile } from "@/lib/auth";
-import { todayInTz } from "@/lib/timezone";
-import { getTimeZone } from "@/lib/timezone-server";
 import { EpicManager } from "./EpicManager";
-import { NewTask } from "./NewTask";
 import { ProjectDocuments } from "./ProjectDocuments";
 import { ProjectMembers } from "./ProjectMembers";
 import { Releases } from "./Releases";
@@ -68,24 +65,19 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   const isAdmin = role === "admin";
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
   const paused = project.status === "pausat";
-  const suggestedEnd = todayInTz(await getTimeZone(), sprints.active ? 27 : 13); // två veckor (efter den pågående, om det finns en)
   const openCount = view.cards.filter((c) => c.status !== "done").length;
 
   return (
     <>
       <header className="flex items-center justify-between gap-4 pb-8">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            {project.code && <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{project.code}</p>}
-            {paused && <PausedBadge />}
-          </div>
-          <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
-          {(project.work_mode === "continuous" || !project.billable) && (
-            <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-              {project.work_mode === "continuous" && <span>Löpande arbete</span>}
-              {!project.billable && <span>Ej debiterbart</span>}
-            </p>
+          {paused && (
+            <div className="flex items-center gap-2">
+              <PausedBadge />
+            </div>
           )}
+          <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
+          {project.work_mode === "continuous" && <p className="mt-1 text-xs text-muted">Löpande arbete</p>}
         </div>
         {!paused && (
           <Link
@@ -132,7 +124,6 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
       <div>
         {tab === "arenden" && (
           <>
-            <NewTask projectId={project.id} people={people} meId={me?.id ?? null} />
             <ProjectTasks
               projectId={project.id}
               meId={me?.id ?? null}
@@ -142,7 +133,6 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
               sprints={sprints}
               workMode={project.work_mode}
               sprintCount={view.sprintCount}
-              suggestedEnd={suggestedEnd}
             />
           </>
         )}

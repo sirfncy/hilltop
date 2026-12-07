@@ -2,20 +2,22 @@
 
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, Check, GripVertical, KanbanSquare, Layers, Plus, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRightLeft, GripVertical, KanbanSquare, Layers, Plus, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { FilterMenu } from "@/components/FilterMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { TaskPanel } from "@/components/TaskPanel";
 import { useClickOutside } from "@/components/TaskBits";
 import { TaskColumnsHeader, TaskRow } from "@/components/TaskTable";
-import { deletePlannedSprint, planNextSprint, setTaskSprint } from "@/lib/actions/projectExtras";
+import { deletePlannedSprint, planNextSprint, setTaskSprint, updatePlannedSprint } from "@/lib/actions/projectExtras";
 import { reorderTasks } from "@/lib/actions/tasks";
 import type { ProjectSprints } from "@/lib/data/projectExtras";
 import { formatHours } from "@/lib/format";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import type { BoardCard, Epic, Person, Sprint } from "@/lib/types";
 import { Notice } from "@/components/Notice";
+import { NewTask } from "./NewTask";
 
 const BACKLOG = "backlog";
 const CLOSED = "closed";
@@ -42,7 +44,6 @@ export function ProjectTasks({
   sprints,
   workMode,
   sprintCount,
-  suggestedEnd,
 }: {
   projectId: string;
   meId: string | null;
@@ -52,7 +53,6 @@ export function ProjectTasks({
   sprints: ProjectSprints;
   workMode: "sprint" | "continuous";
   sprintCount: number;
-  suggestedEnd: string;
 }) {
   const { cards, setCards, epics, patch, move, setSprint, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const [show, setShow] = useState<Show>("todo");
@@ -143,7 +143,7 @@ export function ProjectTasks({
 
   return (
     <>
-      <div className="mt-6 mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-2">
         <TaskSearch value={query} onChange={setQuery} />
         <FilterMenu
           label="Visa"
@@ -170,18 +170,15 @@ export function ProjectTasks({
           <PersonFilter people={people} assigned={assigned} value={personFilter} onChange={setPersonFilter} />
         </div>
         {usesSprints && show !== "done" && (
-          <span className="ml-auto">
-            <NewSprint
-              defaultName={`Sprint ${sprintCount + 1}`}
-              defaultEnd={suggestedEnd}
-              onCreate={(name, end) =>
-                startTransition(async () => {
-                  const res = await planNextSprint(projectId, name, end);
-                  setError(res.error ?? null);
-                })
-              }
-            />
-          </span>
+          <NewSprint
+            disabled={pending}
+            onCreate={() =>
+              startTransition(async () => {
+                const res = await planNextSprint(projectId, `Sprint ${sprintCount + 1}`, null);
+                setError(res.error ?? null);
+              })
+            }
+          />
         )}
       </div>
 
@@ -220,6 +217,11 @@ export function ProjectTasks({
                 }
               />
               {section.kind === "planned" && <Load cards={section.cards} people={people} />}
+              {section.kind === "backlog" && (
+                <div className="mt-2">
+                  <NewTask projectId={projectId} people={people} meId={meId} />
+                </div>
+              )}
 
               <ul
                 data-dropzone="true"
@@ -227,7 +229,7 @@ export function ProjectTasks({
                   isTarget && dragId ? "border-primary" : "border-line"
                 } ${section.kind === "planned" ? "border-dashed" : ""}`}
               >
-                {shown.length > 0 && <li className="list-none"><TaskColumnsHeader lead trail /></li>}
+                {shown.length > 0 && <li className="list-none"><TaskColumnsHeader lead trail={section.kind !== "closed" && moveTargets.some((m) => m.id !== sprintFor(section.key))} /></li>}
                 {shown.length === 0 && (
                   <li data-dropzone="true" className="px-5 py-3 text-sm text-muted">
                     {section.cards.length > 0
@@ -314,7 +316,7 @@ function SectionHeader({
         <h2 className="font-medium">
           {section.kind === "closed" ? "Avslutade" : "Backlog"} <span className="font-normal text-muted">({total})</span>
         </h2>
-        {hours > 0 && section.kind === "backlog" && <span className="text-xs text-muted">{formatHours(hours)} estimerat</span>}
+        {hours > 0 && section.kind === "backlog" && <span className="ml-auto text-xs text-muted">{formatHours(hours)} estimerat</span>}
       </div>
     );
   }
@@ -322,9 +324,13 @@ function SectionHeader({
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {section.kind === "active" && <span className="size-2 rounded-full bg-leaf-700" aria-hidden />}
-      <h2 className="font-medium">
-        {s.name} <span className="font-normal text-muted">({total})</span>
-      </h2>
+      {section.kind === "planned" ? (
+        <SprintName sprint={s} total={total} />
+      ) : (
+        <h2 className="font-medium">
+          {s.name} <span className="font-normal text-muted">({total})</span>
+        </h2>
+      )}
       <span className="text-xs text-muted">
         {section.kind === "active" ? "Pågår" : "Kommande"}
         {s.ends_on && ` · slutar ${shortDate(s.ends_on)}`}
@@ -354,6 +360,55 @@ function SectionHeader({
         )}
       </span>
     </div>
+  );
+}
+
+/** Namnet på en kommande sprint – klicka för att byta namn, Enter eller klick utanför sparar. */
+function SprintName({ sprint, total }: { sprint: Sprint; total: number }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(sprint.name);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setEditing(false);
+    const next = name.trim();
+    if (!next || next === sprint.name) return setName(sprint.name);
+    const res = await updatePlannedSprint(sprint.id, { name: next });
+    if (res.error) {
+      setError(res.error);
+      return setName(sprint.name);
+    }
+    setError(null);
+    router.refresh();
+  }
+
+  return (
+    <h2 className="font-medium">
+      {editing ? (
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              setName(sprint.name);
+              setEditing(false);
+            }
+          }}
+          aria-label="Sprintens namn"
+          className="w-48 rounded-md border border-line px-2 py-0.5 text-sm font-medium outline-none focus:border-primary"
+        />
+      ) : (
+        <button type="button" onClick={() => setEditing(true)} title="Byt namn" className="-mx-1 rounded-md px-1 hover:bg-subtle">
+          {sprint.name}
+        </button>
+      )}{" "}
+      <span className="font-normal text-muted">({total})</span>
+      {error && <span role="alert" className="ml-2 text-xs font-normal text-alert">{error}</span>}
+    </h2>
   );
 }
 
@@ -423,52 +478,17 @@ function Load({ cards, people }: { cards: BoardCard[]; people: Person[] }) {
   );
 }
 
-function NewSprint({ defaultName, defaultEnd, onCreate }: { defaultName: string; defaultEnd: string; onCreate: (name: string, end: string | null) => void }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLFormElement>(null);
-  useClickOutside(root, open, () => setOpen(false));
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
-      >
-        <Plus size={14} />
-        Ny sprint
-      </button>
-    );
-  }
+function NewSprint({ onCreate, disabled }: { onCreate: () => void; disabled: boolean }) {
   return (
-    <form
-      ref={root}
-      onSubmit={(e) => {
-        e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        onCreate(String(f.get("name") ?? ""), String(f.get("end") ?? "") || null);
-        setOpen(false);
-      }}
-      className="flex items-center gap-2 rounded-lg border border-line bg-surface p-1.5"
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onCreate}
+      className="flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
     >
-      <input
-        name="name"
-        autoFocus
-        defaultValue={defaultName}
-        required
-        aria-label="Sprintens namn"
-        className="w-32 rounded-md border border-line px-2 py-1 text-sm outline-none focus:border-primary"
-      />
-      <input
-        name="end"
-        type="date"
-        defaultValue={defaultEnd}
-        aria-label="Slutar"
-        className="rounded-md border border-line px-2 py-1 text-sm text-ink-2 outline-none focus:border-primary"
-      />
-      <button type="submit" aria-label="Skapa sprint" className="grid size-7 place-items-center rounded-md bg-primary text-white hover:bg-primary-hover">
-        <Check size={14} />
-      </button>
-    </form>
+      <Plus size={14} className="shrink-0" aria-hidden />
+      Ny sprint
+    </button>
   );
 }
 

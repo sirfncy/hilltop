@@ -5,7 +5,7 @@ import { Avatar } from "./AssigneeMenu";
 import type { Person } from "@/lib/types";
 
 /**
- * Profilbilder som filtrerar på person. Tom mängd = alla. "none" = ej tilldelade.
+ * Profilbilder som filtrerar på person. Tom mängd = alla. Ej tilldelade har ingen ikon.
  * Visar bara personer som har ärenden (assigned).
  */
 export function PersonFilter({
@@ -15,13 +15,13 @@ export function PersonFilter({
   onChange,
 }: {
   people: Person[];
-  /** Person-id:n som har ärenden ("none" = det finns ej tilldelade) */
+  /** Person-id:n som har ärenden */
   assigned: Set<string>;
   value: Set<string>;
   onChange: (next: Set<string>) => void;
 }) {
   const shown = people.filter((p) => assigned.has(p.id));
-  if (shown.length === 0 && !assigned.has("none")) return null;
+  if (shown.length === 0) return null;
   const toggle = (id: string) => {
     const next = new Set(value);
     if (next.has(id)) next.delete(id);
@@ -29,7 +29,7 @@ export function PersonFilter({
     onChange(next);
   };
   return (
-    <div role="group" aria-label="Filtrera på person" className="flex items-center gap-1">
+    <div role="group" aria-label="Filtrera på person" className="flex items-center -space-x-2.5">
       {shown.map((p) => (
         <PersonToggle
           key={p.id}
@@ -40,11 +40,8 @@ export function PersonFilter({
           onClick={() => toggle(p.id)}
         />
       ))}
-      {assigned.has("none") && (
-        <PersonToggle name={null} on={value.has("none")} dimmed={value.size > 0 && !value.has("none")} onClick={() => toggle("none")} />
-      )}
       {value.size > 0 && (
-        <button type="button" onClick={() => onChange(new Set())} className="ml-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
+        <button type="button" onClick={() => onChange(new Set())} className="relative ml-4 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
           Visa alla
         </button>
       )}
@@ -73,7 +70,7 @@ function PersonToggle({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`rounded-full p-0.5 ring-2 transition-opacity ${on ? "ring-primary" : "ring-transparent hover:ring-line-strong"} ${
+      className={`relative rounded-full p-0.5 ring-2 transition-opacity hover:z-10 ${on ? "z-10 ring-primary" : "ring-transparent hover:ring-line-strong"} ${
         dimmed ? "opacity-35 hover:opacity-70" : ""
       }`}
     >
