@@ -22,7 +22,6 @@ export function ProjectMembers({ projectId, members, others, meId }: { projectId
 
   return (
     <section className="space-y-4">
-      <p className="text-sm text-muted">Bara medlemmar ser projektet, dess bräde och ärenden. Du kan bjuda in personer som redan har ett konto i Hilltop.</p>
       {error && (
         <Notice tone="error">{error}</Notice>
       )}
@@ -79,9 +78,7 @@ export function ProjectMembers({ projectId, members, others, meId }: { projectId
             Bjud in
           </button>
         </form>
-      ) : (
-        <p className="text-xs text-muted">Alla användare är redan med. Nya användare bjuds in av admin under Inställningar → Admin.</p>
-      )}
+      ) : null}
     </section>
   );
 }
