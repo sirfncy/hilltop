@@ -52,7 +52,7 @@ export async function setPlannerDone(
   done: boolean,
   /** Vilken dag tiden ska rapporteras på. Utan värde: dagen posten låg på. */
   registerDate?: string,
-): Promise<Result> {
+): Promise<Result & { needsApproval?: boolean }> {
   if (registerDate && !/^\d{4}-\d{2}-\d{2}$/.test(registerDate)) return { error: "Ogiltigt datum." };
   if (!isSupabaseConfigured) return DEMO;
   const { supabase, user } = await requireUser();
@@ -126,7 +126,8 @@ export async function setPlannerDone(
         description: entry.description,
         task_id: entry.task_id,
         project_id: entry.project_id,
-        status: "approved",
+        // Tid måste alltid ha ett projekt: utan projekt (t.ex. möten) väntar den på ditt godkännande
+        status: entry.project_id ? "approved" : "pending",
       },
       { onConflict: "user_id,source_key" },
     );
@@ -140,7 +141,7 @@ export async function setPlannerDone(
   }
 
   refresh();
-  return {};
+  return { needsApproval: done && !!entry.hours && !entry.project_id };
 }
 
 /** Skapar ett ärende direkt i veckoplanen, tilldelat dig. */
@@ -289,6 +290,9 @@ export async function approveTime(
   if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return { error: "Fyll i tiden (mellan 0 och 24 timmar)." };
   if (!isSupabaseConfigured) return DEMO;
   const { supabase, user } = await requireUser();
+  // Varje tidspost måste höra till ett projekt innan den godkänns
+  const { data: current } = await supabase.from("time_entries").select("project_id").eq("id", id).eq("user_id", user.id).maybeSingle();
+  if (!(input.projectId || (input.projectId === undefined && current?.project_id))) return { error: "Välj ett projekt innan du godkänner." };
   const { data, error } = await supabase
     .from("time_entries")
     .update({

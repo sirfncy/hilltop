@@ -39,11 +39,14 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const meeting = item.origin === "meeting";
+  // Projekt måste väljas om förslaget saknar ett (möten), annars är det redan satt
+  const needsProject = !item.project_id;
 
   const approve = () =>
     startTransition(async () => {
+      if (needsProject && !projectId) return setError("Välj ett projekt innan du godkänner.");
       const value = Number(hours.replace(",", ".").replace(/h$/, "").trim());
-      const res = await approveTime(item.id, { hours: value, ...(meeting && { projectId: projectId || null }) });
+      const res = await approveTime(item.id, { hours: value, ...(needsProject && { projectId }) });
       if (res.error) return setError(res.error);
       onDone();
     });
@@ -100,15 +103,17 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
           <X size={15} />
         </button>
       </div>
-      {meeting && (
+      {needsProject && (
         <div className="mt-2 pl-[8.25rem]">
           <SearchSelect
-            label="Projekt för mötet"
+            label="Projekt"
             options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code ?? undefined }))}
             value={projectId}
-            onChange={setProjectId}
-            placeholder="Välj projekt (valfritt)"
-            emptyLabel="Inget projekt"
+            onChange={(v) => {
+              setProjectId(v);
+              setError(null);
+            }}
+            placeholder="Välj projekt"
           />
         </div>
       )}

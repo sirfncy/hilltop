@@ -176,10 +176,10 @@ function WeekStats({
             <span className="text-sm font-normal text-muted">
               {" "}
               av {fmtHours(target)}
-              {diff < 0 && ` (${fmtHours(-diff)} kvar)`}
             </span>
             {diff > 0 && <span className="text-sm font-normal text-leaf-900"> ({signed(diff)} över)</span>}
           </dd>
+          {diff < 0 && <dd className="text-xs text-muted">{fmtHours(-diff)} kvar</dd>}
           {diff > 0 && <dd className="mt-1 text-xs text-leaf-900">Det som är över går till flex</dd>}
           <dd className="mt-auto pt-3" aria-hidden>
             <div className="h-2 overflow-hidden rounded-full bg-subtle">

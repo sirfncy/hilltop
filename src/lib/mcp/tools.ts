@@ -334,6 +334,7 @@ export const TOOLS: Tool[] = [
       if ("error" in res) return res.error;
       const task = res.found;
 
+      if (!task.project_id) return fail("Ärendet saknar projekt. Tid måste alltid rapporteras på ett projekt.");
       const note = str(args.note)?.slice(0, 2000) ?? null;
       const { error } = await ctx.db.from("time_entries").insert({
         user_id: ctx.userId,
