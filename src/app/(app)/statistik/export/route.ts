@@ -16,9 +16,12 @@ export async function GET(req: Request) {
   const { period, person } = parseStatsParams(sp, today);
   const rows = (await getStats(period, person, today)).sort((a, b) => a.name.localeCompare(b.name, "sv"));
   const lines = [
-    ["Projekt", "Kod", "Planerat (h)", "Arbetstimmar (h)"],
-    ...rows.map((r) => [r.name, r.code ?? "", num(r.planned), num(r.worked)]),
-    ["Totalt", "", num(rows.reduce((s, r) => s + r.planned, 0)), num(rows.reduce((s, r) => s + r.worked, 0))],
+    ["Projekt", "Delprojekt", "Kod", "Planerat (h)", "Arbetstimmar (h)"],
+    ...rows.flatMap((r) => [
+      [r.name, "", r.code ?? "", num(r.planned), num(r.worked)],
+      ...r.subs.map((x) => [r.name, x.name, r.code ?? "", "", num(x.worked)]),
+    ]),
+    ["Totalt", "", "", num(rows.reduce((s, r) => s + r.planned, 0)), num(rows.reduce((s, r) => s + r.worked, 0))],
   ];
   // BOM + semikolon så att Excel på svenska öppnar filen rätt
   const body = "﻿" + lines.map((l) => l.map(esc).join(";")).join("\r\n") + "\r\n";
