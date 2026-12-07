@@ -10,9 +10,8 @@ export const LOCALES: { key: Locale; label: string }[] = [
  */
 const en: Record<string, string> = {
   // Sprint
-  "Välj sprint": "Choose sprint",
+  "Konfigurera sprint": "Configure sprint",
   Slutdatum: "End date",
-  "Välj en sprint först": "Choose a sprint first",
   "Din sprint": "Your sprint",
   "Sprintens namn": "Sprint name",
   "Ta bort från sprinten": "Remove from sprint",

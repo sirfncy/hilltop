@@ -1,15 +1,13 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { CalendarDays, Flag, Play } from "lucide-react";
-import { closeSprint, startSprint } from "@/lib/actions/sprints";
+import { useState, useTransition } from "react";
+import { Flag, Settings2 } from "lucide-react";
+import { closeSprint } from "@/lib/actions/sprints";
 import type { Sprint } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
 import { SprintPickModal } from "./SprintPickModal";
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const shortDate = (date: string) => new Date(date + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
 
 /**
@@ -38,10 +36,7 @@ export function SprintControl({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
-  // Förslag: två veckor (sista dagen = om 13 dagar)
-  const [endsOn, setEndsOn] = useState(plannedSprint?.ends_on ?? iso(new Date(Date.parse(todayISO) + 13 * 86_400_000)));
   const [pending, startTransition] = useTransition();
-  const dateInput = useRef<HTMLInputElement>(null);
 
   const run = (action: () => Promise<{ error?: string }>) =>
     startTransition(async () => {
@@ -80,46 +75,14 @@ export function SprintControl({
         </button>
       )}
       {canManage && !sprint && (
-        <>
-          <button
-            type="button"
-            onClick={() => setPickOpen(true)}
-            className="rounded-md border border-line bg-surface px-2.5 py-1 text-sm text-ink-2 hover:border-line-strong hover:text-ink"
-          >
-            {t(locale, "Välj sprint")}
-          </button>
-          <span className="relative">
-            <button
-              type="button"
-              onClick={() => dateInput.current?.showPicker()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1 text-sm text-ink-2 hover:border-line-strong hover:text-ink"
-            >
-              <CalendarDays size={13} aria-hidden />
-              {t(locale, "Slutdatum")}
-              {endsOn && <span className="text-muted">· {shortDate(endsOn)}</span>}
-            </button>
-            <input
-              ref={dateInput}
-              type="date"
-              value={endsOn}
-              onChange={(e) => setEndsOn(e.target.value)}
-              aria-label={t(locale, "Slutdatum")}
-              tabIndex={-1}
-              className="pointer-events-none absolute inset-0 opacity-0"
-            />
-          </span>
-          <button
-            aria-busy={pending}
-            type="button"
-            disabled={pending || !plannedSprint}
-            title={plannedSprint ? undefined : t(locale, "Välj en sprint först")}
-            onClick={() => plannedSprint && run(() => startSprint(projectId, plannedSprint.name, endsOn || null))}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
-          >
-            <Play size={13} aria-hidden />
-            {pending ? t(locale, "Startar…") : t(locale, "Starta sprint")}
-          </button>
-        </>
+        <button
+          type="button"
+          onClick={() => setPickOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-white hover:bg-primary-hover"
+        >
+          <Settings2 size={13} aria-hidden />
+          {t(locale, "Konfigurera sprint")}
+        </button>
       )}
       {error && <span role="alert" className="text-xs text-alert">{error}</span>}
 
@@ -129,7 +92,7 @@ export function SprintControl({
           people={people}
           plannedSprint={plannedSprint}
           sprintCount={sprintCount}
-          endsOn={endsOn || null}
+          todayISO={todayISO}
           locale={locale}
           onClose={() => setPickOpen(false)}
         />

@@ -7,6 +7,7 @@ import { Notice } from "@/components/Notice";
 import { TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { formatHours } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
+import { startSprint } from "@/lib/actions/sprints";
 import { getSprintPrep, saveSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import type { Person, Sprint } from "@/lib/types";
 
@@ -21,7 +22,7 @@ export function SprintPickModal({
   people,
   plannedSprint,
   sprintCount,
-  endsOn,
+  todayISO,
   locale,
   onClose,
 }: {
@@ -29,13 +30,15 @@ export function SprintPickModal({
   people: Person[];
   plannedSprint: Sprint | null;
   sprintCount: number;
-  endsOn: string | null;
+  todayISO: string;
   locale: Locale;
   onClose: () => void;
 }) {
   const [tasks, setTasks] = useState<PrepTask[] | null>(null);
   const [inSprint, setInSprint] = useState<Set<string>>(new Set());
   const [name, setName] = useState(plannedSprint?.name ?? `Sprint ${sprintCount + 1}`);
+  // Förslag: två veckor (sista dagen = om 13 dagar)
+  const [endsOn, setEndsOn] = useState(plannedSprint?.ends_on ?? new Date(Date.parse(todayISO) + 13 * 86_400_000).toISOString().slice(0, 10));
   const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<Zone | null>(null);
@@ -75,7 +78,9 @@ export function SprintPickModal({
 
   const done = () =>
     startTransition(async () => {
-      const res = await saveSprintPrep(projectId, sprintId, name, endsOn, [...inSprint]);
+      const saved = await saveSprintPrep(projectId, sprintId, name, endsOn || null, [...inSprint]);
+      if (saved.error) return setError(saved.error);
+      const res = await startSprint(projectId, name, endsOn || null);
       if (res.error) return setError(res.error);
       onClose();
     });
@@ -144,7 +149,7 @@ export function SprintPickModal({
       >
         <header className="flex items-center gap-3 border-b border-line px-6 py-3">
           <h2 id="sprint-pick-title" className="font-display text-lg font-medium">
-            {t(locale, "Välj sprint")}
+            {t(locale, "Konfigurera sprint")}
           </h2>
           <button type="button" onClick={onClose} aria-label={t(locale, "Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={18} />
@@ -160,6 +165,15 @@ export function SprintPickModal({
                 aria-label={t(locale, "Sprintens namn")}
                 className="w-56 rounded-lg border border-line px-3 py-1.5 text-sm font-medium outline-none focus:border-primary"
               />
+              <label className="flex items-center gap-2 text-sm text-ink-2">
+                {t(locale, "Slutdatum")}
+                <input
+                  type="date"
+                  value={endsOn}
+                  onChange={(e) => setEndsOn(e.target.value)}
+                  className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink outline-none focus:border-primary"
+                />
+              </label>
               <span className="text-xs text-muted">
                 {sprintTasks.length} {sprintTasks.length === 1 ? t(locale, "ärende") : t(locale, "ärenden")}
                 {hours > 0 && ` · ${formatHours(hours)}`}
@@ -201,7 +215,7 @@ export function SprintPickModal({
             disabled={pending || !tasks}
             className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
-            {pending ? t(locale, "Sparar…") : t(locale, "Klar")}
+            {pending ? t(locale, "Startar…") : t(locale, "Starta sprint")}
           </button>
         </footer>
       </div>
