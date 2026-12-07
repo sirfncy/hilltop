@@ -2,14 +2,11 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Layers, Lock, Plus, Sparkles, Users, X } from "lucide-react";
+import { Plus, Sparkles, Users, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { getCreateOptions } from "@/lib/actions/create";
 import { addInboxTodo } from "@/lib/actions/inbox";
 import { createProjectTask } from "@/lib/actions/projectExtras";
-import { MeetingDialog } from "@/app/(app)/veckoplan/MeetingDialog";
-import { useTimeZone } from "@/components/TimeZoneProvider";
-import { todayInTz } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
 
@@ -29,7 +26,6 @@ const FIELD = "w-full appearance-none rounded-lg border border-line bg-surface p
  */
 export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
   const [open, setOpen] = useState(false);
-  const [meeting, setMeeting] = useState(false);
   const [options, setOptions] = useState<Options | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -44,7 +40,6 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
   const [placeholder] = useState(() => PLACEHOLDERS[Math.floor(Math.random() * PLACEHOLDERS.length)]);
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const tz = useTimeZone();
 
   const reset = () => {
     setTitle("");
@@ -55,7 +50,6 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
 
   const close = () => {
     setOpen(false);
-    setMeeting(false);
     reset();
     setProjectId("");
     setAssigneeId(meId);
@@ -115,9 +109,7 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
         <Plus size={20} />
       </button>
 
-      {open && meeting && <MeetingDialog people={options?.people ?? []} defaultDate={todayInTz(tz)} onClose={close} />}
-
-      {open && !meeting && (
+            {open && (
         <>
           <div className="fade-in fixed inset-0 z-[60] bg-ink/10" onClick={close} aria-hidden />
           <div role="dialog" aria-modal="true" aria-label={t(locale, "Skapa")} className="dialog fixed left-1/2 top-20 z-[70] max-h-[calc(100vh-6rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl">
@@ -202,10 +194,6 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
                 </label>
               </div>
 
-              <p className="mx-8 flex items-center gap-2 rounded-lg bg-subtle px-3 py-2 text-xs text-ink-2">
-                {isTask ? <Layers size={14} className="shrink-0 text-primary" /> : <Lock size={14} className="shrink-0 text-leaf-900" />}
-                {t(locale, isTask ? "Ärendet syns för alla i projektet och hamnar i projektets inkorg." : "Syns bara för dig, överst i Mitt arbete. Välj ett projekt för att göra det till ett ärende alla ser.")}
-              </p>
 
               {error && <p role="alert" className="mx-8 mt-3 text-xs text-alert">{error}</p>}
               {saved && !error && <p role="status" className="mx-8 mt-3 text-xs text-muted">{t(locale, "Sparat")}: {saved}</p>}
@@ -216,10 +204,6 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
                     <input type="checkbox" checked={another} onChange={(e) => setAnother(e.target.checked)} className="accent-primary" />
                     {t(locale, "Skapa en annan")}
                   </label>
-                  <button type="button" onClick={() => setMeeting(true)} className="inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink">
-                    <CalendarPlus size={15} />
-                    {t(locale, "Nytt möte")}
-                  </button>
                 </div>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={close} className="rounded-md px-3 py-2 text-sm text-ink-2 hover:bg-subtle hover:text-ink">
