@@ -75,6 +75,23 @@ const en: Record<string, string> = {
   Kopplad: "Connected",
   "Kommer snart – kopplingen är inte byggd än": "Coming soon – the connection isn't built yet",
   "Bara admin kan se inställningarna.": "Only admins can see these settings.",
+  // Statistik
+  "Förra månaden": "Previous month",
+  "Nästa månad": "Next month",
+  "Förra veckan": "Previous week",
+  "Nästa vecka": "Next week",
+  Idag: "Today",
+  Period: "Period",
+  Vecka: "Week",
+  Månad: "Month",
+  Medarbetare: "Employee",
+  "Alla medarbetare": "All employees",
+  "Sök person…": "Search person…",
+  "Exportera CSV": "Export CSV",
+  Planerat: "Planned",
+  Arbetstimmar: "Hours worked",
+  Totalt: "Total",
+  "Inga projekt än.": "No projects yet.",
 };
 
 export function t(locale: Locale, text: string): string {

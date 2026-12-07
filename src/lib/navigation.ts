@@ -33,13 +33,13 @@ export const mainNav: NavItem[] = [
   { label: "Bräden", href: "/braden", icon: KanbanSquare },
   { label: "Allokering", href: "/allokering", icon: Users },
   { label: "Tidrapportering", href: "/tidrapportering", icon: Clock },
-  { label: "Fakturering", href: "/fakturering", icon: Receipt, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
+  { label: "Fakturering", href: "/fakturering", icon: Receipt, roles: ["admin", "projektledare", "ekonomi"] },
   { label: "Support", href: "/support", icon: LifeBuoy, comingSoon: true },
 ];
 
 /** Administration – visas under ett streck, bara för dem som har rätt roll. */
 export const adminNav: NavItem[] = [
-  { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
+  { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"] },
   { label: "Användare", href: "/anvandare", icon: UserCog, roles: ["admin"] },
 ];
 

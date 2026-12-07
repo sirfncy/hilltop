@@ -1,0 +1,108 @@
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { addDays, startOfWeek, toISODate } from "@/lib/week";
+import { sprintRanges, parse, type SprintRow } from "./allocation";
+import { getProjects } from "./projects";
+
+export type StatsPeriod = { view: "vecka" | "manad"; from: string; to: string; prev: string; next: string };
+
+/** Period (vecka mån–sön eller kalendermånad) runt ett datum. */
+export function statsPeriod(view: "vecka" | "manad", anchor: Date): StatsPeriod {
+  if (view === "vecka") {
+    const start = startOfWeek(anchor);
+    return { view, from: toISODate(start), to: toISODate(addDays(start, 6)), prev: toISODate(addDays(start, -7)), next: toISODate(addDays(start, 7)) };
+  }
+  const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1, 12);
+  const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0, 12);
+  return {
+    view,
+    from: toISODate(first),
+    to: toISODate(last),
+    prev: toISODate(new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1, 12)),
+    next: toISODate(new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1, 12)),
+  };
+}
+
+export type StatsRow = { id: string; name: string; code: string | null; planned: number; worked: number };
+
+/**
+ * Per projekt: planerat (estimat på öppna ärenden i sprint eller att göra) och arbetade timmar.
+ * Sprintärenden delas lika på sprintens vardagar. Ärenden i "att göra" utan sprint räknas på dagens vecka.
+ */
+export async function getStats(period: StatsPeriod, personId: string | null, today: Date): Promise<StatsRow[]> {
+  const projects = await getProjects({ includePaused: true });
+  const rows = new Map<string, StatsRow>(projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0 }]));
+
+  if (!isSupabaseConfigured) {
+    const demo: Record<string, [number, number]> = {};
+    projects.forEach((p, i) => (demo[p.id] = [[24, 18], [8, 9.5], [16, 12]][i % 3] as [number, number]));
+    const factor = period.view === "manad" ? 4 : 1;
+    for (const r of rows.values()) [r.planned, r.worked] = (demo[r.id] ?? [0, 0]).map((v) => v * factor) as [number, number];
+    return [...rows.values()];
+  }
+
+  const supabase = await createClient();
+  let time = supabase.from("time_entries").select("project_id, hours").eq("status", "approved").gte("date", period.from).lte("date", period.to).limit(20000);
+  if (personId) time = time.eq("user_id", personId);
+
+  const { data: sprintRows } = await supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]);
+  const sprints = (sprintRows ?? []) as SprintRow[];
+  const ranges = sprintRanges(sprints, today);
+  let tasks = supabase
+    .from("tasks")
+    .select("project_id, sprint_id, status, estimate_hours")
+    .neq("status", "done")
+    .not("project_id", "is", null)
+    .not("estimate_hours", "is", null)
+    .limit(20000);
+  tasks = sprints.length ? tasks.or(`status.eq.todo,sprint_id.in.(${sprints.map((s) => s.id).join(",")})`) : tasks.eq("status", "todo");
+  if (personId) tasks = tasks.eq("assignee_id", personId);
+
+  const [{ data: timeRows, error: te }, { data: taskRows, error: ke }] = await Promise.all([time, tasks]);
+  if (te) console.error("getStats time:", te.message);
+  if (ke) console.error("getStats tasks:", ke.message);
+
+  const from = parse(period.from);
+  const to = parse(period.to);
+  const get = (id: string) => rows.get(id);
+
+  for (const e of (timeRows ?? []) as { project_id: string | null; hours: number | string }[]) {
+    if (e.project_id) {
+      const r = get(e.project_id);
+      if (r) r.worked += Number(e.hours);
+    }
+  }
+  const todayISO = toISODate(today);
+  for (const t of (taskRows ?? []) as { project_id: string; sprint_id: string | null; estimate_hours: number | string }[]) {
+    const r = get(t.project_id);
+    const hours = Number(t.estimate_hours);
+    if (!r || !(hours > 0)) continue;
+    const range = t.sprint_id ? ranges.get(t.sprint_id) : undefined;
+    if (!range) {
+      // Utan sprint: räknas den dag det är idag
+      if (todayISO >= period.from && todayISO <= period.to) r.planned += hours;
+      continue;
+    }
+    const days: Date[] = [];
+    for (let d = new Date(range.from); d <= range.to; d = addDays(d, 1)) if (d.getDay() !== 0 && d.getDay() !== 6) days.push(d);
+    if (!days.length) {
+      if (range.from >= from && range.from <= to) r.planned += hours;
+      continue;
+    }
+    const inPeriod = days.filter((d) => d >= from && d <= to).length;
+    r.planned += (hours * inPeriod) / days.length;
+  }
+  return [...rows.values()];
+}
+
+/** Rader som har något att visa, störst först. */
+export const visibleRows = (rows: StatsRow[]) => rows.filter((r) => r.planned > 0 || r.worked > 0).sort((a, b) => b.worked + b.planned - (a.worked + a.planned));
+
+/** Läser vy, datum och person ur adressen (delas av sidan och CSV-exporten). */
+export function parseStatsParams(sp: { vy?: string | string[]; d?: string | string[]; person?: string | string[] }, today: Date) {
+  const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+  const view = one(sp.vy) === "manad" ? "manad" : "vecka";
+  const d = one(sp.d);
+  const anchor = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(`${d}T12:00`).getTime()) ? new Date(`${d}T12:00`) : today;
+  return { period: statsPeriod(view, anchor), person: one(sp.person) || null };
+}

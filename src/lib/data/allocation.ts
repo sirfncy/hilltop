@@ -42,12 +42,12 @@ export type AllocationView = {
   cells: Record<string, Record<string, AllocationItem[]>>;
 };
 
-type SprintRow = { id: string; project_id: string; status: "planned" | "active"; starts_on: string | null; ends_on: string | null };
+export type SprintRow = { id: string; project_id: string; status: "planned" | "active"; starts_on: string | null; ends_on: string | null };
 
-const parse = (iso: string) => new Date(`${iso}T12:00`);
+export const parse = (iso: string) => new Date(`${iso}T12:00`);
 
 /** Vardagar (mån–fre) från och med `from` till och med `to`, grupperade per veckans måndag. */
-function weekdaysPerWeek(from: Date, to: Date) {
+export function weekdaysPerWeek(from: Date, to: Date) {
   const result = new Map<string, number>();
   for (let d = new Date(from); d <= to; d = addDays(d, 1)) {
     if (d.getDay() === 0 || d.getDay() === 6) continue;
@@ -58,7 +58,7 @@ function weekdaysPerWeek(from: Date, to: Date) {
 }
 
 /** Start/slut för varje sprint. Planerade börjar dagen efter projektets aktiva sprint (annars nästa måndag). */
-function sprintRanges(sprints: SprintRow[], today: Date) {
+export function sprintRanges(sprints: SprintRow[], today: Date) {
   const nextMonday = addDays(startOfWeek(today), 7);
   const activeEnd = new Map<string, Date>();
   const ranges = new Map<string, { from: Date; to: Date }>();
