@@ -10,7 +10,6 @@ import { getMyRole, getPeople } from "@/lib/data/people";
 import { getBoardView, getProject } from "@/lib/data/projects";
 import { getProjectDocuments, getProjectDriveFiles, getProjectMembers, getProjectSprints, getSubprojects } from "@/lib/data/projectExtras";
 import { getProjectNotes } from "@/lib/data/notes";
-import { releaseNotesEnabled } from "@/lib/releaseNotes";
 import { PausedBadge } from "../ProjectSearchList";
 import { ProjectSettingsButton } from "./ProjectSettings";
 import { getReleases, getReleaseTasks } from "@/lib/data/releases";
@@ -61,10 +60,9 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
     getSubprojects(id),
   ]);
   if (!project) notFound();
-  const [releases, drive, claudeNotes, notes] = await Promise.all([
+  const [releases, drive, notes] = await Promise.all([
     getReleases(id, releaseTasks),
     tab === "dokument" ? getProjectDriveFiles(project.drive_folder_id) : Promise.resolve(null),
-    tab === "releaser" ? releaseNotesEnabled() : Promise.resolve(false),
     getProjectNotes(id),
   ]);
   const isAdmin = role === "admin";
@@ -154,7 +152,6 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             releases={releases}
             tasks={releaseTasks}
             activeSprintTaskIds={view.cards.filter((c) => sprints.active && c.sprint_id === sprints.active.id).map((c) => c.id)}
-            claudeEnabled={claudeNotes}
           />
         )}
         {tab === "dokument" && <ProjectDocuments projectId={project.id} documents={documents} notes={notes} drive={drive} driveFolder={project.drive_folder_id ? { id: project.drive_folder_id, name: project.drive_folder_name } : null} />}

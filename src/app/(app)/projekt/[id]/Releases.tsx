@@ -54,7 +54,6 @@ export function Releases({
   releases,
   tasks,
   activeSprintTaskIds = [],
-  claudeEnabled = false,
 }: {
   projectId: string;
   releases: Release[];
@@ -62,8 +61,6 @@ export function Releases({
   tasks: ReleaseTaskOption[];
   /** Ärenden i pågående sprint – föreslås först när en release skapas */
   activeSprintTaskIds?: string[];
-  /** Visa Claude-knappen för kommentaren */
-  claudeEnabled?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -112,7 +109,6 @@ export function Releases({
           projectId={projectId}
           tasks={free}
           activeSprintTaskIds={activeSprintTaskIds}
-          claudeEnabled={claudeEnabled}
           onClose={() => setCreating(false)}
         />
       )}
@@ -304,14 +300,12 @@ function NewReleasePanel({
   projectId,
   tasks,
   activeSprintTaskIds,
-  claudeEnabled,
   onClose: onCloseProp,
 }: {
   projectId: string;
   /** Ärenden som inte redan ligger i en release */
   tasks: ReleaseTaskOption[];
   activeSprintTaskIds: string[];
-  claudeEnabled: boolean;
   onClose: () => void;
 }) {
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
@@ -456,25 +450,23 @@ function NewReleasePanel({
           <label htmlFor="release-notes" className="text-xs text-ink-2">
             Kommentar
           </label>
-          {claudeEnabled && (
-            <button
-              type="button"
-              disabled={drafting}
-              onClick={() =>
-                startDrafting(async () => {
-                  const res = await suggestReleaseNotes(name, [...picked]);
-                  if (res.error) return setError(res.error);
-                  setError(null);
-                  setNotes(res.text ?? "");
-                })
-              }
-              title="Låt Claude skriva ett förslag utifrån valda ärenden"
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-primary hover:bg-primary-soft disabled:opacity-60"
-            >
-              {drafting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-              {drafting ? "Claude skriver…" : "Låt Claude skriva"}
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={drafting}
+            onClick={() =>
+              startDrafting(async () => {
+                const res = await suggestReleaseNotes(name, [...picked]);
+                if (res.error) return setError(res.error);
+                setError(null);
+                setNotes(res.text ?? "");
+              })
+            }
+            title="Låt Claude skriva ett förslag utifrån valda ärenden"
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-2 hover:bg-subtle hover:text-ink disabled:opacity-60"
+          >
+            {drafting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+            {drafting ? "Claude skriver…" : "Låt Claude skriva"}
+          </button>
         </div>
         <textarea
           id="release-notes"

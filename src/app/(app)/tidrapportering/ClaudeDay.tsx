@@ -43,8 +43,8 @@ export function ClaudeDay({
         title={t(locale, "Sammanfatta dagen hittills och föreslå ärenden")}
         className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
       >
-        <Sparkles size={15} className="text-primary" aria-hidden />
-        Claude
+        <Sparkles size={15} className="text-muted" aria-hidden />
+        {t(locale, "Hjälp")}
       </button>
 
       {open && (
