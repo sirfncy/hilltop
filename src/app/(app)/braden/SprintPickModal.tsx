@@ -165,9 +165,9 @@ export function SprintPickModal({
                 {hours > 0 && ` · ${formatHours(hours)}`}
               </span>
             </div>
-            <ul className={`mt-2 min-h-14 divide-y divide-line rounded-xl border border-dashed bg-surface ${over === "sprint" ? "border-primary" : "border-line"}`}>
-              {!tasks && <li className="px-5 py-3 text-sm text-muted">{t(locale, "Hämtar backloggen…")}</li>}
-              {tasks && sprintTasks.length === 0 && <li className="px-5 py-3 text-sm text-muted">{t(locale, "Dra hit ärenden från backloggen.")}</li>}
+            <ul className={`mt-2 flex min-h-20 flex-col divide-y divide-line rounded-xl border border-dashed bg-surface ${over === "sprint" ? "border-primary" : "border-line"}`}>
+              {!tasks && <li className="flex flex-1 items-center px-5 py-3 text-sm text-muted">{t(locale, "Hämtar backloggen…")}</li>}
+              {tasks && sprintTasks.length === 0 && <li className="flex flex-1 items-center px-5 py-3 text-sm text-muted">{t(locale, "Dra hit ärenden från backloggen.")}</li>}
               {sprintTasks.map((x) => row(x, "sprint"))}
             </ul>
           </section>
@@ -179,9 +179,9 @@ export function SprintPickModal({
                 <TaskSearch value={query} onChange={setQuery} />
               </span>
             </div>
-            <ul className={`mt-2 min-h-14 divide-y divide-line rounded-xl border bg-surface ${over === "backlog" ? "border-primary" : "border-line"}`}>
+            <ul className={`mt-2 flex min-h-20 flex-col divide-y divide-line rounded-xl border bg-surface ${over === "backlog" ? "border-primary" : "border-line"}`}>
               {tasks && backlogTasks.length === 0 && (
-                <li className="px-5 py-3 text-sm text-muted">{tasks.length === 0 || !query ? t(locale, "Backloggen är tom.") : t(locale, "Inga träffar.")}</li>
+                <li className="flex flex-1 items-center px-5 py-3 text-sm text-muted">{tasks.length === 0 || !query ? t(locale, "Backloggen är tom.") : t(locale, "Inga träffar.")}</li>
               )}
               {backlogTasks.map((x) => row(x, "backlog"))}
             </ul>
