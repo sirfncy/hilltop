@@ -23,7 +23,7 @@ const SYSTEM = `Du hjälper en person på en svensk byrå att tidrapportera i ve
 Du får det som hänt i Hilltop och i kalendern under EN dag (för idag: dagen hittills): ärenden personen jobbat med, kommentarer personen skrev, möten och tid som redan är rapporterad. Du får också personens projekt och deras öppna ärenden, var och ett med en kort ref.
 
 Svara med:
-- summary: en kort kommentar på svenska (2–5 meningar, du-form) om vad personen verkar ha suttit med, grupperat per projekt eller ärende. Nämn ärendenycklar (t.ex. WEB-12) när de finns. Gissa inte exakta timmar och påstå inget som inte stöds av underlaget; säg hellre att något är oklart. Nämn kort om något redan är rapporterat. Finns nästan inget underlag: säg det rakt ut i en mening.
+- summary: en mycket kort kommentar på svenska (1–2 korta meningar, högst cirka 35 ord, du-form) om vad personen främst verkat ha suttit med. Nämn ärendenycklar (t.ex. WEB-12) i stället för långa titlar. Inga detaljer om kommentarernas innehåll; ärendena listas separat. Gissa inte timmar och påstå inget som inte stöds av underlaget. Finns nästan inget underlag: säg det rakt ut i en mening.
 - tasks: refs (T…) till befintliga ärenden personen rimligen kan lägga tid på för dagen, viktigast först, högst 6. Ta med ärenden från underlaget och öppna ärenden som tydligt matchar ett möte eller en kommentar. Hoppa över sådant som redan är rapporterat.
 - new_tasks: högst 3 förslag på nya ärenden – bara för arbete i underlaget (t.ex. ett möte) som inget befintligt ärende täcker och som hör till ett av projekten. Kort, handlingsinriktad titel på svenska. Hellre inga förslag än svaga.
 
@@ -53,7 +53,7 @@ const schema = (taskRefs: string[], projectRefs: string[]) => {
     additionalProperties: false,
     required: ["summary", "tasks", "new_tasks"],
     properties: {
-      summary: { type: "string", description: "Kort kommentar om dagen på svenska" },
+      summary: { type: "string", description: "1–2 korta meningar om dagen på svenska" },
       tasks: { type: "array", items: ref(taskRefs), description: "Befintliga ärenden att lägga tid på, högst 6" },
       new_tasks: {
         type: "array",
@@ -73,7 +73,7 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) return { error: "Välj en dag." };
   if (!isSupabaseConfigured) {
     return {
-      text: "Du verkar främst ha jobbat med WEB-12 Ny startsida – du flyttade den till Pågår och skrev två kommentarer om bildformat. På eftermiddagen satt du i mötet ”Workshop: vision till strategi” (cirka 3 h enligt kalendern). Måndagsmötet är redan rapporterat.",
+      text: "Mest WEB-12 Ny startsida och workshopen ”Vision till strategi” (cirka 3 h enligt kalendern). Måndagsmötet är redan rapporterat.",
       tasks: [
         { id: "demo-t12", project_id: "demo-web", key: "WEB-12", title: "Ny startsida" },
         { id: "demo-t14", project_id: "demo-web", key: "WEB-14", title: "Bildformat i hero" },
