@@ -1,0 +1,210 @@
+"use client";
+
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { GripVertical, Minus, Plus, X } from "lucide-react";
+import { Avatar } from "@/components/AssigneeMenu";
+import { Notice } from "@/components/Notice";
+import { TaskSearch, matchesSearch } from "@/components/PersonFilter";
+import { formatHours } from "@/lib/format";
+import { t, type Locale } from "@/lib/i18n";
+import { getSprintPrep, saveSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
+import type { Person, Sprint } from "@/lib/types";
+
+type Zone = "sprint" | "backlog";
+
+/**
+ * Stor modal för att välja sprint: din sprint överst och backloggen under. Dra ärenden mellan dem
+ * (som i projektets backlog). "Klar" sparar valet – sprinten startas sedan med "Starta sprint".
+ */
+export function SprintPickModal({
+  projectId,
+  people,
+  plannedSprint,
+  sprintCount,
+  endsOn,
+  locale,
+  onClose,
+}: {
+  projectId: string;
+  people: Person[];
+  plannedSprint: Sprint | null;
+  sprintCount: number;
+  endsOn: string | null;
+  locale: Locale;
+  onClose: () => void;
+}) {
+  const [tasks, setTasks] = useState<PrepTask[] | null>(null);
+  const [inSprint, setInSprint] = useState<Set<string>>(new Set());
+  const [name, setName] = useState(plannedSprint?.name ?? `Sprint ${sprintCount + 1}`);
+  const [query, setQuery] = useState("");
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<Zone | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const sprintId = plannedSprint?.id ?? null;
+
+  useEffect(() => {
+    let alive = true;
+    getSprintPrep(projectId).then((d) => {
+      if (!alive) return;
+      setTasks(d.backlog);
+      setInSprint(new Set(d.backlog.filter((x) => x.sprint_id && x.sprint_id === sprintId).map((x) => x.id)));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [projectId, sprintId]);
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+
+  const sprintTasks = useMemo(() => (tasks ?? []).filter((x) => inSprint.has(x.id)), [tasks, inSprint]);
+  const backlogTasks = useMemo(() => (tasks ?? []).filter((x) => !inSprint.has(x.id) && matchesSearch(x, query)), [tasks, inSprint, query]);
+  const hours = sprintTasks.reduce((s, x) => s + x.hours, 0);
+
+  const place = (id: string, zone: Zone) =>
+    setInSprint((prev) => {
+      const next = new Set(prev);
+      if (zone === "sprint") next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  const done = () =>
+    startTransition(async () => {
+      const res = await saveSprintPrep(projectId, sprintId, name, endsOn, [...inSprint]);
+      if (res.error) return setError(res.error);
+      onClose();
+    });
+
+  const zoneProps = (zone: Zone) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragId) return;
+      e.preventDefault();
+      setOver(zone);
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null);
+    },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      if (dragId) place(dragId, zone);
+      setDragId(null);
+      setOver(null);
+    },
+  });
+
+  const row = (task: PrepTask, zone: Zone) => {
+    const p = people.find((x) => x.id === task.assignee_id);
+    return (
+      <li
+        key={task.id}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", task.id);
+          setDragId(task.id);
+        }}
+        onDragEnd={() => {
+          setDragId(null);
+          setOver(null);
+        }}
+        className={`group flex cursor-grab items-center gap-3 py-2 pl-2 pr-3 text-sm hover:bg-subtle ${dragId === task.id ? "opacity-40" : ""}`}
+      >
+        <GripVertical size={14} className="shrink-0 text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />
+        {task.key && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{task.key}</span>}
+        <span className="min-w-0 flex-1 truncate">{task.title}</span>
+        {task.epic_name && <span className="hidden shrink-0 text-xs text-muted sm:inline">{task.epic_name}</span>}
+        {task.hours > 0 && <span className="shrink-0 text-xs tabular-nums text-muted">{formatHours(task.hours)}</span>}
+        <Avatar name={p ? (p.full_name ?? p.email) : null} src={p?.avatar_url} />
+        <button
+          type="button"
+          onClick={() => place(task.id, zone === "sprint" ? "backlog" : "sprint")}
+          aria-label={zone === "sprint" ? t(locale, "Ta bort från sprinten") : t(locale, "Lägg i sprinten")}
+          title={zone === "sprint" ? t(locale, "Ta bort från sprinten") : t(locale, "Lägg i sprinten")}
+          className="shrink-0 rounded-md p-1 text-muted hover:bg-line hover:text-ink"
+        >
+          {zone === "sprint" ? <Minus size={14} /> : <Plus size={14} />}
+        </button>
+      </li>
+    );
+  };
+
+  return (
+    <>
+      <div className="fixed inset-0 z-40 bg-ink/20" onClick={onClose} aria-hidden />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sprint-pick-title"
+        className="fixed left-1/2 top-1/2 z-50 flex h-[min(46rem,90vh)] w-[min(56rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-line bg-surface shadow-lg"
+      >
+        <header className="flex items-center gap-3 border-b border-line px-6 py-3">
+          <h2 id="sprint-pick-title" className="font-display text-lg font-medium">
+            {t(locale, "Välj sprint")}
+          </h2>
+          <button type="button" onClick={onClose} aria-label={t(locale, "Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+            <X size={18} />
+          </button>
+        </header>
+
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
+          <section aria-label={t(locale, "Din sprint")} {...zoneProps("sprint")}>
+            <div className="flex items-center gap-3">
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-label={t(locale, "Sprintens namn")}
+                className="w-56 rounded-lg border border-line px-3 py-1.5 text-sm font-medium outline-none focus:border-primary"
+              />
+              <span className="text-xs text-muted">
+                {sprintTasks.length} {sprintTasks.length === 1 ? t(locale, "ärende") : t(locale, "ärenden")}
+                {hours > 0 && ` · ${formatHours(hours)}`}
+              </span>
+            </div>
+            <ul className={`mt-2 min-h-14 divide-y divide-line rounded-xl border border-dashed bg-surface ${over === "sprint" ? "border-primary" : "border-line"}`}>
+              {!tasks && <li className="px-5 py-3 text-sm text-muted">{t(locale, "Hämtar backloggen…")}</li>}
+              {tasks && sprintTasks.length === 0 && <li className="px-5 py-3 text-sm text-muted">{t(locale, "Dra hit ärenden från backloggen.")}</li>}
+              {sprintTasks.map((x) => row(x, "sprint"))}
+            </ul>
+          </section>
+
+          <section aria-label="Backlog" {...zoneProps("backlog")}>
+            <div className="flex items-center gap-3">
+              <h3 className="font-medium">Backlog</h3>
+              <span className="ml-auto">
+                <TaskSearch value={query} onChange={setQuery} />
+              </span>
+            </div>
+            <ul className={`mt-2 min-h-14 divide-y divide-line rounded-xl border bg-surface ${over === "backlog" ? "border-primary" : "border-line"}`}>
+              {tasks && backlogTasks.length === 0 && (
+                <li className="px-5 py-3 text-sm text-muted">{tasks.length === 0 || !query ? t(locale, "Backloggen är tom.") : t(locale, "Inga träffar.")}</li>
+              )}
+              {backlogTasks.map((x) => row(x, "backlog"))}
+            </ul>
+          </section>
+          {error && <Notice tone="error">{error}</Notice>}
+        </div>
+
+        <footer className="flex items-center gap-2 border-t border-line px-6 py-4">
+          <span className="flex-1" />
+          <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
+            {t(locale, "Avbryt")}
+          </button>
+          <button
+            aria-busy={pending}
+            type="button"
+            onClick={done}
+            disabled={pending || !tasks}
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+          >
+            {pending ? t(locale, "Sparar…") : t(locale, "Klar")}
+          </button>
+        </footer>
+      </div>
+    </>
+  );
+}

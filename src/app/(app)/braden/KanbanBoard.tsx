@@ -20,6 +20,7 @@ import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { Notice } from "@/components/Notice";
+import type { Locale } from "@/lib/i18n";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 
 type DropTarget = { columnKey: string; index: number };
@@ -42,6 +43,7 @@ export function KanbanBoard({
   workMode = "sprint",
   meId,
   todayISO,
+  locale,
   initialOpen = null,
 }: {
   columns: BoardColumn[];
@@ -58,6 +60,7 @@ export function KanbanBoard({
   workMode?: "sprint" | "continuous";
   meId: string | null;
   todayISO: string;
+  locale: Locale;
   /** Ärende att öppna direkt (från en notis) */
   initialOpen?: (TaskRef & { project_id: string | null }) | null;
 }) {
@@ -269,6 +272,8 @@ export function KanbanBoard({
                 sprintCount={sprintCount}
                 canManage={canManageSprint}
                 todayISO={todayISO}
+                people={people}
+                locale={locale}
               />
             </>
           ) : (

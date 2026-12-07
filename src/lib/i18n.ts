@@ -9,6 +9,24 @@ export const LOCALES: { key: Locale; label: string }[] = [
  * Lägg till fler rader här för att översätta fler delar av appen.
  */
 const en: Record<string, string> = {
+  // Sprint
+  "Välj sprint": "Choose sprint",
+  Slutdatum: "End date",
+  "Välj en sprint först": "Choose a sprint first",
+  "Din sprint": "Your sprint",
+  "Sprintens namn": "Sprint name",
+  "Ta bort från sprinten": "Remove from sprint",
+  "Lägg i sprinten": "Add to sprint",
+  "Dra hit ärenden från backloggen.": "Drag tasks here from the backlog.",
+  "Backloggen är tom.": "The backlog is empty.",
+  "Inga träffar.": "No results.",
+  "Stäng sprint": "Close sprint",
+  "Starta sprint": "Start sprint",
+  "Startar…": "Starting…",
+  ärende: "task",
+  ärenden: "tasks",
+  "Hämtar backloggen…": "Loading the backlog…",
+  "Stänger…": "Closing…",
   // Meny
   "Skriv en sammanfattning.": "Write a summary.",
   "Estimatet ska vara ett antal timmar.": "The estimate must be a number of hours.",

@@ -9,6 +9,7 @@ import { getMyRole, getPeople } from "@/lib/data/people";
 import { getCurrentProfile } from "@/lib/auth";
 import { getBoardView, getProject, getProjects } from "@/lib/data/projects";
 import { getTaskRef } from "@/lib/data/projectExtras";
+import { getLocale } from "@/lib/locale";
 import { KanbanBoard } from "./KanbanBoard";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 
@@ -66,6 +67,7 @@ async function BoardPage({ searchParams }: Pick<PageProps<"/braden">, "searchPar
           meId={me?.id ?? null}
           initialOpen={openRef}
           todayISO={todayInTz(await getTimeZone())}
+          locale={await getLocale()}
         />
       )}
     </div>
