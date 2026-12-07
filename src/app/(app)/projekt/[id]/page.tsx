@@ -62,7 +62,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   if (!project) notFound();
   const [releases, drive, notes] = await Promise.all([
     getReleases(id, releaseTasks),
-    tab === "dokument" ? getProjectDriveFiles(project.drive_folder_id) : Promise.resolve(null),
+    getProjectDriveFiles(project.drive_folder_id),
     getProjectNotes(id),
   ]);
   const isAdmin = role === "admin";
@@ -112,7 +112,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
           { key: "arenden", label: "Ärenden", count: openCount, href: `/projekt/${project.id}` },
           { key: "epics", label: "Epics", count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
           { key: "releaser", label: "Releaser", count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
-          { key: "dokument", label: "Dokument", count: documents.length + notes.length || null, href: `/projekt/${project.id}?flik=dokument` },
+          { key: "dokument", label: "Dokument", count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/projekt/${project.id}?flik=dokument` },
           { key: "anvandare", label: "Användare", count: members.members.length, href: `/projekt/${project.id}?flik=anvandare` },
         ].map((t) => (
           <Link
