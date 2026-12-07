@@ -10,6 +10,8 @@ export const LOCALES: { key: Locale; label: string }[] = [
  */
 const en: Record<string, string> = {
   // Meny
+  "Rensa": "Clear",
+  "Rensa alla notiser": "Clear all notifications",
   Inbox: "Inbox",
   "Mitt arbete": "My work",
   "Anteckningar": "Notes",

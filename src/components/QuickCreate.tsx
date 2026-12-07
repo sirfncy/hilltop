@@ -52,7 +52,6 @@ export function QuickCreate({
 
   const extras = (
     <div className="flex shrink-0 items-center gap-1">
-      <AssigneeMenu people={people} value={assignee} onChange={setAssignee} />
       <label className="flex items-baseline gap-0.5 rounded-md px-1 py-0.5 text-xs text-muted focus-within:bg-subtle hover:bg-subtle">
         <input
           inputMode="decimal"
@@ -65,6 +64,7 @@ export function QuickCreate({
         />
         h
       </label>
+      <AssigneeMenu people={people} value={assignee} onChange={setAssignee} />
     </div>
   );
 

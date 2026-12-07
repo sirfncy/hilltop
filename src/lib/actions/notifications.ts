@@ -89,3 +89,19 @@ export async function markNotificationsRead(id?: string): Promise<void> {
   const { error } = await q;
   if (error) console.error("markNotificationsRead:", error.message);
 }
+
+/** Tar bort en notis (eller alla dina, om id saknas). RLS gör att man bara når sina egna. */
+export async function deleteNotifications(id?: string): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured) return {};
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { error: "Inte inloggad." };
+  let q = supabase.from("notifications").delete().eq("user_id", auth.user.id);
+  if (id) q = q.eq("id", id);
+  const { error } = await q;
+  if (error) {
+    console.error("deleteNotifications:", error.message);
+    return { error: "Det gick inte att rensa." };
+  }
+  return {};
+}

@@ -209,6 +209,44 @@ export function KanbanBoard({
     ]);
   }
 
+  const todoColumn = columns.find((c) => c.task_status === "todo");
+
+  function importedToBoard(column: BoardColumn, sprint: Sprint, task: PrepTask) {
+    // Kortet kommer in från servern när sidan uppdateras; visa det direkt också
+    const realColumnId = column.byProject[projectId];
+    const assignee = people.find((p) => p.id === task.assignee_id);
+    setCards((prev) =>
+      prev.some((c) => c.id === task.id)
+        ? prev
+        : [
+            ...prev,
+            {
+              id: task.id,
+              key: task.key,
+              title: task.title,
+              project_id: projectId,
+              board_column_id: realColumnId,
+              sort_order: prev.filter((c) => c.board_column_id === realColumnId).length,
+              list_order: null,
+              status: "todo",
+              source: "manual",
+              estimate_hours: task.hours || null,
+              due_date: null,
+              assignee_id: task.assignee_id,
+              assignee_name: assignee ? (assignee.full_name ?? assignee.email) : null,
+              epic_id: task.epic_id,
+              epic_name: task.epic_name,
+              assignee_seen_at: null,
+              time_spent: 0,
+              sprint_id: sprint.id,
+              priority: "medium",
+              ai_generated: false,
+              subtasks: { total: 0, done: 0, hours: 0 },
+            },
+          ],
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {error && (
@@ -275,6 +313,16 @@ export function KanbanBoard({
             e.preventDefault();
             setMenu({ x: e.clientX, y: e.clientY, card });
           }}
+          footer={
+            todoColumn && (
+              <div className="mt-2 flex flex-wrap items-center gap-1 [&>*]:mx-0">
+                <AddCard people={people} meId={meId} onAdd={(task) => add(todoColumn, task)} />
+                {importTarget && (
+                  <ImportTask projectId={projectId} sprint={importTarget} onImported={(task) => importedToBoard(todoColumn, importTarget, task)} onError={setError} />
+                )}
+              </div>
+            )
+          }
         />
       )}
 
@@ -351,41 +399,7 @@ export function KanbanBoard({
                 <ImportTask
                   projectId={projectId}
                   sprint={importTarget}
-                  onImported={(task) => {
-                    // Kortet kommer in från servern när sidan uppdateras; visa det direkt också
-                    const realColumnId = column.byProject[projectId];
-                    const assignee = people.find((p) => p.id === task.assignee_id);
-                    setCards((prev) =>
-                      prev.some((c) => c.id === task.id)
-                        ? prev
-                        : [
-                            ...prev,
-                            {
-                              id: task.id,
-                              key: task.key,
-                              title: task.title,
-                              project_id: projectId,
-                              board_column_id: realColumnId,
-                              sort_order: prev.filter((c) => c.board_column_id === realColumnId).length,
-                              list_order: null,
-                              status: "todo",
-                              source: "manual",
-                              estimate_hours: task.hours || null,
-                              due_date: null,
-                              assignee_id: task.assignee_id,
-                              assignee_name: assignee ? (assignee.full_name ?? assignee.email) : null,
-                              epic_id: task.epic_id,
-                              epic_name: task.epic_name,
-                              assignee_seen_at: null,
-                              time_spent: 0,
-                              sprint_id: importTarget.id,
-                              priority: "medium",
-                              ai_generated: false,
-                              subtasks: { total: 0, done: 0, hours: 0 },
-                            },
-                          ],
-                    );
-                  }}
+                  onImported={(task) => importedToBoard(column, importTarget, task)}
                   onError={setError}
                 />
               )}
@@ -580,7 +594,9 @@ function BoardTable({
   openId,
   onOpen,
   onContext,
+  footer,
 }: {
+  footer?: React.ReactNode;
   cards: BoardCard[];
   columns: BoardColumn[];
   keyOf: Map<string, string>;
@@ -609,6 +625,7 @@ function BoardTable({
           ))}
         </TaskList>
       )}
+      {footer}
     </div>
   );
 }

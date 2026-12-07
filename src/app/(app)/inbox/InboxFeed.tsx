@@ -4,10 +4,10 @@ import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Bell, CalendarClock, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Palmtree, Settings, Sparkles, UserRoundPlus, X } from "lucide-react";
+import { AtSign, Bell, CalendarClock, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Settings, Sparkles, UserRoundPlus, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
-import { markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
+import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
 import { respondToInvite, saveInboxPrefs } from "@/lib/actions/inbox";
 import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
@@ -84,6 +84,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
   const tz = useTimeZone();
   const [off, setOff] = useState(new Set(data.off));
   const [panel, setPanel] = useState(false);
+  const [cleared, setCleared] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -102,8 +103,8 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
   };
 
   const visible = useMemo(
-    () => data.items.filter((i) => !off.has(sourceOf(i)) && !(i.kind === "notification" && off.has(`n:${i.n.type}`))),
-    [data.items, off],
+    () => data.items.filter((i) => !cleared.has(i.id) && !off.has(sourceOf(i)) && !(i.kind === "notification" && off.has(`n:${i.n.type}`))),
+    [data.items, off, cleared],
   );
   const groups = useMemo(() => {
     const map = new Map<string, InboxItem[]>();
@@ -114,11 +115,35 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
     return [...map.entries()];
   }, [visible, tz]);
 
+  const clearIds = (ids: string[], all?: boolean) => {
+    const prev = cleared;
+    setCleared(new Set([...cleared, ...ids]));
+    startTransition(async () => {
+      const res = all ? await deleteNotifications() : await deleteNotifications(ids[0]);
+      if (res.error) {
+        setError(res.error);
+        setCleared(prev);
+      } else setError(null);
+    });
+  };
+  const clearable = visible.filter((i) => i.kind === "notification");
+
   return (
     <div className="page">
       <PageHeader
         title="Inbox"
         actions={
+          <div className="flex items-center gap-2">
+          {clearable.length > 0 && (
+            <button
+              type="button"
+              onClick={() => clearIds(clearable.map((i) => i.id), true)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
+            >
+              <Trash2 size={14} />
+              {t(locale, "Rensa alla notiser")}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setPanel(true)}
@@ -128,6 +153,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           >
             <Settings size={16} />
           </button>
+          </div>
         }
       />
 
@@ -143,7 +169,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
               <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
                 {items.map((i) => (
                   <li key={i.id}>
-                    <Row item={i} />
+                    <Row item={i} locale={locale} onClear={() => clearIds([i.id])} />
                   </li>
                 ))}
               </ul>
@@ -167,11 +193,11 @@ function Shell({ icon: Icon, unread, children, action }: { icon: typeof Bell; un
   );
 }
 
-function Row({ item }: { item: InboxItem }) {
+function Row({ item, locale, onClear }: { item: InboxItem; locale: Locale; onClear: () => void }) {
   const tz = useTimeZone();
   switch (item.kind) {
     case "notification":
-      return <NotificationRow n={item.n} at={item.at} />;
+      return <NotificationRow n={item.n} at={item.at} locale={locale} onClear={onClear} />;
     case "invite":
       return <InviteRow item={item} />;
     case "reminder":
@@ -208,7 +234,7 @@ function Row({ item }: { item: InboxItem }) {
   }
 }
 
-function NotificationRow({ n, at }: { n: AppNotification; at: string }) {
+function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: string; locale: Locale; onClear: () => void }) {
   const tz = useTimeZone();
   const [read, setRead] = useState(n.read);
   const router = useRouter();
@@ -225,11 +251,22 @@ function NotificationRow({ n, at }: { n: AppNotification; at: string }) {
       icon={NOTI_ICON[n.type]}
       unread={!read}
       action={
-        href && (
-          <button type="button" onClick={open} className="shrink-0 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
-            Öppna ärendet
+        <span className="flex shrink-0 items-center gap-1">
+          {href && (
+            <button type="button" onClick={open} className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
+              Öppna ärendet
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label={t(locale, "Rensa")}
+            title={t(locale, "Rensa")}
+            className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink"
+          >
+            <X size={14} />
           </button>
-        )
+        </span>
       }
     >
       <p className={`text-sm ${read ? "text-ink-2" : "font-medium"}`}>{n.title}</p>

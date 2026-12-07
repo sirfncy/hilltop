@@ -68,29 +68,19 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
   const paused = project.status === "pausat";
   const suggestedEnd = todayInTz(await getTimeZone(), sprints.active ? 27 : 13); // två veckor (efter den pågående, om det finns en)
-  const nameOf = (pid: string | null) => {
-    const p = people.find((x) => x.id === pid);
-    return p ? (p.full_name ?? p.email) : null;
-  };
-  const manager = nameOf(project.project_manager_id);
   const openCount = view.cards.filter((c) => c.status !== "done").length;
 
   return (
     <>
-      <header className="flex items-end justify-between gap-4 pb-8">
+      <header className="flex items-center justify-between gap-4 pb-8">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             {project.code && <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{project.code}</p>}
             {paused && <PausedBadge />}
           </div>
           <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
-          {(manager || !project.billable || project.work_mode === "continuous") && (
+          {(project.work_mode === "continuous" || !project.billable) && (
             <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-              {manager && (
-                <span>
-                  Projektledare <span className="text-ink-2">{manager}</span>
-                </span>
-              )}
               {project.work_mode === "continuous" && <span>Löpande arbete</span>}
               {!project.billable && <span>Ej debiterbart</span>}
             </p>

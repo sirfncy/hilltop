@@ -101,7 +101,7 @@ export function AssigneeMenu({
         aria-label={label ? `Tilldelad: ${label}. Byt person` : "Ingen tilldelad. Välj person"}
         title={label ?? "Ingen tilldelad"}
         onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-2 rounded-full transition-colors hover:ring-2 hover:ring-primary-200 ${
+        className={`flex items-center gap-2 rounded-full transition-colors hover:ring-2 hover:ring-primary-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
           showName ? "rounded-md px-1.5 py-1 hover:bg-subtle hover:ring-0" : ""
         }`}
       >

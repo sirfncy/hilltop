@@ -147,6 +147,7 @@ export function ProjectTasks({
         <TaskSearch value={query} onChange={setQuery} />
         <FilterMenu
           label="Visa"
+          neutral
           allLabel="Visa alla"
           searchPlaceholder="Sök…"
           value={show}
@@ -330,12 +331,7 @@ function SectionHeader({
         {hours > 0 && ` · ${formatHours(hours)} estimerat`}
       </span>
       <span className="ml-auto flex items-center gap-1">
-        {section.kind === "active" ? (
-          <Link href={`/braden?projekt=${projectId}`} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
-            <KanbanSquare size={13} />
-            Visa bräde
-          </Link>
-        ) : confirm ? (
+        {section.kind === "active" ? null : confirm ? (
           <span className="flex items-center gap-1 text-xs">
             <span className="text-ink-2">Ta bort? Ärendena går tillbaka till backloggen.</span>
             <button type="button" onClick={onDelete} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
