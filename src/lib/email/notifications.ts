@@ -34,17 +34,30 @@ function linkFor(n: Row): string {
   return `${base}/inbox`;
 }
 
+// Färger från designtokens i globals.css (blå profil). Mejl kan inte använda CSS-variabler.
+const C = { primary: "#385b76", canvas: "#e9f1f3", line: "#dfe9ec", ink: "#0a0a0a", ink2: "#4f4f4f", muted: "#7a7a7a" };
+
 function render(n: Row) {
   const who = n.actor?.full_name ?? n.actor?.email ?? null;
-  const headline = who && (n.type === "assigned" || n.type === "comment") ? `${who}: ${n.title.toLowerCase()}` : n.title;
+  const headline =
+    n.type === "comment" && who ? `${who} kommenterade`
+    : n.type === "mention" && who ? `${who} nämnde dig`
+    : n.title;
   const url = linkFor(n);
   const what = n.body ?? "";
-  const html = `<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#111">
-<p style="font-size:13px;color:#666;margin:0 0 8px">${esc(headline)}</p>
-<p style="font-size:18px;font-weight:600;margin:0 0 20px">${esc(what)}</p>
-<p><a href="${esc(url)}" style="display:inline-block;background:#111;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-size:14px">Öppna i Hilltop</a></p>
-<p style="font-size:12px;color:#888;margin-top:32px">Du kan stänga av mejl under Profilinställningar → Notiser.</p></div>`;
-  const text = `${headline}\n${what}\n\n${url}\n\nStäng av mejl under Profilinställningar → Notiser.`;
+  const by = n.type === "assigned" && who ? `Tilldelat av ${who}` : "";
+  const html = `<!doctype html><html lang="sv"><body style="margin:0;padding:0;background:#ffffff">
+<div style="background:#ffffff;padding:32px 16px;font-family:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<div style="max-width:520px;margin:0 auto">
+<p style="margin:0 0 16px;font-size:20px;font-weight:700;letter-spacing:-0.01em;color:${C.primary}">Hilltop</p>
+<div style="background:#ffffff;border:1px solid ${C.line};border-radius:12px;padding:28px">
+<p style="margin:0 0 6px;font-size:14px;color:${C.ink2}">${esc(headline)}</p>
+<p style="margin:0 0 ${by ? "8px" : "24px"};font-size:20px;line-height:1.3;font-weight:600;color:${C.ink}">${esc(what)}</p>
+${by ? `<p style="margin:0 0 24px;font-size:14px;color:${C.ink2}">${esc(by)}</p>` : ""}
+<a href="${esc(url)}" style="display:inline-block;background:${C.primary};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">Öppna i Hilltop</a>
+</div>
+</div></div></body></html>`;
+  const text = `${headline}\n${what}${by ? `\n${by}` : ""}\n\n${url}`;
   return { subject: `${SUBJECT[n.type] ?? "Notis"}${what ? `: ${what}` : ""}`.slice(0, 150), html, text };
 }
 

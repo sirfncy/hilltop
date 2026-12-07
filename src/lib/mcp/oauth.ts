@@ -46,9 +46,9 @@ export async function getClient(clientId: string) {
   return (data as { client_id: string; client_name: string; redirect_uris: string[] } | null) ?? null;
 }
 
-/** Efter inloggning får man bara skickas vidare till godkännande-sidan, aldrig till en annan adress. */
+/** Efter inloggning får man bara skickas vidare till en sida i appen (t.ex. ett ärende från ett mejl), aldrig till en annan adress. */
 export function safeNext(next: unknown): string | null {
-  return typeof next === "string" && /^\/oauth\/authorize(\?|$)/.test(next) && !next.includes("//") ? next : null;
+  return typeof next === "string" && /^\/[^/\\]/.test(next) && !next.includes("//") && !/[\r\n]/.test(next) ? next : null;
 }
 
 export function jsonResponse(body: unknown, status = 200) {

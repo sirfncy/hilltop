@@ -29,8 +29,8 @@ export async function updateSession(request: NextRequest) {
   if (!data?.claims && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    // Claude-kopplingen: efter inloggning tillbaka till godkännande-sidan
-    const next = request.nextUrl.pathname.startsWith("/oauth/authorize") ? request.nextUrl.pathname + request.nextUrl.search : null;
+    // Efter inloggning tillbaka dit man skulle (godkännande-sidan, ärende från ett mejl m.m.)
+    const next = request.nextUrl.pathname === "/" ? null : request.nextUrl.pathname + request.nextUrl.search;
     url.search = next ? `?next=${encodeURIComponent(next)}` : "";
     return NextResponse.redirect(url);
   }
