@@ -1,3 +1,4 @@
+import { LinkDot, LinkSpinner } from "@/components/Spinner";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
@@ -31,7 +32,9 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
   return (
     <div className="page">
       <Link href="/projekt" className="mb-4 inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
-        <ArrowLeft size={14} />
+        <LinkSpinner size={14}>
+          <ArrowLeft size={14} />
+        </LinkSpinner>
         Alla projekt
       </Link>
       <Suspense fallback={<ListSkeleton header={false} />}>
@@ -91,7 +94,9 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             href={`/braden?projekt=${project.id}`}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
           >
-            <KanbanSquare size={16} />
+            <LinkSpinner>
+              <KanbanSquare size={16} />
+            </LinkSpinner>
             Visa bräde
           </Link>
         )}
@@ -116,11 +121,12 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             key={t.key}
             href={t.href}
             aria-current={t.key === tab ? "page" : undefined}
-            className={`-mb-px border-b-2 pb-2.5 text-sm transition-colors ${
+            className={`-mb-px inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-sm transition-colors ${
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
             {t.label} {t.count != null && <span className="text-xs text-muted">{t.count}</span>}
+            <LinkDot />
           </Link>
         ))}
       </nav>

@@ -528,6 +528,7 @@ function BlockDialog({
               Avbryt
             </button>
             <button
+              aria-busy={pending}
               type="button"
               onClick={submit}
               disabled={pending}

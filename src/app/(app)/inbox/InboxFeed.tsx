@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkSpinner } from "@/components/Spinner";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
@@ -207,7 +208,7 @@ function Row({ item, locale, onClear }: { item: InboxItem; locale: Locale; onCle
           unread
           action={
             <Link href={item.href} className="shrink-0 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
-              Registrera tid
+              <LinkSpinner size={12}>Registrera tid</LinkSpinner>
             </Link>
           }
         >

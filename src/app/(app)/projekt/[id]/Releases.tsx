@@ -496,6 +496,7 @@ function NewReleasePanel({
         Avbryt
       </button>
       <button
+        aria-busy={saving}
         type="button"
         onClick={save}
         disabled={saving || !name.trim()}

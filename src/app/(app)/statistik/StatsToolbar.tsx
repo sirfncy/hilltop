@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, Users } from "lucide-react";
+import { LinkSpinner } from "@/components/Spinner";
 import { FilterMenu } from "@/components/FilterMenu";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -40,20 +41,26 @@ export function StatsToolbar({ locale, view, anchor, prev, next, person, people,
   return (
     <>
       <Link href={href({ d: prev })} aria-label={prevLabel} title={prevLabel} className={navBtn}>
-        <ChevronLeft size={16} />
+        <LinkSpinner>
+          <ChevronLeft size={16} />
+        </LinkSpinner>
       </Link>
       <Link href={href({ d: "" })} aria-label={t(locale, "Idag")} title={t(locale, "Idag")} aria-current={isCurrent ? "date" : undefined} className={navBtn}>
-        <CalendarDays size={16} />
+        <LinkSpinner>
+          <CalendarDays size={16} />
+        </LinkSpinner>
       </Link>
       <Link href={href({ d: next })} aria-label={nextLabel} title={nextLabel} className={navBtn}>
-        <ChevronRight size={16} />
+        <LinkSpinner>
+          <ChevronRight size={16} />
+        </LinkSpinner>
       </Link>
       <div role="group" aria-label={t(locale, "Period")} className="ml-1 inline-flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5">
         <Link href={href({ vy: "vecka", d: anchor })} aria-current={view === "vecka" ? "page" : undefined} className={seg(view === "vecka")}>
-          {t(locale, "Vecka")}
+          <LinkSpinner size={13}>{t(locale, "Vecka")}</LinkSpinner>
         </Link>
         <Link href={href({ vy: "manad", d: anchor })} aria-current={view === "manad" ? "page" : undefined} className={seg(view === "manad")}>
-          {t(locale, "Månad")}
+          <LinkSpinner size={13}>{t(locale, "Månad")}</LinkSpinner>
         </Link>
       </div>
       <FilterMenu

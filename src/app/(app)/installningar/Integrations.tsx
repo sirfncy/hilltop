@@ -159,6 +159,7 @@ function Disconnect({ action, onDone }: { action: () => Promise<{ error?: string
       {error && <span role="alert" className="text-xs text-alert">{error}</span>}
       <button
         type="button"
+        aria-busy={pending}
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
@@ -218,6 +219,7 @@ function RoomsRow({ status, googleOn }: { status: RoomSyncStatus; googleOn: bool
         </span>
         <button
           type="button"
+          aria-busy={pending}
           disabled={!googleOn || pending}
           title="Kräver ett Google-konto som är admin i Google Workspace"
           onClick={() =>
@@ -369,7 +371,7 @@ function SlackCard({ intake, locale }: { intake: AiIntakeSettingsProps; locale: 
               autoComplete="off"
               className="min-w-56 flex-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary"
             />
-            <button type="submit" disabled={!token.trim() || pending} className={primary}>
+            <button type="submit" aria-busy={pending} disabled={!token.trim() || pending} className={primary}>
               Spara
             </button>
           </form>

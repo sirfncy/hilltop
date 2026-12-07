@@ -108,7 +108,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   const billableHours = entries.filter((e) => e.billable && e.project_id).reduce((s, e) => s + e.hours, 0);
 
   return (
-    <div className="page group/week">
+    <div className="page">
       <PageHeader
         eyebrow={`${weekStart.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} – ${addDays(weekStart, 6).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}`}
         title={`Vecka ${isoWeekNumber(weekStart)}`}
@@ -128,8 +128,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
         }
       />
 
-      {/* Tonas ned medan en ny vecka laddas (se WeekNav) */}
-      <div className="transition-opacity duration-150 group-has-[[data-week-loading]]/week:pointer-events-none group-has-[[data-week-loading]]/week:opacity-50">
+      <div>
       <WeekStats total={weekTotal} worked={workedTotal} target={target} billable={billableHours} flex={flex} />
 
       <Suspense fallback={null}>

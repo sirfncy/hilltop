@@ -203,6 +203,26 @@ html[data-accent="yellow"] {
   }
 }
 
+/* Knappar som väntar på servern: snurra framför texten (sätt aria-busy={pending}) */
+@keyframes busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+button[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.5em;
+  vertical-align: -0.1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: busy-spin 0.7s linear infinite;
+}
+
 /* Inaktiva knappar: grå och inte klickbara, inte bara genomskinliga */
 button:disabled {
   cursor: not-allowed;

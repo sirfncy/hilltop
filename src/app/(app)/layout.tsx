@@ -19,12 +19,12 @@ import type { Profile } from "@/lib/types";
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="relative isolate flex h-full flex-col overflow-hidden md:flex-row">
+    <div className="group/app relative isolate flex h-full flex-col overflow-hidden md:flex-row">
       <CloudDecoration className="pointer-events-none absolute bottom-0 right-[-8%] -z-10 w-[120%] text-[var(--color-cloud)] opacity-60" />
       <Suspense fallback={<aside className="grain hidden w-60 shrink-0 border-r border-line bg-nav md:block xl:w-64" />}>
         <SidebarWithProfile />
       </Suspense>
-      <main className="relative z-10 min-w-0 flex-1 overflow-auto">
+      <main className="relative z-10 min-w-0 flex-1 overflow-auto transition-opacity duration-150 group-has-[[data-page-loading]]/app:pointer-events-none group-has-[[data-page-loading]]/app:opacity-50">
         <Suspense fallback={<div className="page"><ListSkeleton /></div>}>
           <WithTimeZone>{children}</WithTimeZone>
         </Suspense>

@@ -273,6 +273,7 @@ export function SprintPrepPanel({
         Avbryt
       </button>
       <button
+        aria-busy={pending}
         type="button"
         onClick={done}
         disabled={pending}

@@ -168,6 +168,7 @@ export function EpicMenu({
             <div className="space-y-2.5 border-t border-line p-2">
               <ColorSwatches value={color} onChange={setColor} />
               <button
+                aria-busy={saving}
                 type="button"
                 disabled={saving}
                 onClick={create}

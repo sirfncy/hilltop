@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkSpinner } from "@/components/Spinner";
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Pause, Search } from "lucide-react";
@@ -38,7 +39,7 @@ export function ProjectSearchList({ projects }: { projects: ProjectSummary[] }) 
               <span className={`min-w-0 flex-1 truncate font-medium ${paused ? "text-muted" : ""}`}>{p.name}</span>
               {paused && <PausedBadge />}
               <span className="shrink-0 text-xs text-muted">{p.open_count} öppna</span>
-              <ChevronRight size={16} className="text-line-strong" />
+              <LinkSpinner><ChevronRight size={16} className="text-line-strong" /></LinkSpinner>
             </Link>
           </li>
           );

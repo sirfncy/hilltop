@@ -52,7 +52,7 @@ export function LoginForm() {
           <input name="password" type="password" required autoComplete="current-password" className={input} />
         </label>
         {state?.error && <Notice tone="error">{state.error}</Notice>}
-        <button disabled={pending} className={`${primary} mt-2`}>
+        <button aria-busy={pending} disabled={pending} className={`${primary} mt-2`}>
           {pending ? "Loggar in…" : "Logga in"}
         </button>
       </form>

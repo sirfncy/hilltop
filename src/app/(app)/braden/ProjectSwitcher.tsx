@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkSpinner, Spinner } from "@/components/Spinner";
 import { useEffect, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,6 +26,7 @@ export function ProjectSwitcher({
 
   return (
     <header className={`flex items-start justify-between gap-4 pb-6 transition-opacity ${pending ? "opacity-60" : ""}`}>
+      {pending && <Spinner className="mr-auto mt-2.5" />}
       <FilterMenu
         variant="title"
         label="Projekt"
@@ -39,7 +41,9 @@ export function ProjectSwitcher({
         href={`/projekt/${currentId}?flik=backlog`}
         className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink-2 hover:border-line-strong hover:text-ink"
       >
-        <ListChecks size={15} aria-hidden />
+        <LinkSpinner size={15}>
+          <ListChecks size={15} aria-hidden />
+        </LinkSpinner>
         Backlog
       </Link>
     </header>

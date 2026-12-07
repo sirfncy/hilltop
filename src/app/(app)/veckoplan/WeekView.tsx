@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkSpinner } from "@/components/Spinner";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Plus, Video, X } from "lucide-react";
@@ -140,17 +141,21 @@ export function WeekView({
           <>
             <div className="mr-1 flex items-center gap-1">
               <Link href={`/veckoplan?v=${prevWeek}`} aria-label="Föregående vecka" className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
-                <ChevronLeft size={18} />
+                <LinkSpinner size={18}>
+                  <ChevronLeft size={18} />
+                </LinkSpinner>
               </Link>
               <Link
                 href="/veckoplan"
                 aria-current={isCurrentWeek ? "page" : undefined}
                 className={`rounded-md px-2.5 py-1.5 text-sm hover:bg-subtle ${isCurrentWeek ? "text-muted" : "text-ink-2 hover:text-ink"}`}
               >
-                Idag
+                <LinkSpinner size={14}>Idag</LinkSpinner>
               </Link>
               <Link href={`/veckoplan?v=${nextWeek}`} aria-label="Nästa vecka" className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
-                <ChevronRight size={18} />
+                <LinkSpinner size={18}>
+                  <ChevronRight size={18} />
+                </LinkSpinner>
               </Link>
             </div>
             <button
@@ -499,7 +504,7 @@ function NewTaskDialog({
           <button type="button" onClick={() => dialog.current?.close()} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
             Avbryt
           </button>
-          <button type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
+          <button aria-busy={pending} type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
             {pending ? "Sparar…" : "Lägg till"}
           </button>
         </div>

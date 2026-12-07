@@ -70,6 +70,7 @@ export function ProfileSettings({
         />
         <button
           type="submit"
+          aria-busy={pending}
           disabled={!changed || pending}
           className="rounded-lg bg-primary px-4 py-2 font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >

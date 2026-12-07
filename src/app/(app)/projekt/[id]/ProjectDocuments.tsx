@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkSpinner } from "@/components/Spinner";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, NotebookPen, Presentation, Trash2 } from "lucide-react";
@@ -44,7 +45,9 @@ export function ProjectDocuments({
             {notes.map((n) => (
               <li key={n.id}>
                 <Link href={`/anteckningar?anteckning=${n.id}`} className="group flex items-center gap-3 px-5 py-2.5 hover:bg-subtle">
-                  <NotebookPen size={18} className="shrink-0 text-muted" />
+                  <LinkSpinner size={18}>
+                    <NotebookPen size={18} className="shrink-0 text-muted" />
+                  </LinkSpinner>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm group-hover:underline">{n.body.trim().split("\n")[0]}</span>
                     <span className="block text-xs text-muted">

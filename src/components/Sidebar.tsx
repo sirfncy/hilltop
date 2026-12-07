@@ -7,6 +7,7 @@ import { ChevronsUpDown, LogOut, Menu, Settings, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
+import { LinkSpinner } from "./Spinner";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
 import { NotificationBell } from "./NotificationBell";
@@ -63,7 +64,9 @@ export function Sidebar({
             active ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
           }`}
         >
-          <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
+          <LinkSpinner size={18}>
+            <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
+          </LinkSpinner>
           {t(locale, item.label)}
         </Link>
       </li>

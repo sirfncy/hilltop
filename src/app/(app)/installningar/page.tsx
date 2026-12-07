@@ -1,3 +1,4 @@
+import { LinkDot } from "@/components/Spinner";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
@@ -78,11 +79,12 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
             key={t.key}
             href={t.key === "profil" ? "/installningar" : `/installningar?flik=${t.key}`}
             aria-current={t.key === tab ? "page" : undefined}
-            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 pb-3 text-sm transition-colors ${
+            className={`-mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pb-3 text-sm transition-colors ${
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
             {tr(locale, t.label)}
+            <LinkDot />
           </Link>
         ))}
       </nav>
