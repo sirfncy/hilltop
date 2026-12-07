@@ -1,0 +1,256 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import {
+  CalendarDays,
+  ExternalLink,
+  FileText,
+  FolderKanban,
+  Layers,
+  ListTodo,
+  Package,
+  Search,
+  SquareCheck,
+  StickyNote,
+  UserRound,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { searchEverything, type SearchCategory, type SearchHit } from "@/lib/actions/search";
+import { canSee, adminNav, mainNav } from "@/lib/navigation";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { formatInTz } from "@/lib/timezone";
+import { t, type Locale } from "@/lib/i18n";
+import type { AppRole } from "@/lib/types";
+
+type Group = SearchCategory | "page";
+
+/** Ordningen kategorierna visas i. */
+const GROUPS: { key: Group; label: string; icon: LucideIcon }[] = [
+  { key: "page", label: "Sidor", icon: FolderKanban },
+  { key: "project", label: "Projekt", icon: FolderKanban },
+  { key: "task", label: "Ärenden", icon: SquareCheck },
+  { key: "meeting", label: "Möten", icon: CalendarDays },
+  { key: "epic", label: "Epics", icon: Layers },
+  { key: "release", label: "Releaser", icon: Package },
+  { key: "document", label: "Dokument", icon: FileText },
+  { key: "note", label: "Anteckningar", icon: StickyNote },
+  { key: "todo", label: "Snabbuppgifter", icon: ListTodo },
+  { key: "person", label: "Personer", icon: UserRound },
+];
+
+type Row = { id: string; group: Group; title: string; detail: string | null; href: string | null; url?: string; icon: LucideIcon };
+
+/** Sökknappen vid loggan (och Ctrl/⌘ + K): realtidssök över allt, sorterat i kategorier. */
+export function SearchMenu({ role, locale }: { role: AppRole; locale: Locale }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const latest = useRef(0);
+  const router = useRouter();
+  const tz = useTimeZone();
+
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+    setHits([]);
+    setLoading(false);
+    setActive(0);
+    latest.current++;
+  };
+
+  // Genväg: Ctrl/⌘ + K
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open]);
+
+  // Realtid: sök medan man skriver. Gamla svar som kommer sent kastas bort.
+  useEffect(() => {
+    if (!open) return;
+    const q = query.trim();
+    const id = ++latest.current;
+    if (!q) return;
+    const timer = setTimeout(() => {
+      searchEverything(q)
+        .then((res) => id === latest.current && setHits(res))
+        .catch(() => id === latest.current && setHits([]))
+        .finally(() => id === latest.current && setLoading(false));
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [query, open]);
+
+  const rows = useMemo<Row[]>(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const pages: Row[] = [...mainNav, ...adminNav]
+      .filter((i) => canSee(i, role) && !i.comingSoon && t(locale, i.label).toLowerCase().includes(q))
+      .map((i) => ({ id: i.href, group: "page", title: t(locale, i.label), detail: null, href: i.href, icon: i.icon }));
+    const found: Row[] = hits.map((h) => ({
+      id: h.id,
+      group: h.category,
+      title: h.title,
+      detail:
+        h.category === "meeting" && h.at
+          ? formatInTz(h.at, tz, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, locale === "en" ? "en-GB" : "sv-SE")
+          : h.detail && h.category === "todo"
+            ? t(locale, h.detail)
+            : h.detail,
+      href: h.href,
+      url: h.url,
+      icon: GROUPS.find((g) => g.key === h.category)?.icon ?? Search,
+    }));
+    return [...pages, ...found];
+  }, [hits, query, role, locale, tz]);
+
+  // Sorterat per kategori; tangentbordspilarna följer samma ordning
+  const sections = useMemo(
+    () => GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key) })).filter((g) => g.rows.length > 0),
+    [rows],
+  );
+  const flat = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
+
+  const current = Math.min(active, Math.max(flat.length - 1, 0));
+  useEffect(() => {
+    list.current?.querySelector(`[data-index="${current}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [current]);
+
+  function choose(row: Row | undefined) {
+    if (!row) return;
+    if (row.url) {
+      window.open(row.url, "_blank", "noopener,noreferrer");
+      return close();
+    }
+    if (!row.href) return;
+    router.push(row.href);
+    close();
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (flat.length === 0) return;
+      setActive((i) => (e.key === "ArrowDown" ? (Math.min(i, flat.length - 1) + 1) % flat.length : (Math.min(i, flat.length - 1) - 1 + flat.length) % flat.length));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      choose(flat[current]);
+    }
+  }
+
+  const hasQuery = query.trim().length > 0;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t(locale, "Sök")}
+        title={`${t(locale, "Sök")} (Ctrl/⌘ K)`}
+        className="ml-auto rounded-md p-1.5 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
+      >
+        <Search size={20} />
+      </button>
+
+      {open &&
+        createPortal(
+          <>
+            <div className="fade-in fixed inset-0 z-[60] bg-ink/10" onClick={close} aria-hidden />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={t(locale, "Sök")}
+              className="dialog fixed left-1/2 top-24 z-[70] flex max-h-[min(34rem,calc(100dvh-8rem))] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+            >
+              <div className="flex items-center gap-3 border-b border-line px-4">
+                <Search size={18} className="shrink-0 text-muted" />
+                <input
+                  ref={input}
+                  autoFocus
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setLoading(e.target.value.trim() !== "");
+                    setActive(0);
+                  }}
+                  onKeyDown={onKeyDown}
+                  maxLength={80}
+                  placeholder={t(locale, "Sök efter ärenden, projekt, personer, anteckningar …")}
+                  aria-label={t(locale, "Sök")}
+                  role="combobox"
+                  aria-expanded={flat.length > 0}
+                  aria-controls="search-results"
+                  aria-activedescendant={flat.length ? `search-row-${current}` : undefined}
+                  className="min-w-0 flex-1 bg-transparent py-3.5 text-sm outline-none placeholder:text-muted"
+                />
+                {loading && <span className="text-xs text-muted">{t(locale, "Söker …")}</span>}
+                <button type="button" onClick={close} aria-label={t(locale, "Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div ref={list} id="search-results" role="listbox" className="overflow-y-auto p-2">
+                {!hasQuery && <p className="px-3 py-8 text-center text-sm text-muted">{t(locale, "Börja skriva för att söka i allt.")}</p>}
+                {hasQuery && !loading && flat.length === 0 && (
+                  <p className="px-3 py-8 text-center text-sm text-muted">
+                    {t(locale, "Inga träffar för")} ”{query.trim()}”
+                  </p>
+                )}
+
+                {sections.map((s) => (
+                  <div key={s.key} className="mb-1" role="group" aria-label={t(locale, s.label)}>
+                    <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{t(locale, s.label)}</p>
+                    {s.rows.map((r) => {
+                      const index = flat.indexOf(r);
+                      const isActive = index === current;
+                      const Icon = r.icon;
+                      const clickable = Boolean(r.href || r.url);
+                      return (
+                        <div
+                          key={`${r.group}-${r.id}`}
+                          id={`search-row-${index}`}
+                          data-index={index}
+                          role="option"
+                          aria-selected={isActive}
+                          aria-disabled={!clickable}
+                          onMouseMove={() => setActive(index)}
+                          onClick={() => choose(r)}
+                          className={`flex items-center gap-3 rounded-md px-3 py-2 ${clickable ? "cursor-pointer" : "cursor-default"} ${isActive ? "bg-subtle" : ""}`}
+                        >
+                          <Icon size={16} strokeWidth={1.8} className={isActive ? "shrink-0 text-primary" : "shrink-0 text-muted"} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm text-ink">{r.title}</span>
+                            {r.detail && <span className="block truncate text-xs text-muted">{r.detail}</span>}
+                          </span>
+                          {r.url && <ExternalLink size={14} className="shrink-0 text-muted" />}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>,
+          document.body,
+        )}
+    </>
+  );
+}

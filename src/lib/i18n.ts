@@ -10,9 +10,24 @@ export const LOCALES: { key: Locale; label: string }[] = [
  */
 const en: Record<string, string> = {
   // Meny
+  // Sök
+  Sök: "Search",
+  "Sök efter ärenden, projekt, personer, anteckningar …": "Search tasks, projects, people, notes …",
+  "Söker …": "Searching …",
+  "Börja skriva för att söka i allt.": "Start typing to search everything.",
+  "Inga träffar för": "No results for",
+  Sidor: "Pages",
+  Möten: "Meetings",
+  Epics: "Epics",
+  Releaser: "Releases",
+  Dokument: "Documents",
+  Personer: "People",
+  Ärenden: "Tasks",
+  Klar: "Done",
+  "Att göra": "To do",
+  Pågår: "In progress",
   "Rensa": "Clear",
   "Rensa alla notiser": "Clear all notifications",
-  "Att göra": "To do",
   Snabbuppgifter: "Quick tasks",
   Snabbuppgift: "Quick task",
   Ärende: "Issue",
@@ -142,7 +157,6 @@ const en: Record<string, string> = {
   "Inget ärende": "No task",
   "Inget projekt hittat": "No project found",
   "Gick inte": "Failed",
-  Pågår: "In progress",
   "Inte uppsatt än – nycklar saknas.": "Not set up yet – keys are missing.",
   "Koppla Slack för att slå på.": "Connect Slack to turn on.",
   "Bara den som kopplade Slack kan ändra.": "Only the person who connected Slack can change this.",
