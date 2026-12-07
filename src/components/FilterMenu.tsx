@@ -85,9 +85,9 @@ export function FilterMenu({
             aria-expanded={open}
             aria-label={`${label}: ${selected?.label ?? allLabel}. Byt`}
             onClick={toggle}
-            className="-ml-2 flex max-w-full items-center gap-2 rounded-lg px-2 py-0.5 font-display text-[28px] font-medium leading-tight tracking-tight transition-colors hover:bg-subtle"
+            className="-ml-2 flex max-w-full items-center gap-2 rounded-lg px-2 text-left py-0.5 font-display text-[28px] font-medium leading-tight tracking-tight transition-colors hover:bg-subtle"
           >
-            <span>{selected?.label ?? allLabel}</span>
+            <span className="whitespace-nowrap">{selected?.label ?? allLabel}</span>
             <ChevronDown size={22} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
           </button>
         </h1>
