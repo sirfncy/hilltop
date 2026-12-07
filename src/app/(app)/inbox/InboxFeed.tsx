@@ -12,6 +12,7 @@ import { respondToInvite, saveInboxPrefs } from "@/lib/actions/inbox";
 import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
+import { t, type Locale } from "@/lib/i18n";
 
 const NOTI_ICON: Record<NotificationType, typeof Bell> = {
   assigned: UserRoundPlus,
@@ -46,6 +47,24 @@ const sourceOf = (i: InboxItem) => (i.kind === "notification" ? "notifications" 
 const dayOf = (iso: string, tz: string) => dateInTz(iso, tz);
 const clock = (iso: string, tz: string) => clockInTz(iso, tz);
 
+/** Förklarar varför mejlen inte syns, i stället för att Inkorgen bara är tom. */
+function MailProblemNotice({ problem, locale }: { problem: NonNullable<InboxData["mailProblem"]>; locale: Locale }) {
+  return (
+    <Notice tone="warning" className="mb-8" title={t(locale, "Mejlen kunde inte hämtas från Gmail")}>
+      {problem === "api_disabled" && t(locale, "Gmail är inte påslaget i Hilltops Google Cloud-projekt. Den som sköter Google-uppsättningen behöver slå på Gmail API.")}
+      {problem === "no_scope" && (
+        <>
+          {t(locale, "Hilltop har inte fått läsa din Gmail.")}{" "}
+          <Link href="/installningar?flik=integrationer" className="text-primary hover:underline">
+            {t(locale, "Koppla om Google")}
+          </Link>
+        </>
+      )}
+      {problem === "failed" && t(locale, "Gmail svarade inte. Försök igen om en stund.")}
+    </Notice>
+  );
+}
+
 function dayLabel(day: string, today: string) {
   const diff = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
   if (diff === 0) return "Idag";
@@ -61,7 +80,7 @@ function notificationHref(n: AppNotification) {
 }
 
 /** Flödet med allt som är relevant för dig. Kugghjulet öppnar en sidopanel där man väljer vad som ska visas. */
-export function InboxFeed({ data }: { data: InboxData }) {
+export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale }) {
   const tz = useTimeZone();
   const [off, setOff] = useState(new Set(data.off));
   const [panel, setPanel] = useState(false);
@@ -111,6 +130,8 @@ export function InboxFeed({ data }: { data: InboxData }) {
           </button>
         }
       />
+
+      {data.mailProblem && !off.has("mail") && <MailProblemNotice problem={data.mailProblem} locale={locale} />}
 
       {groups.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted">Inget nytt just nu.</p>

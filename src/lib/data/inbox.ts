@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { getNotifications, type AppNotification } from "@/lib/actions/notifications";
 import { getReminderStatus } from "@/lib/actions/settings";
 import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
-import { getFeaturePrefs } from "@/lib/integrations";
 import { isWorkday } from "@/lib/holidays";
 import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -16,7 +15,9 @@ export type InboxItem =
   | { kind: "reminder"; id: string; at: string; title: string; body: string; href: string }
   | { kind: "mail"; id: string; at: string; from: string; subject: string; snippet: string; link: string };
 
-export type InboxData = { items: InboxItem[]; todayISO: string; google: boolean; off: string[] };
+/** Varför mejlen inte kunde hämtas: Gmail avstängt i Google Cloud, saknad behörighet eller annat fel */
+export type MailProblem = "api_disabled" | "no_scope" | "failed";
+export type InboxData = { items: InboxItem[]; todayISO: string; google: boolean; off: string[]; mailProblem?: MailProblem | null };
 
 const fmtHours = (h: number) => `${Math.round(h * 100) / 100}`.replace(".", ",");
 
@@ -105,11 +106,16 @@ async function invites(token: string, now: Date): Promise<InboxItem[]> {
     }));
 }
 
-async function mail(token: string): Promise<InboxItem[]> {
+async function mail(token: string): Promise<{ items: InboxItem[]; problem: MailProblem | null }> {
   const base = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
   const headers = { Authorization: `Bearer ${token}` };
   const list = await fetch(`${base}?${new URLSearchParams({ q: "is:unread newer_than:7d", labelIds: "INBOX", maxResults: "15" })}`, { headers, cache: "no-store" });
-  if (!list.ok) return []; // t.ex. 403 = Google är kopplat utan mejlbehörighet
+  if (!list.ok) {
+    // 403 kan betyda att Gmail API är avstängt i Google Cloud eller att kopplingen saknar mejlbehörighet
+    const body = (await list.json().catch(() => null)) as { error?: { details?: { reason?: string }[]; status?: string } } | null;
+    const disabled = body?.error?.details?.some((d) => d.reason === "SERVICE_DISABLED");
+    return { items: [], problem: disabled ? "api_disabled" : list.status === 403 ? "no_scope" : "failed" };
+  }
   const { messages = [] } = (await list.json()) as { messages?: { id: string }[] };
   const meta = new URLSearchParams([["format", "metadata"], ["metadataHeaders", "From"], ["metadataHeaders", "Subject"]]);
   const full = await Promise.all(
@@ -118,7 +124,7 @@ async function mail(token: string): Promise<InboxItem[]> {
       return r.ok ? ((await r.json()) as { id: string; snippet?: string; internalDate?: string; payload?: { headers?: { name: string; value: string }[] } }) : null;
     }),
   );
-  return full.filter((m): m is NonNullable<typeof m> => m !== null).map((m): InboxItem => {
+  const items = full.filter((m): m is NonNullable<typeof m> => m !== null).map((m): InboxItem => {
     const h = (name: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === name)?.value ?? "";
     const from = h("from");
     return {
@@ -131,6 +137,7 @@ async function mail(token: string): Promise<InboxItem[]> {
       link: `https://mail.google.com/mail/u/0/#inbox/${m.id}`,
     };
   });
+  return { items, problem: null };
 }
 
 function demo(now: Date, todayISO: string): InboxData {
@@ -163,21 +170,19 @@ export async function getInbox(): Promise<InboxData> {
   const todayISO = todayInTz(tz);
   if (!isSupabaseConfigured) return demo(now, todayISO);
 
-  const [token, prefs] = await Promise.all([googleConfigured ? getGoogleAccessToken() : null, getFeaturePrefs()]);
-  const showInvites = prefs.inbox_invites ?? true;
-  const showMail = prefs.inbox_mail ?? true;
+  const token = googleConfigured ? await getGoogleAccessToken() : null;
   const [notis, rem, inv, mails, off] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
     reminders(now, todayISO, tz).catch(() => []),
-    token && showInvites ? invites(token, now).catch(() => []) : [],
-    token && showMail ? mail(token).catch(() => []) : [],
+    token ? invites(token, now).catch(() => []) : [],
+    token ? mail(token).catch(() => ({ items: [], problem: "failed" as const })) : { items: [], problem: null },
     getOff(),
   ]);
   const items: InboxItem[] = [
     ...notis.items.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
     ...rem,
     ...inv,
-    ...mails,
+    ...mails.items,
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return { items, todayISO, google: Boolean(token), off };
+  return { items, todayISO, google: Boolean(token), off, mailProblem: mails.problem };
 }

@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { createMeeting, getBusy, getMeetingRooms, type MeetingRoom } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getRooms } from "@/lib/data/rooms";
-import { featureOn } from "@/lib/integrations";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { ROOM_SYNC_MAX_AGE_MS, syncRooms } from "@/lib/rooms";
 import { clockInTz, zonedToUtc } from "@/lib/timezone";
@@ -93,7 +92,7 @@ export async function checkAvailability(input: {
   attendees: string[];
   roomId?: string | null;
 }): Promise<Availability | null> {
-  if (!isSupabaseConfigured || !(await featureOn("calendar_busy"))) return null;
+  if (!isSupabaseConfigured) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !/^\d{2}:\d{2}$/.test(input.start) || !/^\d{2}:\d{2}$/.test(input.end)) return null;
   if (input.end <= input.start) return null;
   const ids = [...new Set(input.attendees.map((a) => a.trim().toLowerCase()).filter((a) => EMAIL.test(a)))].slice(0, 40);

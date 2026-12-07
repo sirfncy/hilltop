@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import type { NotificationType } from "@/lib/actions/notifications";
-import { FEATURES, type Feature } from "@/lib/integrations";
 
 type Result = { error?: string };
 const DEMO = { error: "Demoläge – inget sparas." };
@@ -126,22 +125,6 @@ export async function saveEmailPrefs(enabled: boolean, types: Partial<Record<Not
   const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, email_enabled: enabled, email_notify: types }, { onConflict: "user_id" });
   if (error) return { error: "Inställningen kunde inte sparas." };
   revalidatePath("/installningar");
-  return {};
-}
-
-/** Slår av eller på en integrationsfunktion (t.ex. "Visa möten i veckoplanen"). */
-export async function saveFeaturePref(feature: Feature, on: boolean): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
-  if (!(FEATURES as readonly string[]).includes(feature)) return { error: "Okänd inställning." };
-  const { supabase, user } = await me();
-  const { data } = await supabase.from("user_settings").select("integrations").eq("user_id", user.id).maybeSingle();
-  const integrations = { ...((data?.integrations as Record<string, boolean> | null) ?? {}), [feature]: on };
-  const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, integrations }, { onConflict: "user_id" });
-  if (error) return { error: "Inställningen kunde inte sparas." };
-  revalidatePath("/installningar");
-  revalidatePath("/veckoplan");
-  revalidatePath("/tidrapportering");
-  revalidatePath("/inbox");
   return {};
 }
 

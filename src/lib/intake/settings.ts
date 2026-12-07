@@ -2,10 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { serviceConfigured } from "@/lib/supabase/service";
 import { getCurrentProfile } from "@/lib/auth";
-import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, googleConfigured } from "@/lib/google";
+import { googleConfigured } from "@/lib/google";
 import type { FilterOption } from "@/components/FilterMenu";
 import { anthropicConfigured } from "./claude";
-import { GMAIL_SCOPE } from "./gmail";
 import { slackEventsConfigured, slackOAuthConfigured } from "./slack";
 
 export type IntakeRecentItem = {
@@ -23,8 +22,6 @@ export type AiIntakeSettingsProps = {
   isAdmin: boolean;
   /** Det som saknas i .env.local / uppsättningen */
   missing: { anthropic: boolean; service: boolean; google: boolean; cron: boolean };
-  gmail: { enabled: boolean; connected: boolean; hasScope: boolean | null };
-  projectId: string | null;
   projects: FilterOption[];
   /** null för den som inte är admin */
   slack: {
@@ -40,8 +37,6 @@ const DEMO: AiIntakeSettingsProps = {
   demo: true,
   isAdmin: true,
   missing: { anthropic: true, service: true, google: true, cron: true },
-  gmail: { enabled: false, connected: false, hasScope: null },
-  projectId: null,
   projects: [],
   slack: { enabled: false, eventsReady: false, oauthReady: false, connection: null },
   recent: [],
@@ -55,27 +50,20 @@ export async function getAiIntakeSettings(): Promise<AiIntakeSettingsProps> {
   if (!profile) return DEMO;
   const isAdmin = profile.role === "admin";
 
-  const [{ data: settings }, { data: projects }, { data: recent }, connection, slackRow] = await Promise.all([
-    supabase.from("user_settings").select("ai_gmail, ai_slack, ai_project_id").eq("user_id", profile.id).maybeSingle(),
+  const [{ data: settings }, { data: projects }, { data: recent }, slackRow] = await Promise.all([
+    supabase.from("user_settings").select("ai_slack").eq("user_id", profile.id).maybeSingle(),
     supabase.from("projects").select("id, name, code, status").not("status", "in", "(avslutat,pausat)").order("name"),
     supabase
       .from("intake_items")
       .select("id, source, summary, decision, processed_at, task_id, task:tasks(number, project:projects(code))")
       .eq("user_id", profile.id)
+      .eq("source", "slack")
       .order("processed_at", { ascending: false })
       .limit(10),
-    getGoogleConnection(),
     isAdmin
       ? supabase.from("slack_connections").select("team_name, project_id, connected_by").limit(1).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
-
-  // Har Google-kopplingen rätt att läsa mejl? (kopplingar gjorda innan Gmail lades till saknar det)
-  let hasScope: boolean | null = null;
-  if (connection && googleConfigured) {
-    const token = await getGoogleAccessToken(supabase);
-    hasScope = token ? (await getGoogleScopes(token)).includes(GMAIL_SCOPE) : false;
-  }
 
   type Row = {
     id: string;
@@ -99,8 +87,6 @@ export async function getAiIntakeSettings(): Promise<AiIntakeSettingsProps> {
       google: !googleConfigured,
       cron: !process.env.CRON_SECRET,
     },
-    gmail: { enabled: Boolean(settings?.ai_gmail), connected: Boolean(connection), hasScope },
-    projectId: settings?.ai_project_id ?? null,
     projects: (projects ?? []).map((p: { id: string; name: string; code: string | null }) => ({
       value: p.id,
       label: p.name,

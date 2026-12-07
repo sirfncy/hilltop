@@ -1,15 +1,13 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { Building2, CalendarDays, Check, Copy, Hash, Landmark, Mail, Send, Sparkles } from "lucide-react";
+import { Building2, CalendarDays, Check, Copy, Hash, Landmark, Send, Sparkles } from "lucide-react";
 import { FilterMenu } from "@/components/FilterMenu";
 import { createApiToken, deleteAllApiTokens } from "@/lib/actions/apiTokens";
-import { disconnectSlack, runGmailIntakeNow, saveAiIntake, saveSlackBotToken, setSlackProject } from "@/lib/actions/intake";
-import { saveFeaturePref } from "@/lib/actions/users";
+import { disconnectSlack, saveAiIntake, saveSlackBotToken, setSlackProject } from "@/lib/actions/intake";
 import { syncRoomsNow } from "@/lib/actions/rooms";
 import type { RoomSyncStatus } from "@/lib/data/rooms";
 import type { AiIntakeSettingsProps } from "@/lib/intake/settings";
-import type { Feature, FeaturePrefs } from "@/lib/integrations";
 import type { ClaudeConnectionStatus } from "@/lib/mcp/tokens";
 import { disconnectGoogle } from "./actions";
 import { Notice } from "@/components/Notice";
@@ -25,7 +23,6 @@ const NOT_SET_UP = "Inte uppsatt än – nycklar saknas i .env.local";
 /** Integrationer: ikon, namn och koppla-knapp. Under varje: reglage för det som går att slå av och på. Admin ser även Globala integrationer (gäller hela organisationen). */
 export function Integrations({
   message,
-  prefs: initialPrefs,
   google,
   claude,
   intake,
@@ -34,7 +31,6 @@ export function Integrations({
   locale,
 }: {
   message: Msg;
-  prefs: FeaturePrefs;
   google: GoogleStatus;
   claude: { status: ClaudeConnectionStatus; connected: boolean };
   intake: AiIntakeSettingsProps;
@@ -44,56 +40,25 @@ export function Integrations({
   postmark: boolean;
   locale: Locale;
 }) {
-  const [prefs, setPrefs] = useState(initialPrefs);
-  const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
-
-  const feature = (key: Feature) => ({
-    on: prefs[key] ?? true,
-    onChange: (on: boolean) => {
-      const before = prefs;
-      setPrefs({ ...prefs, [key]: on });
-      startTransition(async () => {
-        const res = await saveFeaturePref(key, on);
-        if (res.error) {
-          setPrefs(before);
-          setError(res.error);
-        } else setError(null);
-      });
-    },
-  });
-
   const googleOn = google === "connected" || google === "reconnect";
   const tr = (text: string) => t(locale, text);
-  // Varför ett reglage är grått – visas i stället för förklaringen
-  const needGoogle = googleOn ? null : google === "unavailable" ? tr("Google är inte uppsatt än.") : tr("Koppla Google för att slå på.");
-  const needClaude = claude.connected ? null : claude.status !== "ready" ? tr("Claude är inte uppsatt än.") : tr("Koppla Claude för att slå på.");
 
   return (
     <div className="space-y-4">
       {message && (
         <Notice tone={message.ok ? "success" : "warning"}>{message.text}</Notice>
       )}
-      {error && <Notice tone="error">{error}</Notice>}
 
       <Card icon={<CalendarDays size={18} />} name="Google" action={<GoogleAction status={google} />} grouped>
-        <Group label={tr("Kalender")} />
-        <Toggle label={tr("Visa möten i veckoplanen")} hint={tr("Dina möten syns bredvid ärendena i veckan.")} reason={needGoogle} {...feature("calendar_week")} />
-        <Toggle label={tr("Möten blir tid att godkänna")} hint={tr("Avslutade möten föreslås som tid i tidrapporteringen.")} reason={needGoogle} {...feature("calendar_time")} />
-        <Toggle label={tr("Visa om deltagare och rum är upptagna")} hint={tr("När du bokar ett möte i Hilltop.")} reason={needGoogle} {...feature("calendar_busy")} />
-        <Group label={tr("Inkorg")} />
-        <Toggle label={tr("Visa mötesinbjudningar i Inkorgen")} hint={tr("Inbjudningar du inte svarat på än.")} reason={needGoogle} {...feature("inbox_invites")} />
-        <Toggle label={tr("Visa olästa mejl i Inkorgen")} hint={tr("Avsändare och ämne från Gmail – öppnas i Gmail.")} reason={needGoogle} {...feature("inbox_mail")} />
+        <li className="px-5 pb-2 text-sm text-ink-2">
+          {tr("Ger möten i veckoplanen, möten som tid att godkänna och koll på om deltagare och rum är upptagna. Slås på automatiskt när Google är kopplat.")}
+        </li>
       </Card>
 
       <ClaudeCard status={claude.status} connected={claude.connected}>
-        <Group label={tr("När du chattar med Claude")} />
-        <Toggle label={tr("Rapportera tid")} hint={tr("Be Claude rapportera tid på ett ärende.")} reason={needClaude} {...feature("claude_time")} />
-        <Toggle label={tr("Skapa och flytta ärenden")} hint={tr("Claude kan skapa ärenden och ändra status.")} reason={needClaude} {...feature("claude_tasks")} />
-        <Group label={tr("I Hilltop")} />
-        <Toggle label={tr("Sammanfatta min dag")} hint={tr("En knapp i tidrapporteringen där Claude beskriver vad du gjort under dagen.")} reason={needClaude} {...feature("claude_day_summary")} />
-        <GmailToggle intake={intake} google={google} tr={tr} />
-        <IntakeLog recent={intake.recent} tr={tr} />
+        <li className="px-5 pb-2 text-sm text-ink-2">
+          {tr("Claude kan rapportera tid, skapa och flytta ärenden och sammanfatta din dag i tidrapporteringen. Slås på automatiskt när Claude är kopplat.")}
+        </li>
       </ClaudeCard>
 
       {rooms && (
@@ -127,7 +92,7 @@ export function Card({
   icon: ReactNode;
   name: string;
   action: ReactNode;
-  /** Raderna är uppdelade med <Group> – då ritas inga linjer mellan varje rad */
+  /** Inga linjer mellan raderna (för kort med bara en beskrivning) */
   grouped?: boolean;
   children?: ReactNode;
 }) {
@@ -140,15 +105,6 @@ export function Card({
       </div>
       {children && <ul className={grouped ? "pb-2" : "divide-y divide-line border-t border-line"}>{children}</ul>}
     </section>
-  );
-}
-
-function Group({ label }: { label: string }) {
-  return (
-    <li className="flex items-center gap-3 px-5 pb-1 pt-4 text-xs text-muted">
-      {label}
-      <span aria-hidden className="flex-1 border-t border-line" />
-    </li>
   );
 }
 
@@ -252,69 +208,6 @@ function GoogleAction({ status }: { status: GoogleStatus }) {
       )}
       <Disconnect action={disconnectGoogle} />
     </>
-  );
-}
-
-function GmailToggle({ intake, google, tr }: { intake: AiIntakeSettingsProps; google: GoogleStatus; tr: (s: string) => string }) {
-  const { demo, missing, projects } = intake;
-  const [on, setOn] = useState(intake.gmail.enabled);
-  const [projectId, setProjectId] = useState(intake.projectId ?? "");
-  const [msg, setMsg] = useState<Msg>(null);
-  const [, startTransition] = useTransition();
-  const [running, startRun] = useTransition();
-  const reason =
-    demo || missing.anthropic || missing.service
-      ? tr("Inte uppsatt än – nycklar saknas.")
-      : google === "unavailable" || google === "disconnected"
-        ? tr("Kräver att Google är kopplat.")
-        : intake.gmail.hasScope === false
-          ? tr("Koppla om Google och godkänn Gmail.")
-          : null;
-
-  const save = (input: Parameters<typeof saveAiIntake>[0]) =>
-    startTransition(async () => {
-      const res = await saveAiIntake(input);
-      setMsg(res.error ? { text: res.error } : null);
-    });
-
-  return (
-    <Toggle
-      label={tr("Skapa ärenden från mejl")}
-      hint={tr("Claude läser nya mejl i din Gmail och gör ärenden av det som är uppgifter.")}
-      reason={reason}
-      on={on}
-      onChange={(next) => {
-        setOn(next);
-        save({ gmail: next });
-      }}
-    >
-      <span className="text-ink-2">{tr("Claude väljer projekt. Om osäker:")}</span>
-      <FilterMenu
-        label={tr("Projekt när Claude är osäker (mejl)")}
-        allLabel={tr("Hoppa över")}
-        options={projects}
-        value={projectId}
-        searchPlaceholder={tr("Sök projekt…")}
-        onChange={(v) => {
-          setProjectId(v);
-          save({ projectId: v || null });
-        }}
-      />
-      <button
-        type="button"
-        disabled={running}
-        onClick={() =>
-          startRun(async () => {
-            const res = await runGmailIntakeNow();
-            setMsg(res.error ? { text: res.error } : { text: `${res.created ?? 0} ${tr("nya ärenden.")}`, ok: true });
-          })
-        }
-        className="text-sm text-primary hover:underline disabled:text-disabled-ink disabled:no-underline"
-      >
-        {running ? tr("Läser mejl…") : tr("Läs mejl nu")}
-      </button>
-      {msg && <span className={`text-xs ${msg.ok ? "text-leaf-900" : "text-alert"}`}>{msg.text}</span>}
-    </Toggle>
   );
 }
 
@@ -533,10 +426,10 @@ function SlackCard({ intake, locale }: { intake: AiIntakeSettingsProps; locale: 
           run(() => saveAiIntake({ slack: next }));
         }}
       >
-        <span className="text-ink-2">Claude väljer projekt. Om osäker:</span>
+        <span className="text-ink-2">{t(locale, "Claude väljer projekt. Om osäker:")}</span>
         <FilterMenu
           label="Projekt när Claude är osäker (Slack)"
-          allLabel="Samma som mejl"
+          allLabel={t(locale, "Hoppa över")}
           options={intake.projects}
           value={project}
           searchPlaceholder="Sök projekt…"
@@ -546,6 +439,7 @@ function SlackCard({ intake, locale }: { intake: AiIntakeSettingsProps; locale: 
           }}
         />
       </Toggle>
+      <IntakeLog recent={intake.recent} tr={(text) => t(locale, text)} />
     </Card>
   );
 }
@@ -572,9 +466,6 @@ function IntakeLog({ recent, tr }: { recent: AiIntakeSettingsProps["recent"]; tr
         <ul className="mt-3 divide-y divide-line rounded-lg border border-line">
           {recent.map((r) => (
             <li key={r.id} className="flex items-start gap-3 px-4 py-2.5 text-sm">
-              <span className="mt-0.5 shrink-0 text-muted" aria-label={r.source === "gmail" ? "Gmail" : "Slack"}>
-                {r.source === "gmail" ? <Mail size={14} /> : <Hash size={14} />}
-              </span>
               <span className="min-w-0 flex-1 truncate text-ink-2">{r.summary ?? tr("(utan ämne)")}</span>
               <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 text-xs text-muted">
                 {tr(DECISIONS[r.decision ?? ""] ?? r.decision ?? "–")}

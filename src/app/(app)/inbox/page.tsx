@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { ListSkeleton } from "@/components/Skeletons";
 import { getInbox } from "@/lib/data/inbox";
 import { InboxFeed } from "./InboxFeed";
+import { getLocale } from "@/lib/locale";
 
 export const metadata = { title: "Inbox · Hilltop" };
 
@@ -16,6 +17,6 @@ export default function Page() {
 
 async function Inbox() {
   await connection();
-  const data = await getInbox();
-  return <InboxFeed data={data} />;
+  const [data, locale] = await Promise.all([getInbox(), getLocale()]);
+  return <InboxFeed data={data} locale={locale} />;
 }

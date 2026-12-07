@@ -6,7 +6,6 @@
  */
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { featureOn } from "@/lib/integrations";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getRecentMeetings } from "@/lib/google";
 import { ANTHROPIC_MODEL, anthropicConfigured } from "@/lib/intake/claude";
@@ -16,8 +15,8 @@ import { getTimeZone } from "@/lib/timezone-server";
 /** Ska knappen visas? Demoläge: ja, med påhittad text. */
 export async function daySummaryEnabled(): Promise<boolean> {
   if (!isSupabaseConfigured) return true;
-  const [on, claude] = await Promise.all([featureOn("claude_day_summary"), getClaudeConnection()]);
-  return on && claude.tokens.length > 0;
+  const claude = await getClaudeConnection();
+  return claude.tokens.length > 0;
 }
 
 const SYSTEM = `Du hjälper en person på en svensk byrå att tidrapportera i verktyget Hilltop.

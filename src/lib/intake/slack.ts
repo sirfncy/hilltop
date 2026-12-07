@@ -110,7 +110,7 @@ export async function handleSlackEvent(svc: Service, teamId: string, event: Slac
 
   await processMessage(svc, {
     userId: conn.connected_by,
-    fallbackProjectId: (conn.project_id as string | null) ?? settings.projectId,
+    fallbackProjectId: (conn.project_id as string | null) ?? null,
     message: {
       source: "slack",
       externalId,

@@ -1,13 +1,6 @@
 import type { McpContext } from "./access";
 import { findTool, TOOLS } from "./tools";
 
-/** Verktyg som styrs av ett reglage under Inställningar → Integrationer. */
-const TOOL_FEATURE: Record<string, "claude_time" | "claude_tasks"> = {
-  report_time: "claude_time",
-  create_task: "claude_tasks",
-  update_task_status: "claude_tasks",
-};
-
 /**
  * MCP över JSON-RPC 2.0 (transporten "Streamable HTTP", utan strömning –
  * varje anrop får ett vanligt JSON-svar).
@@ -93,21 +86,6 @@ export async function handleMessage(ctx: McpContext, msg: JsonRpcRequest): Promi
       if (!tool) return rpcError(id, ERR.invalidParams, `Okänt verktyg: ${String(name)}`);
       if (typeof args !== "object" || args === null || Array.isArray(args)) {
         return rpcError(id, ERR.invalidParams, "arguments ska vara ett objekt");
-      }
-      // Användaren kan ha slagit av funktionen under Inställningar → Integrationer
-      const feature = TOOL_FEATURE[tool.name];
-      if (feature) {
-        const { data } = await ctx.db.from("user_settings").select("integrations").eq("user_id", ctx.userId).maybeSingle();
-        if ((data?.integrations as Record<string, boolean> | null)?.[feature] === false) {
-          return {
-            jsonrpc: "2.0",
-            id,
-            result: {
-              content: [{ type: "text", text: "Det här är avstängt i Hilltop (Inställningar → Integrationer → Claude)." }],
-              isError: true,
-            },
-          };
-        }
       }
       try {
         const res = await tool.run(ctx, args as Record<string, unknown>);

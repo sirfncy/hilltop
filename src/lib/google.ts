@@ -1,4 +1,3 @@
-import { featureOn } from "@/lib/integrations";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Task } from "@/lib/types";
@@ -134,7 +133,6 @@ type GoogleEvent = {
  * så att veckoplanen kan visa dem. Tom lista om inget är kopplat eller om något går fel.
  */
 export async function getCalendarEvents(from: Date, to: Date): Promise<Task[]> {
-  if (!(await featureOn("calendar_week"))) return [];
   if (!isSupabaseConfigured || !googleConfigured) return [];
   const supabase = await createClient();
   const accessToken = await getGoogleAccessToken();

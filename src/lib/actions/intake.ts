@@ -3,10 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
-import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
-import { anthropicConfigured } from "@/lib/intake/claude";
-import { runGmailIntake } from "@/lib/intake/gmail";
 import { slackAuthTest } from "@/lib/intake/slack";
 
 type Result = { error?: string };
@@ -34,48 +30,18 @@ async function visibleProject(supabase: Awaited<ReturnType<typeof createClient>>
   return Boolean(data);
 }
 
-/** Sparar dina val: Gmail av/på, Slack av/på (admin) och projektet där Claudes ärenden hamnar. */
-export async function saveAiIntake(input: { gmail?: boolean; slack?: boolean; projectId?: string | null }): Promise<Result> {
+/** Sparar Slack av/på (admin). */
+export async function saveAiIntake(input: { slack?: boolean }): Promise<Result> {
   if (!isSupabaseConfigured) return { error: DEMO };
   const { supabase, user } = await requireUser();
 
   const row: Record<string, unknown> = { user_id: user.id, updated_at: new Date().toISOString() };
-  if (typeof input.gmail === "boolean") row.ai_gmail = input.gmail;
   if (typeof input.slack === "boolean") row.ai_slack = input.slack;
-  if (input.projectId !== undefined) {
-    const projectId = input.projectId || null;
-    if (!(await visibleProject(supabase, projectId))) return { error: "Projektet finns inte." };
-    row.ai_project_id = projectId;
-  }
 
   const { error } = await supabase.from("user_settings").upsert(row);
   if (error) return { error: "Inställningen kunde inte sparas." };
   revalidatePath("/installningar");
   return {};
-}
-
-/** "Kör nu": läser dina mejl från senaste dygnet direkt. */
-export async function runGmailIntakeNow(): Promise<Result & { created?: number; skipped?: number; errors?: number }> {
-  if (!isSupabaseConfigured) return { error: DEMO };
-  if (!anthropicConfigured()) return { error: "Claude är inte uppsatt än (ANTHROPIC_API_KEY saknas)." };
-  if (!serviceConfigured) return { error: "SUPABASE_SECRET_KEY saknas i .env.local." };
-  if (!googleConfigured) return { error: "Google-kopplingen är inte uppsatt än." };
-
-  const { supabase, user } = await requireUser();
-  const { data: settings } = await supabase.from("user_settings").select("ai_project_id").eq("user_id", user.id).maybeSingle();
-
-  const token = await getGoogleAccessToken(supabase);
-  if (!token) return { error: "Koppla Google först." };
-
-  const r = await runGmailIntake(createServiceClient(), {
-    userId: user.id,
-    projectId: settings?.ai_project_id ?? null,
-    accessToken: token,
-  });
-  if (r.error === "missing_scope") return { error: "Hilltop får inte läsa din Gmail än. Koppla om Google och godkänn Gmail." };
-  if (r.error) return { error: "Gmail svarade inte. Försök igen om en stund." };
-  revalidatePath("/installningar");
-  return { created: r.created, skipped: r.skipped, errors: r.errors };
 }
 
 /** Admin: koppla Slack genom att klistra in appens bot-token (xoxb-…). */

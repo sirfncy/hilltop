@@ -3,7 +3,6 @@ import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, GOOGLE_SCOPES, googleConfigured } from "@/lib/google";
-import { getFeaturePrefs } from "@/lib/integrations";
 import { getRoomSyncStatus } from "@/lib/data/rooms";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
@@ -114,16 +113,15 @@ async function Profile({ locale }: { locale: Locale }) {
 }
 
 async function Notifications({ locale }: { locale: Locale }) {
-  const [reminder, dailyHours, prefs, emailPrefs, claude, intake, profile] = await Promise.all([
+  const [reminder, dailyHours, prefs, emailPrefs, claude, profile] = await Promise.all([
     getReminderSettings(),
     getDailyHours(),
     getNotifyPrefs(),
     getEmailPrefs(),
     getClaudeConnection(),
-    getAiIntakeSettings(),
     getCurrentProfile(),
   ]);
-  const claudeConnected = claude.tokens.length > 0 || intake.gmail.enabled;
+  const claudeConnected = claude.tokens.length > 0;
   return (
     <section>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Notiser i Hilltop")}</h2>
@@ -144,11 +142,10 @@ async function Notifications({ locale }: { locale: Locale }) {
 
 async function Integrations({ google, slack, locale }: { google?: string; slack?: string; locale: Locale }) {
   const message = (google ? MESSAGES[google] : slack ? SLACK_MESSAGES[slack] : undefined) ?? null;
-  const [connection, claude, intake, prefs, rooms] = await Promise.all([
+  const [connection, claude, intake, rooms] = await Promise.all([
     getGoogleConnection(),
     getClaudeConnection(),
     getAiIntakeSettings(),
-    getFeaturePrefs(),
     getRoomSyncStatus(),
   ]);
 
@@ -163,7 +160,6 @@ async function Integrations({ google, slack, locale }: { google?: string; slack?
   return (
     <IntegrationList
       message={message}
-      prefs={prefs}
       google={googleStatus}
       claude={{ status: claude.status, connected: claude.tokens.length > 0 }}
       intake={intake}
