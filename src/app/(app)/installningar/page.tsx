@@ -7,6 +7,7 @@ import { getFeaturePrefs } from "@/lib/integrations";
 import { getRoomSyncStatus } from "@/lib/data/rooms";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
+import { postmarkConfigured } from "@/lib/email/postmark";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getAiIntakeSettings } from "@/lib/intake/settings";
 import { Integrations as IntegrationList, type GoogleStatus } from "./Integrations";
@@ -167,6 +168,7 @@ async function Integrations({ google, slack, locale }: { google?: string; slack?
       claude={{ status: claude.status, connected: claude.tokens.length > 0 }}
       intake={intake}
       rooms={intake.isAdmin ? rooms : null}
+      postmark={postmarkConfigured}
       locale={locale}
     />
   );

@@ -163,6 +163,8 @@ export type PendingTime = {
   task_id: string | null;
   task_key: string | null;
   task_title: string | null;
+  /** Ärendets ursprungliga estimat i timmar (null = saknades) */
+  estimate_hours: number | null;
   /** Inget estimat fanns – du behöver fylla i tiden */
   needs_hours: boolean;
 };
@@ -176,7 +178,7 @@ export async function getPendingTime(): Promise<PendingTime[]> {
   await importMeetings(supabase, auth.user.id);
   const { data, error } = await supabase
     .from("time_entries")
-    .select("id, date, hours, description, source_key, project_id, task_id, projects(code), tasks(number, title)")
+    .select("id, date, hours, description, source_key, project_id, task_id, projects(code), tasks(number, title, estimate_hours)")
     .eq("user_id", auth.user.id)
     .eq("status", "pending")
     .order("date", { ascending: false })
@@ -187,7 +189,7 @@ export async function getPendingTime(): Promise<PendingTime[]> {
   }
   return data.map((e) => {
     const p = e.projects as unknown as { code: string | null } | null;
-    const t = e.tasks as unknown as { number: number | null; title: string } | null;
+    const t = e.tasks as unknown as { number: number | null; title: string; estimate_hours: number | string | null } | null;
     return {
       id: e.id,
       date: e.date,
@@ -198,6 +200,7 @@ export async function getPendingTime(): Promise<PendingTime[]> {
       task_id: e.task_id,
       task_key: t && p?.code && t.number ? `${p.code}-${t.number}` : null,
       task_title: t?.title ?? null,
+      estimate_hours: t?.estimate_hours == null ? null : Number(t.estimate_hours),
       needs_hours: Number(e.hours) === 0,
     };
   });

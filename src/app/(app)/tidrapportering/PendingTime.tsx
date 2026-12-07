@@ -58,6 +58,11 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
           {item.task_title ?? item.description ?? "Tid"}
           {!meeting && <span className="text-muted"> · klart</span>}
         </span>
+        {item.estimate_hours != null && (
+          <span className="shrink-0 text-xs text-muted" title="Ursprungligt estimat på ärendet">
+            Estimat {toText(item.estimate_hours)} h
+          </span>
+        )}
         <label className="flex items-baseline gap-1 rounded-md border border-line px-2 py-1 focus-within:border-primary">
           <input
             value={hours}

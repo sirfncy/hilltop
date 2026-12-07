@@ -40,7 +40,7 @@ export function Sidebar({
     // Sidor som inte är byggda än: nedtonade och inte klickbara
     if (item.comingSoon) {
       return (
-        <li key={item.href}>
+        <li key={item.href} className="py-px">
           <span
             aria-disabled="true"
             title={t(locale, "Kommer snart")}
@@ -55,7 +55,7 @@ export function Sidebar({
     }
 
     return (
-      <li key={item.href}>
+      <li key={item.href} className="py-px">
         <Link
           href={item.href}
           aria-current={active ? "page" : undefined}
@@ -123,11 +123,11 @@ export function Sidebar({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-3">
-        <ul className="space-y-0.5">{mainNav.filter((i) => canSee(i, profile.role)).map(renderItem)}</ul>
+        <ul>{mainNav.filter((i) => canSee(i, profile.role)).map(renderItem)}</ul>
         {admin.length > 0 && (
           <>
             <hr className="mx-3 my-4 border-t border-ink/20" />
-            <ul className="space-y-0.5">{admin.map(renderItem)}</ul>
+            <ul>{admin.map(renderItem)}</ul>
           </>
         )}
       </nav>

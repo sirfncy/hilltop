@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { CalendarDays, Check, Copy, Hash, Landmark, Mail, Sparkles } from "lucide-react";
+import { CalendarDays, Check, Copy, Hash, Landmark, Mail, Send, Sparkles } from "lucide-react";
 import { FilterMenu } from "@/components/FilterMenu";
 import { createApiToken, deleteAllApiTokens } from "@/lib/actions/apiTokens";
 import { disconnectSlack, runGmailIntakeNow, saveAiIntake, saveSlackBotToken, setSlackProject } from "@/lib/actions/intake";
@@ -30,6 +30,7 @@ export function Integrations({
   claude,
   intake,
   rooms,
+  postmark,
   locale,
 }: {
   message: Msg;
@@ -39,6 +40,8 @@ export function Integrations({
   intake: AiIntakeSettingsProps;
   /** Bara för admin: mötesrum hämtade från organisationen */
   rooms: RoomSyncStatus | null;
+  /** Är POSTMARK_SERVER_TOKEN och POSTMARK_FROM satta? */
+  postmark: boolean;
   locale: Locale;
 }) {
   const [prefs, setPrefs] = useState(initialPrefs);
@@ -90,7 +93,10 @@ export function Integrations({
       {rooms && (
         <div className="pt-6">
           <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Globala integrationer")}</h2>
-          <Card icon={<Landmark size={18} />} name="Fortnox" action={<Unavailable title={t(locale, "Kommer snart – kopplingen är inte byggd än")} label={t(locale, "Koppla")} />} />
+          <div className="space-y-4">
+            <Card icon={<Send size={18} />} name="Postmark" action={postmark ? <span className="text-sm text-muted">{t(locale, "Kopplad")}</span> : <Unavailable />} />
+            <Card icon={<Landmark size={18} />} name="Fortnox" action={<Unavailable title={t(locale, "Kommer snart – kopplingen är inte byggd än")} label={t(locale, "Koppla")} />} />
+          </div>
         </div>
       )}
     </div>

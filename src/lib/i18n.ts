@@ -72,6 +72,7 @@ const en: Record<string, string> = {
   // Admin-inställningar
   "Bokföring och ekonomi – kopplas ihop med Hilltop.": "Accounting and finance – connected to Hilltop.",
   "Globala integrationer": "Global integrations",
+  Kopplad: "Connected",
   "Kommer snart – kopplingen är inte byggd än": "Coming soon – the connection isn't built yet",
   "Bara admin kan se inställningarna.": "Only admins can see these settings.",
 };

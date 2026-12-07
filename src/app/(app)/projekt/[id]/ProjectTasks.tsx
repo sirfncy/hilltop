@@ -258,7 +258,7 @@ export function ProjectTasks({
                       onOpen={() => setOpenId(t.id)}
                       lead={
                         section.kind !== "closed" ? (
-                          <GripVertical size={14} className="shrink-0 cursor-grab text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />
+                          <GripVertical size={14} className="shrink-0 text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />
                         ) : (
                           <span className="w-3.5 shrink-0" />
                         )

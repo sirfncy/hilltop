@@ -116,7 +116,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
               aria-label="Denna vecka"
               title="Denna vecka"
               aria-current={isCurrentWeek ? "date" : undefined}
-              className={`${navBtn} ${isCurrentWeek ? "text-primary" : ""}`}
+              className={navBtn}
             >
               <CalendarDays size={16} />
             </Link>

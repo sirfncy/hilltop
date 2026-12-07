@@ -477,7 +477,7 @@ function Card({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={`cursor-grab rounded-lg border border-line bg-surface px-3 py-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-opacity hover:border-line-strong active:cursor-grabbing ${
+      className={`cursor-pointer rounded-lg border border-line bg-surface px-3 py-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-opacity hover:border-line-strong ${
         dragging ? "opacity-40" : ""
       }`}
     >

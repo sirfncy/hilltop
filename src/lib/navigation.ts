@@ -1,6 +1,5 @@
 import {
   Inbox,
-  UserRound,
   StickyNote,
   CalendarDays,
   FolderKanban,
@@ -28,9 +27,8 @@ export type NavItem = {
 /** Sidomenyn. (Inställningar ligger i användarmenyn längst ner.) Ändra ordning, namn eller rättigheter här. */
 export const mainNav: NavItem[] = [
   { label: "Inbox", href: "/inbox", icon: Inbox },
-  { label: "Mitt arbete", href: "/mitt-arbete", icon: UserRound },
-  { label: "Anteckningar", href: "/anteckningar", icon: StickyNote },
   { label: "Veckoplan", href: "/veckoplan", icon: CalendarDays },
+  { label: "Anteckningar", href: "/anteckningar", icon: StickyNote },
   { label: "Projekt", href: "/projekt", icon: FolderKanban },
   { label: "Bräden", href: "/braden", icon: KanbanSquare },
   { label: "Allokering", href: "/allokering", icon: Users },

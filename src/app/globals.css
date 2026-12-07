@@ -190,7 +190,14 @@ html[data-accent="yellow"] {
   input[type="checkbox"]:not(:disabled),
   input[type="radio"]:not(:disabled),
   input[type="file"]:not(:disabled),
-  label[for],
+  label[for] {
+    cursor: pointer;
+  }
+
+  /* Egen regel: förstår en webbläsare inte :has() ska övriga regler ändå gälla */
+  li:has(> a[href]),
+  li:has(> button:not(:disabled)),
+  li:has(> [role="button"]),
   label:has(> input:not(:disabled)) {
     cursor: pointer;
   }
