@@ -353,8 +353,8 @@ function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: bo
   const tone = done
     ? "border-transparent bg-subtle text-muted"
     : task.is_event
-      ? "border-transparent bg-leaf-300/60"
-      : "border-leaf-300 bg-leaf-100";
+      ? "border-transparent bg-primary-200/70"
+      : "border-primary-200 bg-primary-soft";
 
   return (
     <div
