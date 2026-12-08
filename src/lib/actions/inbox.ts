@@ -35,6 +35,7 @@ export async function respondToInvite(eventId: string, response: "accepted" | "t
     console.error("respondToInvite:", res.status, await res.text());
     return { error: res.status === 403 ? "Koppla om Google under Inställningar för att få svara." : "Svaret kunde inte skickas." };
   }
+  revalidatePath("/", "layout");
   return {};
 }
 
@@ -50,7 +51,9 @@ export async function hideInboxItem(id: string): Promise<Result> {
   // Mejlen i Inbox är högst en vecka gamla, så listan behöver bara minnas de senaste
   const next = [...current.filter((x) => x !== id), id].slice(-300);
   const { error } = await supabase.from("user_settings").upsert({ user_id: auth.user.id, inbox_hidden: next }, { onConflict: "user_id" });
-  return error ? { error: "Kunde inte dölja." } : {};
+  if (error) return { error: "Kunde inte dölja." };
+  revalidatePath("/", "layout"); // uppdaterar märket vid Inbox
+  return {};
 }
 
 type GPart = { mimeType?: string; body?: { data?: string }; parts?: GPart[] };

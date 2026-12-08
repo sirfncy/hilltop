@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { getNotifications, type AppNotification } from "@/lib/actions/notifications";
@@ -236,7 +237,8 @@ function demo(now: Date, todayISO: string): InboxData {
 }
 
 /** Allt som är relevant för dig: notiser, mötesinbjudningar, påminnelser och mejl – nyast först. */
-export async function getInbox(): Promise<InboxData> {
+export const getInbox = cache(getInboxUncached);
+async function getInboxUncached(): Promise<InboxData> {
   const now = new Date();
   const tz = await getTimeZone();
   const todayISO = todayInTz(tz);
@@ -279,10 +281,16 @@ export async function getInbox(): Promise<InboxData> {
   };
 }
 
-/** Antal olästa notiser till märket vid Inbox i menyn (respekterar vad du valt bort). */
+/** Antal som kräver något av dig, till märket vid Inbox: olästa notiser, mejl, obesvarade inbjudningar och påminnelser. */
 export async function getInboxUnread(): Promise<number> {
-  if (!isSupabaseConfigured) return demo(new Date(), todayInTz(await getTimeZone())).items.filter((i) => i.kind === "notification" && !i.n.read).length;
-  const [notis, off] = await Promise.all([getNotifications().catch(() => ({ items: [] as AppNotification[], unread: 0 })), getOff()]);
-  if (off.includes("notifications")) return 0;
-  return notis.items.filter((n) => !n.read && !off.includes(`n:${n.type}`)).length;
+  const data = await getInbox().catch(() => null);
+  if (!data) return 0;
+  const off = new Set(data.off);
+  return data.items.filter((i) => {
+    if (i.kind === "notification") return !i.n.read && !off.has("notifications") && !off.has(`n:${i.n.type}`);
+    if (i.kind === "invite") return i.response === "needsAction" && !off.has("invites");
+    if (i.kind === "reminder") return !off.has("reminders");
+    if (i.kind === "mail") return !off.has("mail");
+    return false;
+  }).length;
 }
