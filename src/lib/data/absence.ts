@@ -3,7 +3,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/auth";
 import { addDays, toISODate } from "@/lib/week";
 
-import type { Absence, AbsenceKind, AbsenceStatus, VacationBalance } from "@/lib/absence";
+import { vacationPeriod, DEFAULT_VACATION_MONTH, type Absence, type AbsenceKind, type AbsenceStatus, type VacationBalance } from "@/lib/absence";
+import { getVacationMonth } from "@/lib/settings";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 
@@ -31,14 +32,14 @@ const map = (r: Row): Absence => ({
   person: (r.profiles as { full_name: string | null; email: string | null } | null)?.full_name ?? (r.profiles as { email: string | null } | null)?.email ?? null,
 });
 
-/** Min frånvaro: det som berör veckan (ej nekat), och allt i år och framåt. */
+/** Min frånvaro: det som berör veckan (ej nekat), och allt i semesterperioden och framåt. */
 export async function getMyAbsence(weekStart: Date): Promise<{ week: Absence[]; year: Absence[] }> {
   if (!isSupabaseConfigured) return demo(weekStart);
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { week: [], year: [] };
   const weekEnd = toISODate(addDays(weekStart, 6));
-  const yearStart = `${todayInTz(await getTimeZone()).slice(0, 4)}-01-01`; // i år, i din tidszon
+  const yearStart = vacationPeriod(todayInTz(await getTimeZone()), await getVacationMonth()).start; // nuvarande semesterperiod, i din tidszon
   const { data, error } = await supabase
     .from("absence_requests")
     .select("id, kind, start_date, end_date, hours_per_day, note, status")
@@ -57,17 +58,22 @@ export async function getMyAbsence(weekStart: Date): Promise<{ week: Absence[]; 
   };
 }
 
-/** Dina semesterdagar i år. null om det inte går att räkna (t.ex. innan migrationen är körd). */
+/** Dina semesterdagar i nuvarande period. null om det inte går att räkna (t.ex. innan migrationen är körd). */
 export async function getMyVacation(): Promise<VacationBalance | null> {
-  if (!isSupabaseConfigured) return { total: 25, used: 5, remaining: 20 };
+  if (!isSupabaseConfigured) {
+    const per = vacationPeriod(todayInTz(await getTimeZone()), DEFAULT_VACATION_MONTH);
+    return { total: 25, used: 5, remaining: 20, periodStart: per.start, periodEnd: per.end };
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("my_vacation");
   if (error) {
     console.error("getMyVacation:", error.message);
     return null;
   }
-  const row = (Array.isArray(data) ? data[0] : data) as { total: number | string; used: number | string; remaining: number | string } | undefined;
-  return row ? { total: Number(row.total), used: Number(row.used), remaining: Number(row.remaining) } : null;
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { total: number | string; used: number | string; remaining: number | string; period_start: string; period_end: string }
+    | undefined;
+  return row ? { total: Number(row.total), used: Number(row.used), remaining: Number(row.remaining), periodStart: row.period_start, periodEnd: row.period_end } : null;
 }
 
 /** Admin/ekonomi: andras ansökningar som väntar på beslut. */

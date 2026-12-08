@@ -25,6 +25,15 @@ export async function getWeeklyHours(): Promise<number> {
   return old ? Number(old.daily_hours) * 5 : DEFAULT_DAILY_HOURS * 5;
 }
 
+/** Månaden (1–12) då en ny semesterperiod börjar, den 1:a. Standard april. */
+export async function getVacationMonth(): Promise<number> {
+  if (!isSupabaseConfigured) return 4;
+  const supabase = await createClient();
+  const { data } = await supabase.from("app_settings").select("vacation_year_start_month").eq("id", 1).maybeSingle();
+  const m = Number(data?.vacation_year_start_month);
+  return m >= 1 && m <= 12 ? m : 4;
+}
+
 /** Hur många timmar som ska registreras per vardag – veckans arbetstid delat på fem. */
 export async function getDailyHours(): Promise<number> {
   return (await getWeeklyHours()) / 5;

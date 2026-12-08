@@ -28,8 +28,27 @@ export const ABSENCE_DOT: Record<AbsenceKind, string> = {
   sjuk: "bg-epic-red-dot",
 };
 
-/** Semester i år: totalt, använt (väntande + godkänt) och kvar – i dagar. */
-export type VacationBalance = { total: number; used: number; remaining: number };
+/** Semester i nuvarande period: totalt, använt (väntande + godkänt) och kvar – i dagar. */
+export type VacationBalance = { total: number; used: number; remaining: number; periodStart: string; periodEnd: string };
+
+export const DEFAULT_VACATION_MONTH = 4;
+
+/** Semesterperioden som innehåller dagen: från den 1:a i startmånaden till dagen före samma datum året efter. */
+export function vacationPeriod(todayISO: string, startMonth: number): { start: string; end: string } {
+  const y = Number(todayISO.slice(0, 4));
+  const m = Number(todayISO.slice(5, 7));
+  const sy = m < startMonth ? y - 1 : y;
+  const mm = String(startMonth).padStart(2, "0");
+  const endMonth = startMonth === 1 ? 12 : startMonth - 1;
+  const ey = startMonth === 1 ? sy : sy + 1;
+  const endDay = new Date(ey, endMonth, 0).getDate(); // sista dagen i månaden före startmånaden
+  return { start: `${sy}-${mm}-01`, end: `${ey}-${String(endMonth).padStart(2, "0")}-${endDay}` };
+}
+
+/** "1 april 2026" */
+export const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH_NAMES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+export const MONTH_NAMES = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
 
 export const ABSENCE_STATUS_LABEL: Record<AbsenceStatus, string> = {
   pending: "Väntar",

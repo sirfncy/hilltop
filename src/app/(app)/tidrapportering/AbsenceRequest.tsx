@@ -55,12 +55,13 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
   }, []);
 
   // Arbetsdagar (eller andel av dag) som ansökan tar – röda dagar drar ingen semester
-  // Saldot gäller i år, så bara dagar i år räknas mot det (nästa år har egna dagar)
-  const year = todayISO.slice(0, 4);
+  // Saldot gäller semesterperioden, så bara dagar i den räknas mot det (nästa period har egna dagar)
+  const periodStart = vacation?.periodStart ?? `${todayISO.slice(0, 4)}-01-01`;
+  const periodEnd = vacation?.periodEnd ?? `${todayISO.slice(0, 4)}-12-31`;
   let weekdays = 0;
   for (let d = new Date(`${start}T12:00`); d <= new Date(`${end}T12:00`); d.setDate(d.getDate() + 1)) {
     const iso = d.toLocaleDateString("sv-SE");
-    if (iso.startsWith(year) && isWorkday(iso)) weekdays++;
+    if (iso >= periodStart && iso <= periodEnd && isWorkday(iso)) weekdays++;
   }
   const partHours = Number(hours.replace(",", ".")) || 0;
   const askedDays = fullDay ? weekdays : weekdays * Math.min(partHours / dailyHours, 1);
@@ -208,7 +209,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
             <Notice tone="warning" title="Fler semesterdagar än du har kvar">
               {noVacation
                 ? `Du har inga semesterdagar kvar, så ${dayText(unpaidDays)} blir obetald ledighet.`
-                : `Perioden tar ${dayText(askedDays)} i år men du har ${dayText(vacation!.remaining)} kvar. ${dayText(unpaidDays).replace(/^./, (c) => c.toUpperCase())} blir obetald ledighet.`}
+                : `Perioden tar ${dayText(askedDays)} i semesterperioden men du har ${dayText(vacation!.remaining)} kvar. ${dayText(unpaidDays).replace(/^./, (c) => c.toUpperCase())} blir obetald ledighet.`}
             </Notice>
           )}
           {error && <Notice tone="error">{error}</Notice>}

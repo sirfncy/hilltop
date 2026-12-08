@@ -1,0 +1,54 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Palmtree } from "lucide-react";
+import { saveVacationMonth } from "@/lib/actions/settings";
+import { MONTH_NAMES } from "@/lib/absence";
+
+/** Admin: när en ny semesterperiod börjar (nya semesterdagar den 1:a i vald månad). */
+export function VacationPeriodSetting({ month }: { month: number }) {
+  const [value, setValue] = useState(month);
+  const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const save = (next: number) => {
+    setValue(next);
+    startTransition(async () => {
+      const res = await saveVacationMonth(next);
+      setMsg(res.error ? { text: res.error } : { text: "Sparat.", ok: true });
+    });
+  };
+
+  const endMonth = MONTH_NAMES[(value + 10) % 12];
+  return (
+    <div className="flex items-start gap-4 rounded-xl border border-line bg-surface px-5 py-4">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+        <Palmtree size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 className="font-medium">Semesterperiod</h3>
+        <p className="mt-0.5 text-sm text-muted">
+          Då får alla nya semesterdagar. Semester, sjuk, VAB och ledighet på tidrapporteringen räknas från den 1:a i månaden till sista {endMonth} året efter.
+        </p>
+        <div className="mt-3 flex items-center gap-2">
+          <span className="text-sm text-muted">Ny period börjar den 1</span>
+          <select
+            value={value}
+            aria-label="Månad då semesterperioden börjar"
+            disabled={pending}
+            onChange={(e) => save(Number(e.target.value))}
+            className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary"
+          >
+            {MONTH_NAMES.map((n, i) => (
+              <option key={n} value={i + 1}>
+                {n}
+              </option>
+            ))}
+          </select>
+          {pending && <span className="text-xs text-muted">Sparar…</span>}
+          {!pending && msg && <span className={`text-xs ${msg.ok ? "text-leaf-900" : "text-alert"}`}>{msg.text}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, X } from "lucide-react";
+import { Baby, CalendarOff, Check, HeartPulse, Palmtree, Thermometer, X, type LucideIcon } from "lucide-react";
 import { cancelAbsence, decideAbsence } from "@/lib/actions/absence";
 import { isWorkday } from "@/lib/holidays";
-import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, ABSENCE_DOT, type Absence, type AbsenceKind, type VacationBalance } from "@/lib/absence";
+import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, longDate, type Absence, type AbsenceKind, type VacationBalance } from "@/lib/absence";
 
 const short = (iso: string) => new Date(iso + "T12:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
 export const absenceRange = (a: Absence) => (a.start_date === a.end_date ? short(a.start_date) : `${short(a.start_date)} – ${short(a.end_date)}`);
@@ -18,35 +18,40 @@ const STATUS_STYLE: Record<Absence["status"], string> = {
 
 const days = (n: number) => `${String(Math.round(n * 10) / 10).replace(".", ",")} ${n === 1 ? "dag" : "dagar"}`;
 
-/** Arbetsdagar (andel av dag om del av dag) som en frånvaro tar under ett år. Röda dagar räknas inte. */
-function weekdaysInYear(a: Absence, year: number, dailyHours: number) {
+const KIND_ICON: Record<AbsenceKind, LucideIcon> = { semester: Palmtree, sjuk: Thermometer, vab: HeartPulse, foraldraledighet: Baby, ledighet: CalendarOff };
+
+/** Arbetsdagar (andel av dag om del av dag) som en frånvaro tar mellan två datum (inklusive). Röda dagar räknas inte. */
+function weekdaysInPeriod(a: Absence, from: string, to: string, dailyHours: number) {
   let n = 0;
   const end = new Date(`${a.end_date}T12:00`);
   for (let d = new Date(`${a.start_date}T12:00`); d <= end; d.setDate(d.getDate() + 1)) {
-    if (d.getFullYear() === year && isWorkday(d.toLocaleDateString("sv-SE"))) n++;
+    const iso = d.toLocaleDateString("sv-SE");
+    if (iso >= from && iso <= to && isWorkday(iso)) n++;
   }
   return n * (a.hours_per_day == null ? 1 : Math.min(a.hours_per_day / dailyHours, 1));
 }
 
 const SUMMARY_KINDS: AbsenceKind[] = ["sjuk", "vab", "foraldraledighet", "ledighet"];
 
-/** Min frånvaro i år (semester kvar, sjukdagar m.m.) och – för admin/ekonomi – andras som väntar på beslut. */
+/** Min frånvaro i semesterperioden (semester kvar, sjukdagar m.m.) och – för admin/ekonomi – andras som väntar på beslut. */
 export function AbsenceList({
   mine,
   toDecide,
   vacation,
+  period,
   todayISO,
   dailyHours,
 }: {
   mine: Absence[];
   toDecide: Absence[] | null;
   vacation: VacationBalance | null;
+  /** Semesterperioden som korten gäller för */
+  period: { start: string; end: string };
   todayISO: string;
   dailyHours: number;
 }) {
-  const year = Number(todayISO.slice(0, 4));
   const counted = mine.filter((a) => a.status === "approved");
-  const perKind = SUMMARY_KINDS.map((k) => ({ kind: k, days: counted.filter((a) => a.kind === k).reduce((s, a) => s + weekdaysInYear(a, year, dailyHours), 0) }));
+  const perKind = SUMMARY_KINDS.map((k) => ({ kind: k, days: counted.filter((a) => a.kind === k).reduce((s, a) => s + weekdaysInPeriod(a, period.start, period.end, dailyHours), 0) }));
   return (
     <div className="mt-10 grid gap-8">
       {toDecide && toDecide.length > 0 && (
@@ -56,10 +61,19 @@ export function AbsenceList({
           ))}
         </Section>
       )}
-      <section aria-label={`Min frånvaro ${year}`}>
+      <section aria-label={`Min frånvaro ${longDate(period.start)} – ${longDate(period.end)}`}>
+        <h2 className="mb-3 flex flex-wrap items-baseline gap-x-2 text-xs font-medium uppercase tracking-wider text-muted">
+          Semesterperiod
+          <span className="font-normal normal-case tracking-normal">
+            {longDate(period.start)} – {longDate(period.end)}
+          </span>
+        </h2>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <div className="col-span-2 rounded-xl border border-line bg-surface px-4 py-3 sm:col-span-1">
-            <dt className="text-xs text-muted">Semester kvar</dt>
+            <dt className="flex items-center gap-1.5 text-xs text-muted">
+              <Palmtree size={14} className="shrink-0" aria-hidden />
+              Semester kvar
+            </dt>
             <dd className={`mt-0.5 text-xl font-medium tabular-nums ${vacation && vacation.remaining <= 0 ? "text-alert" : ""}`}>
               {vacation ? String(Math.round(Math.max(vacation.remaining, 0) * 10) / 10).replace(".", ",") : "–"}
               {vacation && <span className="text-sm font-normal text-muted"> av {String(vacation.total).replace(".", ",")}</span>}
@@ -68,7 +82,7 @@ export function AbsenceList({
           {perKind.map((p) => (
             <div key={p.kind} className="rounded-xl border border-line bg-surface px-4 py-3">
               <dt className="flex items-start gap-1.5 text-xs text-muted">
-                <span className={`mt-[0.3em] size-2 shrink-0 rounded-full ${ABSENCE_DOT[p.kind]}`} aria-hidden />
+                <Icon kind={p.kind} />
                 <span className="min-w-0 hyphens-manual">{ABSENCE_LABEL[p.kind]}</span>
               </dt>
               <dd className="mt-0.5 text-xl font-medium tabular-nums">{p.days ? days(p.days) : <span className="text-muted">–</span>}</dd>
@@ -85,6 +99,11 @@ export function AbsenceList({
       </section>
     </div>
   );
+}
+
+function Icon({ kind }: { kind: AbsenceKind }) {
+  const I = KIND_ICON[kind];
+  return <I size={14} className="mt-[0.1em] shrink-0" aria-hidden />;
 }
 
 function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {

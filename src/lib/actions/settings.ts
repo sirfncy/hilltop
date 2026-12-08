@@ -45,6 +45,22 @@ export async function saveWeeklyHours(hours: number): Promise<Result> {
   return {};
 }
 
+/** Admin: månaden då ny semesterperiod börjar (den 1:a). */
+export async function saveVacationMonth(month: number): Promise<Result> {
+  if (!Number.isInteger(month) || month < 1 || month > 12) return { error: "Välj en månad." };
+  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("app_settings")
+    .update({ vacation_year_start_month: month, updated_at: new Date().toISOString() })
+    .eq("id", 1)
+    .select("id");
+  if (error) return { error: "Inställningen kunde inte sparas." };
+  if (!data?.length) return { error: "Bara admin kan ändra semesterperioden." };
+  revalidatePath("/", "layout");
+  return {};
+}
+
 /** Behöver den inloggade påminnas idag? Används av påminnelsen i webbläsaren. */
 export async function getReminderStatus(dateISO: string): Promise<{
   enabled: boolean;

@@ -11,10 +11,11 @@ import {
   type FlexBalance,
 } from "@/lib/data/time";
 import { PendingTime } from "./PendingTime";
-import { getWeeklyHours } from "@/lib/settings";
+import { getVacationMonth, getWeeklyHours } from "@/lib/settings";
 import { TimeSettings } from "./TimeSettings";
 import { getCurrentProfile } from "@/lib/auth";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
+import { vacationPeriod } from "@/lib/absence";
 import { getAbsenceToDecide, getMyAbsence, getMyVacation } from "@/lib/data/absence";
 import { daySummaryEnabled } from "@/lib/daySummary";
 import { AbsenceRequest } from "./AbsenceRequest";
@@ -56,7 +57,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   // de väntar på sitt eget underlag i stället för på hela den första omgången.
   const weeklyHoursP = getWeeklyHours();
   const entriesP = getWeekTime(weekStart);
-  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale] = await Promise.all([
+  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale, vacationMonth] = await Promise.all([
     entriesP,
     projectsOnce(),
     weeklyHoursP,
@@ -69,10 +70,13 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     entriesP.then((e) => getCommentSuggestions(weekStart, e)),
     weeklyHoursP.then((h) => getMyFlex(h / 5)),
     getLocale(),
+    getVacationMonth(),
   ]);
   // Föreslå inte ett ärende som redan väntar under "Att godkänna" samma dag
   const suggestions = commented.filter((s) => !pending.some((p) => p.task_id === s.task_id && p.date === s.date));
   const dailyHours = weeklyHours / 5;
+  const vp = vacationPeriod(todayISO, vacationMonth);
+  const period = vacation ? { start: vacation.periodStart, end: vacation.periodEnd } : vp;
   const isAdmin = profile?.role === "admin";
   const isCurrentWeek = toISODate(weekStart) === toISODate(startOfWeek(today));
 
@@ -120,7 +124,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
               </span>
             )}
             <WeekNav prev={toISODate(addDays(weekStart, -7))} next={toISODate(addDays(weekStart, 7))} isCurrentWeek={isCurrentWeek} />
-            {isAdmin && <TimeSettings weeklyHours={weeklyHours} />}
+            {isAdmin && <TimeSettings weeklyHours={weeklyHours} vacationMonth={vacationMonth} />}
             <span className="ml-2">
               <AbsenceRequest todayISO={todayISO} dailyHours={dailyHours} vacation={vacation} />
             </span>
@@ -137,7 +141,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
 
       <WeekBoard days={days} todayISO={todayISO} dailyHours={dailyHours} projects={projects} suggestions={suggestions} />
 
-      <AbsenceList mine={absence.year} toDecide={toDecide} vacation={vacation} todayISO={todayISO} dailyHours={dailyHours} />
+      <AbsenceList mine={absence.year} toDecide={toDecide} vacation={vacation} period={period} todayISO={todayISO} dailyHours={dailyHours} />
       </div>
     </div>
   );

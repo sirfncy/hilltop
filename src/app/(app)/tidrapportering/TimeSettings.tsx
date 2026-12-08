@@ -4,9 +4,10 @@ import { useRef, useState } from "react";
 import { Settings, X } from "lucide-react";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { WeeklyHoursSetting } from "./WeeklyHoursSetting";
+import { VacationPeriodSetting } from "./VacationPeriodSetting";
 
 /** Admin: kugghjul som öppnar en sidopanel med inställningar för tidrapportering. */
-export function TimeSettings({ weeklyHours }: { weeklyHours: number }) {
+export function TimeSettings({ weeklyHours, vacationMonth }: { weeklyHours: number; vacationMonth: number }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -26,6 +27,7 @@ export function TimeSettings({ weeklyHours }: { weeklyHours: number }) {
       {open && (
         <SettingsPanel
           weeklyHours={weeklyHours}
+          vacationMonth={vacationMonth}
           onClose={() => {
             setOpen(false);
             button.current?.focus();
@@ -36,7 +38,7 @@ export function TimeSettings({ weeklyHours }: { weeklyHours: number }) {
   );
 }
 
-function SettingsPanel({ weeklyHours, onClose: onCloseProp }: { weeklyHours: number; onClose: () => void }) {
+function SettingsPanel({ weeklyHours, vacationMonth, onClose: onCloseProp }: { weeklyHours: number; vacationMonth: number; onClose: () => void }) {
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   return (
     <Slideover onClose={onClose} closing={closing} labelledBy="time-settings-title" width={460}>
@@ -48,8 +50,9 @@ function SettingsPanel({ weeklyHours, onClose: onCloseProp }: { weeklyHours: num
           <X size={18} />
         </button>
       </header>
-      <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-6">
         <WeeklyHoursSetting hours={weeklyHours} />
+        <VacationPeriodSetting month={vacationMonth} />
       </div>
     </Slideover>
   );
