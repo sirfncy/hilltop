@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Layers, Plus, Search } from "lucide-react";
 import { DEFAULT_EPIC_COLOR, EPIC_COLORS, EPIC_COLOR_KEYS, epicColor, type EpicColor } from "@/lib/epicColors";
 import type { Epic } from "@/lib/types";
+import { useT } from "./LocaleProvider";
 
 /** Liten etikett med epicens namn i epicens färg. */
 export function EpicChip({ name, color }: { name: string; color?: string | null }) {
+  const tr = useT();
   return (
-    <span className={`max-w-32 truncate rounded border px-1.5 py-0.5 font-medium ${epicColor(color).chip}`} title={`Epic: ${name}`}>
+    <span className={`max-w-32 truncate rounded border px-1.5 py-0.5 font-medium ${epicColor(color).chip}`} title={tr("Epic: {name}", { name })}>
       {name}
     </span>
   );
@@ -16,16 +18,17 @@ export function EpicChip({ name, color }: { name: string; color?: string | null 
 
 /** Rad med färgprover att välja bland. */
 export function ColorSwatches({ value, onChange }: { value: string; onChange: (color: EpicColor) => void }) {
+  const tr = useT();
   return (
-    <div role="radiogroup" aria-label="Färg" className="flex flex-wrap gap-1.5">
+    <div role="radiogroup" aria-label={tr("Färg")} className="flex flex-wrap gap-1.5">
       {EPIC_COLOR_KEYS.map((key) => (
         <button
           key={key}
           type="button"
           role="radio"
           aria-checked={value === key}
-          aria-label={EPIC_COLORS[key].label}
-          title={EPIC_COLORS[key].label}
+          aria-label={tr(EPIC_COLORS[key].label)}
+          title={tr(EPIC_COLORS[key].label)}
           onClick={() => onChange(key)}
           className={`grid size-5 place-items-center rounded-full ring-offset-2 ring-offset-surface ${EPIC_COLORS[key].dot} ${
             value === key ? "ring-2 ring-ink" : "hover:ring-2 hover:ring-line-strong"
@@ -53,6 +56,7 @@ export function EpicMenu({
   /** Liten variant för rader i listor */
   compact?: boolean;
 }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [color, setColor] = useState<EpicColor>(DEFAULT_EPIC_COLOR);
@@ -105,8 +109,8 @@ export function EpicMenu({
           setColor(DEFAULT_EPIC_COLOR);
           setOpen((o) => !o);
         }}
-        aria-label={`Epic: ${current?.name ?? "ingen"}. Byt epic`}
-        title={current ? `Epic: ${current.name}` : "Välj epic"}
+        aria-label={tr("Epic: {name}. Byt epic", { name: current?.name ?? tr("ingen") })}
+        title={current ? tr("Epic: {name}", { name: current.name }) : tr("Välj epic")}
         className={compact ? `flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-shadow hover:shadow-sm hover:ring-2 hover:ring-primary-200 ${
           current ? epicColor(current.color).chip : "border-dashed border-line-strong text-muted"
         }` : `ml-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow hover:shadow-sm ${
@@ -118,7 +122,7 @@ export function EpicMenu({
         ) : (
           <>
             {current ? <Layers size={12} className="shrink-0" aria-hidden /> : <Plus size={12} className="shrink-0" aria-hidden />}
-            <span className="truncate">{current?.name ?? "Lägg till epic"}</span>
+            <span className="truncate">{current?.name ?? tr("Lägg till epic")}</span>
             <ChevronDown size={12} className="shrink-0 opacity-60" aria-hidden />
           </>
         )}
@@ -139,12 +143,12 @@ export function EpicMenu({
                 if (matches[0]) pick(matches[0].id);
                 else if (canCreate) create();
               }}
-              placeholder="Sök eller skapa epic…"
-              aria-label="Sök epic"
+              placeholder={tr("Sök eller skapa epic…")}
+              aria-label={tr("Sök epic")}
               className="w-full rounded-t-lg bg-transparent py-2 pl-8 pr-3 text-sm outline-none placeholder:text-muted"
             />
           </div>
-          <ul role="listbox" aria-label="Välj epic" className="max-h-56 overflow-y-auto p-1">
+          <ul role="listbox" aria-label={tr("Välj epic")} className="max-h-56 overflow-y-auto p-1">
             {(q ? matches : [null, ...epics]).map((e) => (
               <li key={e?.id ?? "none"} role="option" aria-selected={(e?.id ?? null) === value}>
                 <button
@@ -157,12 +161,12 @@ export function EpicMenu({
                   ) : (
                     <span className="size-2.5 shrink-0 rounded-full border border-dashed border-line-strong" aria-hidden />
                   )}
-                  <span className={`flex-1 truncate ${e ? "" : "text-muted"}`}>{e?.name ?? "Ingen"}</span>
+                  <span className={`flex-1 truncate ${e ? "" : "text-muted"}`}>{e?.name ?? tr("Ingen")}</span>
                   {(e?.id ?? null) === value && <Check size={14} className="text-primary" />}
                 </button>
               </li>
             ))}
-            {q && matches.length === 0 && !canCreate && <li className="px-2 py-1.5 text-sm text-muted">Inga träffar</li>}
+            {q && matches.length === 0 && !canCreate && <li className="px-2 py-1.5 text-sm text-muted">{tr("Inga träffar")}</li>}
           </ul>
           {canCreate && (
             <div className="space-y-2.5 border-t border-line p-2">
@@ -175,7 +179,7 @@ export function EpicMenu({
                 className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink"
               >
                 <Plus size={14} className="shrink-0" />
-                <span className="truncate">{saving ? "Skapar…" : "Skapa epic"}</span>
+                <span className="truncate">{saving ? tr("Skapar…") : tr("Skapa epic")}</span>
                 <span className="min-w-0 text-xs">
                   <EpicChip name={query.trim()} color={color} />
                 </span>

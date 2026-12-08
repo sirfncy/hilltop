@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { CheckSquare } from "lucide-react";
 import { t, type Locale } from "@/lib/i18n";
+import { useLocale } from "./LocaleProvider";
 import type { Task } from "@/lib/types";
 
 /** Etikett och färg per status – delas av ärendelistorna och ärendelänkarna. */
@@ -12,7 +15,9 @@ export const TASK_STATUS: Record<Task["status"], { label: string; tag: string; d
 };
 
 /** Liten statusetikett, t.ex. "Pågår". */
-export function StatusLozenge({ status, label, locale = "sv" }: { status: Task["status"]; label?: string; locale?: Locale }) {
+export function StatusLozenge({ status, label, locale: localeProp }: { status: Task["status"]; label?: string; locale?: Locale }) {
+  const ctxLocale = useLocale();
+  const locale = localeProp ?? ctxLocale;
   return (
     <span className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-px text-[11px] font-medium ${TASK_STATUS[status].tag}`}>
       {t(locale, label ?? TASK_STATUS[status].label)}
@@ -33,7 +38,7 @@ export function TaskChip({
   status,
   href,
   onClick,
-  locale = "sv",
+  locale,
 }: {
   title: string;
   taskKey?: string | null;

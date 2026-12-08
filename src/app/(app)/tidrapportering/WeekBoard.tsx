@@ -6,6 +6,7 @@ import type { ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/tim
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
 import { TimeEntryPanel, type PanelStart } from "./TimeEntryPanel";
 import { fmtHours } from "@/lib/format";
+import { useT } from "@/components/LocaleProvider";
 
 export type WeekDay = {
   name: string;
@@ -37,6 +38,7 @@ export function WeekBoard({
   projects: ProjectWithTasks[];
   suggestions: TimeSuggestion[];
 }) {
+  const tr = useT();
   const [panel, setPanel] = useState<PanelStart | null>(null);
   const close = useCallback(() => setPanel(null), []);
 
@@ -51,7 +53,7 @@ export function WeekBoard({
               <button
                 type="button"
                 onClick={() => setPanel({ date: d.iso })}
-                aria-label={`Lägg till tid ${d.name.toLowerCase()} ${d.label}`}
+                aria-label={tr("Lägg till tid {day} {date}", { day: d.name.toLowerCase(), date: d.label })}
                 className="group flex w-full items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5 text-left hover:bg-subtle/70"
               >
                 <span className="w-28 shrink-0 sm:w-36">
@@ -64,7 +66,7 @@ export function WeekBoard({
                 </span>
                 <span className="inline-flex w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-sm text-primary opacity-0 transition-opacity group-hover:w-auto group-hover:opacity-100 group-focus-visible:w-auto group-focus-visible:opacity-100">
                   <Plus size={14} />
-                  Lägg till
+                  {tr("Lägg till")}
                 </span>
                 <span className={`w-16 shrink-0 text-right tabular-nums ${d.total ? "font-medium text-ink" : "text-muted"}`}>
                   {fmtHours(d.total)}
@@ -75,14 +77,14 @@ export function WeekBoard({
                 <ul className="-mt-1.5 space-y-0.5 pb-3 pl-3 pr-2 sm:pl-[11.25rem] sm:pr-3">
                   {d.holiday && (
                     <li className="flex items-center gap-2 px-2 py-1 text-sm">
-                      <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">{d.holiday}</span>
+                      <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">{tr(d.holiday)}</span>
                     </li>
                   )}
                   {d.away.map((a) => (
                     <li key={a.id} className="flex items-center gap-2 px-2 py-1 text-sm">
-                      <span className={`rounded px-1.5 py-px text-[11px] font-medium ${ABSENCE_STYLE[a.kind]}`}>{ABSENCE_LABEL[a.kind]}</span>
+                      <span className={`rounded px-1.5 py-px text-[11px] font-medium ${ABSENCE_STYLE[a.kind]}`}>{tr(ABSENCE_LABEL[a.kind])}</span>
                       <span className="min-w-0 flex-1 truncate text-ink-2">
-                        {a.status !== "approved" && <span className="text-muted">{ABSENCE_STATUS_LABEL[a.status]}</span>}
+                        {a.status !== "approved" && <span className="text-muted">{tr(ABSENCE_STATUS_LABEL[a.status])}</span>}
                       </span>
                       <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(Math.min(a.hours_per_day ?? dailyHours, dailyHours))}</span>
                     </li>
@@ -93,9 +95,9 @@ export function WeekBoard({
                         type="button"
                         onClick={() => setPanel({ date: e.date, entry: e })}
                         className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink"
-                        aria-label={`Ändra ${fmtHours(e.hours)} ${e.task_title ?? e.project_name ?? e.description ?? ""}`}
+                        aria-label={tr("Ändra {hours} {title}", { hours: fmtHours(e.hours), title: e.task_title ?? e.project_name ?? e.description ?? "" })}
                       >
-                        {e.auto && <CalendarCheck size={13} className="shrink-0 text-muted" aria-label="Från Veckoplan" />}
+                        {e.auto && <CalendarCheck size={13} className="shrink-0 text-muted" aria-label={tr("Från Veckoplan")} />}
                         {(e.task_key ?? e.project_code) && (
                           <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{e.task_key ?? e.project_code}</span>
                         )}
@@ -104,11 +106,11 @@ export function WeekBoard({
                           {!e.auto && e.description && <span className="text-muted"> · {e.description}</span>}
                         </span>
                         {!e.billable && e.project_id && (
-                          <span className="shrink-0 text-[11px] text-muted" title="Inte debiterbar">
-                            Ej deb.
+                          <span className="shrink-0 text-[11px] text-muted" title={tr("Inte debiterbar")}>
+                            {tr("Ej deb.")}
                           </span>
                         )}
-                        {e.locked && <Lock size={12} className="shrink-0 text-muted" aria-label="Låst" />}
+                        {e.locked && <Lock size={12} className="shrink-0 text-muted" aria-label={tr("Låst")} />}
                         <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(e.hours)}</span>
                       </button>
                     </li>
@@ -123,11 +125,11 @@ export function WeekBoard({
                         <MessageSquare size={13} className="shrink-0 text-muted" aria-hidden />
                         {s.task_key && <span className="shrink-0 text-[11px] font-medium">{s.task_key}</span>}
                         <span className="min-w-0 flex-1 truncate">
-                          {s.task_title} <span className="text-muted">· du kommenterade</span>
+                          {s.task_title} <span className="text-muted">· {tr("du kommenterade")}</span>
                         </span>
                         <span className="inline-flex shrink-0 items-center gap-1 text-primary">
                           <Plus size={13} />
-                          Lägg till tid
+                          {tr("Lägg till tid")}
                         </span>
                       </button>
                     </li>
@@ -140,7 +142,7 @@ export function WeekBoard({
                         className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-primary hover:bg-subtle"
                       >
                         <Plus size={14} />
-                        Lägg till tid
+                        {tr("Lägg till tid")}
                       </button>
                     </li>
                   )}

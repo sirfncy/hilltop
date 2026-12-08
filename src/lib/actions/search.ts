@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/auth";
 import { DEMO_PEOPLE } from "@/lib/data/people";
+import { getT } from "@/lib/locale";
 
 export type SearchCategory = "project" | "task" | "meeting" | "epic" | "release" | "document" | "note" | "todo" | "person";
 
@@ -58,7 +59,7 @@ export async function searchEverything(raw: string): Promise<SearchHit[]> {
     }));
   }
 
-  const me = await getCurrentProfile();
+  const [me, tr] = await Promise.all([getCurrentProfile(), getT()]);
   if (!me) return [];
   const isLead = me.role === "admin" || me.role === "projektledare";
   const supabase = await createClient();
@@ -120,7 +121,7 @@ export async function searchEverything(raw: string): Promise<SearchHit[]> {
       id: r.id,
       category: "task",
       title: r.title,
-      detail: [code, r.projects?.name, STATUS[r.status]].filter(Boolean).join(" · "),
+      detail: [code, r.projects?.name, STATUS[r.status] && tr(STATUS[r.status])].filter(Boolean).join(" · "),
       href: r.project_id ? `/projekt/${r.project_id}?arende=${r.id}` : "/mitt-arbete",
     });
   }

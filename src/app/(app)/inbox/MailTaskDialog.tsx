@@ -54,7 +54,7 @@ export function MailTaskDialog({
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
       aria-labelledby="mail-task-title"
-      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-ink/20"
+      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
     >
       <form
         className="p-6"
@@ -154,7 +154,7 @@ export function MailTaskDialog({
           <button
             type="submit"
             disabled={pending}
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
             {pending ? t(locale, "Sparar…") : plan ? t(locale, "Lägg i veckoplanen") : t(locale, "Skapa ärende")}
           </button>

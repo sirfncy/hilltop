@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -84,23 +85,24 @@ export async function saveSprintPrep(
   endsOn: string | null,
   taskIds: string[],
 ): Promise<Result & { id?: string }> {
-  if (!name.trim()) return { error: "Ge sprinten ett namn." };
-  if (endsOn && !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return { error: "Ogiltigt slutdatum." };
-  if (!taskIds.every((t) => UUID.test(t))) return { error: "Ogiltigt ärende." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – sprintar sparas inte." };
+  const tr = await getT();
+  if (!name.trim()) return { error: tr("Ge sprinten ett namn.") };
+  if (endsOn && !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return { error: tr("Ogiltigt slutdatum.") };
+  if (!taskIds.every((t) => UUID.test(t))) return { error: tr("Ogiltigt ärende.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – sprintar sparas inte.") };
   const supabase = await createClient();
 
   let id = sprintId;
   if (id) {
     const { error } = await supabase.from("sprints").update({ name: name.trim(), ends_on: endsOn }).eq("id", id).eq("status", "planned");
-    if (error) return { error: "Sprinten kunde inte sparas." };
+    if (error) return { error: tr("Sprinten kunde inte sparas.") };
   } else {
     const { data, error } = await supabase
       .from("sprints")
       .insert({ project_id: projectId, name: name.trim(), ends_on: endsOn, status: "planned" })
       .select("id")
       .single();
-    if (error || !data) return { error: "Sprinten kunde inte skapas." };
+    if (error || !data) return { error: tr("Sprinten kunde inte skapas.") };
     id = data.id;
   }
 
@@ -110,12 +112,12 @@ export async function saveSprintPrep(
   if (removed.length) {
     const list = `(${removed.join(",")})`;
     const { error: outError } = await supabase.from("tasks").update({ sprint_id: null }).eq("project_id", projectId).or(`id.in.${list},parent_id.in.${list}`);
-    if (outError) return { error: "Ärendena kunde inte uppdateras." };
+    if (outError) return { error: tr("Ärendena kunde inte uppdateras.") };
   }
   if (taskIds.length) {
     const list = `(${taskIds.join(",")})`;
     const { error: inError } = await supabase.from("tasks").update({ sprint_id: id }).eq("project_id", projectId).or(`id.in.${list},parent_id.in.${list}`);
-    if (inError) return { error: "Ärendena kunde inte läggas i sprinten." };
+    if (inError) return { error: tr("Ärendena kunde inte läggas i sprinten.") };
   }
 
   revalidatePath("/braden");

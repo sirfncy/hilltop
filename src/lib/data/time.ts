@@ -39,8 +39,9 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
     .order("date")
     .order("created_at");
   if (error) {
+    // Kasta i stället för att visa en tom vecka – annars ser ett avbrott ut som "ingen tid rapporterad"
     console.error("getWeekTime:", error.message);
-    return [];
+    throw new Error("Tiden kunde inte hämtas.");
   }
   return data.map((e) => {
     const p = e.projects as unknown as { name: string; code: string | null } | null;

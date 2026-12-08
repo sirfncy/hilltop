@@ -1,12 +1,15 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useT } from "./LocaleProvider";
 
 /**
  * Skelett som visas medan data läses in. Varje sida har sitt eget skelett med samma rubrik,
  * samma behållare och samma radhöjder som det riktiga innehållet, så att inget hoppar när datan kommer.
  * Använder bara neutrala tokens. Mått som matchar sidorna står i kommentarerna.
  *
- * Text som kan översättas till engelska (Inställningar, Statistik) visas som staplar, så ingen svensk text blinkar förbi.
- * Sidor med fast svensk text (t.ex. Inbox, Projekt, flikarna på projektsidan) visar den riktiga texten.
+ * Text som beror på data (Inställningar, Statistik) visas som staplar. Fasta rubriker och flikar (t.ex. Inbox, Projekt,
+ * flikarna på projektsidan) visar den riktiga texten, översatt till valt språk.
  */
 
 /** En grå, pulserande yta. Rundar och färgar själv om inget annat anges. */
@@ -18,8 +21,9 @@ export function Skeleton({ className = "" }: { className?: string }) {
 
 /** Gemensam ram: skärmläsare får veta att något laddas. */
 function Status({ children, className = "" }: { children: ReactNode; className?: string }) {
+  const tr = useT();
   return (
-    <div role="status" aria-label="Laddar" className={`fade-in ${className}`}>
+    <div role="status" aria-label={tr("Laddar")} className={`fade-in ${className}`}>
       {children}
     </div>
   );
@@ -30,6 +34,7 @@ function Status({ children, className = "" }: { children: ReactNode; className?:
  * (för sidor med fast rubrik), annars en stapel.
  */
 function Head({ title, eyebrow = false, actions }: { title?: string; eyebrow?: boolean; actions?: ReactNode }) {
+  const tr = useT();
   return (
     <header className="flex flex-wrap items-end justify-between gap-4 pb-8">
       <div>
@@ -39,7 +44,7 @@ function Head({ title, eyebrow = false, actions }: { title?: string; eyebrow?: b
           </div>
         )}
         {title ? (
-          <h1 className="mt-1.5 whitespace-nowrap font-display text-[28px] font-medium leading-tight tracking-tight">{title}</h1>
+          <h1 className="mt-1.5 whitespace-nowrap font-display text-[28px] font-medium leading-tight tracking-tight">{tr(title)}</h1>
         ) : (
           <div className="mt-1.5 flex h-[35px] items-center">
             <Skeleton className="h-7 w-44" />
@@ -559,6 +564,7 @@ function RowsBody() {
  * Flikens namn kommer in som `tab` (från adressen) så rätt innehåll visas.
  */
 export function ProjectSkeleton({ tab = "bradet" }: { tab?: string }) {
+  const tr = useT();
   const active: ProjectTab = PROJECT_TABS.find((t) => t.key === tab)?.key ?? "bradet";
   return (
     <Status>
@@ -576,7 +582,7 @@ export function ProjectSkeleton({ tab = "bradet" }: { tab?: string }) {
               t.key === active ? "border-primary font-medium text-ink" : "border-transparent text-muted"
             }`}
           >
-            {t.label}
+            {tr(t.label)}
             {t.count && <Skeleton className="h-3 w-2" />}
           </span>
         ))}
@@ -593,6 +599,7 @@ export function ProjectSkeleton({ tab = "bradet" }: { tab?: string }) {
  * Flikarna har fasta namn.
  */
 export function UsersSkeleton() {
+  const tr = useT();
   return (
     <Status>
       <nav aria-hidden className="mb-6 flex gap-6 border-b border-line">
@@ -606,7 +613,7 @@ export function UsersSkeleton() {
               t.active ? "border-primary font-medium text-ink" : "border-transparent text-muted"
             }`}
           >
-            {t.label}
+            {tr(t.label)}
             <Skeleton className="h-4 w-6 rounded-full" />
           </span>
         ))}
@@ -677,8 +684,9 @@ export function SettingsSkeleton() {
 
 /** Kommentarer i ärendepanelen medan de hämtas: samma kort som riktiga kommentarer. */
 export function PanelSkeleton() {
+  const tr = useT();
   return (
-    <ol className="space-y-3" role="status" aria-label="Laddar">
+    <ol className="space-y-3" role="status" aria-label={tr("Laddar")}>
       {[0, 1].map((i) => (
         <li key={i} className="flex gap-3 rounded-xl border border-line p-3.5">
           <Skeleton className="size-5 shrink-0 rounded-full" />

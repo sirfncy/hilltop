@@ -21,6 +21,8 @@ import { PanelSkeleton, Skeleton } from "./Skeletons";
 import { AddMenu, TaskLinks, type AddKind } from "./TaskLinks";
 import { useTimeZone } from "./TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
+import { dateLocale, type Locale } from "@/lib/i18n";
+import { useLocale, useT } from "./LocaleProvider";
 
 const STATUS_LABEL: Record<BoardCard["status"], string> = {
   inbox: "Inkorg",
@@ -47,6 +49,8 @@ export function TaskPanel({
   meId = null,
 }: {
   card: BoardCard;
+  /** Språk (används inte längre – panelen läser språket själv via useLocale) */
+  locale?: Locale;
   people: Person[];
   epics: Epic[];
   onCreateEpic: (name: string, color: EpicColor) => Promise<Epic | null>;
@@ -63,6 +67,8 @@ export function TaskPanel({
 }) {
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const tz = useTimeZone();
+  const locale = useLocale();
+  const tr = useT();
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [image, setImage] = useState<{ src: string; name: string } | null>(null);
@@ -72,16 +78,28 @@ export function TaskPanel({
   const [newestFirst, setNewestFirst] = useState(false);
   const scrollToNew = useRef(false);
 
-  const reload = async () => setDetail(await getTaskDetail(card.id));
+  // Gäller fortfarande samma ärende när svaret kommer? (annars hamnar fel ärendes detaljer i panelen)
+  const currentId = useRef(card.id);
+  useEffect(() => {
+    currentId.current = card.id;
+  }, [card.id]);
+  const reload = async () => {
+    const id = card.id;
+    const d = await getTaskDetail(id).catch(() => null);
+    if (d && currentId.current === id) setDetail(d);
+  };
 
   useEffect(() => {
     let alive = true;
     // Ett anrop: hämtar ärendet och markerar det som sett
-    getTaskDetail(card.id, { markSeen: true }).then((d) => {
-      if (!alive) return;
-      setDetail(d);
-      setLoading(false);
-    });
+    getTaskDetail(card.id, { markSeen: true })
+      .then((d) => {
+        if (alive) setDetail(d);
+      })
+      .catch((e) => console.error("getTaskDetail:", e))
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
     return () => {
       alive = false;
     };
@@ -108,7 +126,7 @@ export function TaskPanel({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Stäng"
+            aria-label={tr("Stäng")}
             className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
           >
             <X size={18} />
@@ -119,7 +137,7 @@ export function TaskPanel({
           {detail?.parent && (
             <div className="mb-2 flex max-w-full items-center gap-2 text-xs text-muted">
               <CornerLeftUp size={12} className="shrink-0" aria-hidden />
-              <span className="shrink-0">Deluppgift till</span>
+              <span className="shrink-0">{tr("Deluppgift till")}</span>
               <TaskChip title={detail.parent.title} taskKey={detail.parent.key} status={detail.parent.status} onClick={() => onOpenTask?.(detail.parent!)} />
             </div>
           )}
@@ -157,12 +175,12 @@ export function TaskPanel({
               className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle hover:text-ink"
             >
               <KanbanSquare size={13} />
-              Skicka till aktivt bräde
+              {tr("Skicka till aktivt bräde")}
             </button>
           )}
 
           <dl className="mt-5 grid grid-cols-[110px_1fr] items-center gap-y-2 text-sm">
-            <dt className="text-muted">Status</dt>
+            <dt className="text-muted">{tr("Status")}</dt>
             <dd>
               <StatusMenu
                 columns={detail?.columns ?? []}
@@ -172,7 +190,7 @@ export function TaskPanel({
               />
             </dd>
 
-            <dt className="text-muted">Tilldelad</dt>
+            <dt className="text-muted">{tr("Tilldelad")}</dt>
             <dd>
               <AssigneeMenu
                 people={people}
@@ -187,31 +205,31 @@ export function TaskPanel({
 
             {detail && (
               <>
-                <dt className="text-muted">Sedd av</dt>
+                <dt className="text-muted">{tr("Sedd av")}</dt>
                 <dd className="px-1.5 py-1">
                   {detail.reads.length === 0 ? (
-                    <span className="text-muted">Ingen annan ännu</span>
+                    <span className="text-muted">{tr("Ingen annan ännu")}</span>
                   ) : (
-                    <span title={detail.reads.map((r) => `${r.name ?? "Okänd"} · ${formatSeen(r.seen_at, tz)}`).join("\n")}>
+                    <span title={detail.reads.map((r) => `${r.name ?? tr("Okänd")} · ${formatSeen(r.seen_at, tz, locale)}`).join("\n")}>
                       <AvatarStack people={detail.reads.map((r) => ({ name: r.name }))} />
-                      <span className="sr-only">{detail.reads.map((r) => `${r.name} ${formatSeen(r.seen_at, tz)}`).join(", ")}</span>
+                      <span className="sr-only">{detail.reads.map((r) => `${r.name} ${formatSeen(r.seen_at, tz, locale)}`).join(", ")}</span>
                     </span>
                   )}
                 </dd>
               </>
             )}
 
-            <dt className="text-muted">Prioritet</dt>
+            <dt className="text-muted">{tr("Prioritet")}</dt>
             <dd>
               <PriorityMenu value={card.priority} onChange={(priority) => onPatch({ priority })} />
             </dd>
 
-            <dt className="text-muted">Deadline</dt>
+            <dt className="text-muted">{tr("Deadline")}</dt>
             <dd>
               <DeadlineInput value={card.due_date} onSave={(due_date) => onPatch({ due_date })} />
             </dd>
 
-            <dt className="text-muted">Epic</dt>
+            <dt className="text-muted">{tr("Epic")}</dt>
             <dd>
               <EpicMenu
                 epics={epics.filter((e) => e.project_id === card.project_id)}
@@ -222,7 +240,7 @@ export function TaskPanel({
             </dd>
 
             <dt className="text-muted">
-              <label htmlFor="estimate">Estimat</label>
+              <label htmlFor="estimate">{tr("Estimat")}</label>
             </dt>
             <dd>
               <HoursField
@@ -230,18 +248,18 @@ export function TaskPanel({
                 key={`${card.id}-${card.estimate_hours}`}
                 initial={card.estimate_hours}
                 onCommit={(estimate_hours) => onPatch({ estimate_hours })}
-                placeholder="t.ex. 1,5 eller 1:15"
+                placeholder={tr("t.ex. 1,5 eller 1:15")}
                 className="w-36"
               />
             </dd>
 
-            <dt className="text-muted">Tid registrerad</dt>
+            <dt className="text-muted">{tr("Tid registrerad")}</dt>
             <dd className="px-1.5 py-1">
               <span className={card.estimate_hours != null && card.time_spent > card.estimate_hours ? "font-medium text-alert" : ""}>
                 {formatHours(card.time_spent)}
               </span>
               {card.estimate_hours != null && card.estimate_hours > 0 && (
-                <span className="text-muted"> av {formatHours(card.estimate_hours)}</span>
+                <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
               )}
               {card.estimate_hours != null && card.estimate_hours > 0 && (
                 <span className="mt-1.5 block h-1 w-40 overflow-hidden rounded-full bg-subtle" aria-hidden>
@@ -256,7 +274,7 @@ export function TaskPanel({
           </dl>
 
           <section className="mt-6">
-            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">Beskrivning</h3>
+            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Beskrivning")}</h3>
             {loading ? (
               <Skeleton className="mt-2 h-16 w-full rounded-lg bg-subtle" />
             ) : (
@@ -321,7 +339,7 @@ export function TaskPanel({
           <section className="mt-8">
             <div className="flex items-center gap-2">
               <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
-                Kommentarer {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
+                {tr("Kommentarer")} {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
               </h3>
               {detail && detail.comments.length > 1 && (
                 <button
@@ -330,16 +348,20 @@ export function TaskPanel({
                   className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
                 >
                   <ArrowDownUp size={12} aria-hidden />
-                  {newestFirst ? "Senaste först" : "Senaste sist"}
+                  {newestFirst ? tr("Senaste först") : tr("Senaste sist")}
                 </button>
               )}
             </div>
             {loading ? (
               <div className="mt-4"><PanelSkeleton /></div>
             ) : !detail ? (
-              <p className="mt-3 text-sm text-muted">Kommentarer finns när Supabase är kopplat.</p>
+              <p className="mt-3 text-sm text-muted">
+                {isSupabaseConfigured
+                  ? tr("Ärendet kunde inte hämtas. Stäng panelen och försök igen.")
+                  : tr("Kommentarer finns när Supabase är kopplat.")}
+              </p>
             ) : detail.comments.length === 0 ? (
-              <p className="mt-3 text-sm text-muted">Inga kommentarer än.</p>
+              <p className="mt-3 text-sm text-muted">{tr("Inga kommentarer än.")}</p>
             ) : (
               <ol className="mt-3 space-y-3">
                 {(newestFirst ? [...detail.comments].reverse() : detail.comments).map((c) => (
@@ -347,9 +369,9 @@ export function TaskPanel({
                     <Avatar name={c.author_name} size="md" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-sm font-medium">{c.author_name ?? "Okänd"}</span>
+                        <span className="text-sm font-medium">{c.author_name ?? tr("Okänd")}</span>
                         <time className="text-xs text-muted" dateTime={c.created_at}>
-                          {formatTime(c.created_at, tz)}
+                          {formatTime(c.created_at, tz, locale)}
                         </time>
                         <CommentSeen comment={c} detail={detail} />
                       </div>
@@ -420,12 +442,13 @@ export function TaskPanel({
 }
 
 function EditableTitle({ value, onSave }: { value: string; onSave: (v: string) => Promise<void> }) {
+  const tr = useT();
   const [text, setText] = useState(value);
   return (
     <textarea
       value={text}
       rows={1}
-      aria-label="Titel"
+      aria-label={tr("Titel")}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
@@ -462,6 +485,7 @@ function StatusMenu({
   status: BoardCard["status"];
   onChange: (column: StatusColumn) => Promise<void>;
 }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const current = columns.find((c) => c.id === columnId);
@@ -489,18 +513,18 @@ function StatusMenu({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Status: ${current?.name ?? STATUS_LABEL[status]}. Byt status`}
+        aria-label={tr("Status: {name}. Byt status", { name: current?.name ?? tr(STATUS_LABEL[status]) })}
         disabled={columns.length === 0}
         onClick={() => setOpen((o) => !o)}
         className={`ml-1.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow enabled:hover:shadow-sm ${tone.tag}`}
       >
         <span className={`size-2 rounded-full ${tone.dot}`} aria-hidden />
-        {current?.name ?? STATUS_LABEL[status]}
+        {current?.name ?? tr(STATUS_LABEL[status])}
         {columns.length > 0 && <ChevronDown size={12} className="opacity-60" aria-hidden />}
       </button>
 
       {open && (
-        <ul role="listbox" aria-label="Välj status" className="absolute left-0 z-30 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
+        <ul role="listbox" aria-label={tr("Välj status")} className="absolute left-0 z-30 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
           {columns.map((c) => {
             const t = TONE[c.task_status ?? "todo"];
             return (
@@ -541,6 +565,7 @@ function Description({
   people: Person[];
   onSave: (v: string) => Promise<void>;
 }) {
+  const tr = useT();
   const [text, setText] = useState(value);
   const [editing, setEditing] = useState(false);
   const box = "mt-2 w-full rounded-lg border border-line bg-subtle/50 px-3 py-2.5 text-sm leading-relaxed";
@@ -549,13 +574,13 @@ function Description({
     return (
       <div className={`group relative flex min-h-20 items-start text-left transition-colors ${disabled ? "" : "hover:border-line-strong"} ${box}`}>
         {/* Hela rutan är en knapp som öppnar redigering; ärendekorten ligger ovanpå och går att klicka separat. */}
-        <button type="button" disabled={disabled} onClick={() => setEditing(true)} aria-label="Redigera beskrivning" className="absolute inset-0 rounded-lg" />
+        <button type="button" disabled={disabled} onClick={() => setEditing(true)} aria-label={tr("Redigera beskrivning")} className="absolute inset-0 rounded-lg" />
         {text.trim() ? (
           <span className="pointer-events-none relative block whitespace-pre-wrap text-ink-2 [&_a]:pointer-events-auto">
             <MentionText text={text} people={people} linkTasks />
           </span>
         ) : (
-          <span className="pointer-events-none block text-muted">Lägg till en beskrivning… Skriv @ för att nämna någon</span>
+          <span className="pointer-events-none block text-muted">{tr("Lägg till en beskrivning… Skriv @ för att nämna någon")}</span>
         )}
         {!disabled && <Pencil size={13} className="pointer-events-none absolute right-2.5 top-2.5 text-muted opacity-0 group-hover:opacity-100" aria-hidden />}
       </div>
@@ -568,8 +593,8 @@ function Description({
       people={people}
       listBelow
       autoFocus
-      aria-label="Beskrivning"
-      placeholder="Lägg till en beskrivning… Skriv @ för att nämna någon"
+      aria-label={tr("Beskrivning")}
+      placeholder={tr("Lägg till en beskrivning… Skriv @ för att nämna någon")}
       onValueChange={setText}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -587,6 +612,7 @@ function Description({
 }
 
 function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Person[]; onSaved: () => Promise<void> }) {
+  const tr = useT();
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -597,7 +623,7 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
     if (!list) return;
     const picked = [...list];
     const tooBig = picked.find((f) => f.size > MAX_FILE_MB * 1024 * 1024);
-    if (tooBig) setError(`${tooBig.name} är större än ${MAX_FILE_MB} MB.`);
+    if (tooBig) setError(tr("{name} är större än {mb} MB.", { name: tooBig.name, mb: MAX_FILE_MB }));
     setFiles((prev) => [...prev, ...picked.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024)]);
   };
 
@@ -614,7 +640,7 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
           contentType: file.type || undefined,
         });
         if (upErr) {
-          setError(`${file.name} kunde inte laddas upp.`);
+          setError(tr("{name} kunde inte laddas upp.", { name: file.name }));
           return;
         }
         uploaded.push({ path, name: file.name, size: file.size, mime_type: file.type || "application/octet-stream" });
@@ -650,8 +676,8 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
         }}
-        placeholder="Skriv en kommentar… @ nämner någon"
-        aria-label="Ny kommentar"
+        placeholder={tr("Skriv en kommentar… @ nämner någon")}
+        aria-label={tr("Ny kommentar")}
         rows={2}
         className="field-sizing-content max-h-48 min-h-14 w-full resize-none rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
       />
@@ -663,7 +689,7 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
               <span className="max-w-40 truncate">{f.name}</span>
               <button
                 type="button"
-                aria-label={`Ta bort ${f.name}`}
+                aria-label={tr("Ta bort {name}", { name: f.name })}
                 onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
                 className="rounded p-0.5 text-muted hover:text-ink"
               >
@@ -687,24 +713,24 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
           className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
         >
           <Paperclip size={14} />
-          Bifoga fil
+          {tr("Bifoga fil")}
         </button>
         <input ref={picker} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
         <button
           aria-busy={pending}
           type="submit"
           disabled={pending || (!body.trim() && files.length === 0)}
-          className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+          className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
-          {pending ? "Sparar…" : "Kommentera"}
+          {pending ? tr("Sparar…") : tr("Kommentera")}
         </button>
       </div>
     </form>
   );
 }
 
-function formatTime(iso: string, tz: string) {
-  return formatInTz(iso, tz, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function formatTime(iso: string, tz: string, locale: Locale) {
+  return formatInTz(iso, tz, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, dateLocale(locale));
 }
 
 function formatSize(bytes: number) {
@@ -715,8 +741,9 @@ function formatSize(bytes: number) {
 
 /** Öga vid en kommentar om någon (förutom den som skrev) har öppnat ärendet efter att den skrevs. */
 function CommentSeen({ comment, detail }: { comment: Comment; detail: TaskDetail }) {
+  const tr = useT();
   const seenBy = detail.reads.filter((r) => r.user_id !== comment.author_id && r.seen_at >= comment.created_at);
   if (seenBy.length === 0) return null;
-  return <SeenIcon label={`Sedd av ${seenBy.map((r) => r.name ?? "okänd").join(", ")}`} />;
+  return <SeenIcon label={tr("Sedd av {names}", { names: seenBy.map((r) => r.name ?? tr("okänd")).join(", ") })} />;
 }
 

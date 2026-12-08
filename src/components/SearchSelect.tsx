@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
+import { useT } from "./LocaleProvider";
 
 export type SearchOption = { value: string; label: string; hint?: string };
 
@@ -27,6 +28,7 @@ export function SearchSelect({
   disabled?: boolean;
   label: string;
 }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -104,7 +106,7 @@ export function SearchSelect({
         <button
           type="button"
           onClick={() => onChange("")}
-          aria-label="Rensa valet"
+          aria-label={tr("Rensa valet")}
           className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
         >
           <X size={14} />
@@ -118,7 +120,7 @@ export function SearchSelect({
           role="listbox"
           className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
         >
-          {items.length === 0 && <li className="px-3 py-2 text-sm text-muted">Inga träffar</li>}
+          {items.length === 0 && <li className="px-3 py-2 text-sm text-muted">{tr("Inga träffar")}</li>}
           {items.map((o, i) => (
             <li
               key={o.value || "empty"}

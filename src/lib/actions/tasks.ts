@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getBoardView } from "@/lib/data/projects";
@@ -57,15 +58,16 @@ const REF = "id, number, title, status, assignee_id, estimate_hours, projects(co
 
 /** Ändrar fält på en task. Vem som får ändra styrs av RLS i databasen. */
 export async function updateTask(taskId: string, patch: TaskPatch): Promise<Result> {
-  if (patch.title !== undefined && !patch.title.trim()) return { error: "Titeln kan inte vara tom." };
+  const tr = await getT();
+  if (patch.title !== undefined && !patch.title.trim()) return { error: tr("Titeln kan inte vara tom.") };
   if (patch.estimate_hours != null && (!Number.isFinite(patch.estimate_hours) || patch.estimate_hours < 0 || patch.estimate_hours > 1000)) {
-    return { error: "Estimatet ska vara mellan 0 och 1000 timmar." };
+    return { error: tr("Estimatet ska vara mellan 0 och 1000 timmar.") };
   }
-  if (patch.priority !== undefined && !PRIORITIES.includes(patch.priority)) return { error: "Okänd prioritet." };
-  if (patch.due_date && !/^\d{4}-\d{2}-\d{2}$/.test(patch.due_date)) return { error: "Välj ett datum." };
+  if (patch.priority !== undefined && !PRIORITIES.includes(patch.priority)) return { error: tr("Okänd prioritet.") };
+  if (patch.due_date && !/^\d{4}-\d{2}-\d{2}$/.test(patch.due_date)) return { error: tr("Välj ett datum.") };
   if (patch.figma_url !== undefined) {
     patch.figma_url = patch.figma_url?.trim() || null;
-    if (patch.figma_url && !FIGMA.test(patch.figma_url)) return { error: "Klistra in en länk som börjar med https://www.figma.com/" };
+    if (patch.figma_url && !FIGMA.test(patch.figma_url)) return { error: tr("Klistra in en länk som börjar med https://www.figma.com/") };
   }
   if (!isSupabaseConfigured) return {}; // demoläge: inget sparas
 
@@ -78,7 +80,7 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
       const { data: member } = task?.project_id
         ? await supabase.from("project_members").select("user_id").eq("project_id", task.project_id).eq("user_id", patch.assignee_id).maybeSingle()
         : { data: null };
-      if (!member) return { error: "Personen är inte med i projektet." };
+      if (!member) return { error: tr("Personen är inte med i projektet.") };
     }
   }
   const { data, error } = await supabase
@@ -88,9 +90,9 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
     .select("id");
 
   if (error) {
-    return { error: error.message.includes("Epicen") ? "Epicen hör till ett annat projekt." : "Ändringen kunde inte sparas." };
+    return { error: error.message.includes("Epicen") ? tr("Epicen hör till ett annat projekt.") : tr("Ändringen kunde inte sparas.") };
   }
-  if (!data?.length) return { error: "Du har inte behörighet att ändra den här tasken." };
+  if (!data?.length) return { error: tr("Du har inte behörighet att ändra den här tasken.") };
   if (patch.assignee_id !== undefined) sendEmailsSoon();
   refresh();
   return {};
@@ -245,12 +247,13 @@ function toReactions(rows: { user_id: string; emoji: string; profiles: { full_na
 
 /** Sätter eller tar bort din reaktion på en kommentar. */
 export async function toggleReaction(commentId: string, emoji: string, on: boolean): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {}; // demoläge: reaktionen visas men sparas inte
   const { supabase, user } = await requireUser();
   const { error } = on
     ? await supabase.from("comment_reactions").upsert({ comment_id: commentId, user_id: user.id, emoji }, { onConflict: "comment_id,user_id,emoji", ignoreDuplicates: true })
     : await supabase.from("comment_reactions").delete().eq("comment_id", commentId).eq("user_id", user.id).eq("emoji", emoji);
-  return error ? { error: "Reaktionen kunde inte sparas." } : {};
+  return error ? { error: tr("Reaktionen kunde inte sparas.") } : {};
 }
 
 export type UploadedFile = { path: string; name: string; size: number; mime_type: string };
@@ -260,10 +263,11 @@ export type UploadedFile = { path: string; name: string; size: number; mime_type
  * <task-id>/… i bucketen; här kopplas de till kommentaren.
  */
 export async function addComment(taskId: string, body: string, files: UploadedFile[], mentionIds: string[] = []): Promise<Result> {
+  const tr = await getT();
   const text = body.trim();
-  if (!text && files.length === 0) return { error: "Skriv något eller bifoga en fil." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – kommentarer sparas inte." };
-  if (files.some((f) => !f.path.startsWith(`${taskId}/`))) return { error: "Ogiltig fil." };
+  if (!text && files.length === 0) return { error: tr("Skriv något eller bifoga en fil.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – kommentarer sparas inte.") };
+  if (files.some((f) => !f.path.startsWith(`${taskId}/`))) return { error: tr("Ogiltig fil.") };
 
   const { supabase, user } = await requireUser();
   const { data: comment, error } = await supabase
@@ -271,13 +275,13 @@ export async function addComment(taskId: string, body: string, files: UploadedFi
     .insert({ task_id: taskId, body: text, author_id: user.id })
     .select("id")
     .single();
-  if (error || !comment) return { error: "Kommentaren kunde inte sparas." };
+  if (error || !comment) return { error: tr("Kommentaren kunde inte sparas.") };
 
   if (files.length) {
     const { error: fileError } = await supabase
       .from("comment_attachments")
       .insert(files.map((f) => ({ ...f, comment_id: comment.id })));
-    if (fileError) return { error: "Kommentaren sparades, men bilagorna kunde inte kopplas." };
+    if (fileError) return { error: tr("Kommentaren sparades, men bilagorna kunde inte kopplas.") };
   }
   if (mentionIds.length) await notifyMentions(taskId, mentionIds, "en kommentar");
   sendEmailsSoon();
@@ -294,9 +298,10 @@ export async function notifyMentions(taskId: string, userIds: string[], where: "
 
 /** Skapar en epic i ett projekt (eller returnerar den som redan heter så). */
 export async function createEpic(projectId: string, name: string, color: EpicColor = "yellow"): Promise<Result & { epic?: Epic }> {
+  const tr = await getT();
   const clean = name.trim();
-  if (!clean) return { error: "Ge epicen ett namn." };
-  if (!EPIC_COLOR_KEYS.includes(color)) return { error: "Okänd färg." };
+  if (!clean) return { error: tr("Ge epicen ett namn.") };
+  if (!EPIC_COLOR_KEYS.includes(color)) return { error: tr("Okänd färg.") };
   if (!isSupabaseConfigured) return { epic: { id: `demo-${crypto.randomUUID()}`, project_id: projectId, name: clean, color } };
 
   const { supabase, user } = await requireUser();
@@ -315,15 +320,16 @@ export async function createEpic(projectId: string, name: string, color: EpicCol
       .single();
     if (existing) return { epic: existing };
   }
-  if (error || !data) return { error: "Epicen kunde inte skapas." };
+  if (error || !data) return { error: tr("Epicen kunde inte skapas.") };
   refresh();
   return { epic: data };
 }
 
 /** Byter namn och/eller färg på en epic. Bara admin och projektledare (styrs av RLS). */
 export async function updateEpic(epicId: string, change: { name?: string; color?: EpicColor }): Promise<Result> {
-  if (change.name !== undefined && !change.name.trim()) return { error: "Epicen måste ha ett namn." };
-  if (change.color !== undefined && !EPIC_COLOR_KEYS.includes(change.color)) return { error: "Okänd färg." };
+  const tr = await getT();
+  if (change.name !== undefined && !change.name.trim()) return { error: tr("Epicen måste ha ett namn.") };
+  if (change.color !== undefined && !EPIC_COLOR_KEYS.includes(change.color)) return { error: tr("Okänd färg.") };
   if (!isSupabaseConfigured) return {};
 
   const { supabase } = await requireUser();
@@ -332,20 +338,21 @@ export async function updateEpic(epicId: string, change: { name?: string; color?
     .update({ ...change, ...(change.name !== undefined && { name: change.name.trim() }) })
     .eq("id", epicId)
     .select("id");
-  if (error?.code === "23505") return { error: "Det finns redan en epic med det namnet i projektet." };
-  if (error) return { error: "Epicen kunde inte sparas." };
-  if (!data?.length) return { error: "Bara projektets medlemmar och admin kan ändra epics." };
+  if (error?.code === "23505") return { error: tr("Det finns redan en epic med det namnet i projektet.") };
+  if (error) return { error: tr("Epicen kunde inte sparas.") };
+  if (!data?.length) return { error: tr("Bara projektets medlemmar och admin kan ändra epics.") };
   refresh();
   return {};
 }
 
 /** Tar bort en epic. Ärendena finns kvar men blir utan epic. */
 export async function deleteEpic(epicId: string): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("epics").delete().eq("id", epicId).select("id");
-  if (error) return { error: "Epicen kunde inte tas bort." };
-  if (!data?.length) return { error: "Bara projektets medlemmar och admin kan ta bort epics." };
+  if (error) return { error: tr("Epicen kunde inte tas bort.") };
+  if (!data?.length) return { error: tr("Bara projektets medlemmar och admin kan ta bort epics.") };
   refresh();
   return {};
 }
@@ -370,6 +377,7 @@ export async function getProjectColumns(projectId: string): Promise<StatusColumn
  * Kolumnens status (t.ex. "Klart") följer med.
  */
 export async function moveTaskToColumn(taskId: string, columnId: string): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
 
@@ -377,7 +385,7 @@ export async function moveTaskToColumn(taskId: string, columnId: string): Promis
     supabase.from("board_columns").select("task_status").eq("id", columnId).maybeSingle(),
     supabase.from("tasks").select("status").eq("id", taskId).maybeSingle(),
   ]);
-  if (!column) return { error: "Kolumnen finns inte." };
+  if (!column) return { error: tr("Kolumnen finns inte.") };
 
   const { data: last } = await supabase
     .from("tasks")
@@ -393,11 +401,12 @@ export async function moveTaskToColumn(taskId: string, columnId: string): Promis
     .update({
       board_column_id: columnId,
       sort_order: (last?.sort_order ?? -1) + 1,
-      ...(status && { status, completed_at: status === "done" ? new Date().toISOString() : null }),
+      // Klar-datumet sätts bara när statusen faktiskt ändras (inte när man flyttar om inom Klart)
+      ...(status && status !== before?.status && { status, completed_at: status === "done" ? new Date().toISOString() : null }),
     })
     .eq("id", taskId)
     .select("id");
-  if (error || !data?.length) return { error: "Du har inte behörighet att ändra status på det här ärendet." };
+  if (error || !data?.length) return { error: tr("Du har inte behörighet att ändra status på det här ärendet.") };
 
   if (status === "done" && before?.status !== "done") await suggestTimeOnDone(taskId);
 
@@ -439,6 +448,7 @@ export async function suggestTimeOnDone(taskId: string): Promise<void> {
 
 /** Status för en deluppgift (de ligger inte på brädet, så ingen kolumn). */
 export async function setSubtaskDone(taskId: string, done: boolean): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
   // Ligger ärendet på ett bräde flyttas det till en kolumn med rätt status
@@ -461,7 +471,7 @@ export async function setSubtaskDone(taskId: string, done: boolean): Promise<Res
     .update({ status: done ? "done" : "todo", completed_at: done ? new Date().toISOString() : null, ...(columnId && { board_column_id: columnId }) })
     .eq("id", taskId)
     .select("id");
-  if (error || !data?.length) return { error: "Deluppgiften kunde inte sparas." };
+  if (error || !data?.length) return { error: tr("Deluppgiften kunde inte sparas.") };
   if (done) await suggestTimeOnDone(taskId);
   refresh();
   return {};
@@ -472,10 +482,11 @@ export async function createSubtask(
   parentId: string,
   input: { title: string; assignee_id: string | null; estimate_hours: number | null },
 ): Promise<Result & { task?: TaskRef }> {
+  const tr = await getT();
   const title = input.title.trim();
-  if (!title) return { error: "Skriv vad som ska göras." };
+  if (!title) return { error: tr("Skriv vad som ska göras.") };
   if (input.estimate_hours != null && (!Number.isFinite(input.estimate_hours) || input.estimate_hours < 0 || input.estimate_hours > 1000)) {
-    return { error: "Estimatet ska vara mellan 0 och 1000 timmar." };
+    return { error: tr("Estimatet ska vara mellan 0 och 1000 timmar.") };
   }
   if (!isSupabaseConfigured) {
     return { task: { id: `demo-${crypto.randomUUID()}`, key: null, title, status: "todo", assignee_id: input.assignee_id, estimate_hours: input.estimate_hours } };
@@ -495,7 +506,7 @@ export async function createSubtask(
     .single();
   if (error || !data) {
     console.error("createSubtask:", error?.message);
-    return { error: "Deluppgiften kunde inte skapas." };
+    return { error: tr("Deluppgiften kunde inte skapas.") };
   }
   sendEmailsSoon();
   refresh();
@@ -504,18 +515,20 @@ export async function createSubtask(
 
 /** Tar bort ett ärende (t.ex. en deluppgift). */
 export async function deleteTask(taskId: string): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("tasks").delete().eq("id", taskId).select("id");
-  if (error || !data?.length) return { error: "Du har inte behörighet att ta bort det här." };
+  if (error || !data?.length) return { error: tr("Du har inte behörighet att ta bort det här.") };
   refresh();
   return {};
 }
 
 // ---------- Checklista ----------
 export async function addChecklistItem(taskId: string, text: string): Promise<Result & { item?: ChecklistItem }> {
+  const tr = await getT();
   const clean = text.trim();
-  if (!clean) return { error: "Skriv något." };
+  if (!clean) return { error: tr("Skriv något.") };
   if (!isSupabaseConfigured) return { item: { id: `demo-${crypto.randomUUID()}`, text: clean, done: false, position: Date.now() } };
   const { supabase } = await requireUser();
   const { data, error } = await supabase
@@ -523,44 +536,53 @@ export async function addChecklistItem(taskId: string, text: string): Promise<Re
     .insert({ task_id: taskId, text: clean, position: Math.floor(Date.now() / 1000) })
     .select("id, text, done, position")
     .single();
-  if (error || !data) return { error: "Punkten kunde inte sparas." };
+  if (error || !data) return { error: tr("Punkten kunde inte sparas.") };
   return { item: data };
 }
 
 export async function updateChecklistItem(id: string, change: { done?: boolean; text?: string }): Promise<Result> {
+  const tr = await getT();
   if (change.text !== undefined && !change.text.trim()) return deleteChecklistItem(id);
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
-  const { error } = await supabase.from("task_checklist_items").update(change).eq("id", id);
-  return error ? { error: "Punkten kunde inte sparas." } : {};
+  // Bara de fält som får ändras, och kontrollera att raden faktiskt ändrades (RLS kan stoppa tyst)
+  const clean = {
+    ...(typeof change.done === "boolean" && { done: change.done }),
+    ...(typeof change.text === "string" && { text: change.text.trim() }),
+  };
+  const { data, error } = await supabase.from("task_checklist_items").update(clean).eq("id", id).select("id");
+  return error || !data?.length ? { error: tr("Punkten kunde inte sparas.") } : {};
 }
 
 export async function deleteChecklistItem(id: string): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
-  const { error } = await supabase.from("task_checklist_items").delete().eq("id", id);
-  return error ? { error: "Punkten kunde inte tas bort." } : {};
+  const { data, error } = await supabase.from("task_checklist_items").delete().eq("id", id).select("id");
+  return error || !data?.length ? { error: tr("Punkten kunde inte tas bort.") } : {};
 }
 
 // ---------- Länkade ärenden ----------
 const pair = (a: string, b: string) => (a < b ? { task_a: a, task_b: b } : { task_a: b, task_b: a });
 
 export async function linkTasks(a: string, b: string): Promise<Result> {
-  if (a === b) return { error: "Ett ärende kan inte länkas till sig självt." };
+  const tr = await getT();
+  if (a === b) return { error: tr("Ett ärende kan inte länkas till sig självt.") };
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
   const { data: rows } = await supabase.from("tasks").select("project_id").in("id", [a, b]);
-  if (rows?.length === 2 && rows[0].project_id !== rows[1].project_id) return { error: "Länkade ärenden måste ligga i samma projekt." };
+  if (rows?.length === 2 && rows[0].project_id !== rows[1].project_id) return { error: tr("Länkade ärenden måste ligga i samma projekt.") };
   const { error } = await supabase.from("task_links").upsert(pair(a, b), { ignoreDuplicates: true });
-  return error ? { error: "Länken kunde inte sparas." } : {};
+  return error ? { error: tr("Länken kunde inte sparas.") } : {};
 }
 
 export async function unlinkTasks(a: string, b: string): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
   const p = pair(a, b);
   const { error } = await supabase.from("task_links").delete().eq("task_a", p.task_a).eq("task_b", p.task_b);
-  return error ? { error: "Länken kunde inte tas bort." } : {};
+  return error ? { error: tr("Länken kunde inte tas bort.") } : {};
 }
 
 /** Sök ärenden på titel eller nyckel (t.ex. "HIL-12"). Med projectId: bara i det projektet. */
@@ -630,12 +652,13 @@ export async function markTaskSeen(taskId: string): Promise<void> {
 
 /** Sparar ny ordning (dra upp/ner). Skicka bara ärendena vars plats ändrats. */
 export async function reorderTasks(projectId: string, changes: { id: string; list_order: number }[]): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured || changes.length === 0) return {};
   const { supabase } = await requireUser();
   const results = await Promise.all(
     changes.map((c) => supabase.from("tasks").update({ list_order: c.list_order }).eq("id", c.id).eq("project_id", projectId)),
   );
-  if (results.some((r) => r.error)) return { error: "Ordningen kunde inte sparas." };
+  if (results.some((r) => r.error)) return { error: tr("Ordningen kunde inte sparas.") };
   revalidatePath(`/projekt/${projectId}`);
   return {};
 }
@@ -652,8 +675,9 @@ const docKind = (url: string): TaskDocument["kind"] =>
         : "other";
 
 export async function addTaskDocument(taskId: string, url: string, title = ""): Promise<Result & { document?: TaskDocument }> {
+  const tr = await getT();
   const clean = url.trim();
-  if (!/^https:\/\//.test(clean)) return { error: "Klistra in en länk som börjar med https://" };
+  if (!/^https:\/\//.test(clean)) return { error: tr("Klistra in en länk som börjar med https://") };
   const kind = docKind(clean);
   const name = title.trim() || (kind === "sheet" ? "Google Sheets" : kind === "doc" ? "Google Docs" : kind === "slides" ? "Google Slides" : "Länk");
   if (!isSupabaseConfigured) return { document: { id: `demo-${crypto.randomUUID()}`, title: name, url: clean, kind } };
@@ -663,13 +687,14 @@ export async function addTaskDocument(taskId: string, url: string, title = ""): 
     .insert({ task_id: taskId, title: name, url: clean, kind })
     .select("id, title, url, kind")
     .single();
-  if (error || !data) return { error: "Länken kunde inte sparas." };
+  if (error || !data) return { error: tr("Länken kunde inte sparas.") };
   return { document: data as TaskDocument };
 }
 
 export async function deleteTaskDocument(id: string): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
   const { error } = await supabase.from("task_documents").delete().eq("id", id);
-  return error ? { error: "Länken kunde inte tas bort." } : {};
+  return error ? { error: tr("Länken kunde inte tas bort.") } : {};
 }

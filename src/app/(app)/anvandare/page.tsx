@@ -4,6 +4,7 @@ import { UsersSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getCurrentProfile } from "@/lib/auth";
+import { getT } from "@/lib/locale";
 import { getAllUsers } from "@/lib/settings";
 import { getProjects } from "@/lib/data/projects";
 import { serviceConfigured } from "@/lib/supabase/service";
@@ -38,21 +39,21 @@ async function Invite() {
 
 /** Bara admin: alla användare och väntande inbjudningar i varsin flik. */
 async function Users({ searchParams }: Pick<PageProps<"/anvandare">, "searchParams">) {
-  const [profile, params] = await Promise.all([getCurrentProfile(), searchParams]);
-  if (profile?.role !== "admin") return <p className="text-sm text-muted">Bara admin kan hantera användare.</p>;
+  const [profile, params, tr] = await Promise.all([getCurrentProfile(), searchParams, getT()]);
+  if (profile?.role !== "admin") return <p className="text-sm text-muted">{tr("Bara admin kan hantera användare.")}</p>;
   const users = await getAllUsers();
   const invited = users.filter((u) => u.invited && u.active);
   const members = users.filter((u) => !u.invited);
   const tab = params.flik === "inbjudna" ? "inbjudna" : "anvandare";
 
   const tabs = [
-    { key: "anvandare", label: "Användare", count: members.filter((u) => u.active).length, href: "/anvandare" },
-    { key: "inbjudna", label: "Inbjudna", count: invited.length, href: "/anvandare?flik=inbjudna" },
+    { key: "anvandare", label: tr("Användare"), count: members.filter((u) => u.active).length, href: "/anvandare" },
+    { key: "inbjudna", label: tr("Inbjudna"), count: invited.length, href: "/anvandare?flik=inbjudna" },
   ];
 
   return (
     <div>
-      <nav aria-label="Användare" className="mb-6 flex gap-6 border-b border-line">
+      <nav aria-label={tr("Användare")} className="mb-6 flex gap-6 border-b border-line">
         {tabs.map((t) => (
           <Link
             key={t.key}

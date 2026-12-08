@@ -5,6 +5,8 @@ import { Check, Circle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { PASSWORD_RULES } from "@/lib/password";
 import { Notice } from "@/components/Notice";
+import { useClientLocale } from "@/lib/clientLocale";
+import { t } from "@/lib/i18n";
 import { setPassword } from "./actions";
 
 /**
@@ -13,6 +15,8 @@ import { setPassword } from "./actions";
  */
 export function PasswordForm() {
   const [state, action, pending] = useActionState(setPassword, null);
+  const locale = useClientLocale();
+  const tr = (text: string) => t(locale, text);
   const [ready, setReady] = useState<"loading" | "ok" | "expired">("loading");
   const [password, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -49,24 +53,24 @@ export function PasswordForm() {
   const input =
     "w-full rounded-lg border border-line bg-surface px-3 py-2.5 outline-none transition-colors placeholder:text-disabled-ink focus:border-primary";
   const primary =
-    "w-full rounded-lg bg-primary py-2.5 font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
+    "w-full rounded-lg bg-primary py-2.5 font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
 
-  if (ready === "loading") return <p className="text-muted">Ett ögonblick…</p>;
+  if (ready === "loading") return <p className="text-muted">{tr("Ett ögonblick…")}</p>;
   if (ready === "expired")
     return (
       <Notice tone="error">
-        Länken har gått ut eller redan använts. Be en admin skicka en ny inbjudan.
+        {tr("Länken har gått ut eller redan använts. Be en admin skicka en ny inbjudan.")}
       </Notice>
     );
 
   return (
     <form action={action} className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-ink">Välj ett lösenord</h2>
-        <p className="mt-1 text-sm text-muted">Det här använder du när du loggar in med e-post.</p>
+        <h2 className="text-lg font-semibold text-ink">{tr("Välj ett lösenord")}</h2>
+        <p className="mt-1 text-sm text-muted">{tr("Det här använder du när du loggar in med e-post.")}</p>
       </div>
       <label className="block">
-        <span className="mb-1.5 block text-sm text-ink-2">Lösenord</span>
+        <span className="mb-1.5 block text-sm text-ink-2">{tr("Lösenord")}</span>
         <input
           name="password"
           type="password"
@@ -77,17 +81,17 @@ export function PasswordForm() {
           className={input}
         />
       </label>
-      <ul className="space-y-1 text-sm" aria-label="Krav på lösenordet">
+      <ul className="space-y-1 text-sm" aria-label={tr("Krav på lösenordet")}>
         {results.map((r) => (
           <li key={r.id} className={`flex items-center gap-2 ${r.ok ? "text-ink" : "text-muted"}`}>
             {r.ok ? <Check size={14} className="text-primary" aria-hidden /> : <Circle size={14} aria-hidden />}
-            {r.label}
-            <span className="sr-only">{r.ok ? " – uppfyllt" : " – saknas"}</span>
+            {tr(r.label)}
+            <span className="sr-only">{r.ok ? ` – ${tr("uppfyllt")}` : ` – ${tr("saknas")}`}</span>
           </li>
         ))}
       </ul>
       <label className="block">
-        <span className="mb-1.5 block text-sm text-ink-2">Upprepa lösenordet</span>
+        <span className="mb-1.5 block text-sm text-ink-2">{tr("Upprepa lösenordet")}</span>
         <input
           name="confirm"
           type="password"
@@ -97,12 +101,18 @@ export function PasswordForm() {
           onChange={(e) => setConfirm(e.target.value)}
           className={input}
         />
-        {confirm && password !== confirm && <span className="mt-1.5 block text-sm text-muted">Lösenorden är inte likadana än.</span>}
+        {confirm && password !== confirm && <span className="mt-1.5 block text-sm text-muted">{tr("Lösenorden är inte likadana än.")}</span>}
       </label>
       {state?.error && <Notice tone="error">{state.error}</Notice>}
       <button aria-busy={pending} disabled={pending || !allOk} className={`${primary} mt-2`}>
-        {pending ? "Sparar…" : "Spara lösenord"}
+        {pending ? tr("Sparar…") : tr("Spara lösenord")}
       </button>
     </form>
   );
+}
+
+/** Visas när Supabase inte är kopplat (demoläge). */
+export function DemoPasswordNotice() {
+  const locale = useClientLocale();
+  return <p className="text-muted">{t(locale, "Supabase är inte kopplat än – appen körs i demoläge.")}</p>;
 }

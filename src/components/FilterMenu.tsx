@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
+import { useT } from "./LocaleProvider";
 
 export type FilterOption = { value: string; label: string; hint?: string | null };
 
@@ -16,7 +17,7 @@ export function FilterMenu({
   options,
   value,
   onChange,
-  searchPlaceholder = "Sök…",
+  searchPlaceholder,
   variant = "chip",
   required = false,
   neutral = false,
@@ -36,6 +37,7 @@ export function FilterMenu({
   /** Ett val måste göras – ingen "alla"-rad */
   required?: boolean;
 }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -86,7 +88,7 @@ export function FilterMenu({
             type="button"
             aria-haspopup="listbox"
             aria-expanded={open}
-            aria-label={`${label}: ${selected?.label ?? allLabel}. Byt`}
+            aria-label={`${label}: ${selected?.label ?? allLabel}. ${tr("Byt")}`}
             onClick={toggle}
             className="-ml-2 flex max-w-full items-center gap-2 rounded-lg px-2 text-left py-0.5 font-display text-[28px] font-medium leading-tight tracking-tight transition-colors hover:bg-subtle"
           >
@@ -118,12 +120,12 @@ export function FilterMenu({
             <input
               autoFocus
               role="combobox"
-              aria-label={`Sök ${label.toLowerCase()}`}
+              aria-label={tr("Sök {what}", { what: label.toLowerCase() })}
               aria-expanded
               aria-controls={listId}
               aria-activedescendant={items[active] ? `${listId}-${active}` : undefined}
               value={query}
-              placeholder={searchPlaceholder}
+              placeholder={searchPlaceholder ?? tr("Sök…")}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setActive(0);
@@ -147,7 +149,7 @@ export function FilterMenu({
             />
           </div>
           <ul ref={list} id={listId} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto p-1">
-            {items.length === 0 && <li className="px-2 py-1.5 text-sm text-muted">Inga träffar</li>}
+            {items.length === 0 && <li className="px-2 py-1.5 text-sm text-muted">{tr("Inga träffar")}</li>}
             {items.map((o, i) => (
               <li
                 key={o.value || "all"}

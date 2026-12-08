@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
 import { useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
 import { renameProject } from "../actions";
@@ -7,6 +8,7 @@ import { Notice } from "@/components/Notice";
 
 /** Projektnamnet som rubrik. Admin och projektledare kan klicka och byta namn. */
 export function ProjectName({ projectId, name, canEdit }: { projectId: string; name: string; canEdit: boolean }) {
+  const tr = useT();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(name);
   const [shown, setShown] = useState(name);
@@ -41,7 +43,7 @@ export function ProjectName({ projectId, name, canEdit }: { projectId: string; n
         <input
           autoFocus
           value={text}
-          aria-label="Projektnamn"
+          aria-label={tr("Projektnamn")}
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => setText(e.target.value)}
           onBlur={save}
@@ -59,12 +61,12 @@ export function ProjectName({ projectId, name, canEdit }: { projectId: string; n
           <button
             type="button"
             onClick={() => setEditing(true)}
-            title="Byt namn"
+            title={tr("Byt namn")}
             className="group -mx-2 inline-flex items-center gap-2 rounded-md px-2 text-left hover:bg-subtle"
           >
             {shown}
             <Pencil size={16} className="hidden text-muted group-hover:block group-focus-visible:block" />
-            <span className="sr-only">– byt namn</span>
+            <span className="sr-only">{tr("– byt namn")}</span>
           </button>
         </h1>
       )}

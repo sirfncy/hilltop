@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale, useT } from "@/components/LocaleProvider";
+import { dateLocale } from "@/lib/i18n";
 import { LinkSpinner } from "@/components/Spinner";
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -31,6 +33,8 @@ export function ProjectDocuments({
   notes?: Note[];
 }) {
   const tz = useTimeZone();
+  const tr = useT();
+  const locale = useLocale();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [url, setUrl] = useState("");
@@ -38,9 +42,9 @@ export function ProjectDocuments({
 
   // Varje sort av dokument får en egen flik, så att inget hamnar långt ner. Tomma sorter visas inte (utom Länkar, där man lägger till).
   const tabs = [
-    ...(driveFolder ? [{ key: "files", label: "Filer", count: drive?.files.length ?? 0 }] : []),
-    ...(notes.length > 0 ? [{ key: "notes", label: "Anteckningar", count: notes.length }] : []),
-    { key: "links", label: "Länkar", count: documents.length },
+    ...(driveFolder ? [{ key: "files", label: tr("Filer"), count: drive?.files.length ?? 0 }] : []),
+    ...(notes.length > 0 ? [{ key: "notes", label: tr("Anteckningar"), count: notes.length }] : []),
+    { key: "links", label: tr("Länkar"), count: documents.length },
   ];
   const [picked, setPicked] = useState(tabs[0].key);
   const tab = tabs.some((x) => x.key === picked) ? picked : tabs[0].key;
@@ -48,7 +52,7 @@ export function ProjectDocuments({
   return (
     <div className="space-y-6">
       {tabs.length > 1 && (
-      <div role="tablist" aria-label="Dokumenttyp" className="flex gap-6 overflow-x-auto border-b border-line">
+      <div role="tablist" aria-label={tr("Dokumenttyp")} className="flex gap-6 overflow-x-auto border-b border-line">
         {tabs.map((x) => (
           <button
             key={x.key}
@@ -79,10 +83,10 @@ export function ProjectDocuments({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm group-hover:underline">{n.body.trim().split("\n")[0]}</span>
                     <span className="block text-xs text-muted">
-                      {n.author_name ?? "Okänd"} · {formatInTz(n.created_at, tz, { day: "numeric", month: "short", year: "numeric" })}
+                      {n.author_name ?? tr("Okänd")} · {formatInTz(n.created_at, tz, { day: "numeric", month: "short", year: "numeric" }, dateLocale(locale))}
                     </span>
                   </span>
-                  <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">Anteckning</span>
+                  <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{tr("Anteckning")}</span>
                 </Link>
               </li>
             ))}
@@ -96,7 +100,7 @@ export function ProjectDocuments({
         <Notice tone="error">{error}</Notice>
       )}
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
-        {documents.length === 0 && <li className="px-5 py-4 text-sm text-muted">Inga dokument än.</li>}
+        {documents.length === 0 && <li className="px-5 py-4 text-sm text-muted">{tr("Inga dokument än.")}</li>}
         {documents.map((d) => {
           const Icon = ICON[d.kind];
           return (
@@ -104,12 +108,12 @@ export function ProjectDocuments({
               <Icon size={18} className="shrink-0 text-muted" />
               <a href={d.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 hover:underline">
                 <span className="block truncate text-sm">{d.title}</span>
-                <span className="block text-xs text-muted">{KIND[d.kind]}</span>
+                <span className="block text-xs text-muted">{tr(KIND[d.kind])}</span>
               </a>
               <ArrowUpRight size={14} className="shrink-0 text-muted" />
               <button
                 type="button"
-                aria-label={`Ta bort ${d.title}`}
+                aria-label={tr("Ta bort {name}", { name: d.title })}
                 onClick={() =>
                   startTransition(async () => {
                     const res = await deleteProjectDocument(projectId, d.id);
@@ -142,22 +146,22 @@ export function ProjectDocuments({
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://docs.google.com/…"
-          aria-label="Länk"
+          aria-label={tr("Länk")}
           className="min-w-64 flex-[2] rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Namn, t.ex. Kravspec"
-          aria-label="Namn"
+          placeholder={tr("Namn, t.ex. Kravspec")}
+          aria-label={tr("Namn")}
           className="min-w-40 flex-1 rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <button
           type="submit"
           disabled={!url.trim() || pending}
-          className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+          className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
-          Lägg till
+          {tr("Lägg till")}
         </button>
       </form>
     </section>
@@ -172,6 +176,8 @@ const DRIVE_KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google
 /** Allt i projektets Google Drive-mapp – läses in automatiskt med ditt Google-konto. */
 function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: { id: string; name: string | null }; drive: DriveListing | null }) {
   const tz = useTimeZone();
+  const tr = useT();
+  const locale = useLocale();
   const folderUrl = `https://drive.google.com/drive/folders/${folder.id}`;
   const files = drive?.files ?? [];
   const problem = drive?.problem;
@@ -184,30 +190,30 @@ function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: {
       <div className="flex items-center gap-2">
         <FolderOpen size={18} className="text-muted" />
         <h2 className="font-medium">{folder.name ?? "Google Drive"}</h2>
-        <span className="text-xs text-muted">{files.length > 0 && `${files.length} filer`}</span>
+        <span className="text-xs text-muted">{files.length > 0 && (files.length === 1 ? tr("1 fil") : tr("{n} filer", { n: files.length }))}</span>
         <a href={folderUrl} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-ink hover:underline">
-          Öppna i Drive
+          {tr("Öppna i Drive")}
           <ArrowUpRight size={12} />
         </a>
       </div>
 
       {problem === "not_connected" || problem === "no_access" ? (
         <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">
-          {problem === "not_connected" ? "Koppla ditt Google-konto för att se filerna här." : "Ditt Google-konto behöver få läsa Google Drive för att visa filerna här."}{" "}
+          {problem === "not_connected" ? tr("Koppla ditt Google-konto för att se filerna här.") : tr("Ditt Google-konto behöver få läsa Google Drive för att visa filerna här.")}{" "}
           <a href={`/api/google/connect?drive=${projectId}`} className="font-medium text-primary hover:underline">
-            {problem === "not_connected" ? "Koppla Google" : "Ge Drive-behörighet"}
+            {problem === "not_connected" ? tr("Koppla Google") : tr("Ge Drive-behörighet")}
           </a>
         </p>
       ) : problem === "not_found" ? (
         <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">
-          Mappen hittades inte. Den kan ha tagits bort, eller så är den inte delad med dig.
+          {tr("Mappen hittades inte. Den kan ha tagits bort, eller så är den inte delad med dig.")}
         </p>
       ) : problem === "failed" ? (
-        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">Filerna kunde inte läsas från Google Drive just nu.</p>
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">{tr("Filerna kunde inte läsas från Google Drive just nu.")}</p>
       ) : !drive ? (
-        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">Filerna visas när Supabase och Google är kopplade.</p>
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">{tr("Filerna visas när Supabase och Google är kopplade.")}</p>
       ) : files.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">Mappen är tom.</p>
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">{tr("Mappen är tom.")}</p>
       ) : (
         <div className="space-y-4">
           {[...groups.entries()].map(([path, list]) => (
@@ -223,8 +229,8 @@ function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: {
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm group-hover:underline">{f.name}</span>
                           <span className="block text-xs text-muted">
-                            {DRIVE_KIND[f.kind]}
-                            {f.modified && ` · ändrad ${formatInTz(f.modified, tz, { day: "numeric", month: "short" })}`}
+                            {tr(DRIVE_KIND[f.kind])}
+                            {f.modified && ` · ${tr("ändrad {date}", { date: formatInTz(f.modified, tz, { day: "numeric", month: "short" }, dateLocale(locale)) })}`}
                           </span>
                         </span>
                         <ArrowUpRight size={14} className="shrink-0 text-muted" />

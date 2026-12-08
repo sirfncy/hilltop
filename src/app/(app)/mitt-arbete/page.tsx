@@ -7,7 +7,7 @@ import { getMyWork } from "@/lib/data/myWork";
 import { getTodos } from "@/lib/data/inbox";
 import { getPeople } from "@/lib/data/people";
 import { getProjects } from "@/lib/data/projects";
-import { getLocale } from "@/lib/locale";
+import { getLocale, getT } from "@/lib/locale";
 import { MyWorkList } from "./MyWorkList";
 import { PersonSwitcher } from "./PersonSwitcher";
 import { TodoList } from "./TodoList";
@@ -24,7 +24,7 @@ export default function Page({ searchParams }: PageProps<"/mitt-arbete">) {
 
 async function MyWork({ searchParams }: Pick<PageProps<"/mitt-arbete">, "searchParams">) {
   const [{ person }] = await Promise.all([searchParams, connection()]);
-  const [me, people] = await Promise.all([getCurrentProfile(), getPeople()]);
+  const [me, people, tr] = await Promise.all([getCurrentProfile(), getPeople(), getT()]);
   const isLead = me?.role === "admin" || me?.role === "projektledare";
   // Bara projektledare/admin får titta på andras arbete
   const viewed = isLead && typeof person === "string" ? people.find((p) => p.id === person) : undefined;
@@ -36,7 +36,7 @@ async function MyWork({ searchParams }: Pick<PageProps<"/mitt-arbete">, "searchP
   return (
     <div className="page">
       <PageHeader
-        title="Mitt arbete"
+        title={tr("Mitt arbete")}
         actions={isLead && <PersonSwitcher people={people} value={viewed?.id ?? ""} />}
       />
       {todos && <TodoList initial={todos} projects={projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))} locale={locale} />}

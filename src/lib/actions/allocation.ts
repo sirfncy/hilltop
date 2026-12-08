@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getT } from "@/lib/locale";
 
 type Result = { error?: string };
 
@@ -21,12 +22,13 @@ export async function addBlock(input: {
   note: string;
   taskId?: string | null;
 }): Promise<Result> {
+  const tr = await getT();
   const { userId, projectId, weeks } = input;
   const hours = round(input.hoursPerWeek);
-  if (!userId || !projectId) return { error: "Välj ett projekt." };
-  if (weeks.length === 0 || weeks.length > 52 || !weeks.every((w) => DATE.test(w))) return { error: "Välj vecka." };
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 168) return { error: "Ange timmar mellan 0 och 168." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – allokeringar sparas inte." };
+  if (!userId || !projectId) return { error: tr("Välj ett projekt.") };
+  if (weeks.length === 0 || weeks.length > 52 || !weeks.every((w) => DATE.test(w))) return { error: tr("Välj vecka.") };
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 168) return { error: tr("Ange timmar mellan 0 och 168.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – allokeringar sparas inte.") };
 
   const supabase = await createClient();
   const note = input.note.trim().slice(0, 300) || null;
@@ -35,7 +37,7 @@ export async function addBlock(input: {
     .insert(weeks.map((week_start) => ({ user_id: userId, project_id: projectId, week_start, hours, note, kind: "block", task_id: input.taskId || null })));
   if (error) {
     console.error("addBlock:", error.message);
-    return { error: SAVE_ERROR };
+    return { error: tr(SAVE_ERROR) };
   }
   revalidatePath("/allokering");
   return {};
@@ -43,10 +45,11 @@ export async function addBlock(input: {
 
 /** Ändrar timmarna på en blockad. 0 tar bort den. */
 export async function updateBlock(id: string, hours: number): Promise<Result> {
+  const tr = await getT();
   const rounded = round(hours);
-  if (!id) return { error: "Okänd blockad." };
-  if (!Number.isFinite(rounded) || rounded < 0 || rounded > 168) return { error: "Ange timmar mellan 0 och 168." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – allokeringar sparas inte." };
+  if (!id) return { error: tr("Okänd blockad.") };
+  if (!Number.isFinite(rounded) || rounded < 0 || rounded > 168) return { error: tr("Ange timmar mellan 0 och 168.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – allokeringar sparas inte.") };
 
   const supabase = await createClient();
   const { error } =
@@ -55,7 +58,7 @@ export async function updateBlock(id: string, hours: number): Promise<Result> {
       : await supabase.from("allocations").update({ hours: rounded, updated_at: new Date().toISOString() }).eq("id", id);
   if (error) {
     console.error("updateBlock:", error.message);
-    return { error: SAVE_ERROR };
+    return { error: tr(SAVE_ERROR) };
   }
   revalidatePath("/allokering");
   return {};
@@ -70,10 +73,11 @@ export async function deleteBlock(id: string): Promise<Result> {
  * `hours` = null återställer till den automatiska fördelningen.
  */
 export async function saveSprintHours(userId: string, projectId: string, weekStart: string, hours: number | null): Promise<Result> {
-  if (!userId || !projectId) return { error: "Välj ett projekt." };
-  if (!DATE.test(weekStart)) return { error: "Ogiltig vecka." };
-  if (hours !== null && (!Number.isFinite(hours) || hours < 0 || hours > 168)) return { error: "Ange timmar mellan 0 och 168." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – allokeringar sparas inte." };
+  const tr = await getT();
+  if (!userId || !projectId) return { error: tr("Välj ett projekt.") };
+  if (!DATE.test(weekStart)) return { error: tr("Ogiltig vecka.") };
+  if (hours !== null && (!Number.isFinite(hours) || hours < 0 || hours > 168)) return { error: tr("Ange timmar mellan 0 och 168.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – allokeringar sparas inte.") };
 
   const supabase = await createClient();
   const key = { user_id: userId, project_id: projectId, week_start: weekStart, kind: "sprint" };
@@ -82,7 +86,7 @@ export async function saveSprintHours(userId: string, projectId: string, weekSta
   if (!error && hours !== null) ({ error } = await supabase.from("allocations").insert({ ...key, hours: round(hours) }));
   if (error) {
     console.error("saveSprintHours:", error.message);
-    return { error: SAVE_ERROR };
+    return { error: tr(SAVE_ERROR) };
   }
   revalidatePath("/allokering");
   return {};

@@ -14,7 +14,9 @@ import { MeetingDialog } from "./MeetingDialog";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, zonedToUtc } from "@/lib/timezone";
-import { t, type Locale } from "@/lib/i18n";
+import { dateLocale, t, type Locale } from "@/lib/i18n";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
+import { useT } from "@/components/LocaleProvider";
 
 const START_HOUR = 8;
 const END_HOUR = 18;
@@ -82,6 +84,7 @@ export function WeekView({
   locale: Locale;
 }) {
   const tz = useTimeZone();
+  const tr = useT();
   const [meeting, setMeeting] = useState<Draft | null>(null);
   const [chooser, setChooser] = useState<Draft | null>(null);
   const [ask, setAsk] = useState<Pending | null>(null);
@@ -125,8 +128,6 @@ export function WeekView({
     });
   }
 
-  const defaultDay = days.some((d) => d.iso === todayISO) ? todayISO : days[0].iso;
-  const defaultDraft: Draft = { date: defaultDay, start: "09:00", end: "09:30" };
   // Bockas något av som inte låg på dagens datum frågar vi vilken dag tiden ska rapporteras på
   const onToggle = (t: Task, d: boolean) => {
     if (d && t.scheduled_date && t.scheduled_date !== todayISO) setAsk({ task: t });
@@ -148,7 +149,7 @@ export function WeekView({
         actions={
           <>
             <div className="mr-1 flex items-center gap-1">
-              <Link href={`/veckoplan?v=${prevWeek}`} aria-label="Föregående vecka" className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
+              <Link href={`/veckoplan?v=${prevWeek}`} aria-label={tr("Föregående vecka")} className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
                 <LinkSpinner size={18}>
                   <ChevronLeft size={18} />
                 </LinkSpinner>
@@ -158,9 +159,9 @@ export function WeekView({
                 aria-current={isCurrentWeek ? "page" : undefined}
                 className={`rounded-md px-2.5 py-1.5 text-sm hover:bg-subtle ${isCurrentWeek ? "text-muted" : "text-ink-2 hover:text-ink"}`}
               >
-                <LinkSpinner size={14}>Idag</LinkSpinner>
+                <LinkSpinner size={14}>{tr("Idag")}</LinkSpinner>
               </Link>
-              <Link href={`/veckoplan?v=${nextWeek}`} aria-label="Nästa vecka" className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
+              <Link href={`/veckoplan?v=${nextWeek}`} aria-label={tr("Nästa vecka")} className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
                 <LinkSpinner size={18}>
                   <ChevronRight size={18} />
                 </LinkSpinner>
@@ -229,9 +230,9 @@ export function WeekView({
                   <div key={d.iso} className="min-h-10 space-y-1.5 border-b border-l border-line p-2">
                     {absenceOn(d.iso).map((a) => (
                       <div key={a.id} className={`rounded-md px-2 py-1 text-xs font-medium ${ABSENCE_STYLE[a.kind]} ${a.status === "pending" ? "opacity-70" : ""}`}>
-                        {ABSENCE_LABEL[a.kind]}
+                        {tr(ABSENCE_LABEL[a.kind])}
                         {a.hours_per_day ? ` · ${a.hours_per_day} h` : ""}
-                        {a.status === "pending" ? " (väntar)" : ""}
+                        {a.status === "pending" ? ` (${tr("väntar")})` : ""}
                       </div>
                     ))}
                     {untimed.filter((t) => t.scheduled_date === d.iso).map((t) => card(t))}
@@ -249,7 +250,7 @@ export function WeekView({
               ))}
             </div>
             {days.map((d) => (
-              <DayColumn key={d.iso} today={d.iso === todayISO} onPick={(hour) => setChooser({ date: d.iso, start: toTime(hour), end: toTime(hour + 0.5) })}>
+              <DayColumn key={d.iso} locale={locale} today={d.iso === todayISO} onPick={(hour) => setChooser({ date: d.iso, start: toTime(hour), end: toTime(hour + 0.5) })}>
                 {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
                   const top = (startH - START_HOUR) * HOUR_PX;
                   const height = Math.max((endH - startH) * HOUR_PX, 24);
@@ -337,11 +338,12 @@ function layoutDay(items: Task[], tz: string) {
 }
 
 /** En dag i tidsrutnätet. Klick på tom yta väljer närmaste halvtimme. */
-function DayColumn({ children, onPick, today }: { children: React.ReactNode; onPick: (hour: number) => void; today?: boolean }) {
+function DayColumn({ children, onPick, today, locale }: { children: React.ReactNode; onPick: (hour: number) => void; today?: boolean; locale: Locale }) {
   return (
     <div
+      data-day
       className={`relative cursor-pointer border-l border-line ${today ? "bg-subtle/50" : ""}`}
-      title="Klicka för att lägga in något här"
+      title={t(locale, "Klicka för att lägga in något här")}
       onClick={(e) => {
         const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
         const hour = START_HOUR + Math.floor(y / (HOUR_PX / 2)) / 2;
@@ -350,8 +352,33 @@ function DayColumn({ children, onPick, today }: { children: React.ReactNode; onP
     >
       {Array.from({ length: END_HOUR - START_HOUR }, (_, i) => (
         <div key={i} className="border-b border-line/70" style={{ height: HOUR_PX }}>
-          <div className="h-1/2 border-b border-dashed border-line/50 hover:bg-subtle/60" />
-          <div className="h-1/2 hover:bg-subtle/60" />
+          {[0, 0.5].map((half) => {
+            const at = START_HOUR + i + half;
+            const label = `${String(Math.floor(at)).padStart(2, "0")}:${half ? "30" : "00"}`;
+            // Varje halvtimme är en knapp för tangentbord och skärmläsare. Bara första är ett Tab-stopp per dag;
+            // pil upp/ner flyttar mellan halvtimmarna.
+            return (
+              <button
+                key={half}
+                type="button"
+                data-slot
+                tabIndex={i === 0 && half === 0 ? 0 : -1}
+                aria-label={`${t(locale, "Lägg in något kl.")} ${label}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPick(at);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                  e.preventDefault();
+                  const slots = [...(e.currentTarget.closest("[data-day]")?.querySelectorAll<HTMLButtonElement>("[data-slot]") ?? [])];
+                  const next = slots[slots.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
+                  next?.focus();
+                }}
+                className={`block h-1/2 w-full cursor-pointer outline-none hover:bg-subtle/60 focus-visible:bg-primary-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${half ? "" : "border-b border-dashed border-line/50"}`}
+              />
+            );
+          })}
         </div>
       ))}
       {children}
@@ -361,6 +388,7 @@ function DayColumn({ children, onPick, today }: { children: React.ReactNode; onP
 
 function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: boolean; timed?: boolean; short?: boolean; onToggle: (done: boolean) => void }) {
   const tz = useTimeZone();
+  const tr = useT();
   const tone = done
     ? "border-transparent bg-subtle text-muted"
     : task.is_event
@@ -377,7 +405,7 @@ function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: bo
         checked={done}
         onChange={(e) => onToggle(e.target.checked)}
         className={`shrink-0 cursor-pointer accent-primary ${short ? "" : "mt-0.5"}`}
-        aria-label={`${task.title} klar`}
+        aria-label={tr("{title} klar", { title: task.title })}
       />
       <div className="min-w-0" title={task.title}>
         <div className={`leading-snug ${short ? "truncate" : ""} ${done ? "line-through" : "font-medium"}`}>{task.title}</div>
@@ -385,7 +413,7 @@ function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: bo
           <div className="mt-0.5 text-[11px] text-muted">
             {clock(task.start_at, tz).label}
             {task.end_at && `–${clock(task.end_at, tz).label}`}
-            {task.source !== "manual" && ` · ${SOURCE_LABEL[task.source]}`}
+            {task.source !== "manual" && ` · ${tr(SOURCE_LABEL[task.source])}`}
           </div>
         )}
       </div>
@@ -447,7 +475,7 @@ function NewTaskDialog({
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
       aria-labelledby="new-task-title"
-      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-ink/20"
+      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
     >
       <form
         className="p-6"
@@ -488,7 +516,7 @@ function NewTaskDialog({
           <h2 id="new-task-title" className="font-display text-lg font-medium">
             {t(locale, "Lägg in ärende")}
           </h2>
-          <button type="button" onClick={() => dialog.current?.close()} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+          <button type="button" onClick={() => dialog.current?.close()} aria-label={t(locale, "Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={16} />
           </button>
         </div>
@@ -508,14 +536,14 @@ function NewTaskDialog({
         {mode === "new" ? (
           <>
         <label className="mt-4 block">
-          <span className="block text-xs text-ink-2">Vad ska göras?</span>
+          <span className="block text-xs text-ink-2">{t(locale, "Vad ska göras?")}</span>
           <input name="title" required defaultValue={draft.todo?.title} className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary" />
         </label>
 
         <label className="mt-4 block">
-          <span className="block text-xs text-ink-2">Projekt</span>
+          <span className="block text-xs text-ink-2">{t(locale, "Projekt")}</span>
           <select name="project" defaultValue="" className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary">
-            <option value="">Inget projekt</option>
+            <option value="">{t(locale, "Inget projekt")}</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.code ? `${p.code} · ` : ""}
@@ -558,8 +586,8 @@ function NewTaskDialog({
         )}
 
         <div className="mt-4">
-          <span className="block text-xs text-ink-2">Dag</span>
-          <div className="mt-1 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Dag">
+          <span className="block text-xs text-ink-2">{t(locale, "Dag")}</span>
+          <div className="mt-1 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={t(locale, "Dag")}>
             {days.map((d) => (
               <button
                 key={d.iso}
@@ -577,25 +605,25 @@ function NewTaskDialog({
         </div>
 
         <div className="mt-4">
-          <span className="block text-xs text-ink-2">Tid</span>
+          <span className="block text-xs text-ink-2">{t(locale, "Tid")}</span>
           <div className="mt-1 flex items-center gap-2">
-            <input type="time" step={900} min="08:00" max="18:00" required value={start} onChange={(e) => { const len = Math.max(15, toMin(end) - toMin(start)); setStart(e.target.value); setEnd(fromMin(Math.min(18 * 60, toMin(e.target.value) + len))); }} aria-label="Starttid" className="rounded-lg border border-line px-3 py-1.5 outline-none focus:border-primary" />
+            <input type="time" step={900} min="08:00" max="18:00" required value={start} onChange={(e) => { const len = Math.max(15, toMin(end) - toMin(start)); setStart(e.target.value); setEnd(fromMin(Math.min(18 * 60, toMin(e.target.value) + len))); }} aria-label={t(locale, "Starttid")} className="rounded-lg border border-line px-3 py-1.5 outline-none focus:border-primary" />
             <span className="text-muted">–</span>
-            <input type="time" step={900} min="08:00" max="18:00" required value={end} onChange={(e) => setEnd(e.target.value)} aria-label="Sluttid" className="rounded-lg border border-line px-3 py-1.5 outline-none focus:border-primary" />
+            <input type="time" step={900} min="08:00" max="18:00" required value={end} onChange={(e) => setEnd(e.target.value)} aria-label={t(locale, "Sluttid")} className="rounded-lg border border-line px-3 py-1.5 outline-none focus:border-primary" />
           </div>
         </div>
 
         {error && (
           <Notice tone="error" className="mt-3">{error}</Notice>
         )}
-        {demo && <p className="mt-3 text-xs text-muted">Demoläge – ärendet sparas inte.</p>}
+        {demo && <p className="mt-3 text-xs text-muted">{t(locale, "Demoläge – ärendet sparas inte.")}</p>}
 
         <div className="mt-6 flex justify-end gap-2">
           <button type="button" onClick={() => dialog.current?.close()} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
-            Avbryt
+            {t(locale, "Avbryt")}
           </button>
-          <button aria-busy={pending} type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
-            {pending ? "Sparar…" : "Lägg till"}
+          <button aria-busy={pending} type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
+            {pending ? t(locale, "Sparar…") : t(locale, "Lägg till")}
           </button>
         </div>
       </form>
@@ -604,13 +632,16 @@ function NewTaskDialog({
 }
 
 function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+  const tr = useT();
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box, onClose); // Esc stänger, Tab stannar i rutan
   return (
     <>
-      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label={label} className="dialog fixed left-1/2 top-24 z-50 w-full max-w-sm -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
+      <div className="fade-in fixed inset-0 z-40 bg-scrim/10" onClick={onClose} aria-hidden />
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="dialog fixed left-1/2 top-24 z-50 w-full max-w-sm -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-medium">{label}</h2>
-          <button type="button" onClick={onClose} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+          <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={16} />
           </button>
         </div>
@@ -622,23 +653,24 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
 
 /** Första frågan när man klickar i kalendern: ärende eller möte? */
 function ChooseKind({ draft, onPick, onClose }: { draft: Draft; onPick: (kind: "task" | "meeting") => void; onClose: () => void }) {
+  const tr = useT();
   const opt = "flex items-center gap-3 rounded-lg border border-line px-4 py-3 text-left hover:border-line-strong hover:bg-subtle";
   return (
-    <Modal label="Vad vill du lägga in?" onClose={onClose}>
-      <p className="mt-1 text-sm text-muted">Kl. {draft.start}</p>
+    <Modal label={tr("Vad vill du lägga in?")} onClose={onClose}>
+      <p className="mt-1 text-sm text-muted">{tr("Kl. {time}", { time: draft.start })}</p>
       <div className="mt-4 grid gap-2">
         <button type="button" autoFocus onClick={() => onPick("task")} className={opt}>
           <CalendarCheck size={18} className="text-ink-2" />
           <span>
-            <span className="block font-medium">Ärende</span>
-            <span className="block text-xs text-muted">Något du ska göra, med tid i kalendern</span>
+            <span className="block font-medium">{tr("Ärende")}</span>
+            <span className="block text-xs text-muted">{tr("Något du ska göra, med tid i kalendern")}</span>
           </span>
         </button>
         <button type="button" onClick={() => onPick("meeting")} className={opt}>
           <Video size={18} className="text-ink-2" />
           <span>
-            <span className="block font-medium">Möte</span>
-            <span className="block text-xs text-muted">Bjud in andra via Google Kalender</span>
+            <span className="block font-medium">{tr("Möte")}</span>
+            <span className="block text-xs text-muted">{tr("Bjud in andra via Google Kalender")}</span>
           </span>
         </button>
       </div>
@@ -649,7 +681,7 @@ function ChooseKind({ draft, onPick, onClose }: { draft: Draft; onPick: (kind: "
 /** Vid ikryssning av något som inte ligger på idag: på vilken dag ska tiden rapporteras? */
 function RegisterDayDialog({ task, todayISO, locale, onPick, onClose }: { task: Task; todayISO: string; locale: Locale; onPick: (date: string) => void; onClose: () => void }) {
   const fmt = (iso: string) => {
-    const s = new Date(`${iso}T12:00:00`).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", { weekday: "long", day: "numeric", month: "long" });
+    const s = new Date(`${iso}T12:00:00`).toLocaleDateString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long" });
     return s.charAt(0).toUpperCase() + s.slice(1);
   };
   const planned = task.scheduled_date!;
@@ -659,7 +691,7 @@ function RegisterDayDialog({ task, todayISO, locale, onPick, onClose }: { task: 
         <button type="button" onClick={() => onPick(planned)} className="rounded-lg border border-line px-4 py-2.5 text-sm hover:bg-subtle">
           {fmt(planned)} ({t(locale, "mötesdagen")})
         </button>
-        <button type="button" autoFocus onClick={() => onPick(todayISO)} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-hover">
+        <button type="button" autoFocus onClick={() => onPick(todayISO)} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-on-primary hover:bg-primary-hover">
           {fmt(todayISO)} ({t(locale, "Idag")})
         </button>
       </div>

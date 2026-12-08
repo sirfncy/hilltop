@@ -6,6 +6,7 @@ import { getAllocationView } from "@/lib/data/allocation";
 import { AllocationGrid } from "./AllocationGrid";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
+import { getLocale } from "@/lib/locale";
 
 export const metadata = { title: "Allokering · Hilltop" };
 
@@ -22,6 +23,10 @@ async function Allocation() {
   const profile = await getCurrentProfile();
   const isAdmin = profile?.role === "admin";
   // Admin ser allas allokering, andra bara sin egen
-  const view = await getAllocationView(todayDateInTz(await getTimeZone()), isAdmin ? null : (profile?.id ?? "00000000-0000-0000-0000-000000000000"));
+  const view = await getAllocationView(
+    todayDateInTz(await getTimeZone()),
+    isAdmin ? null : (profile?.id ?? "00000000-0000-0000-0000-000000000000"),
+    await getLocale(),
+  );
   return <AllocationGrid view={view} isAdmin={isAdmin} />;
 }

@@ -28,6 +28,7 @@ import { fmtHours } from "@/lib/format";
 import { holidayName } from "@/lib/holidays";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
+import { dateLocale, t, type Locale } from "@/lib/i18n";
 
 export const metadata = { title: "Tidrapportering · Hilltop" };
 
@@ -90,8 +91,8 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     const away = weekend || holiday ? [] : absence.week.filter((a) => a.start_date <= iso && a.end_date >= iso);
     const awayHours = Math.min(dailyHours, away.reduce((s, a) => s + (a.hours_per_day ?? dailyHours), 0));
     return {
-      name,
-      label: date.toLocaleDateString("sv-SE", { day: "numeric", month: "short" }),
+      name: t(locale, name),
+      label: date.toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" }),
       iso,
       holiday,
       // Röd dag på en vardag fylls i automatiskt med en hel arbetsdag
@@ -114,8 +115,8 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   return (
     <div className="page">
       <PageHeader
-        eyebrow={`${weekStart.toLocaleDateString("sv-SE", { day: "numeric", month: "short" })} – ${addDays(weekStart, 6).toLocaleDateString("sv-SE", { day: "numeric", month: "short" })}`}
-        title={`Vecka ${isoWeekNumber(weekStart)}`}
+        eyebrow={`${weekStart.toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" })} – ${addDays(weekStart, 6).toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" })}`}
+        title={t(locale, "Vecka {n}", { n: isoWeekNumber(weekStart) })}
         actions={
           <>
             {claudeOn && (
@@ -133,7 +134,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
       />
 
       <div>
-      <WeekStats total={weekTotal} worked={workedTotal} target={target} billable={billableHours} flex={flex} />
+      <WeekStats total={weekTotal} worked={workedTotal} target={target} billable={billableHours} flex={flex} locale={locale} />
 
       <Suspense fallback={null}>
         <PendingSection />
@@ -159,6 +160,7 @@ function WeekStats({
   target,
   billable,
   flex,
+  locale,
 }: {
   total: number;
   /** Registrerad tid utan röda dagar – grund för debiterbart */
@@ -166,25 +168,27 @@ function WeekStats({
   target: number;
   billable: number;
   flex: FlexBalance | null;
+  locale: Locale;
 }) {
+  const tr = (text: string, vars?: Record<string, string | number>) => t(locale, text, vars);
   const diff = total - target;
   const pct = worked ? Math.round((billable / worked) * 100) : 0;
   const tile = "flex flex-col rounded-xl border border-line bg-surface px-4 py-3";
   return (
-    <section aria-label="Veckan i siffror" className="mb-8 space-y-3">
+    <section aria-label={tr("Veckan i siffror")} className="mb-8 space-y-3">
       <dl className="grid grid-cols-3 gap-3">
         <div className={tile}>
-          <dt className="text-xs text-muted">Registrerat</dt>
+          <dt className="text-xs text-muted">{tr("Registrerat")}</dt>
           <dd className="mt-0.5 text-xl font-medium tabular-nums">
             {fmtHours(total).replace("–", "0 h")}
             <span className="text-sm font-normal text-muted">
               {" "}
-              av {fmtHours(target)}
+              {tr("av {n}", { n: fmtHours(target) })}
             </span>
-            {diff > 0 && <span className="text-sm font-normal text-primary"> ({signed(diff)} över)</span>}
+            {diff > 0 && <span className="text-sm font-normal text-primary"> ({tr("{n} över", { n: signed(diff) })})</span>}
           </dd>
-          {diff < 0 && <dd className="text-xs text-muted">{fmtHours(-diff)} kvar</dd>}
-          {diff > 0 && <dd className="mt-1 text-xs text-primary">Det som är över går till flex</dd>}
+          {diff < 0 && <dd className="text-xs text-muted">{tr("{n} kvar", { n: fmtHours(-diff) })}</dd>}
+          {diff > 0 && <dd className="mt-1 text-xs text-primary">{tr("Det som är över går till flex")}</dd>}
           <dd className="mt-auto pt-3" aria-hidden>
             <div className="h-2 overflow-hidden rounded-full bg-subtle">
               <div className="h-full bg-primary" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
@@ -192,9 +196,9 @@ function WeekStats({
           </dd>
         </div>
         <div className={tile}>
-          <dt className="text-xs text-muted">Debiterbart</dt>
+          <dt className="text-xs text-muted">{tr("Debiterbart")}</dt>
           <dd className="mt-0.5 text-xl font-medium tabular-nums">{worked ? `${pct} %` : "–"}</dd>
-          <dd className="text-xs text-muted">{worked ? `${fmtHours(billable).replace("–", "0 h")} av ${fmtHours(worked)}` : "Ingen tid än"}</dd>
+          <dd className="text-xs text-muted">{worked ? tr("{a} av {b}", { a: fmtHours(billable).replace("–", "0 h"), b: fmtHours(worked) }) : tr("Ingen tid än")}</dd>
           {worked > 0 && (
             <dd className="mt-auto pt-3" aria-hidden>
               <div className="h-2 overflow-hidden rounded-full bg-subtle">
@@ -204,11 +208,11 @@ function WeekStats({
           )}
         </div>
         <div className={tile}>
-          <dt className="text-xs text-muted">Flexsaldo</dt>
+          <dt className="text-xs text-muted">{tr("Flexsaldo")}</dt>
           <dd className={`mt-0.5 text-xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-primary" : ""}`}>
             {flex ? signed(flex.balance) : "–"}
           </dd>
-          {!flex?.since && <dd className="text-xs text-muted">Räknas när du har registrerat tid</dd>}
+          {!flex?.since && <dd className="text-xs text-muted">{tr("Räknas när du har registrerat tid")}</dd>}
         </div>
       </dl>
 

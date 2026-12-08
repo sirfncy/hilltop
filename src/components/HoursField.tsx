@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "./LocaleProvider";
 
 /** "1,5", "1.5", "1:30" eller "90m" → timmar. null om det inte går att tolka. */
 export function parseHours(text: string) {
@@ -30,7 +31,7 @@ export function HoursField({
   onCommit,
   requireQuarters = false,
   required = false,
-  placeholder = "t.ex. 1,5 eller 1:15",
+  placeholder,
   inputRef,
   id,
   className = "w-40",
@@ -47,6 +48,7 @@ export function HoursField({
   id?: string;
   className?: string;
 }) {
+  const tr = useT();
   const [own, setOwn] = useState(initial == null ? "" : hoursText(initial));
   const text = value ?? own;
   const hours = parseHours(text);
@@ -76,16 +78,16 @@ export function HoursField({
         }}
         inputMode="decimal"
         required={required}
-        placeholder={placeholder}
+        placeholder={placeholder ?? tr("t.ex. 1,5 eller 1:15")}
         aria-invalid={bad || undefined}
         className={`rounded-lg border border-line px-3 py-2 outline-none focus:border-primary ${className}`}
       />
       <span className={`text-sm ${bad ? "text-alert" : "text-muted"}`}>
         {hours == null || hours <= 0
-          ? "timmar"
+          ? tr("timmar")
           : bad
-            ? "Bara hela kvartar"
-            : `= ${Math.floor(hours)} h ${Math.round((hours % 1) * 60)} min`}
+            ? tr("Bara hela kvartar")
+            : tr("= {h} h {m} min", { h: Math.floor(hours), m: Math.round((hours % 1) * 60) })}
       </span>
     </span>
   );

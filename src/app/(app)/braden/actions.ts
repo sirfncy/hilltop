@@ -1,12 +1,14 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { sendEmailsSoon } from "@/lib/email/notifications";
 import { suggestTimeOnDone } from "@/lib/actions/tasks";
 
-type Result = { error?: string };
+/** `moved: true` = kortet flyttades även om något annat (t.ex. ordningen) misslyckades. */
+type Result = { error?: string; moved?: boolean };
 
 async function requireUser() {
   const supabase = await createClient();
@@ -21,38 +23,38 @@ async function requireUser() {
  * Rättigheter (vem som får flytta vad) styrs av RLS i databasen.
  */
 export async function moveCard(cardId: string, toColumnId: string, orderedIds: string[]): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {}; // demoläge: inget sparas
   const { supabase } = await requireUser();
 
-  const { data: column } = await supabase
-    .from("board_columns")
-    .select("task_status")
-    .eq("id", toColumnId)
-    .single();
-
+  const [{ data: column }, { data: before }] = await Promise.all([
+    supabase.from("board_columns").select("task_status").eq("id", toColumnId).single(),
+    supabase.from("tasks").select("status").eq("id", cardId).maybeSingle(),
+  ]);
   const status = column?.task_status ?? null;
-  const { data: before } = await supabase.from("tasks").select("status").eq("id", cardId).maybeSingle();
   const moved = await supabase
     .from("tasks")
     .update({
       board_column_id: toColumnId,
-      ...(status && { status, completed_at: status === "done" ? new Date().toISOString() : null }),
+      // Klar-datumet sätts bara när statusen faktiskt ändras (inte när man flyttar om inom Klart)
+      ...(status && status !== before?.status && { status, completed_at: status === "done" ? new Date().toISOString() : null }),
     })
     .eq("id", cardId)
     .select("id");
 
   if (moved.error || !moved.data?.length) {
-    return { error: "Du har inte behörighet att flytta det här kortet." };
+    return { error: tr("Du har inte behörighet att flytta det här kortet.") };
   }
 
   const results = await Promise.all(
     orderedIds.map((id, i) => supabase.from("tasks").update({ sort_order: i }).eq("id", id)),
   );
-  if (results.some((r) => r.error)) return { error: "Ordningen kunde inte sparas." };
   if (status === "done" && before?.status !== "done") await suggestTimeOnDone(cardId);
 
   revalidatePath("/braden");
   revalidatePath("/projekt", "layout");
+  // Kortet är flyttat; brädet laddas om från servern så att skärmen visar den ordning som faktiskt sparades
+  if (results.some((r) => r.error)) return { error: tr("Kortet flyttades, men ordningen kunde inte sparas helt."), moved: true };
   return {};
 }
 
@@ -62,8 +64,9 @@ export async function createCard(
   title: string,
   extra: { assignee_id?: string | null; estimate_hours?: number | null } = {},
 ): Promise<Result & { id?: string; key?: string | null }> {
+  const tr = await getT();
   const clean = title.trim();
-  if (!clean) return { error: "Skriv en titel." };
+  if (!clean) return { error: tr("Skriv en titel.") };
   if (!isSupabaseConfigured) return { id: `demo-${crypto.randomUUID()}`, key: null };
 
   const { supabase, user } = await requireUser();
@@ -72,7 +75,7 @@ export async function createCard(
     .select("task_status, boards(project_id)")
     .eq("id", columnId)
     .single();
-  if (!column) return { error: "Kolumnen finns inte." };
+  if (!column) return { error: tr("Kolumnen finns inte.") };
 
   const projectId = (column.boards as unknown as { project_id: string | null } | null)?.project_id ?? null;
   // Nya ärenden hamnar i pågående sprint – annars i den förberedda
@@ -100,7 +103,7 @@ export async function createCard(
     .select("id, number, projects(code)")
     .single();
 
-  if (error) return { error: "Kortet kunde inte sparas." };
+  if (error) return { error: tr("Kortet kunde inte sparas.") };
   sendEmailsSoon();
   revalidatePath("/braden");
   revalidatePath("/projekt", "layout");

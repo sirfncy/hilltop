@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale, useT } from "@/components/LocaleProvider";
+import { dateLocale } from "@/lib/i18n";
 import { Segmented } from "@/components/Segmented";
 import { useState, useTransition } from "react";
 import { Search } from "lucide-react";
@@ -27,6 +29,8 @@ const sub = (u: AdminUser) => [u.email, u.company].filter(Boolean).join(" · ");
 /** Fliken Användare: alla som har konto – roll, profilbild och ta bort. */
 export function UserList({ users, meId }: { users: AdminUser[]; meId: string | null }) {
   const tz = useTimeZone();
+  const tr = useT();
+  const locale = dateLocale(useLocale());
   const { error, pending, run } = useRun();
   const [confirming, setConfirming] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -40,9 +44,9 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
   );
   const removed = users.filter((u) => !u.active);
   const filters = [
-    { key: "alla", label: "Alla" },
-    { key: "anstalld", label: "Anställda" },
-    { key: "kund", label: "Kunder" },
+    { key: "alla", label: tr("Alla") },
+    { key: "anstalld", label: tr("Anställda") },
+    { key: "kund", label: tr("Kunder") },
   ] as const;
 
   return (
@@ -56,13 +60,13 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Sök namn, e-post eller företag"
-            aria-label="Sök användare"
+            placeholder={tr("Sök namn, e-post eller företag")}
+            aria-label={tr("Sök användare")}
             className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
           />
         </label>
         <Segmented
-          label="Typ av användare"
+          label={tr("Typ av användare")}
           value={type}
           onChange={setType}
           options={filters.map((f) => ({ value: f.key, label: f.label }))}
@@ -70,45 +74,45 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
       </div>
 
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
-        {active.length === 0 && <li className="px-5 py-3 text-sm text-muted">{q || type !== "alla" ? "Inga träffar." : "Inga användare."}</li>}
+        {active.length === 0 && <li className="px-5 py-3 text-sm text-muted">{q || type !== "alla" ? tr("Inga träffar.") : tr("Inga användare.")}</li>}
         {active.map((u) => (
           <li key={u.id} className="flex items-center gap-3 px-5 py-2.5">
             <AvatarUpload userId={u.id} name={u.full_name ?? u.email} src={u.avatar_url} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">
                 {u.full_name ?? u.email}
-                {u.id === meId && <span className="text-muted"> (du)</span>}
+                {u.id === meId && <span className="text-muted"> ({tr("du")})</span>}
               </span>
               <span className="block truncate text-xs text-muted">{sub(u)}</span>
             </span>
             <span className="hidden shrink-0 text-xs text-muted sm:block">
-              {u.last_sign_in_at ? `Senast inloggad ${lastSeen(u.last_sign_in_at, tz)}` : "Har inte loggat in"}
+              {u.last_sign_in_at ? tr("Senast inloggad {date}", { date: lastSeen(u.last_sign_in_at, tz, locale) }) : tr("Har inte loggat in")}
             </span>
-            <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? "Kund" : "Anställd"}</span>
+            <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? tr("Kund") : tr("Anställd")}</span>
             <select
               value={u.role === "admin" ? "admin" : "medarbetare"}
               disabled={u.id === meId}
               onChange={(e) => run(() => setUserRole(u.id, e.target.value as "admin" | "medarbetare"))}
-              aria-label={`Roll för ${u.full_name ?? u.email}`}
+              aria-label={tr("Roll för {name}", { name: u.full_name ?? u.email ?? "" })}
               className="rounded-md border border-line bg-surface py-1 pl-2 text-sm disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent"
             >
-              <option value="medarbetare">Användare</option>
-              <option value="admin">Admin</option>
+              <option value="medarbetare">{tr("Användare")}</option>
+              <option value="admin">{tr("Admin")}</option>
             </select>
             {u.id !== meId &&
               (confirming === u.id ? (
                 <span className="flex items-center gap-2 text-xs">
-                  <span className="max-w-[220px] text-muted">Inloggningen raderas. Det personen gjort behålls, anonymiserat.</span>
+                  <span className="max-w-[220px] text-muted">{tr("Inloggningen raderas. Det personen gjort behålls, anonymiserat.")}</span>
                   <button type="button" onClick={() => (setConfirming(null), run(() => deleteUser(u.id)))} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
-                    Ta bort
+                    {tr("Ta bort")}
                   </button>
                   <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle">
-                    Avbryt
+                    {tr("Avbryt")}
                   </button>
                 </span>
               ) : (
                 <button type="button" onClick={() => setConfirming(u.id)} className="rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-alert">
-                  Ta bort
+                  {tr("Ta bort")}
                 </button>
               ))}
           </li>
@@ -117,13 +121,13 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
 
       {removed.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-muted">Borttagna ({removed.length})</summary>
+          <summary className="cursor-pointer text-muted">{tr("Borttagna ({n})", { n: removed.length })}</summary>
           <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface">
             {removed.map((u) => (
               <li key={u.id} className="flex items-center gap-3 px-5 py-2 text-muted">
                 <span className="min-w-0 flex-1 truncate">{u.full_name ?? u.email}</span>
                 <button type="button" onClick={() => run(() => setUserActive(u.id, true))} className="rounded-md px-2 py-1 text-xs hover:bg-subtle hover:text-ink">
-                  Återställ
+                  {tr("Återställ")}
                 </button>
               </li>
             ))}
@@ -134,13 +138,15 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
   );
 }
 
-const lastSeen = (iso: string, tz: string) =>
-  formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" }) + ` ${clockInTz(iso, tz)}`;
-const date = (iso: string | null, tz: string) => (iso ? formatInTz(iso, tz, { day: "numeric", month: "short" }) : "");
+const lastSeen = (iso: string, tz: string, locale: string) =>
+  formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" }, locale) + ` ${clockInTz(iso, tz)}`;
+const date = (iso: string | null, tz: string, locale: string) => (iso ? formatInTz(iso, tz, { day: "numeric", month: "short" }, locale) : "");
 
 /** Fliken Inbjudna: har fått en inbjudan men inte loggat in än. */
 export function InvitedList({ users }: { users: AdminUser[] }) {
   const tz = useTimeZone();
+  const tr = useT();
+  const locale = dateLocale(useLocale());
   const { error, pending, run } = useRun();
   const [confirming, setConfirming] = useState<string | null>(null);
 
@@ -148,7 +154,7 @@ export function InvitedList({ users }: { users: AdminUser[] }) {
     <div className="space-y-4">
       {error && <Notice tone="error">{error}</Notice>}
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
-        {users.length === 0 && <li className="px-5 py-3 text-sm text-muted">Inga väntande inbjudningar.</li>}
+        {users.length === 0 && <li className="px-5 py-3 text-sm text-muted">{tr("Inga väntande inbjudningar.")}</li>}
         {users.map((u) => (
           <li key={u.id} className="flex items-center gap-3 px-5 py-2.5">
             <Avatar name={u.full_name ?? u.email} size="md" />
@@ -157,20 +163,20 @@ export function InvitedList({ users }: { users: AdminUser[] }) {
               <span className="block truncate text-xs text-muted">{sub(u)}</span>
             </span>
             <span className="shrink-0 text-xs text-muted">
-              {u.role === "admin" ? "Admin · " : ""}Inbjuden {date(u.invited_at, tz)}
+              {u.role === "admin" ? `${tr("Admin")} · ` : ""}{tr("Inbjuden {date}", { date: date(u.invited_at, tz, locale) })}
             </span>
             {confirming === u.id ? (
               <span className="flex items-center gap-1 text-xs">
                 <button type="button" onClick={() => (setConfirming(null), run(() => revokeInvite(u.id)))} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
-                  Dra tillbaka
+                  {tr("Dra tillbaka")}
                 </button>
                 <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle">
-                  Avbryt
+                  {tr("Avbryt")}
                 </button>
               </span>
             ) : (
               <button type="button" onClick={() => setConfirming(u.id)} className="rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-alert">
-                Dra tillbaka
+                {tr("Dra tillbaka")}
               </button>
             )}
           </li>

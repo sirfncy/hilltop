@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -17,46 +18,49 @@ async function requireUser() {
 
 /** Sparar när (och om) påminnelsen om tidrapportering ska gå ut. */
 export async function saveReminder(enabled: boolean, time: string): Promise<Result> {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { error: "Välj en tid, t.ex. 16:30." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  const tr = await getT();
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { error: tr("Välj en tid, t.ex. 16:30.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const { supabase, user } = await requireUser();
   const { error } = await supabase
     .from("user_settings")
     .upsert({ user_id: user.id, reminder_enabled: enabled, reminder_time: time, updated_at: new Date().toISOString() });
-  if (error) return { error: "Inställningen kunde inte sparas." };
+  if (error) return { error: tr("Inställningen kunde inte sparas.") };
   revalidatePath("/", "layout");
   return {};
 }
 
 /** Admin: hur många timmar en arbetsvecka är (styr dagstapeln, påminnelsen och flex). */
 export async function saveWeeklyHours(hours: number): Promise<Result> {
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 80) return { error: "Ange mellan 1 och 80 timmar." };
-  if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-6) return { error: "Ange timmar i kvartar, t.ex. 37,5 eller 40." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  const tr = await getT();
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 80) return { error: tr("Ange mellan 1 och 80 timmar.") };
+  if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-6) return { error: tr("Ange timmar i kvartar, t.ex. 37,5 eller 40.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const { supabase } = await requireUser();
   const { data, error } = await supabase
     .from("app_settings")
     .update({ weekly_hours: hours, updated_at: new Date().toISOString() })
     .eq("id", 1)
     .select("id");
-  if (error) return { error: "Inställningen kunde inte sparas." };
-  if (!data?.length) return { error: "Bara admin kan ändra arbetstiden." };
+  if (error) return { error: tr("Inställningen kunde inte sparas.") };
+  if (!data?.length) return { error: tr("Bara admin kan ändra arbetstiden.") };
   revalidatePath("/", "layout");
   return {};
 }
 
 /** Admin: månaden då ny semesterperiod börjar (den 1:a). */
 export async function saveVacationMonth(month: number): Promise<Result> {
-  if (!Number.isInteger(month) || month < 1 || month > 12) return { error: "Välj en månad." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  const tr = await getT();
+  if (!Number.isInteger(month) || month < 1 || month > 12) return { error: tr("Välj en månad.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const { supabase } = await requireUser();
   const { data, error } = await supabase
     .from("app_settings")
     .update({ vacation_year_start_month: month, updated_at: new Date().toISOString() })
     .eq("id", 1)
     .select("id");
-  if (error) return { error: "Inställningen kunde inte sparas." };
-  if (!data?.length) return { error: "Bara admin kan ändra semesterperioden." };
+  if (error) return { error: tr("Inställningen kunde inte sparas.") };
+  if (!data?.length) return { error: tr("Bara admin kan ändra semesterperioden.") };
   revalidatePath("/", "layout");
   return {};
 }

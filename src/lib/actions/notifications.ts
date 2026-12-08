@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -103,18 +104,19 @@ export async function markNotificationsRead(id?: string): Promise<void> {
   else revalidatePath("/", "layout"); // uppdaterar märket vid Inbox
 }
 
-/** Tar bort en notis (eller alla dina, om id saknas). RLS gör att man bara når sina egna. */
-export async function deleteNotifications(id?: string): Promise<{ error?: string }> {
+/** Tar bort de notiser du ser (id från databasen). RLS gör att man bara når sina egna. */
+export async function deleteNotifications(ids: string[]): Promise<{ error?: string }> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
+  const clean = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 500);
+  if (clean.length === 0) return {};
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { error: "Inte inloggad." };
-  let q = supabase.from("notifications").delete().eq("user_id", auth.user.id);
-  if (id) q = q.eq("id", id);
-  const { error } = await q;
+  if (!auth.user) return { error: tr("Inte inloggad.") };
+  const { error } = await supabase.from("notifications").delete().eq("user_id", auth.user.id).in("id", clean);
   if (error) {
     console.error("deleteNotifications:", error.message);
-    return { error: "Det gick inte att rensa." };
+    return { error: tr("Det gick inte att rensa.") };
   }
   revalidatePath("/", "layout");
   return {};

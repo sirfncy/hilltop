@@ -141,7 +141,8 @@ async function Notifications({ locale }: { locale: Locale }) {
 }
 
 async function Integrations({ google, locale }: { google?: string; locale: Locale }) {
-  const message = (google ? MESSAGES[google] : undefined) ?? null;
+  const found = google ? MESSAGES[google] : undefined;
+  const message = found ? { ...found, text: tr(locale, found.text) } : null;
   const [connection, claude] = await Promise.all([getGoogleConnection(), getClaudeConnection()]);
 
   // Saknar kopplingen någon av rättigheterna vi ber om nu? Då behöver man koppla om.

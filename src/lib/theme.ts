@@ -28,7 +28,7 @@ export const DEFAULT_THEME: ThemePrefs = { mode: "light", accent: "blue" };
  * Lyssnar också på systemets mörka läge och exponerar window.__hilltopTheme()
  * så att inställningssidan kan räkna om efter ett nytt val.
  */
-export const themeBootScript = `try{var d=document.documentElement,t=JSON.parse(localStorage.getItem("${THEME_STORAGE_KEY}")||"{}");d.dataset.accent=t.accent||"blue";d.dataset.mode=t.mode||(t.autoDark?"auto":"light");var m=matchMedia("(prefers-color-scheme: dark)"),u=function(){var x=d.dataset.mode;d.dataset.theme=x==="dark"||(x==="auto"&&m.matches)?"dark":"light"};u();m.addEventListener("change",u);window.__hilltopTheme=u}catch(e){}`;
+export const themeBootScript = `try{var d=document.documentElement;d.lang=/(?:^|;\\s*)locale=en(?:;|$)/.test(document.cookie)?"en":"sv";var t=JSON.parse(localStorage.getItem("${THEME_STORAGE_KEY}")||"{}");d.dataset.accent=t.accent||"blue";d.dataset.mode=t.mode||(t.autoDark?"auto":"light");var m=matchMedia("(prefers-color-scheme: dark)"),u=function(){var x=d.dataset.mode;d.dataset.theme=x==="dark"||(x==="auto"&&m.matches)?"dark":"light"};u();m.addEventListener("change",u);window.__hilltopTheme=u}catch(e){}`;
 
 /** Nuvarande val, läst från <html>. Som text så att React kan jämföra snabbt. */
 export function themeSnapshot(): string {

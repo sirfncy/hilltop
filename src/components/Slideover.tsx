@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 
 const EXIT_MS = 160;
 
@@ -49,14 +50,12 @@ export function Slideover({
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  useEffect(() => {
-    // Fokus i panelen om inget redan har autofokus
-    if (!panel.current?.contains(document.activeElement)) panel.current?.focus();
-  }, [panel]);
+  // Fokus stannar i panelen och går tillbaka till det som öppnade den när panelen stängs
+  useFocusTrap(panel, undefined, "container");
 
   return (
     <>
-      <div data-closing={closing || undefined} className="slideover-scrim fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
+      <div data-closing={closing || undefined} className="slideover-scrim fixed inset-0 z-40 bg-scrim/10" onClick={onClose} aria-hidden />
       <aside
         ref={panel}
         tabIndex={-1}

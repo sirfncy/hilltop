@@ -19,8 +19,8 @@ export default function AuthorizePage({ searchParams }: { searchParams: Promise<
     <div className="relative grid h-full place-items-center overflow-hidden bg-login-bg p-6">
       <CloudDecoration className="pointer-events-none absolute bottom-0 right-[-8%] z-0 w-[120vw] text-login-wave" />
       <div className="relative z-10 w-full max-w-[420px]">
-        <h1 className="mb-8 text-center font-display text-5xl font-bold tracking-tight text-white">Hilltop</h1>
-        <div className="rounded-2xl bg-surface p-8 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.18)] sm:p-10">
+        <h1 className="mb-8 text-center font-display text-5xl font-bold tracking-tight text-login-title">Hilltop</h1>
+        <div className="rounded-2xl bg-surface p-8 shadow-float sm:p-10">
           <Suspense>
             <Consent searchParams={searchParams} />
           </Suspense>
@@ -80,7 +80,7 @@ async function Consent({ searchParams }: { searchParams: Promise<Params> }) {
         <button
           name="decision"
           value="allow"
-          className="flex-1 rounded-lg bg-primary py-2.5 font-medium text-white transition-colors hover:bg-primary-hover"
+          className="flex-1 rounded-lg bg-primary py-2.5 font-medium text-on-primary transition-colors hover:bg-primary-hover"
         >
           {t(locale, "Tillåt")}
         </button>

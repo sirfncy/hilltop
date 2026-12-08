@@ -2,6 +2,8 @@
 
 import { Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useClientLocale } from "@/lib/clientLocale";
+import { LocaleProvider } from "./LocaleProvider";
 import {
   AllocationSkeleton,
   InboxSkeleton,
@@ -51,11 +53,14 @@ export function ProjectPageSkeleton() {
 /**
  * Layoutens fallback. URL-hooks i en fallback kräver en egen Suspense (se Next-dokumentationen för
  * Cache Components), annars kan bygget falla på sidor med dynamiska delar i adressen.
+ * Fallbacken ligger utanför layoutens LocaleProvider, så språket läses från kakan här.
  */
 export function RouteSkeleton() {
   return (
-    <Suspense fallback={null}>
-      <Skeletons />
-    </Suspense>
+    <LocaleProvider locale={useClientLocale()}>
+      <Suspense fallback={null}>
+        <Skeletons />
+      </Suspense>
+    </LocaleProvider>
   );
 }

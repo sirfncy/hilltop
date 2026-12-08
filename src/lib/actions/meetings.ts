@@ -3,11 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { createMeeting, getBusy, getMeetingRooms, type MeetingRoom } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { createClient } from "@/lib/supabase/server";
 import { getRooms } from "@/lib/data/rooms";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { ROOM_SYNC_MAX_AGE_MS, syncRooms } from "@/lib/rooms";
 import { clockInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
+import { getT } from "@/lib/locale";
 
 /** Rummen hämtas om från Google (med samma admins koppling) om listan är äldre än ett dygn. */
 async function refreshRoomsIfOld() {
@@ -40,16 +42,17 @@ async function localISO(date: string, time: string) {
 
 /** Skapar mötet i Google Kalender och skickar inbjudan. Digitalt = Google Meet-länk. */
 export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: string; meet?: string; link?: string }> {
-  if (!input.title.trim()) return { error: "Ge mötet en titel." };
+  const tr = await getT();
+  if (!input.title.trim()) return { error: tr("Ge mötet en titel.") };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !/^\d{2}:\d{2}$/.test(input.start) || !/^\d{2}:\d{2}$/.test(input.end)) {
-    return { error: "Välj dag och tid." };
+    return { error: tr("Välj dag och tid.") };
   }
-  if (input.end <= input.start) return { error: "Mötet måste sluta efter att det börjar." };
+  if (input.end <= input.start) return { error: tr("Mötet måste sluta efter att det börjar.") };
   const attendees = [...new Set(input.attendees.map((a) => a.trim().toLowerCase()).filter(Boolean))];
   const bad = attendees.find((a) => !EMAIL.test(a));
-  if (bad) return { error: `”${bad}” är ingen e-postadress.` };
-  if (attendees.length === 0) return { error: "Lägg till minst en deltagare." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – inga möten skickas." };
+  if (bad) return { error: tr("”{bad}” är ingen e-postadress.", { bad }) };
+  if (attendees.length === 0) return { error: tr("Lägg till minst en deltagare.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inga möten skickas.") };
 
   const res = await createMeeting({
     title: input.title.trim(),
@@ -62,11 +65,15 @@ export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: 
     room: input.online ? null : (input.room ?? null),
   });
   if (!res.error) revalidatePath("/veckoplan");
-  return res;
+  return res.error ? { ...res, error: tr(res.error) } : res;
 }
 
 /** Rum att välja bland vid "På plats": de admin lagt in, plus rum i din egen Google-kalenderlista. */
 export async function listMeetingRooms(): Promise<MeetingRoom[]> {
+  if (isSupabaseConfigured) {
+    const { data } = await (await createClient()).auth.getUser();
+    if (!data.user) return [];
+  }
   await refreshRoomsIfOld();
   const [saved, own] = await Promise.all([getRooms(), isSupabaseConfigured ? getMeetingRooms() : Promise.resolve([])]);
   const rooms: MeetingRoom[] = saved.map((r) => ({ id: r.resource_email, name: r.name, location: r.location, capacity: r.capacity }));

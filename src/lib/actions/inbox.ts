@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { revalidatePath } from "next/cache";
@@ -9,31 +10,33 @@ type Result = { error?: string };
 
 /** Sparar vad som är bortvalt i Inbox. */
 export async function saveInboxPrefs(off: string[]): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { error: "Inte inloggad." };
+  if (!auth.user) return { error: tr("Inte inloggad.") };
   const clean = off.filter((k) => /^(notifications|invites|reminders|mail|birthdays|away|n:[a-z_]+)$/.test(k));
   const { error } = await supabase.from("user_settings").upsert({ user_id: auth.user.id, inbox_prefs: { off: clean } }, { onConflict: "user_id" });
-  return error ? { error: "Valet kunde inte sparas." } : {};
+  return error ? { error: tr("Valet kunde inte sparas.") } : {};
 }
 
 /** Svarar på en mötesinbjudan i din Google-kalender (organisatören får svaret). */
 export async function respondToInvite(eventId: string, response: "accepted" | "tentative" | "declined"): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
-  if (!/^[\w-]+$/.test(eventId)) return { error: "Ogiltigt möte." };
+  if (!/^[\w-]+$/.test(eventId)) return { error: tr("Ogiltigt möte.") };
   const token = await getGoogleAccessToken();
-  if (!token) return { error: "Koppla Google under Inställningar först." };
+  if (!token) return { error: tr("Koppla Google under Inställningar först.") };
   const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`;
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const got = await fetch(url, { headers, cache: "no-store" });
-  if (!got.ok) return { error: "Mötet hittades inte." };
+  if (!got.ok) return { error: tr("Mötet hittades inte.") };
   const event = (await got.json()) as { attendees?: { self?: boolean; responseStatus?: string }[] };
   const attendees = (event.attendees ?? []).map((a) => (a.self ? { ...a, responseStatus: response } : a));
   const res = await fetch(`${url}?sendUpdates=all`, { method: "PATCH", headers, body: JSON.stringify({ attendees }) });
   if (!res.ok) {
     console.error("respondToInvite:", res.status, await res.text());
-    return { error: res.status === 403 ? "Koppla om Google under Inställningar för att få svara." : "Svaret kunde inte skickas." };
+    return { error: res.status === 403 ? tr("Koppla om Google under Inställningar för att få svara.") : tr("Svaret kunde inte skickas.") };
   }
   revalidatePath("/", "layout");
   return {};
@@ -41,17 +44,18 @@ export async function respondToInvite(eventId: string, response: "accepted" | "t
 
 /** Döljer en sak i Inbox (mejl, inbjudan eller påminnelse) utan att den behöver läsas. */
 export async function hideInboxItem(id: string): Promise<Result> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return {};
-  if (!/^(mail|invite|time)-[\w-]+$/.test(id)) return { error: "Ogiltig post." };
+  if (!/^(mail|invite|time)-[\w-]+$/.test(id)) return { error: tr("Ogiltig post.") };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { error: "Inte inloggad." };
+  if (!auth.user) return { error: tr("Inte inloggad.") };
   const { data } = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
   const current = Array.isArray(data?.inbox_hidden) ? (data!.inbox_hidden as string[]) : [];
   // Mejlen i Inbox är högst en vecka gamla, så listan behöver bara minnas de senaste
   const next = [...current.filter((x) => x !== id), id].slice(-300);
   const { error } = await supabase.from("user_settings").upsert({ user_id: auth.user.id, inbox_hidden: next }, { onConflict: "user_id" });
-  if (error) return { error: "Kunde inte dölja." };
+  if (error) return { error: tr("Kunde inte dölja.") };
   revalidatePath("/", "layout"); // uppdaterar märket vid Inbox
   return {};
 }
@@ -112,23 +116,24 @@ export type MailTaskInput = {
 
 /** Skapar ett ärende av ett mejl. Mejlets text och avsändare sparas i ärendet så alla kan läsa dem. */
 export async function createTaskFromMail(input: MailTaskInput): Promise<Result & { taskId?: string }> {
+  const tr = await getT();
   const title = input.title.trim();
-  if (!title) return { error: "Skriv en rubrik." };
-  if (!input.plan && !input.projectId) return { error: "Välj ett projekt." };
-  if (!/^[\w-]+$/.test(input.messageId)) return { error: "Ogiltigt mejl." };
+  if (!title) return { error: tr("Skriv en rubrik.") };
+  if (!input.plan && !input.projectId) return { error: tr("Välj ett projekt.") };
+  if (!/^[\w-]+$/.test(input.messageId)) return { error: tr("Ogiltigt mejl.") };
   if (input.plan) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.plan.date)) return { error: "Välj en dag." };
-    if (new Date(input.plan.end_at) <= new Date(input.plan.start_at)) return { error: "Sluttiden måste vara efter starttiden." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.plan.date)) return { error: tr("Välj en dag.") };
+    if (new Date(input.plan.end_at) <= new Date(input.plan.start_at)) return { error: tr("Sluttiden måste vara efter starttiden.") };
   }
-  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { error: "Inte inloggad." };
+  if (!auth.user) return { error: tr("Inte inloggad.") };
   const token = await getGoogleAccessToken();
-  if (!token) return { error: "Koppla Google under Inställningar först." };
+  if (!token) return { error: tr("Koppla Google under Inställningar först.") };
   const mail = await mailText(token, input.messageId);
-  if (!mail) return { error: "Mejlet kunde inte hämtas från Gmail." };
+  if (!mail) return { error: tr("Mejlet kunde inte hämtas från Gmail.") };
 
   const description = [
     `Från: ${mail.from}`,
@@ -158,7 +163,7 @@ export async function createTaskFromMail(input: MailTaskInput): Promise<Result &
     .single();
   if (error || !data) {
     console.error("createTaskFromMail:", error?.message);
-    return { error: "Ärendet kunde inte sparas." };
+    return { error: tr("Ärendet kunde inte sparas.") };
   }
   const hidden = await hideInboxItem(`mail-${input.messageId}`);
   if (hidden.error) console.error("hideInboxItem:", hidden.error);
@@ -172,45 +177,54 @@ const TODO_ID = /^[0-9a-f-]{36}$/;
 
 /** Lägger till något att göra i din lista överst i Inbox. */
 export async function addInboxTodo(title: string, extra?: { description?: string | null; estimate_hours?: number | null }): Promise<Result & { id?: string }> {
+  const tr = await getT();
   const clean = title.trim().slice(0, 300);
-  if (!clean) return { error: "Skriv vad som ska göras." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  if (!clean) return { error: tr("Skriv vad som ska göras.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const supabase = await createClient();
   const { data, error } = await supabase.from("inbox_todos").insert({ title: clean, description: extra?.description?.trim() || null, estimate_hours: extra?.estimate_hours ?? null }).select("id").single();
-  if (error || !data) return { error: "Kunde inte spara." };
+  if (error || !data) return { error: tr("Kunde inte spara.") };
   revalidatePath("/mitt-arbete");
   return { id: data.id };
 }
 
 /** Bockar av eller återställer något i listan. */
 export async function setInboxTodoDone(id: string, done: boolean): Promise<Result> {
-  if (!TODO_ID.test(id)) return { error: "Ogiltig post." };
+  const tr = await getT();
+  if (!TODO_ID.test(id)) return { error: tr("Ogiltig post.") };
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
   const { error } = await supabase.from("inbox_todos").update({ done }).eq("id", id);
-  return error ? { error: "Kunde inte spara." } : {};
+  return error ? { error: tr("Kunde inte spara.") } : {};
 }
 
 export async function deleteInboxTodo(id: string): Promise<Result> {
-  if (!TODO_ID.test(id)) return { error: "Ogiltig post." };
+  const tr = await getT();
+  if (!TODO_ID.test(id)) return { error: tr("Ogiltig post.") };
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
   const { error } = await supabase.from("inbox_todos").delete().eq("id", id);
-  return error ? { error: "Kunde inte ta bort." } : {};
+  return error ? { error: tr("Kunde inte ta bort.") } : {};
 }
 
 /** Planerar en sak: gör den till ett ärende i ett projekt (i projektets inkorg) och tar bort den från listan. */
 export async function planInboxTodo(id: string, projectId: string): Promise<Result> {
-  if (!TODO_ID.test(id) || !TODO_ID.test(projectId)) return { error: "Ogiltig post." };
-  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  const tr = await getT();
+  if (!TODO_ID.test(id) || !TODO_ID.test(projectId)) return { error: tr("Ogiltig post.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { error: "Inte inloggad." };
+  if (!auth.user) return { error: tr("Inte inloggad.") };
   const { data: todo } = await supabase.from("inbox_todos").select("title, description, estimate_hours").eq("id", id).maybeSingle();
-  if (!todo) return { error: "Hittade inte saken." };
+  if (!todo) return { error: tr("Hittade inte saken.") };
   const { error } = await supabase.from("tasks").insert({ title: todo.title, description: todo.description, estimate_hours: todo.estimate_hours, project_id: projectId, status: "inbox", assignee_id: auth.user.id });
-  if (error) return { error: "Ärendet kunde inte skapas." };
-  await supabase.from("inbox_todos").delete().eq("id", id);
+  if (error) return { error: tr("Ärendet kunde inte skapas.") };
+  const { error: todoError } = await supabase.from("inbox_todos").delete().eq("id", id);
+  if (todoError) {
+    console.error("planInboxTodo (delete):", todoError.message);
+    revalidatePath("/inbox");
+    return { error: tr("Ärendet skapades, men saken ligger kvar i listan. Ta bort den där.") };
+  }
   revalidatePath("/braden");
   revalidatePath(`/projekt/${projectId}`);
   revalidatePath("/mitt-arbete");

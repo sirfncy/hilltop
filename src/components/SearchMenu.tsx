@@ -174,7 +174,7 @@ export function SearchMenu({ role, locale, shortcut = true, customer = false }: 
       {open &&
         createPortal(
           <>
-            <div className="fade-in fixed inset-0 z-[60] bg-ink/10" onClick={close} aria-hidden />
+            <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={close} aria-hidden />
             <div
               role="dialog"
               aria-modal="true"

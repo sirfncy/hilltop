@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ColorSwatches, EpicChip } from "@/components/EpicMenu";
@@ -24,6 +25,7 @@ export function EpicManager({
   counts: Record<string, number>;
   canEdit: boolean;
 }) {
+  const tr = useT();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -41,7 +43,7 @@ export function EpicManager({
       )}
 
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
-        {epics.length === 0 && <li className="px-5 py-4 text-sm text-muted">Inga epics än.</li>}
+        {epics.length === 0 && <li className="px-5 py-4 text-sm text-muted">{tr("Inga epics än.")}</li>}
         {epics.map((epic) => (
           <EpicRow
             key={`${epic.id}-${epic.name}-${epic.color}`}
@@ -54,7 +56,7 @@ export function EpicManager({
         ))}
         <NewEpicRow onCreate={(name, color) => run(() => createEpic(projectId, name, color))} />
       </ul>
-      {!canEdit && <p className="mt-2 text-xs text-muted">Bara projektets medlemmar och admin kan ändra eller ta bort epics.</p>}
+      {!canEdit && <p className="mt-2 text-xs text-muted">{tr("Bara projektets medlemmar och admin kan ändra eller ta bort epics.")}</p>}
     </section>
   );
 }
@@ -72,6 +74,7 @@ function EpicRow({
   onSave: (change: { name?: string; color?: EpicColor }) => void;
   onDelete: () => void;
 }) {
+  const tr = useT();
   const [name, setName] = useState(epic.name);
   const [confirming, setConfirming] = useState(false);
 
@@ -88,7 +91,7 @@ function EpicRow({
       {canEdit ? (
         <input
           value={name}
-          aria-label={`Namn på epic ${epic.name}`}
+          aria-label={tr("Namn på epic {name}", { name: epic.name })}
           onChange={(e) => setName(e.target.value)}
           onBlur={saveName}
           onKeyDown={(e) => {
@@ -105,25 +108,25 @@ function EpicRow({
       )}
 
       <span className="shrink-0 text-xs text-muted">
-        {count} {count === 1 ? "ärende" : "ärenden"}
+        {count === 1 ? tr("1 ärende") : tr("{n} ärenden", { n: count })}
       </span>
 
       {canEdit &&
         (confirming ? (
           <span className="flex shrink-0 items-center gap-1 text-xs">
-            <span className="text-ink-2">{count > 0 ? "Ta bort? Ärendena blir utan epic." : "Ta bort?"}</span>
+            <span className="text-ink-2">{count > 0 ? tr("Ta bort? Ärendena blir utan epic.") : tr("Ta bort?")}</span>
             <button type="button" onClick={onDelete} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
-              Ta bort
+              {tr("Ta bort")}
             </button>
             <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle hover:text-ink">
-              Avbryt
+              {tr("Avbryt")}
             </button>
           </span>
         ) : (
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            aria-label={`Ta bort epic ${epic.name}`}
+            aria-label={tr("Ta bort epic {name}", { name: epic.name })}
             className="shrink-0 rounded-md p-1.5 text-muted hover:bg-subtle hover:text-alert"
           >
             <Trash2 size={15} />
@@ -135,6 +138,7 @@ function EpicRow({
 
 /** Färgprick som öppnar färgproverna. */
 function ColorButton({ value, disabled, onChange }: { value: string; disabled?: boolean; onChange: (color: EpicColor) => void }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -155,7 +159,7 @@ function ColorButton({ value, disabled, onChange }: { value: string; disabled?: 
       <button
         type="button"
         disabled={disabled}
-        aria-label="Byt färg"
+        aria-label={tr("Byt färg")}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="grid size-7 place-items-center rounded-md enabled:hover:bg-subtle"
@@ -178,6 +182,7 @@ function ColorButton({ value, disabled, onChange }: { value: string; disabled?: 
 }
 
 function NewEpicRow({ onCreate }: { onCreate: (name: string, color: EpicColor) => void }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [color, setColor] = useState<EpicColor>(DEFAULT_EPIC_COLOR);
@@ -191,7 +196,7 @@ function NewEpicRow({ onCreate }: { onCreate: (name: string, color: EpicColor) =
           className="flex w-full items-center gap-1.5 rounded-b-xl px-5 py-3 text-left text-sm text-muted hover:bg-subtle hover:text-ink"
         >
           <Plus size={15} />
-          Ny epic
+          {tr("Ny epic")}
         </button>
       </li>
     );
@@ -215,8 +220,8 @@ function NewEpicRow({ onCreate }: { onCreate: (name: string, color: EpicColor) =
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-          placeholder="Namn på epic"
-          aria-label="Namn på ny epic"
+          placeholder={tr("Namn på epic")}
+          aria-label={tr("Namn på ny epic")}
           className="w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -228,14 +233,14 @@ function NewEpicRow({ onCreate }: { onCreate: (name: string, color: EpicColor) =
               </span>
             )}
             <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
-              Avbryt
+              {tr("Avbryt")}
             </button>
             <button
               type="submit"
               disabled={!name.trim()}
-              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
             >
-              Skapa
+              {tr("Skapa")}
             </button>
           </div>
         </div>

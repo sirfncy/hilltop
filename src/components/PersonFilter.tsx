@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { Avatar } from "./AssigneeMenu";
 import type { Person } from "@/lib/types";
+import { useT } from "./LocaleProvider";
 
 /**
  * Profilbilder som filtrerar på person. Tom mängd = alla. Ej tilldelade har ingen ikon.
@@ -20,6 +21,7 @@ export function PersonFilter({
   value: Set<string>;
   onChange: (next: Set<string>) => void;
 }) {
+  const tr = useT();
   const shown = people.filter((p) => assigned.has(p.id));
   if (shown.length === 0) return null;
   const toggle = (id: string) => {
@@ -29,7 +31,7 @@ export function PersonFilter({
     onChange(next);
   };
   return (
-    <div role="group" aria-label="Filtrera på person" className="flex items-center -space-x-2.5">
+    <div role="group" aria-label={tr("Filtrera på person")} className="flex items-center -space-x-2.5">
       {shown.map((p) => (
         <PersonToggle
           key={p.id}
@@ -42,7 +44,7 @@ export function PersonFilter({
       ))}
       {value.size > 0 && (
         <button type="button" onClick={() => onChange(new Set())} className="relative ml-4 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
-          Visa alla
+          {tr("Visa alla")}
         </button>
       )}
     </div>
@@ -62,7 +64,8 @@ function PersonToggle({
   dimmed: boolean;
   onClick: () => void;
 }) {
-  const label = name ?? "Ej tilldelad";
+  const tr = useT();
+  const label = name ?? tr("Ej tilldelad");
   return (
     <button
       type="button"
@@ -81,6 +84,7 @@ function PersonToggle({
 
 /** Sökfält för ärenden (titel eller nyckel). */
 export function TaskSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const tr = useT();
   return (
     <label className="relative block">
       <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
@@ -88,8 +92,8 @@ export function TaskSearch({ value, onChange }: { value: string; onChange: (v: s
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Sök ärende…"
-        aria-label="Sök ärende på titel eller nyckel"
+        placeholder={tr("Sök ärende…")}
+        aria-label={tr("Sök ärende på titel eller nyckel")}
         className="w-52 rounded-md border border-line bg-surface py-1.5 pl-8 pr-2 text-sm outline-none placeholder:text-muted focus:border-primary"
       />
     </label>

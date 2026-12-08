@@ -5,6 +5,7 @@ import { createEpic, moveTaskToColumn, setSubtaskDone, updateTask, type TaskPatc
 import { setTaskSprint } from "@/lib/actions/projectExtras";
 import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Epic, Person, StatusColumn, TaskRef } from "@/lib/types";
+import { useT } from "@/components/LocaleProvider";
 
 /**
  * Lokal kopia av tasks och epics som ändras direkt i gränssnittet och sparas i bakgrunden.
@@ -16,6 +17,7 @@ export function useTaskCards(
   people: Person[],
   initialOpen: (TaskRef & { project_id: string | null }) | null = null,
 ) {
+  const tr = useT();
   const [cards, setCards] = useState(serverCards);
   const [prevServerCards, setPrevServerCards] = useState(serverCards);
   const [epics, setEpics] = useState(serverEpics);
@@ -32,8 +34,17 @@ export function useTaskCards(
     setEpics(serverEpics);
   }
 
+  /**
+   * Återställer bara det kort som misslyckades – inte hela listan – så att andra
+   * ändringar som hann sparas under tiden inte försvinner från skärmen.
+   */
+  function restore(previous: BoardCard | undefined) {
+    if (!previous) return;
+    setCards((prev) => prev.map((c) => (c.id === previous.id ? previous : c)));
+  }
+
   async function patch(cardId: string, change: TaskPatch) {
-    const before = cards;
+    const before = cards.find((c) => c.id === cardId);
     const assignee = change.assignee_id !== undefined ? people.find((p) => p.id === change.assignee_id) : undefined;
     const epic = change.epic_id !== undefined ? epics.find((e) => e.id === change.epic_id) : undefined;
     setCards((prev) =>
@@ -57,7 +68,7 @@ export function useTaskCards(
     );
     const res = await updateTask(cardId, change);
     if (res.error) {
-      setCards(before);
+      restore(before);
       setError(res.error);
     } else {
       setError(null);
@@ -66,7 +77,7 @@ export function useTaskCards(
 
   /** Byter status = flyttar kortet sist i vald kolumn. */
   async function move(cardId: string, column: StatusColumn) {
-    const before = cards;
+    const before = cards.find((c) => c.id === cardId);
     setCards((prev) => {
       const last = Math.max(-1, ...prev.filter((c) => c.board_column_id === column.id).map((c) => c.sort_order));
       return prev.map((c) =>
@@ -75,7 +86,7 @@ export function useTaskCards(
     });
     const res = await moveTaskToColumn(cardId, column.id);
     if (res.error) {
-      setCards(before);
+      restore(before);
       setError(res.error);
     } else {
       setError(null);
@@ -86,11 +97,10 @@ export function useTaskCards(
   async function setSprint(cardId: string, sprintId: string | null) {
     const card = cards.find((c) => c.id === cardId);
     if (!card) return;
-    const before = cards;
     setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, sprint_id: sprintId } : c)));
     const res = await setTaskSprint(card.project_id, cardId, sprintId);
     if (res.error) {
-      setCards(before);
+      restore(card);
       setError(res.error);
     } else setError(null);
   }
@@ -98,7 +108,7 @@ export function useTaskCards(
   async function addEpic(projectId: string, name: string, color?: EpicColor): Promise<Epic | null> {
     const res = await createEpic(projectId, name, color);
     if (res.error || !res.epic) {
-      setError(res.error ?? "Epicen kunde inte skapas.");
+      setError(res.error ?? tr("Epicen kunde inte skapas."));
       return null;
     }
     const epic = res.epic;
@@ -132,9 +142,16 @@ export function useTaskCards(
     },
     onMove: async (column: StatusColumn) => {
       if (openCard !== stub) return move(openCard.id, column);
+      const previous = openCard;
       setStub({ ...openCard, status: column.task_status ?? openCard.status });
-      const res = await setSubtaskDone(openCard.id, column.task_status === "done");
-      if (res.error) setError(res.error);
+      // Riktig kolumn: flytta dit (så "Pågår" blir pågår). Annars bara klar/inte klar.
+      const res = column.id
+        ? await moveTaskToColumn(openCard.id, column.id)
+        : await setSubtaskDone(openCard.id, column.task_status === "done");
+      if (res.error) {
+        setStub(previous);
+        setError(res.error);
+      }
     },
     onOpenTask: (ref: TaskRef) => openTask(ref),
     onSetSprint: async (sprintId: string | null) => {

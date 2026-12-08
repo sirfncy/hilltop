@@ -6,6 +6,7 @@ import { Camera, Loader2 } from "lucide-react";
 import { setAvatarUrl } from "@/lib/actions/users";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "./AssigneeMenu";
+import { useT } from "./LocaleProvider";
 
 const MAX_MB = 5;
 
@@ -15,10 +16,11 @@ export function AvatarUpload({ userId, name, src, size = "md" }: { userId: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const tr = useT();
 
   async function upload(file: File) {
-    if (!file.type.startsWith("image/")) return setError("Välj en bild.");
-    if (file.size > MAX_MB * 1024 * 1024) return setError(`Bilden får vara högst ${MAX_MB} MB.`);
+    if (!file.type.startsWith("image/")) return setError(tr("Välj en bild."));
+    if (file.size > MAX_MB * 1024 * 1024) return setError(tr("Bilden får vara högst {n} MB.", { n: MAX_MB }));
     setBusy(true);
     setError(null);
     const supabase = createClient();
@@ -27,7 +29,7 @@ export function AvatarUpload({ userId, name, src, size = "md" }: { userId: strin
     const { error: upErr } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: false });
     if (upErr) {
       setBusy(false);
-      return setError("Bilden kunde inte laddas upp.");
+      return setError(tr("Bilden kunde inte laddas upp."));
     }
     const url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     const res = await setAvatarUrl(userId, url);
@@ -43,14 +45,14 @@ export function AvatarUpload({ userId, name, src, size = "md" }: { userId: strin
       <button
         type="button"
         onClick={() => picker.current?.click()}
-        aria-label={`Byt profilbild för ${name ?? "användaren"}`}
-        title="Byt profilbild"
+        aria-label={tr("Byt profilbild för {name}", { name: name ?? tr("användaren") })}
+        title={tr("Byt profilbild")}
         className={`group relative grid ${dims} shrink-0 place-items-center overflow-hidden rounded-full ring-1 ring-ink/10`}
       >
         <span className={`${dims} [&>*]:!size-full ${initialsText}`}>
           <Avatar name={name ?? "?"} src={src} size="md" />
         </span>
-        <span className="absolute inset-0 grid place-items-center bg-ink/40 text-white opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="absolute inset-0 grid place-items-center bg-scrim/40 text-on-scrim opacity-0 transition-opacity group-hover:opacity-100">
           {busy ? <Loader2 size={size === "xl" ? 20 : 14} className="animate-spin" /> : <Camera size={size === "xl" ? 20 : 14} />}
         </span>
       </button>

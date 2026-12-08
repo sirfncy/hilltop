@@ -5,6 +5,7 @@ import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { DEMO_PEOPLE } from "./people";
 import { getProjects } from "./projects";
 import type { Person } from "@/lib/types";
+import { dateLocale, type Locale } from "@/lib/i18n";
 
 /** Antal veckor som visas, med början denna vecka. */
 export const ALLOCATION_WEEKS = 8;
@@ -99,19 +100,18 @@ function addBlock(cells: AllocationView["cells"], personId: string, week: string
  * Vad som är planerat per person och vecka, de kommande veckorna.
  * Admin ser alla; andra ser bara sin egen rad (`onlyUserId`).
  */
-export async function getAllocationView(today: Date, onlyUserId: string | null = null): Promise<AllocationView> {
+export async function getAllocationView(today: Date, onlyUserId: string | null = null, locale: Locale = "sv"): Promise<AllocationView> {
   const first = startOfWeek(today);
   const weeks: AllocationWeek[] = Array.from({ length: ALLOCATION_WEEKS }, (_, i) => {
     const d = addDays(first, i * 7);
     return {
       start: toISODate(d),
       number: isoWeekNumber(d),
-      label: d.toLocaleDateString("sv-SE", { day: "numeric", month: "short" }),
+      label: d.toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" }),
       current: i === 0,
     };
   });
   const weekSet = new Set(weeks.map((w) => w.start));
-  const lastDay = addDays(first, ALLOCATION_WEEKS * 7 - 1);
 
   const [projectList, dailyHours] = await Promise.all([getProjects(), getDailyHours()]);
   const projects = projectList

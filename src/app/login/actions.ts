@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/config";
 import { safeNext } from "@/lib/mcp/oauth";
+import { getT } from "@/lib/locale";
 
 export async function signIn(_: unknown, formData: FormData) {
   const supabase = await createClient();
@@ -12,13 +13,14 @@ export async function signIn(_: unknown, formData: FormData) {
     email: String(formData.get("email")),
     password: String(formData.get("password")),
   });
-  if (error) return { error: "Fel e-post eller lösenord." };
+  if (error) return { error: (await getT())("Fel e-post eller lösenord.") };
   redirect(safeNext(formData.get("next")) ?? "/veckoplan");
 }
 
 /** Skickar vidare till Google. Tillbaka landar man i /auth/callback, som kollar inbjudan. */
 export async function signInWithGoogle(_: unknown, formData?: FormData): Promise<{ error: string } | null> {
-  const notEnabled = { error: "Google-inloggning är inte påslagen än. Logga in med e-post och lösenord så länge." };
+  const tr = await getT();
+  const notEnabled = { error: tr("Google-inloggning är inte påslagen än. Logga in med e-post och lösenord så länge.") };
   if (!(await googleEnabled())) return notEnabled;
   const h = await headers();
   const origin = h.get("origin") ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;

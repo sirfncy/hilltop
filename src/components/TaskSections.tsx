@@ -21,6 +21,7 @@ import { TaskChip } from "./TaskChip";
 import { useClickOutside } from "./TaskBits";
 import { useTimeZone } from "./TimeZoneProvider";
 import { todayInTz } from "@/lib/timezone";
+import { useT } from "./LocaleProvider";
 
 const heading = "text-xs font-medium uppercase tracking-wider text-muted";
 
@@ -34,7 +35,7 @@ function DoneBox({ done, label, onToggle }: { done: boolean; label: string; onTo
       aria-label={label}
       onClick={onToggle}
       className={`grid size-5 shrink-0 place-items-center rounded-full border transition-colors ${
-        done ? "border-leaf-700 bg-leaf-700 text-white" : "border-line-strong hover:border-leaf-700"
+        done ? "border-leaf-700 bg-leaf-700 text-on-primary" : "border-line-strong hover:border-leaf-700"
       }`}
     >
       {done && <Check size={12} strokeWidth={3} />}
@@ -62,6 +63,7 @@ export function Subtasks({
   adding: boolean;
   onAddingChange: (v: boolean) => void;
 }) {
+  const tr = useT();
   const setAdding = onAddingChange;
   const [error, setError] = useState<string | null>(null);
   const done = items.filter((s) => s.status === "done").length;
@@ -82,7 +84,7 @@ export function Subtasks({
   return (
     <section className="mt-6">
       <div className="flex items-center gap-2">
-        <h3 className={heading}>Deluppgifter</h3>
+        <h3 className={heading}>{tr("Deluppgifter")}</h3>
         {items.length > 0 && (
           <span className="text-xs text-muted">
             {done}/{items.length}
@@ -94,7 +96,7 @@ export function Subtasks({
         <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
           {items.map((s) => (
             <li key={s.id} className="group flex items-center gap-2.5 px-3 py-2 text-sm">
-              <DoneBox done={s.status === "done"} label={`Klar: ${s.title}`} onToggle={() => toggle(s)} />
+              <DoneBox done={s.status === "done"} label={tr("Klar: {title}", { title: s.title })} onToggle={() => toggle(s)} />
               <button
                 type="button"
                 onClick={() => onOpen(s.id)}
@@ -106,7 +108,7 @@ export function Subtasks({
               <AssigneeMenu people={people} value={s.assignee_id ?? null} onChange={() => onOpen(s.id)} />
               <button
                 type="button"
-                aria-label={`Ta bort ${s.title}`}
+                aria-label={tr("Ta bort {name}", { name: s.title })}
                 onClick={async () => {
                   onChange(items.filter((i) => i.id !== s.id));
                   const res = await deleteTask(s.id);
@@ -129,11 +131,11 @@ export function Subtasks({
             people={people}
             meId={meId}
             autoFocus
-            placeholder="Ny deluppgift – estimat är valfritt"
+            placeholder={tr("Ny deluppgift – estimat är valfritt")}
             onCancel={() => setAdding(false)}
             onCreate={async (input) => {
               const res = await createSubtask(taskId, input);
-              if (res.error || !res.task) return res.error ?? "Kunde inte skapas.";
+              if (res.error || !res.task) return res.error ?? tr("Kunde inte skapas.");
               onChange([...items, res.task]);
             }}
           />
@@ -158,6 +160,7 @@ export function Checklist({
   adding: boolean;
   onAddingChange: (v: boolean) => void;
 }) {
+  const tr = useT();
   const [text, setText] = useState("");
   const setAdding = onAddingChange;
   const done = items.filter((i) => i.done).length;
@@ -174,7 +177,7 @@ export function Checklist({
   return (
     <section className="mt-6">
       <div className="flex items-center gap-2">
-        <h3 className={heading}>Checklista</h3>
+        <h3 className={heading}>{tr("Checklista")}</h3>
         {items.length > 0 && (
           <span className="text-xs text-muted">
             {done}/{items.length}
@@ -196,7 +199,7 @@ export function Checklist({
               <span className={`min-w-0 flex-1 ${item.done ? "text-muted line-through" : ""}`}>{item.text}</span>
               <button
                 type="button"
-                aria-label={`Ta bort ${item.text}`}
+                aria-label={tr("Ta bort {name}", { name: item.text })}
                 onClick={() => {
                   onChange(items.filter((i) => i.id !== item.id));
                   deleteChecklistItem(item.id);
@@ -225,8 +228,8 @@ export function Checklist({
             }
           }}
           onBlur={() => (text.trim() ? add() : setAdding(false))}
-          placeholder="Ny punkt – Enter sparar"
-          aria-label="Ny punkt i checklistan"
+          placeholder={tr("Ny punkt – Enter sparar")}
+          aria-label={tr("Ny punkt i checklistan")}
           className="mt-2 w-full rounded-lg border border-line px-3 py-1.5 text-sm outline-none focus:border-primary"
         />
       ) : null}
@@ -253,12 +256,13 @@ export function LinkedTasks({
   picking: boolean;
   onPickingChange: (v: boolean) => void;
 }) {
+  const tr = useT();
   const setPicking = onPickingChange;
   if (items.length === 0 && !picking) return null;
 
   return (
     <section className="mt-6">
-      <h3 className={heading}>Länkade ärenden</h3>
+      <h3 className={heading}>{tr("Länkade ärenden")}</h3>
       {items.length > 0 && (
         <ul className="mt-2 space-y-1">
           {items.map((t) => (
@@ -268,7 +272,7 @@ export function LinkedTasks({
               </div>
               <button
                 type="button"
-                aria-label={`Ta bort länken till ${t.title}`}
+                aria-label={tr("Ta bort länken till {title}", { title: t.title })}
                 onClick={() => {
                   onChange(items.filter((i) => i.id !== t.id));
                   unlinkTasks(taskId, t.id);
@@ -309,6 +313,7 @@ function TaskPicker({
   onPick: (t: TaskRef) => void;
   onClose: () => void;
 }) {
+  const tr = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TaskRef[]>([]);
   const [active, setActive] = useState(0);
@@ -343,13 +348,13 @@ function TaskPicker({
               onPick(results[active]);
             }
           }}
-          placeholder="Sök ärende i projektet – titel eller nyckel"
-          aria-label="Sök ärende att länka"
+          placeholder={tr("Sök ärende i projektet – titel eller nyckel")}
+          aria-label={tr("Sök ärende att länka")}
           className="w-full bg-transparent py-2 pl-8 pr-3 text-sm outline-none placeholder:text-muted"
         />
       </div>
       <ul className="max-h-56 overflow-y-auto p-1">
-        {results.length === 0 && <li className="px-2 py-1.5 text-sm text-muted">{query ? "Inga träffar" : "Skriv för att söka"}</li>}
+        {results.length === 0 && <li className="px-2 py-1.5 text-sm text-muted">{query ? tr("Inga träffar") : tr("Skriv för att söka")}</li>}
         {results.map((t, i) => (
           <li key={t.id}>
             <button
@@ -370,6 +375,7 @@ function TaskPicker({
 
 // ---------- Deadline ----------
 export function DeadlineInput({ value, onSave }: { value: string | null; onSave: (date: string | null) => void }) {
+  const tr = useT();
   const tz = useTimeZone();
   const today = todayInTz(tz);
   const overdue = value != null && value < today;
@@ -379,13 +385,13 @@ export function DeadlineInput({ value, onSave }: { value: string | null; onSave:
         type="date"
         value={value ?? ""}
         onChange={(e) => onSave(e.target.value || null)}
-        aria-label="Deadline"
+        aria-label={tr("Deadline")}
         className={`rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm outline-none hover:border-line focus:border-primary ${
           value ? (overdue ? "text-alert" : "") : "text-muted"
         }`}
       />
       {value && (
-        <button type="button" aria-label="Ta bort deadline" onClick={() => onSave(null)} className="rounded p-0.5 text-muted hover:text-ink">
+        <button type="button" aria-label={tr("Ta bort deadline")} onClick={() => onSave(null)} className="rounded p-0.5 text-muted hover:text-ink">
           <X size={13} />
         </button>
       )}

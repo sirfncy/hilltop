@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, UserRound } from "lucide-react";
 import type { Person } from "@/lib/types";
+import { useT } from "./LocaleProvider";
 
 export function initials(name: string | null | undefined) {
   if (!name) return "";
@@ -53,7 +54,7 @@ export function AvatarStack({
     tooltip && (
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-surface opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
       >
         {text}
       </span>
@@ -91,6 +92,7 @@ export function AssigneeMenu({
   onChange: (personId: string | null) => void;
   showName?: boolean;
 }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const current = people.find((p) => p.id === value) ?? null;
@@ -129,24 +131,24 @@ export function AssigneeMenu({
         draggable={false}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={label ? `Tilldelad: ${label}. Byt person` : "Ingen tilldelad. Välj person"}
-        title={label ?? "Ingen tilldelad"}
+        aria-label={label ? tr("Tilldelad: {name}. Byt person", { name: label }) : tr("Ingen tilldelad. Välj person")}
+        title={label ?? tr("Ingen tilldelad")}
         onClick={() => setOpen((o) => !o)}
         className={`flex items-center gap-2 rounded-full transition-colors hover:ring-2 hover:ring-primary-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
           showName ? "rounded-md px-1.5 py-1 hover:bg-subtle hover:ring-0" : ""
         }`}
       >
         <Avatar name={label} src={current?.avatar_url} size={showName ? "md" : "sm"} />
-        {showName && <span className={`text-sm ${label ? "" : "text-muted"}`}>{label ?? "Ingen"}</span>}
+        {showName && <span className={`text-sm ${label ? "" : "text-muted"}`}>{label ?? tr("Ingen")}</span>}
       </button>
 
       {open && (
         <ul
           role="listbox"
-          aria-label="Välj person"
+          aria-label={tr("Välj person")}
           className="absolute right-0 z-30 mt-1 max-h-64 w-56 overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg"
         >
-          {[{ id: null, full_name: "Ingen", email: null } as const, ...people].map((p) => {
+          {[{ id: null, full_name: tr("Ingen"), email: null }, ...people].map((p) => {
             const selected = p.id === value;
             const name = p.full_name ?? p.email;
             return (

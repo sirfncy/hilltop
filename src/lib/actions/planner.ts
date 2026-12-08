@@ -5,10 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
+import { getT } from "@/lib/locale";
 
 type Result = { error?: string };
 
-const DEMO: Result = { error: "Demoläge – inget sparas." };
+const DEMO = "Demoläge – inget sparas.";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -53,8 +54,9 @@ export async function setPlannerDone(
   /** Vilken dag tiden ska rapporteras på. Utan värde: dagen posten låg på. */
   registerDate?: string,
 ): Promise<Result & { needsApproval?: boolean }> {
-  if (registerDate && !/^\d{4}-\d{2}-\d{2}$/.test(registerDate)) return { error: "Ogiltigt datum." };
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (registerDate && !/^\d{4}-\d{2}-\d{2}$/.test(registerDate)) return { error: tr("Ogiltigt datum.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
   const { supabase, user } = await requireUser();
 
   let entry: { source_key: string; date: string; hours: number | null; description: string; task_id: string | null; project_id: string | null };
@@ -65,7 +67,7 @@ export async function setPlannerDone(
       .select("id, title, scheduled_date, start_at, end_at, project_id")
       .eq("id", item.taskId)
       .maybeSingle();
-    if (!task) return { error: "Hittade inte ärendet." };
+    if (!task) return { error: tr("Hittade inte ärendet.") };
 
     // Ärenden i ett projekt flyttas till "Klart" (eller tillbaka till första "att göra"-kolumnen) på brädet
     let board_column_id: string | undefined;
@@ -88,7 +90,7 @@ export async function setPlannerDone(
       })
       .eq("id", task.id)
       .select("id");
-    if (error || !data?.length) return { error: "Ärendet kunde inte uppdateras." };
+    if (error || !data?.length) return { error: tr("Ärendet kunde inte uppdateras.") };
 
     entry = {
       source_key: `task:${task.id}`,
@@ -99,11 +101,11 @@ export async function setPlannerDone(
       project_id: task.project_id,
     };
   } else {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return { error: "Ogiltigt datum." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(item.date)) return { error: tr("Ogiltigt datum.") };
     const { error } = done
       ? await supabase.from("calendar_event_done").upsert({ user_id: user.id, event_id: item.eventId })
       : await supabase.from("calendar_event_done").delete().eq("user_id", user.id).eq("event_id", item.eventId);
-    if (error) return { error: "Händelsen kunde inte sparas." };
+    if (error) return { error: tr("Händelsen kunde inte sparas.") };
 
     entry = {
       source_key: `gcal:${item.eventId}`,
@@ -134,10 +136,15 @@ export async function setPlannerDone(
     if (error) {
       console.error("time_entries:", error.message);
       refresh();
-      return { error: "Bocken sparades, men tiden kunde inte rapporteras." };
+      return { error: tr("Bocken sparades, men tiden kunde inte rapporteras.") };
     }
   } else if (!done) {
-    await supabase.from("time_entries").delete().eq("user_id", user.id).eq("source_key", entry.source_key).eq("locked", false);
+    const { error } = await supabase.from("time_entries").delete().eq("user_id", user.id).eq("source_key", entry.source_key).eq("locked", false);
+    if (error) {
+      console.error("time_entries (delete):", error.message);
+      refresh();
+      return { error: tr("Bocken togs bort, men den rapporterade tiden ligger kvar. Ta bort den i Tidrapportering.") };
+    }
   }
 
   refresh();
@@ -162,11 +169,12 @@ export async function createPlannedTask(input: {
   /** Sak från att-göra-listan i Inbox som läggs in – tas bort från listan när ärendet är skapat */
   todoId?: string;
 }): Promise<Result> {
+  const tr = await getT();
   const title = input.title.trim();
-  if (!title) return { error: "Skriv vad som ska göras." };
+  if (!title) return { error: tr("Skriv vad som ska göras.") };
   const invalid = checkSlot(input);
-  if (invalid) return { error: invalid };
-  if (!isSupabaseConfigured) return DEMO;
+  if (invalid) return { error: tr(invalid) };
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
 
   const { supabase, user } = await requireUser();
   const { error } = await supabase.from("tasks").insert({
@@ -180,11 +188,14 @@ export async function createPlannedTask(input: {
   });
   if (error) {
     console.error("createPlannedTask:", error.message);
-    return { error: "Ärendet kunde inte sparas." };
+    return { error: tr("Ärendet kunde inte sparas.") };
   }
   if (input.todoId && /^[0-9a-f-]{36}$/.test(input.todoId)) {
-    await supabase.from("inbox_todos").delete().eq("id", input.todoId);
+    const { error: todoError } = await supabase.from("inbox_todos").delete().eq("id", input.todoId);
+    if (todoError) console.error("createPlannedTask (todo):", todoError.message);
     revalidatePath("/inbox");
+    refresh();
+    if (todoError) return { error: tr("Ärendet skapades, men snabbuppgiften ligger kvar i Inbox. Ta bort den där.") };
   }
   refresh();
   return {};
@@ -202,6 +213,7 @@ export type PlannableItem = {
 
 /** Dina snabbuppgifter och dina öppna ärenden – det man kan välja bland i veckoplanen. */
 export async function getPlannable(): Promise<{ items: PlannableItem[]; error?: string }> {
+  const tr = await getT();
   if (!isSupabaseConfigured) return { items: [] };
   const { supabase, user } = await requireUser();
   const [todos, tasks] = await Promise.all([
@@ -215,7 +227,7 @@ export async function getPlannable(): Promise<{ items: PlannableItem[]; error?: 
       .order("created_at", { ascending: false })
       .limit(200),
   ]);
-  if (todos.error || tasks.error) return { items: [], error: "Kunde inte hämta dina ärenden." };
+  if (todos.error || tasks.error) return { items: [], error: tr("Kunde inte hämta dina ärenden.") };
   const items: PlannableItem[] = [
     ...(todos.data ?? []).map((t): PlannableItem => ({ kind: "todo", id: t.id, title: t.title, key: null, project: null })),
     ...(tasks.data ?? []).map((t): PlannableItem => {
@@ -244,17 +256,18 @@ export async function scheduleExisting(input: {
   start_at: string;
   end_at: string;
 }): Promise<Result> {
-  if (!/^[0-9a-f-]{36}$/.test(input.id)) return { error: "Ogiltig post." };
+  const tr = await getT();
+  if (!/^[0-9a-f-]{36}$/.test(input.id)) return { error: tr("Ogiltig post.") };
   const invalid = checkSlot(input);
-  if (invalid) return { error: invalid };
-  if (!isSupabaseConfigured) return DEMO;
+  if (invalid) return { error: tr(invalid) };
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
 
   const { supabase, user } = await requireUser();
   const slot = { scheduled_date: input.date, start_at: input.start_at, end_at: input.end_at };
 
   if (input.kind === "todo") {
     const { data: todo } = await supabase.from("inbox_todos").select("title, description, estimate_hours").eq("id", input.id).maybeSingle();
-    if (!todo) return { error: "Hittade inte snabbuppgiften." };
+    if (!todo) return { error: tr("Hittade inte snabbuppgiften.") };
     const { error } = await supabase.from("tasks").insert({
       title: todo.title,
       description: todo.description,
@@ -266,15 +279,20 @@ export async function scheduleExisting(input: {
     });
     if (error) {
       console.error("scheduleExisting(todo):", error.message);
-      return { error: "Ärendet kunde inte sparas." };
+      return { error: tr("Ärendet kunde inte sparas.") };
     }
-    await supabase.from("inbox_todos").delete().eq("id", input.id);
+    const { error: todoError } = await supabase.from("inbox_todos").delete().eq("id", input.id);
     revalidatePath("/mitt-arbete");
+    if (todoError) {
+      console.error("scheduleExisting(todo delete):", todoError.message);
+      refresh();
+      return { error: tr("Ärendet skapades, men snabbuppgiften ligger kvar. Ta bort den i Mitt arbete.") };
+    }
   } else {
     const { data, error } = await supabase.from("tasks").update(slot).eq("id", input.id).eq("assignee_id", user.id).select("id");
     if (error || !data?.length) {
       if (error) console.error("scheduleExisting(task):", error.message);
-      return { error: "Ärendet kunde inte planeras in." };
+      return { error: tr("Ärendet kunde inte planeras in.") };
     }
   }
   refresh();
@@ -304,17 +322,18 @@ function checkTimeInput(input: TimeEntryInput): string | null {
 
 /** Kollar ärendet och räknar ut om tiden blir debiterbar (aldrig på ej debiterbara projekt). */
 async function timeRow(supabase: Awaited<ReturnType<typeof createClient>>, input: TimeEntryInput) {
+  const tr = await getT();
   const [{ data: project }, task, { data: subs }] = await Promise.all([
     supabase.from("projects").select("*").eq("id", input.projectId).maybeSingle(),
     input.taskId ? supabase.from("tasks").select("project_id").eq("id", input.taskId).maybeSingle() : null,
     supabase.from("subprojects").select("id").eq("project_id", input.projectId).eq("active", true),
   ]);
-  if (!project) return { error: "Hittade inte projektet." };
-  if (task && (!task.data || task.data.project_id !== input.projectId)) return { error: "Ärendet hör inte till projektet." };
+  if (!project) return { error: tr("Hittade inte projektet.") };
+  if (task && (!task.data || task.data.project_id !== input.projectId)) return { error: tr("Ärendet hör inte till projektet.") };
   // Projekt med subprojekt: tiden måste läggas på ett av dem (för faktureringen)
   const subIds = (subs ?? []).map((s) => s.id);
-  if (subIds.length && !input.subprojectId) return { error: "Välj vilket subprojekt tiden gäller." };
-  if (input.subprojectId && !subIds.includes(input.subprojectId)) return { error: "Subprojektet hör inte till projektet." };
+  if (subIds.length && !input.subprojectId) return { error: tr("Välj vilket subprojekt tiden gäller.") };
+  if (input.subprojectId && !subIds.includes(input.subprojectId)) return { error: tr("Subprojektet hör inte till projektet.") };
   const projectBillable = (project as { billable?: boolean }).billable !== false;
   return {
     row: {
@@ -331,9 +350,10 @@ async function timeRow(supabase: Awaited<ReturnType<typeof createClient>>, input
 
 /** Lägger till tid för hand (även lördag och söndag). */
 export async function createTimeEntry(input: TimeEntryInput): Promise<Result> {
+  const tr = await getT();
   const invalid = checkTimeInput(input);
-  if (invalid) return { error: invalid };
-  if (!isSupabaseConfigured) return DEMO;
+  if (invalid) return { error: tr(invalid) };
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
 
   const { supabase, user } = await requireUser();
   const res = await timeRow(supabase, input);
@@ -341,7 +361,7 @@ export async function createTimeEntry(input: TimeEntryInput): Promise<Result> {
   const { error } = await supabase.from("time_entries").insert({ user_id: user.id, ...res.row });
   if (error) {
     console.error("createTimeEntry:", error.message);
-    return { error: "Tiden kunde inte sparas." };
+    return { error: tr("Tiden kunde inte sparas.") };
   }
   refresh();
   return {};
@@ -349,9 +369,10 @@ export async function createTimeEntry(input: TimeEntryInput): Promise<Result> {
 
 /** Ändrar en egen tidspost (inte om den är låst efter fakturering). */
 export async function updateTimeEntry(id: string, input: TimeEntryInput): Promise<Result> {
+  const tr = await getT();
   const invalid = checkTimeInput(input);
-  if (invalid) return { error: invalid };
-  if (!isSupabaseConfigured) return DEMO;
+  if (invalid) return { error: tr(invalid) };
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
 
   const { supabase, user } = await requireUser();
   const res = await timeRow(supabase, input);
@@ -365,23 +386,24 @@ export async function updateTimeEntry(id: string, input: TimeEntryInput): Promis
     .select("id");
   if (error) {
     console.error("updateTimeEntry:", error.message);
-    return { error: "Ändringen kunde inte sparas." };
+    return { error: tr("Ändringen kunde inte sparas.") };
   }
-  if (!data?.length) return { error: "Tiden är låst (fakturerad) och kan inte ändras." };
+  if (!data?.length) return { error: tr("Tiden är låst (fakturerad) och kan inte ändras.") };
   refresh();
   return {};
 }
 
 /** Tar bort en egen tidspost (inte om den är låst efter fakturering). */
 export async function deleteTimeEntry(id: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
   const { supabase, user } = await requireUser();
   const { data, error } = await supabase.from("time_entries").delete().eq("id", id).eq("user_id", user.id).eq("locked", false).select("id");
   if (error) {
     console.error("deleteTimeEntry:", error.message);
-    return { error: "Tiden kunde inte tas bort." };
+    return { error: tr("Tiden kunde inte tas bort.") };
   }
-  if (!data?.length) return { error: "Tiden är låst (fakturerad) och kan inte tas bort." };
+  if (!data?.length) return { error: tr("Tiden är låst (fakturerad) och kan inte tas bort.") };
   refresh();
   return {};
 }
@@ -391,12 +413,13 @@ export async function approveTime(
   id: string,
   input: { hours: number; projectId?: string | null; taskId?: string | null },
 ): Promise<Result> {
-  if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return { error: "Fyll i tiden (mellan 0 och 24 timmar)." };
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return { error: tr("Fyll i tiden (mellan 0 och 24 timmar).") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
   const { supabase, user } = await requireUser();
   // Varje tidspost måste höra till ett projekt innan den godkänns
   const { data: current } = await supabase.from("time_entries").select("project_id").eq("id", id).eq("user_id", user.id).maybeSingle();
-  if (!(input.projectId || (input.projectId === undefined && current?.project_id))) return { error: "Välj ett projekt innan du godkänner." };
+  if (!(input.projectId || (input.projectId === undefined && current?.project_id))) return { error: tr("Välj ett projekt innan du godkänner.") };
   const { data, error } = await supabase
     .from("time_entries")
     .update({
@@ -409,7 +432,7 @@ export async function approveTime(
     .eq("user_id", user.id)
     .eq("status", "pending")
     .select("id");
-  if (error || !data?.length) return { error: "Tiden kunde inte godkännas." };
+  if (error || !data?.length) return { error: tr("Tiden kunde inte godkännas.") };
   refresh();
   revalidatePath("/braden");
   return {};
@@ -417,7 +440,8 @@ export async function approveTime(
 
 /** Tackar nej till ett tidsförslag (det föreslås inte igen). */
 export async function dismissTime(id: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
   const { supabase, user } = await requireUser();
   const { error } = await supabase
     .from("time_entries")
@@ -425,7 +449,7 @@ export async function dismissTime(id: string): Promise<Result> {
     .eq("id", id)
     .eq("user_id", user.id)
     .eq("status", "pending");
-  if (error) return { error: "Förslaget kunde inte tas bort." };
+  if (error) return { error: tr("Förslaget kunde inte tas bort.") };
   refresh();
   return {};
 }

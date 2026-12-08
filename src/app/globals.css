@@ -66,6 +66,19 @@
   --color-login-bg: #bdd7dc;
   --color-login-wave: #aac9ce;
 
+  /* Text ovanpå färgade ytor (primärknappar, gröna bockar, färgprover, varningsknappar) */
+  --color-on-primary: #ffffff;
+  --color-on-alert: #ffffff;
+  /* Mörk slöja bakom dialoger och över bilder – mörk även i mörkt läge */
+  --color-scrim: #000000;
+  --color-on-scrim: #ffffff;
+  /* Rubriken på inloggningssidorna */
+  --color-login-title: #ffffff;
+
+  /* Skuggor */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04);
+  --shadow-float: 0 24px 60px -24px rgb(0 0 0 / 0.18);
+
   /* Systemfärger */
   --color-success: #68dec5;
   --color-focus: #61d3ef;

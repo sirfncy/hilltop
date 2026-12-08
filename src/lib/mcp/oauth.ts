@@ -48,7 +48,15 @@ export async function getClient(clientId: string) {
 
 /** Efter inloggning får man bara skickas vidare till en sida i appen (t.ex. ett ärende från ett mejl), aldrig till en annan adress. */
 export function safeNext(next: unknown): string | null {
-  return typeof next === "string" && /^\/[^/\\]/.test(next) && !next.includes("//") && !/[\r\n]/.test(next) ? next : null;
+  if (typeof next !== "string" || !/^\/[^/\\]/.test(next) || next.includes("//")) return null;
+  // Inga styrtecken (tab, radbrytning …) och inga bakåtsnedstreck: webbläsare kan tolka dem som en annan adress
+  if (/[\x00-\x1f\x7f\\]/.test(next)) return null;
+  try {
+    if (new URL(next, "http://x").origin !== "http://x") return null;
+  } catch {
+    return null;
+  }
+  return next;
 }
 
 export function jsonResponse(body: unknown, status = 200) {

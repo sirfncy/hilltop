@@ -5,6 +5,7 @@ import { ArrowUpRight, CheckSquare, FileSpreadsheet, FileText, Link2, ListTree, 
 import { addTaskDocument, deleteTaskDocument } from "@/lib/actions/tasks";
 import type { TaskDocument } from "@/lib/types";
 import { useClickOutside } from "./TaskBits";
+import { useT } from "./LocaleProvider";
 
 const DOC_ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
 
@@ -15,6 +16,7 @@ export type AddKind = "figma" | "doc" | "subtask" | "checklist" | "link";
  * länkat ärende, Figma-länk eller Google Docs/Sheets.
  */
 export function AddMenu({ figmaUrl, canSubtask, onPick }: { figmaUrl: string | null; canSubtask: boolean; onPick: (kind: AddKind) => void }) {
+  const tr = useT();
   const [menu, setMenu] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useClickOutside(root, menu, () => setMenu(false));
@@ -28,21 +30,21 @@ export function AddMenu({ figmaUrl, canSubtask, onPick }: { figmaUrl: string | n
         type="button"
         aria-haspopup="menu"
         aria-expanded={menu}
-        aria-label="Lägg till"
-        title="Lägg till"
+        aria-label={tr("Lägg till")}
+        title={tr("Lägg till")}
         onClick={() => setMenu((m) => !m)}
         className="grid size-7 place-items-center rounded-md border border-line text-muted transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink"
       >
         <Plus size={15} />
       </button>
       {menu && (
-        <ul role="menu" aria-label="Lägg till" className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-line bg-surface p-1 shadow-lg">
-          {canSubtask && <MenuItem icon={<ListTree size={14} />} label="Deluppgift" onClick={() => pick("subtask")} />}
-          <MenuItem icon={<CheckSquare size={14} />} label="Checklista" onClick={() => pick("checklist")} />
-          <MenuItem icon={<Link2 size={14} />} label="Länkat ärende" onClick={() => pick("link")} />
+        <ul role="menu" aria-label={tr("Lägg till")} className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-line bg-surface p-1 shadow-lg">
+          {canSubtask && <MenuItem icon={<ListTree size={14} />} label={tr("Deluppgift")} onClick={() => pick("subtask")} />}
+          <MenuItem icon={<CheckSquare size={14} />} label={tr("Checklista")} onClick={() => pick("checklist")} />
+          <MenuItem icon={<Link2 size={14} />} label={tr("Länkat ärende")} onClick={() => pick("link")} />
           <li role="separator" className="my-1 border-t border-line" />
-          <MenuItem icon={<Figma size={14} />} label={figmaUrl ? "Byt Figma-länk" : "Figma-länk"} onClick={() => pick("figma")} />
-          <MenuItem icon={<FileText size={14} />} label="Google Docs eller Sheets" onClick={() => pick("doc")} />
+          <MenuItem icon={<Figma size={14} />} label={figmaUrl ? tr("Byt Figma-länk") : tr("Figma-länk")} onClick={() => pick("figma")} />
+          <MenuItem icon={<FileText size={14} />} label={tr("Google Docs eller Sheets")} onClick={() => pick("doc")} />
         </ul>
       )}
     </div>
@@ -68,6 +70,7 @@ export function TaskLinks({
   adding: "figma" | "doc" | null;
   onAddingChange: (v: null) => void;
 }) {
+  const tr = useT();
   const [error, setError] = useState<string | null>(null);
 
   const hasLinks = Boolean(figmaUrl) || documents.length > 0;
@@ -79,7 +82,7 @@ export function TaskLinks({
           {figmaUrl && (
             <LinkRow
               icon={<Figma size={15} className="shrink-0" />}
-              title="Öppna i Figma"
+              title={tr("Öppna i Figma")}
               hint={figmaName(figmaUrl)}
               url={figmaUrl}
               onRemove={() => onFigmaChange(null)}
@@ -116,7 +119,7 @@ export function TaskLinks({
             setError(null);
             if (adding === "figma") return onFigmaChange(url);
             const res = await addTaskDocument(taskId, url);
-            if (res.error || !res.document) return setError(res.error ?? "Länken kunde inte sparas.");
+            if (res.error || !res.document) return setError(res.error ?? tr("Länken kunde inte sparas."));
             onDocumentsChange([...documents, res.document]);
           }}
         />
@@ -142,6 +145,7 @@ function MenuItem({ icon, label, onClick }: { icon: React.ReactNode; label: stri
 }
 
 function LinkRow({ icon, title, hint, url, onRemove }: { icon: React.ReactNode; title: string; hint?: string; url: string; onRemove: () => void }) {
+  const tr = useT();
   return (
     <li className="group flex items-center gap-1">
       <a
@@ -157,7 +161,7 @@ function LinkRow({ icon, title, hint, url, onRemove }: { icon: React.ReactNode; 
       </a>
       <button
         type="button"
-        aria-label={`Ta bort länken ${title}`}
+        aria-label={tr("Ta bort länken {title}", { title })}
         onClick={onRemove}
         className="rounded p-1 text-muted opacity-0 hover:text-alert focus:opacity-100 group-hover:opacity-100"
       >
@@ -168,6 +172,7 @@ function LinkRow({ icon, title, hint, url, onRemove }: { icon: React.ReactNode; 
 }
 
 function LinkInput({ kind, onSave, onCancel }: { kind: "figma" | "doc"; onSave: (url: string) => void; onCancel: () => void }) {
+  const tr = useT();
   const [text, setText] = useState("");
   return (
     <input
@@ -186,8 +191,8 @@ function LinkInput({ kind, onSave, onCancel }: { kind: "figma" | "doc"; onSave: 
           onCancel();
         }
       }}
-      placeholder={kind === "figma" ? "Klistra in länk från Figma (Dela → Kopiera länk)" : "Klistra in länk från Google Docs eller Sheets"}
-      aria-label={kind === "figma" ? "Figma-länk" : "Länk till Google Docs eller Sheets"}
+      placeholder={kind === "figma" ? tr("Klistra in länk från Figma (Dela → Kopiera länk)") : tr("Klistra in länk från Google Docs eller Sheets")}
+      aria-label={kind === "figma" ? tr("Figma-länk") : tr("Länk till Google Docs eller Sheets")}
       className="w-full rounded-lg border border-line px-3 py-1.5 text-sm outline-none focus:border-primary"
     />
   );

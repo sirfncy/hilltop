@@ -13,6 +13,8 @@ import { getProjectColumns, type TaskPatch } from "@/lib/actions/tasks";
 import type { EpicColor } from "@/lib/epicColors";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, Epic, Person, StatusColumn } from "@/lib/types";
+import { dateLocale, type Locale } from "@/lib/i18n";
+import { useLocale, useT } from "@/components/LocaleProvider";
 
 /** Allt som behövs för att ändra ett ärende direkt i listan (kommer från `useTaskCards`). */
 export type TaskEditing = {
@@ -36,21 +38,22 @@ export const TASK_COL = {
 
 const STATUS = TASK_STATUS;
 
-const shortDate = (d: string) => new Date(d + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+const shortDate = (d: string, locale: Locale) => new Date(d + "T00:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" });
 
 /** Rubrikrad med samma kolumner som raderna. `lead` ger plats för dra-handtag, `trail` för en meny sist. */
 export function TaskColumnsHeader({ lead = false, trail = false }: { lead?: boolean; trail?: boolean }) {
+  const tr = useT();
   const h = "text-xs font-medium text-muted";
   return (
     <div aria-hidden className={`flex items-center gap-3 rounded-t-xl border-b border-line bg-subtle/50 py-2 pr-4 ${lead ? "pl-2" : "pl-5"}`}>
       {lead && <span className="w-3.5 shrink-0" />}
-      <span className={`${TASK_COL.key} ${h}`}>Nyckel</span>
-      <span className={`min-w-0 flex-1 ${h}`}>Ärende</span>
-      <span className={`${TASK_COL.epic} ${h}`}>Epic</span>
-      <span className={`${TASK_COL.estimate} ${h} text-right`}>Estimat</span>
-      <span className={`${TASK_COL.prio} ${h}`}>Prio</span>
-      <span className={`${TASK_COL.due} ${h}`}>Förfaller</span>
-      <span className={`${TASK_COL.status} ${h}`}>Status</span>
+      <span className={`${TASK_COL.key} ${h}`}>{tr("Nyckel")}</span>
+      <span className={`min-w-0 flex-1 ${h}`}>{tr("Ärende")}</span>
+      <span className={`${TASK_COL.epic} ${h}`}>{tr("Epic")}</span>
+      <span className={`${TASK_COL.estimate} ${h} text-right`}>{tr("Estimat")}</span>
+      <span className={`${TASK_COL.prio} ${h}`}>{tr("Prio")}</span>
+      <span className={`${TASK_COL.due} ${h}`}>{tr("Förfaller")}</span>
+      <span className={`${TASK_COL.status} ${h}`}>{tr("Status")}</span>
       <span className={`${TASK_COL.person} ${h}`} />
       {trail && <span className="w-6 shrink-0" />}
     </div>
@@ -95,13 +98,14 @@ const loadColumns = (projectId: string) => {
 
 /** Status som liten tagg. Klick visar projektets kolumner; ett val flyttar ärendet dit. */
 function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column: StatusColumn) => void }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [columns, setColumns] = useState<StatusColumn[] | null>(null);
   const root = useRef<HTMLDivElement>(null);
   useClickOutside(root, open, () => setOpen(false));
   const current = columns?.find((c) => c.id === card.board_column_id);
   const tone = STATUS[current?.task_status ?? card.status];
-  const label = current?.name ?? STATUS[card.status].label;
+  const label = current?.name ?? tr(STATUS[card.status].label);
 
   const toggle = () => {
     if (!open && !columns) loadColumns(card.project_id).then(setColumns);
@@ -115,7 +119,7 @@ function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column: Status
         draggable={false}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Status: ${label}. Byt status`}
+        aria-label={tr("Status: {name}. Byt status", { name: label })}
         onClick={toggle}
         className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow hover:shadow-sm hover:ring-2 hover:ring-primary-200 ${tone.tag}`}
       >
@@ -123,9 +127,9 @@ function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column: Status
         <span className="truncate">{label}</span>
       </button>
       {open && (
-        <ul role="listbox" aria-label="Välj status" className="absolute right-0 z-30 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
-          {!columns && <li className="px-2 py-1.5 text-sm text-muted">Hämtar…</li>}
-          {columns?.length === 0 && <li className="px-2 py-1.5 text-sm text-muted">Inga kolumner</li>}
+        <ul role="listbox" aria-label={tr("Välj status")} className="absolute right-0 z-30 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
+          {!columns && <li className="px-2 py-1.5 text-sm text-muted">{tr("Hämtar…")}</li>}
+          {columns?.length === 0 && <li className="px-2 py-1.5 text-sm text-muted">{tr("Inga kolumner")}</li>}
           {columns?.map((c) => {
             const t = STATUS[c.task_status ?? "todo"];
             return (
@@ -153,6 +157,7 @@ function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column: Status
 
 /** Estimatet som text; klick gör det till ett fält (Enter eller klick utanför sparar, Esc avbryter). */
 function EstimateCell({ value, onChange }: { value: number | null; onChange: (hours: number | null) => void }) {
+  const tr = useT();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const cancelled = useRef(false);
@@ -162,7 +167,7 @@ function EstimateCell({ value, onChange }: { value: number | null; onChange: (ho
       <button
         type="button"
         draggable={false}
-        aria-label={value != null ? `Estimat: ${formatHours(value)}. Ändra` : "Inget estimat. Ange estimat"}
+        aria-label={value != null ? tr("Estimat: {hours}. Ändra", { hours: formatHours(value) }) : tr("Inget estimat. Ange estimat")}
         onClick={() => {
           cancelled.current = false;
           setText(value != null ? hoursText(value) : "");
@@ -189,7 +194,7 @@ function EstimateCell({ value, onChange }: { value: number | null; onChange: (ho
       autoFocus
       value={text}
       inputMode="decimal"
-      aria-label="Estimat i timmar"
+      aria-label={tr("Estimat i timmar")}
       placeholder="1,5"
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
@@ -232,13 +237,15 @@ export function TaskRow({
   drag?: { draggable: boolean; dragging: boolean; onDragStart: () => void; onDragEnd: () => void };
 }) {
   const tz = useTimeZone();
+  const locale = useLocale();
+  const tr = useT();
   const done = t.status === "done";
   const { people, epics, patch, move, addEpic } = editing;
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${t.key ?? ""} ${t.title}. Öppna`}
+      aria-label={`${t.key ?? ""} ${t.title}. ${tr("Öppna")}`}
       onClick={onOpen}
       onContextMenu={onContextMenu}
       onKeyDown={(e) => {
@@ -268,7 +275,7 @@ export function TaskRow({
         <span className={`truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
         {t.ai_generated && <AiBadge />}
         {t.subtasks.total > 0 && (
-          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted" title={`${t.subtasks.done} av ${t.subtasks.total} deluppgifter klara`}>
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted" title={tr("{done} av {total} deluppgifter klara", { done: t.subtasks.done, total: t.subtasks.total })}>
             <ListTree size={12} />
             {t.subtasks.done}/{t.subtasks.total}
           </span>
@@ -277,7 +284,7 @@ export function TaskRow({
           <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted">
             <MessageSquare size={12} aria-hidden />
             {t.comment_count}
-            <span className="sr-only"> kommentarer</span>
+            <span className="sr-only"> {tr("kommentarer")}</span>
           </span>
         )}
         {showProject && t.project_name && <span className="hidden shrink-0 truncate text-xs text-muted lg:inline lg:max-w-40">{t.project_name}</span>}
@@ -295,7 +302,7 @@ export function TaskRow({
         {t.due_date && (
           <span className="inline-flex items-center gap-1">
             <CalendarDays size={12} />
-            {shortDate(t.due_date)}
+            {shortDate(t.due_date, locale)}
           </span>
         )}
       </span>
@@ -303,7 +310,7 @@ export function TaskRow({
         <StatusCell card={t} onMove={(column) => move(t.id, column)} />
       </Cell>
       <span className={`${TASK_COL.person} flex items-center justify-end gap-2`}>
-        {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`Sedd av ${t.assignee_name ?? "tilldelad"} · ${formatSeen(t.assignee_seen_at, tz)}`} />}
+        {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`${tr("Sedd av {names}", { names: t.assignee_name ?? tr("tilldelad") })} · ${formatSeen(t.assignee_seen_at, tz, locale)}`} />}
         <AssigneeMenu people={people} value={t.assignee_id} onChange={(assignee_id) => patch(t.id, { assignee_id })} />
       </span>
       {trail}

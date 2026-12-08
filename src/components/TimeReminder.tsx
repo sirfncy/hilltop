@@ -8,6 +8,8 @@ import { getReminderStatus } from "@/lib/actions/settings";
 import { isWorkday } from "@/lib/holidays";
 import { clockInTz, todayDateInTz, todayInTz } from "@/lib/timezone";
 import { useTimeZone } from "./TimeZoneProvider";
+import { useLocale, useT } from "./LocaleProvider";
+import { dateLocale } from "@/lib/i18n";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -50,6 +52,8 @@ export function TimeReminder() {
   const [reminder, setReminder] = useState<Reminder | null>(null);
   const router = useRouter();
   const tz = useTimeZone();
+  const tr = useT();
+  const locale = useLocale();
 
   useEffect(() => {
     let settings: { enabled: boolean; time: string } | null = null;
@@ -58,8 +62,8 @@ export function TimeReminder() {
     const show = (r: Reminder, key: string) => {
       setReminder(r);
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-        const n = new Notification(r.kind === "morgon" ? `Tid saknas för ${r.dayLabel}` : "Dags att registrera tid", {
-          body: `Du har registrerat ${fmt(r.logged)} av ${fmt(r.required)} ${r.dayLabel}.`,
+        const n = new Notification(r.kind === "morgon" ? tr("Tid saknas för {day}", { day: r.dayLabel }) : tr("Dags att registrera tid"), {
+          body: tr("Du har registrerat {logged} av {required} {day}.", { logged: fmt(r.logged), required: fmt(r.required), day: r.dayLabel }),
           tag: key,
         });
         n.onclick = () => {
@@ -92,7 +96,7 @@ export function TimeReminder() {
           markShown(morningKey);
           if (status.logged < status.required) {
             const daysBack = Math.round((now.getTime() - prev.getTime()) / 86_400_000);
-            const dayLabel = daysBack <= 1 ? "igår" : `i ${prev.toLocaleDateString("sv-SE", { weekday: "long" })}s`;
+            const dayLabel = daysBack <= 1 ? tr("igår") : tr("i {day}s", { day: prev.toLocaleDateString(dateLocale(locale), { weekday: "long" }) });
             return show({ kind: "morgon", logged: status.logged, required: status.required, dayLabel }, morningKey);
           }
         }
@@ -101,7 +105,7 @@ export function TimeReminder() {
           settings = { enabled: status.enabled, time: status.time };
           if (!status.enabled || nowHHMM(tz) < status.time) return;
           markShown(eveningKey);
-          if (status.logged < status.required) show({ kind: "kvall", logged: status.logged, required: status.required, dayLabel: "idag" }, eveningKey);
+          if (status.logged < status.required) show({ kind: "kvall", logged: status.logged, required: status.required, dayLabel: tr("idag") }, eveningKey);
         }
       } catch {
         /* utloggad eller nätverksfel – försök igen nästa minut */
@@ -113,7 +117,7 @@ export function TimeReminder() {
     check();
     const timer = setInterval(check, 60_000);
     return () => clearInterval(timer);
-  }, [router, tz]);
+  }, [router, tz, tr, locale]);
 
   if (!reminder) return null;
   const href = reminder.kind === "morgon" ? `/tidrapportering?vecka=${isoOf(previousWorkday(tz))}` : "/tidrapportering";
@@ -123,19 +127,19 @@ export function TimeReminder() {
         <Clock size={16} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{reminder.kind === "morgon" ? `Tid saknas för ${reminder.dayLabel}` : "Dags att registrera tid"}</p>
+        <p className="font-medium">{reminder.kind === "morgon" ? tr("Tid saknas för {day}", { day: reminder.dayLabel }) : tr("Dags att registrera tid")}</p>
         <p className="mt-0.5 text-sm text-muted">
-          Du har registrerat {fmt(reminder.logged)} av {fmt(reminder.required)} {reminder.dayLabel}.
+          {tr("Du har registrerat {logged} av {required} {day}.", { logged: fmt(reminder.logged), required: fmt(reminder.required), day: reminder.dayLabel })}
         </p>
         <Link
           href={href}
           onClick={() => setReminder(null)}
-          className="mt-3 inline-flex rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
+          className="mt-3 inline-flex rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover"
         >
-          Registrera tid
+          {tr("Registrera tid")}
         </Link>
       </div>
-      <button type="button" onClick={() => setReminder(null)} aria-label="Stäng påminnelsen" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+      <button type="button" onClick={() => setReminder(null)} aria-label={tr("Stäng påminnelsen")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
         <X size={16} />
       </button>
     </div>

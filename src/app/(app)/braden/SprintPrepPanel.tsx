@@ -9,6 +9,7 @@ import { TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { formatHours } from "@/lib/format";
 import { getSprintPrep, saveSprintPrep, type PrepData } from "@/lib/actions/sprintPrep";
 import type { BoardCard, Person, Sprint } from "@/lib/types";
+import { useT } from "@/components/LocaleProvider";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -36,6 +37,7 @@ export function SprintPrepPanel({
   sprintCount: number;
   onClose: () => void;
 }) {
+  const tr = useT();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [data, setData] = useState<PrepData | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -121,13 +123,13 @@ export function SprintPrepPanel({
     <header className="flex items-center border-b border-line px-6 py-3">
       <div>
         <h2 id="prep-title" className="font-display text-lg font-medium">
-          Förbered sprint
+          {tr("Förbered sprint")}
         </h2>
         <p className="text-xs text-muted">
-          {activeSprint ? `${activeSprint.name} pågår – det här blir nästa sprint` : "Välj vad som ska ligga på brädet"}
+          {activeSprint ? tr("{name} pågår – det här blir nästa sprint", { name: activeSprint.name }) : tr("Välj vad som ska ligga på brädet")}
         </p>
       </div>
-      <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+      <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
         <X size={18} />
       </button>
     </header>
@@ -141,19 +143,19 @@ export function SprintPrepPanel({
         className="flex w-full items-center gap-2 text-left"
       >
         <ChevronDown size={14} className={`text-muted transition-transform ${summaryOpen ? "" : "-rotate-90"}`} aria-hidden />
-        <span className="text-sm font-medium">Timmar per person</span>
+        <span className="text-sm font-medium">{tr("Timmar per person")}</span>
         <span className="ml-auto text-sm tabular-nums text-ink-2">{formatHours(total)}</span>
       </button>
       {summaryOpen && (
         <div className="mt-2.5">
           {load.length === 0 ? (
-            <p className="text-sm text-muted">Inget valt än.</p>
+            <p className="text-sm text-muted">{tr("Inget valt än.")}</p>
           ) : (
             <ul className="space-y-2">
               {load.map((p) => (
                 <li key={p.id} className="flex items-center gap-2 text-sm">
                   <Avatar name={p.name} src={p.src} />
-                  <span className="w-32 shrink-0 truncate text-ink-2">{p.name ?? "Ej tilldelad"}</span>
+                  <span className="w-32 shrink-0 truncate text-ink-2">{p.name ?? tr("Ej tilldelad")}</span>
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line" aria-hidden>
                     <span className="block h-full rounded-full bg-primary" style={{ width: `${(p.hours / max) * 100}%` }} />
                   </span>
@@ -164,7 +166,9 @@ export function SprintPrepPanel({
           )}
           {carried > 0 && (
             <p className="mt-2 text-xs text-muted">
-              Inkluderar {carried} {carried === 1 ? "oavslutat ärende" : "oavslutade ärenden"} som ligger kvar på brädet.
+              {carried === 1
+                ? tr("Inkluderar 1 oavslutat ärende som ligger kvar på brädet.")
+                : tr("Inkluderar {n} oavslutade ärenden som ligger kvar på brädet.", { n: carried })}
             </p>
           )}
         </div>
@@ -174,7 +178,7 @@ export function SprintPrepPanel({
     <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
       <div className="grid grid-cols-[1fr_auto] gap-3">
         <label className="block">
-          <span className="block text-xs text-ink-2">Namn</span>
+          <span className="block text-xs text-ink-2">{tr("Namn")}</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -182,7 +186,7 @@ export function SprintPrepPanel({
           />
         </label>
         <label className="block">
-          <span className="block text-xs text-ink-2">Slutar</span>
+          <span className="block text-xs text-ink-2">{tr("Slutar")}</span>
           <input
             type="date"
             value={endsOn}
@@ -194,7 +198,7 @@ export function SprintPrepPanel({
 
       {(otherPlanned.length > 0 || epics.length > 0) && (
         <div>
-          <h3 className="text-xs font-medium uppercase tracking-wider text-muted">Välj en grupp</h3>
+          <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Välj en grupp")}</h3>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {otherPlanned.map((s) => {
               const ids = backlog.filter((t) => t.sprint_id === s.id).map((t) => t.id);
@@ -219,14 +223,14 @@ export function SprintPrepPanel({
 
       <div>
         <div className="flex items-center gap-2">
-          <h3 className="text-xs font-medium uppercase tracking-wider text-muted">Från backloggen</h3>
+          <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Från backloggen")}</h3>
           {shown.length > 0 && (
             <button
               type="button"
               onClick={() => toggle(shown.map((t) => t.id), !shown.every((t) => selected.has(t.id)))}
               className="ml-auto text-xs text-primary hover:underline"
             >
-              {shown.every((t) => selected.has(t.id)) ? "Avmarkera synliga" : "Markera synliga"}
+              {shown.every((t) => selected.has(t.id)) ? tr("Avmarkera synliga") : tr("Markera synliga")}
             </button>
           )}
         </div>
@@ -234,9 +238,9 @@ export function SprintPrepPanel({
           <TaskSearch value={query} onChange={setQuery} />
         </div>
         {!data ? (
-          <p className="mt-3 text-sm text-muted">Hämtar backloggen…</p>
+          <p className="mt-3 text-sm text-muted">{tr("Hämtar backloggen…")}</p>
         ) : shown.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">{backlog.length === 0 ? "Backloggen är tom." : "Inga träffar."}</p>
+          <p className="mt-3 text-sm text-muted">{backlog.length === 0 ? tr("Backloggen är tom.") : tr("Inga träffar.")}</p>
         ) : (
           <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
             {shown.map((t) => {
@@ -266,20 +270,20 @@ export function SprintPrepPanel({
 
     <footer className="flex items-center gap-2 border-t border-line px-6 py-4">
       <span className="text-sm text-ink-2">
-        {selected.size} {selected.size === 1 ? "ärende" : "ärenden"} valda
+        {selected.size === 1 ? tr("1 ärende valda") : tr("{n} ärenden valda", { n: selected.size })}
       </span>
       <span className="flex-1" />
       <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
-        Avbryt
+        {tr("Avbryt")}
       </button>
       <button
         aria-busy={pending}
         type="button"
         onClick={done}
         disabled={pending}
-        className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+        className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
       >
-        {pending ? "Sparar…" : "Klar"}
+        {pending ? tr("Sparar…") : tr("Klar")}
       </button>
     </footer>
     </Slideover>

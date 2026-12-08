@@ -8,7 +8,7 @@ import { getPeople } from "@/lib/data/people";
 import { getStats, parseStatsParams } from "@/lib/data/stats";
 import { fmtHours } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
-import { t } from "@/lib/i18n";
+import { dateLocale, t } from "@/lib/i18n";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
 import { isoWeekNumber } from "@/lib/week";
@@ -36,10 +36,10 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
   rows.sort((a, b) => a.name.localeCompare(b.name, "sv"));
 
   const from = new Date(`${period.from}T12:00`);
-  const loc = locale === "en" ? "en-GB" : "sv-SE";
+  const loc = dateLocale(locale);
   const title =
     period.view === "vecka"
-      ? `${t(locale, "Vecka")} ${isoWeekNumber(from)}`
+      ? t(locale, "Vecka {n}", { n: isoWeekNumber(from) })
       : from.toLocaleDateString(loc, { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase());
   const eyebrow = `${from.toLocaleDateString(loc, { day: "numeric", month: "short" })} – ${new Date(`${period.to}T12:00`).toLocaleDateString(loc, { day: "numeric", month: "short" })}`;
   const isCurrent = today >= from && today <= new Date(`${period.to}T12:00`);
@@ -60,7 +60,7 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
             prev={period.prev}
             next={period.next}
             person={person ?? ""}
-            people={people.map((p) => ({ id: p.id, name: p.full_name ?? p.email ?? "Namnlös" }))}
+            people={people.map((p) => ({ id: p.id, name: p.full_name ?? p.email ?? t(locale, "Namnlös") }))}
             isCurrent={isCurrent}
           />
         }

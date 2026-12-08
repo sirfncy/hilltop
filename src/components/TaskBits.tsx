@@ -5,6 +5,7 @@ import { Check, ChevronDown, Sparkles, X } from "lucide-react";
 import { resolveTaskKeys } from "@/lib/actions/tasks";
 import type { Person, Priority, TaskRef } from "@/lib/types";
 import { TaskChip } from "./TaskChip";
+import { useT } from "./LocaleProvider";
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
   high: "Hög",
@@ -15,10 +16,11 @@ const ORDER: Priority[] = ["high", "medium", "low"];
 
 /** Prio som staplar (som i Linear). Normal visas inte på korten – bara det som sticker ut. */
 export function PriorityIcon({ priority, size = 14 }: { priority: Priority; size?: number }) {
+  const tr = useT();
   const filled = priority === "high" ? 3 : priority === "medium" ? 2 : 1;
   return (
-    <svg role="img" aria-label={`Prio: ${PRIORITY_LABEL[priority]}`} width={size} height={size} viewBox="0 0 16 16" className="shrink-0">
-      <title>{PRIORITY_LABEL[priority]}</title>
+    <svg role="img" aria-label={tr("Prio: {label}", { label: tr(PRIORITY_LABEL[priority]) })} width={size} height={size} viewBox="0 0 16 16" className="shrink-0">
+      <title>{tr(PRIORITY_LABEL[priority])}</title>
       {[0, 1, 2].map((i) => (
         <rect
           key={i}
@@ -36,6 +38,7 @@ export function PriorityIcon({ priority, size = 14 }: { priority: Priority; size
 
 /** Tagg som öppnar en lista med prioriteter. */
 export function PriorityMenu({ value, onChange, compact = false }: { value: Priority; onChange: (p: Priority) => void; compact?: boolean }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useClickOutside(root, open, () => setOpen(false));
@@ -46,17 +49,17 @@ export function PriorityMenu({ value, onChange, compact = false }: { value: Prio
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Prioritet: ${PRIORITY_LABEL[value]}. Byt`}
+        aria-label={tr("Prioritet: {label}. Byt", { label: tr(PRIORITY_LABEL[value]) })}
         onClick={() => setOpen((o) => !o)}
-        title={compact ? PRIORITY_LABEL[value] : undefined}
+        title={compact ? tr(PRIORITY_LABEL[value]) : undefined}
         className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-line"
       >
         <PriorityIcon priority={value} />
-        {!compact && PRIORITY_LABEL[value]}
+        {!compact && tr(PRIORITY_LABEL[value])}
         {!compact && <ChevronDown size={12} className="text-muted" aria-hidden />}
       </button>
       {open && (
-        <ul role="listbox" aria-label="Välj prioritet" className="absolute left-0 z-30 mt-1 w-40 rounded-lg border border-line bg-surface p-1 shadow-lg">
+        <ul role="listbox" aria-label={tr("Välj prioritet")} className="absolute left-0 z-30 mt-1 w-40 rounded-lg border border-line bg-surface p-1 shadow-lg">
           {ORDER.map((p) => (
             <li key={p} role="option" aria-selected={p === value}>
               <button
@@ -68,7 +71,7 @@ export function PriorityMenu({ value, onChange, compact = false }: { value: Prio
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle"
               >
                 <PriorityIcon priority={p} />
-                <span className="flex-1">{PRIORITY_LABEL[p]}</span>
+                <span className="flex-1">{tr(PRIORITY_LABEL[p])}</span>
                 {p === value && <Check size={14} className="text-primary" />}
               </button>
             </li>
@@ -81,13 +84,14 @@ export function PriorityMenu({ value, onChange, compact = false }: { value: Prio
 
 /** Liten markering för ärenden som Claude skapat (från mejl, Slack eller chatt). */
 export function AiBadge({ withLabel = false }: { withLabel?: boolean }) {
+  const tr = useT();
   return (
     <span
-      title="Skapat av Claude"
+      title={tr("Skapat av Claude")}
       className="inline-flex shrink-0 items-center gap-1 rounded bg-primary-soft px-1 py-0.5 text-[11px] font-medium text-primary"
     >
       <Sparkles size={11} aria-hidden />
-      {withLabel ? "Skapat av Claude" : <span className="sr-only">Skapat av Claude</span>}
+      {withLabel ? tr("Skapat av Claude") : <span className="sr-only">{tr("Skapat av Claude")}</span>}
     </span>
   );
 }
@@ -141,6 +145,7 @@ export function MentionTextarea({
   /** Visa personlistan under fältet i stället för över */
   listBelow?: boolean;
 }) {
+  const tr = useT();
   const ref = useRef<HTMLTextAreaElement>(null);
   const [query, setQuery] = useState<{ start: number; text: string } | null>(null);
   const [active, setActive] = useState(0);
@@ -235,7 +240,7 @@ export function MentionTextarea({
         }}
       />
       {query && matches.length > 0 && (
-        <ul role="listbox" aria-label="Nämn en person" className={`absolute left-0 z-40 w-60 ${listBelow ? "top-full mt-1" : "bottom-full mb-1"} rounded-lg border border-line bg-surface p-1 shadow-lg`}>
+        <ul role="listbox" aria-label={tr("Nämn en person")} className={`absolute left-0 z-40 w-60 ${listBelow ? "top-full mt-1" : "bottom-full mb-1"} rounded-lg border border-line bg-surface p-1 shadow-lg`}>
           {matches.map((p, i) => (
             <li
               key={p.id}
@@ -325,6 +330,7 @@ export function MentionText({ text, people, linkTasks = false }: { text: string;
 
 /** Visar en bild stort ovanpå allt. Esc, krysset eller klick utanför stänger (bara bilden, inte panelen). */
 export function Lightbox({ src, name, onClose }: { src: string; name: string; onClose: () => void }) {
+  const tr = useT();
   useEffect(() => {
     // Fångas före panelens egen Esc-lyssnare så att bara bilden stängs
     const esc = (e: KeyboardEvent) => {
@@ -337,11 +343,11 @@ export function Lightbox({ src, name, onClose }: { src: string; name: string; on
   }, [onClose]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-[60] grid place-items-center bg-ink/70 p-8" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-[60] grid place-items-center bg-scrim/70 p-8" onClick={onClose}>
       <button
         type="button"
         onClick={onClose}
-        aria-label="Stäng bilden"
+        aria-label={tr("Stäng bilden")}
         className="absolute right-5 top-5 grid size-9 place-items-center rounded-full bg-surface text-ink shadow-lg hover:bg-subtle"
       >
         <X size={18} />

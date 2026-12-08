@@ -30,7 +30,7 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
   const [options, setOptions] = useState<Options | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [projectId, setProjectId] = useState(defaultProjectId);
+  const [chosenProjectId, setProjectId] = useState(defaultProjectId);
   const [epicId, setEpicId] = useState("");
   const defaultAssignee = customer ? "" : meId;
   const [assigneeId, setAssigneeId] = useState(defaultAssignee);
@@ -59,9 +59,13 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
     setSaved(null);
   };
 
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
   useEffect(() => {
     if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [open]);
@@ -76,15 +80,13 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
     };
   }, [open, options]);
 
+  // Kund: projektet väljs automatiskt – det man är i, annars det första man har tillgång till
+  const customerDefault =
+    customer && options ? ((options.projects.find((p) => p.id === defaultProjectId) ?? options.projects[0])?.id ?? "") : "";
+  const projectId = chosenProjectId || customerDefault;
+
   const epics = options?.epics.filter((e) => e.project_id === projectId) ?? [];
   const isTask = projectId !== "";
-
-  // Kund: projektet väljs automatiskt – det man är i, annars det första man har tillgång till
-  useEffect(() => {
-    if (!customer || !open || !options || projectId) return;
-    const mine = options.projects.find((p) => p.id === defaultProjectId) ?? options.projects[0];
-    if (mine) setProjectId(mine.id);
-  }, [customer, open, options, projectId, defaultProjectId]);
 
   const assignable = customer ? (options?.people.filter((p) => options.members?.[projectId]?.includes(p.id)) ?? []) : (options?.people ?? []);
 
@@ -123,7 +125,7 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
 
             {open && (
         <>
-          <div className="fade-in fixed inset-0 z-[60] bg-ink/10" onClick={close} aria-hidden />
+          <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={close} aria-hidden />
           <div role="dialog" aria-modal="true" aria-label={t(locale, "Skapa")} className="dialog fixed left-1/2 top-20 z-[70] max-h-[calc(100vh-6rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl">
             <form
               onSubmit={(e) => {
@@ -218,7 +220,7 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
                   <button type="button" onClick={close} className="rounded-md px-3 py-2 text-sm text-ink-2 hover:bg-subtle hover:text-ink">
                     {t(locale, "Avbryt")}
                   </button>
-                  <button type="submit" disabled={pending} className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60">
+                  <button type="submit" disabled={pending} className="rounded-lg bg-primary px-5 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-60">
                     {t(locale, isTask ? "Skapa ärende" : "Spara")}
                   </button>
                 </div>

@@ -79,7 +79,7 @@ export function CustomerSidebar({
         <SearchMenu role={profile.role} locale={locale} shortcut={false} customer />
         <CreateMenu meId={profile.id} locale={locale} customer defaultProjectId={activeProjectId ?? ""} />
       </div>
-      {mobileOpen && <div className="fixed inset-0 z-40 bg-ink/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
+      {mobileOpen && <div className="fixed inset-0 z-40 bg-scrim/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
       <aside
         className={`grain fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-nav transition-transform md:static md:z-auto md:w-60 md:max-w-none md:translate-none md:transition-none xl:w-64 ${

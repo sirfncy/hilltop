@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale, useT } from "@/components/LocaleProvider";
+import { dateLocale } from "@/lib/i18n";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { FolderOpen, Globe, Lock, Plus, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
@@ -13,7 +15,7 @@ import { formatInTz } from "@/lib/timezone";
 
 type Project = { id: string; name: string };
 
-const dateLabel = (iso: string, tz: string) => formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" });
+const dateLabel = (iso: string, tz: string, locale: string) => formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" }, locale);
 const titleOf = (body: string) => body.trim().split("\n")[0].slice(0, 120);
 
 export function NotesView({
@@ -34,6 +36,8 @@ export function NotesView({
   openId: string | null;
 }) {
   const tz = useTimeZone();
+  const tr = useT();
+  const locale = useLocale();
   const [notes, setNotes] = useState(initial);
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -57,7 +61,7 @@ export function NotesView({
     let id = `local-${Date.now()}`;
     if (!demo) {
       const res = await createNote({ body, projectId, shared, mentions });
-      if (res.error || !res.id) return res.error ?? "Anteckningen kunde inte sparas.";
+      if (res.error || !res.id) return res.error ?? tr("Anteckningen kunde inte sparas.");
       id = res.id;
     }
     const now = new Date().toISOString();
@@ -74,16 +78,16 @@ export function NotesView({
   return (
     <>
       <PageHeader
-        title="Anteckningar"
+        title={tr("Anteckningar")}
         actions={
           !composing && (
             <button
               type="button"
               onClick={() => setComposing(true)}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover"
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover"
             >
               <Plus size={16} />
-              Ny anteckning
+              {tr("Ny anteckning")}
             </button>
           )
         }
@@ -99,8 +103,8 @@ export function NotesView({
             onValueChange={setDraft}
             people={people}
             listBelow
-            aria-label="Anteckning"
-            placeholder="Skriv din anteckning här. Med @ taggar du någon som då får en notis."
+            aria-label={tr("Anteckning")}
+            placeholder={tr("Skriv din anteckning här. Med @ taggar du någon som då får en notis.")}
             className="block min-h-64 w-full resize-y rounded-lg bg-transparent p-2 text-[15px] leading-relaxed outline-none placeholder:text-muted"
           />
           <div className="mt-3 flex items-center justify-end gap-2 border-t border-line pt-3">
@@ -112,15 +116,15 @@ export function NotesView({
               }}
               className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle"
             >
-              Avbryt
+              {tr("Avbryt")}
             </button>
             <button
               type="button"
               disabled={!draft.trim()}
               onClick={() => setAsking(true)}
-              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
             >
-              Spara
+              {tr("Spara")}
             </button>
           </div>
         </section>
@@ -134,7 +138,7 @@ export function NotesView({
             className="flex h-full min-h-36 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong p-4 text-sm text-muted transition-colors hover:border-primary hover:bg-subtle hover:text-ink"
           >
             <Plus size={20} aria-hidden />
-            Ny anteckning
+            {tr("Ny anteckning")}
           </button>
         </li>
           {sorted.map((n) => (
@@ -147,7 +151,7 @@ export function NotesView({
                 <span className="line-clamp-1 text-sm font-medium">{titleOf(n.body)}</span>
                 <span className="mt-1.5 line-clamp-4 whitespace-pre-line text-sm text-ink-2">{n.body.split("\n").slice(1).join("\n").trim() || " "}</span>
                 <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs text-muted">
-                  <span>{dateLabel(n.created_at, tz)}</span>
+                  <span>{dateLabel(n.created_at, tz, dateLocale(locale))}</span>
                   <Badge note={n} meId={meId} />
                   {n.project_name ? (
                     <span className="inline-flex items-center gap-1">
@@ -155,7 +159,7 @@ export function NotesView({
                       {n.project_name}
                     </span>
                   ) : (
-                    <span>Fristående</span>
+                    <span>{tr("Fristående")}</span>
                   )}
                 </span>
               </button>
@@ -187,8 +191,9 @@ export function NotesView({
 
 /** Visar om anteckningen är privat eller delas med andra. */
 function Badge({ note, meId }: { note: Note; meId: string }) {
+  const tr = useT();
   const others = note.author_id !== meId;
-  const label = others ? `Delad av ${note.author_name ?? "kollega"}` : note.shared ? (note.project_id ? "Delad med projektet" : "Delad med alla") : "Bara du";
+  const label = others ? tr("Delad av {name}", { name: note.author_name ?? tr("kollega") }) : note.shared ? (note.project_id ? tr("Delad med projektet") : tr("Delad med alla")) : tr("Bara du");
   const Icon = note.shared || others ? Globe : Lock;
   return (
     <span className="inline-flex items-center gap-1">
@@ -205,7 +210,7 @@ function Modal({ label, onClose, children, size = "max-w-2xl" }: { label: string
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
   return (
-    <div className="fade-in fixed inset-0 z-50 grid place-items-center bg-ink/10 p-4" onMouseDown={onClose}>
+    <div className="fade-in fixed inset-0 z-50 grid place-items-center bg-scrim/10 p-4" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={label} onMouseDown={(e) => e.stopPropagation()} className={`dialog max-h-[90vh] w-full ${size} overflow-y-auto rounded-xl border border-line bg-surface shadow-2xl`}>
         {children}
       </div>
@@ -215,35 +220,36 @@ function Modal({ label, onClose, children, size = "max-w-2xl" }: { label: string
 
 /** Frågan som kommer när man sparar: hör anteckningen till ett projekt, och är den för dig eller för alla? */
 function SaveDialog({ projects, onCancel, onSave }: { projects: Project[]; onCancel: () => void; onSave: (projectId: string | null, shared: boolean) => Promise<string | null> }) {
+  const tr = useT();
   const [projectId, setProjectId] = useState("");
   const [shared, setShared] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   return (
-    <Modal label="Spara anteckning" onClose={onCancel} size="max-w-md">
+    <Modal label={tr("Spara anteckning")} onClose={onCancel} size="max-w-md">
       <div className="p-6">
-        <h2 className="font-display text-lg font-medium">Spara anteckningen</h2>
+        <h2 className="font-display text-lg font-medium">{tr("Spara anteckningen")}</h2>
 
-        <label className="mt-5 block text-sm font-medium" htmlFor="note-project">Hör den till ett projekt?</label>
+        <label className="mt-5 block text-sm font-medium" htmlFor="note-project">{tr("Hör den till ett projekt?")}</label>
         <select
           id="note-project"
           value={projectId}
           onChange={(e) => setProjectId(e.target.value)}
           className="mt-2 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-primary"
         >
-          <option value="">Nej, ingen koppling</option>
+          <option value="">{tr("Nej, ingen koppling")}</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
         </select>
 
         <fieldset className="mt-5">
-          <legend className="text-sm font-medium">Vem ska se den?</legend>
+          <legend className="text-sm font-medium">{tr("Vem ska se den?")}</legend>
           <div className="mt-2 grid gap-2">
             {[
-              { v: false, icon: Lock, t: "Bara jag" },
-              { v: true, icon: Globe, t: "Alla" },
+              { v: false, icon: Lock, t: tr("Bara jag") },
+              { v: true, icon: Globe, t: tr("Alla") },
             ].map((o) => (
               <label key={String(o.v)} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 ${shared === o.v ? "border-primary bg-primary-soft" : "border-line hover:bg-subtle"}`}>
                 <input type="radio" name="note-who" checked={shared === o.v} onChange={() => setShared(o.v)} className="accent-primary" />
@@ -257,14 +263,14 @@ function SaveDialog({ projects, onCancel, onSave }: { projects: Project[]; onCan
         {error && <Notice tone="error" className="mt-4">{error}</Notice>}
 
         <div className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={onCancel} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">Tillbaka</button>
+          <button type="button" onClick={onCancel} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">{tr("Tillbaka")}</button>
           <button
             type="button"
             disabled={pending}
             onClick={() => startTransition(async () => setError(await onSave(projectId || null, shared)))}
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:bg-disabled disabled:text-disabled-ink"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:bg-disabled disabled:text-disabled-ink"
           >
-            Spara anteckning
+            {tr("Spara anteckning")}
           </button>
         </div>
       </div>
@@ -293,6 +299,8 @@ function NoteDialog({
   onError: (msg: string | null) => void;
 }) {
   const tz = useTimeZone();
+  const tr = useT();
+  const locale = useLocale();
   const [text, setText] = useState(note.body);
   const [saved, setSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -314,18 +322,18 @@ function NoteDialog({
   }
 
   return (
-    <Modal label="Anteckning" onClose={onClose}>
+    <Modal label={tr("Anteckning")} onClose={onClose}>
       <div className="flex items-start justify-between gap-4 px-6 pt-5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-          <span>Skapad {dateLabel(note.created_at, tz)}</span>
-          {note.author_name && !mine && <span>av {note.author_name}</span>}
+          <span>{tr("Skapad {date}", { date: dateLabel(note.created_at, tz, dateLocale(locale)) })}</span>
+          {note.author_name && !mine && <span>{tr("av {name}", { name: note.author_name })}</span>}
           {note.project_name ? (
             <span className="inline-flex items-center gap-1"><FolderOpen size={12} />{note.project_name}</span>
           ) : (
-            <span>Fristående</span>
+            <span>{tr("Fristående")}</span>
           )}
         </div>
-        <button type="button" onClick={onClose} aria-label="Stäng" className="-mr-2 -mt-1 rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink">
+        <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="-mr-2 -mt-1 rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink">
           <X size={18} />
         </button>
       </div>
@@ -340,7 +348,7 @@ function NoteDialog({
             }}
             people={people}
             listBelow
-            aria-label="Anteckning"
+            aria-label={tr("Anteckning")}
             className="block min-h-72 w-full resize-y rounded-lg border border-transparent bg-transparent p-2 text-[15px] leading-relaxed outline-none hover:border-line focus:border-primary"
           />
         ) : (
@@ -364,15 +372,15 @@ function NoteDialog({
               })
             }
             className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-ink-2 hover:bg-subtle"
-            title="Byt vem som ser anteckningen"
+            title={tr("Byt vem som ser anteckningen")}
           >
             {note.shared ? <Globe size={14} /> : <Lock size={14} />}
-            {note.shared ? (note.project_id ? "Delad med projektet" : "Delad med alla") : "Bara du"}
+            {note.shared ? (note.project_id ? tr("Delad med projektet") : tr("Delad med alla")) : tr("Bara du")}
           </button>
 
           {confirming ? (
             <span className="inline-flex items-center gap-2 text-sm">
-              Ta bort för alltid?
+              {tr("Ta bort för alltid?")}
               <button
                 type="button"
                 onClick={() =>
@@ -384,28 +392,28 @@ function NoteDialog({
                     onDelete(note.id);
                   })
                 }
-                className="rounded-md bg-alert px-2.5 py-1 text-white"
+                className="rounded-md bg-alert px-2.5 py-1 text-on-alert"
               >
-                Ta bort
+                {tr("Ta bort")}
               </button>
-              <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-2 py-1 text-ink-2 hover:bg-subtle">Behåll</button>
+              <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-2 py-1 text-ink-2 hover:bg-subtle">{tr("Behåll")}</button>
             </span>
           ) : (
             <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-subtle hover:text-alert">
               <Trash2 size={14} />
-              Ta bort
+              {tr("Ta bort")}
             </button>
           )}
 
           <span className="ml-auto flex items-center gap-3">
-            {saved && !dirty && <span className="text-xs text-muted">Sparat</span>}
+            {saved && !dirty && <span className="text-xs text-muted">{tr("Sparat")}</span>}
             <button
               type="button"
               disabled={!dirty || !text.trim() || pending}
               onClick={save}
-              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
             >
-              Spara
+              {tr("Spara")}
             </button>
           </span>
         </div>

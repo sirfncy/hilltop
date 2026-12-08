@@ -1,7 +1,8 @@
 "use client";
 
+import { useLocale, useT } from "@/components/LocaleProvider";
+import { dateLocale } from "@/lib/i18n";
 import { useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRightLeft, GripVertical, KanbanSquare, Layers, Plus, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
@@ -25,7 +26,7 @@ const CLOSED = "closed";
 type Show = "" | "todo" | "done";
 const number = (c: BoardCard) => Number(c.key?.split("-").pop()) || 0;
 const byOrder = (a: BoardCard, b: BoardCard) => (a.list_order ?? 1e9) - (b.list_order ?? 1e9) || number(a) - number(b);
-const shortDate = (d: string) => new Date(d + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+const shortDate = (d: string, locale: string) => new Date(d + "T00:00").toLocaleDateString(locale, { day: "numeric", month: "short" });
 const hoursOf = (list: BoardCard[]) => list.reduce((s, c) => s + (c.estimate_hours ?? 0) + c.subtasks.hours, 0);
 
 type Section = { key: string; sprint: Sprint | null; kind: "active" | "planned" | "backlog" | "closed"; cards: BoardCard[] };
@@ -58,6 +59,7 @@ export function ProjectTasks({
   sprintCount: number;
 }) {
   const { cards, setCards, epics, patch, move, setSprint, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
+  const tr = useT();
   const show: Show = mode === "avslutade" ? "done" : "todo";
   const [query, setQuery] = useState("");
   const [epicFilter, setEpicFilter] = useState("");
@@ -138,9 +140,9 @@ export function ProjectTasks({
 
   const moveTargets = usesSprints
     ? [
-        ...(sprints.active ? [{ id: sprints.active.id, label: `Aktivt bräde · ${sprints.active.name}`, board: true }] : []),
+        ...(sprints.active ? [{ id: sprints.active.id, label: `${tr("Aktivt bräde")} · ${sprints.active.name}`, board: true }] : []),
         ...sprints.planned.map((s) => ({ id: s.id, label: s.name, board: false })),
-        { id: null, label: "Backlog", board: false },
+        { id: null, label: tr("Backlog"), board: false },
       ]
     : [];
 
@@ -149,10 +151,10 @@ export function ProjectTasks({
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <TaskSearch value={query} onChange={setQuery} />
         <FilterMenu
-          label="Epic"
+          label={tr("Epic")}
           icon={<Layers size={14} className="shrink-0" />}
-          allLabel="Alla epics"
-          searchPlaceholder="Sök epic…"
+          allLabel={tr("Alla epics")}
+          searchPlaceholder={tr("Sök epic…")}
           value={epicFilter}
           options={epics.map((e) => ({ value: e.id, label: e.name }))}
           onChange={setEpicFilter}
@@ -184,7 +186,7 @@ export function ProjectTasks({
           return (
             <section
               key={section.key}
-              aria-label={section.sprint?.name ?? "Backlog"}
+              aria-label={section.sprint?.name ?? tr("Backlog")}
               onDragOver={(e) => {
                 if (!dragId || section.kind === "closed") return;
                 e.preventDefault();
@@ -224,12 +226,12 @@ export function ProjectTasks({
                 {shown.length === 0 && (
                   <li data-dropzone="true" className="px-5 py-3 text-sm text-muted">
                     {section.cards.length > 0
-                      ? "Inga ärenden matchar filtret."
+                      ? tr("Inga ärenden matchar filtret.")
                       : section.kind === "closed"
-                        ? "Inga avslutade ärenden än."
+                        ? tr("Inga avslutade ärenden än.")
                         : section.kind === "backlog"
-                          ? "Backloggen är tom. Skriv ett ärende ovan och tryck Enter."
-                          : "Dra hit ärenden från backloggen."}
+                          ? tr("Backloggen är tom. Skriv ett ärende ovan och tryck Enter.")
+                          : tr("Dra hit ärenden från backloggen.")}
                   </li>
                 )}
                 {shown.map((t, i) => (
@@ -291,7 +293,6 @@ function SectionHeader({
   section,
   total,
   hours,
-  projectId,
   onDelete,
 }: {
   section: Section;
@@ -300,14 +301,16 @@ function SectionHeader({
   projectId: string;
   onDelete: () => void;
 }) {
+  const tr = useT();
+  const locale = useLocale();
   const [confirm, setConfirm] = useState(false);
   if (section.kind === "backlog" || section.kind === "closed") {
     return (
       <div className="flex items-baseline gap-2">
         <h2 className="font-medium">
-          {section.kind === "closed" ? "Avslutade" : "Backlog"} <span className="font-normal text-muted">({total})</span>
+          {section.kind === "closed" ? tr("Avslutade") : tr("Backlog")} <span className="font-normal text-muted">({total})</span>
         </h2>
-        {hours > 0 && section.kind === "backlog" && <span className="ml-auto text-xs text-muted">{formatHours(hours)} estimerat</span>}
+        {hours > 0 && section.kind === "backlog" && <span className="ml-auto text-xs text-muted">{tr("{hours} estimerat", { hours: formatHours(hours) })}</span>}
       </div>
     );
   }
@@ -323,27 +326,27 @@ function SectionHeader({
         </h2>
       )}
       <span className="text-xs text-muted">
-        {section.kind === "active" ? "Pågår" : "Kommande"}
-        {s.ends_on && ` · slutar ${shortDate(s.ends_on)}`}
-        {hours > 0 && ` · ${formatHours(hours)} estimerat`}
+        {section.kind === "active" ? tr("Pågår") : tr("Kommande")}
+        {s.ends_on && ` · ${tr("slutar {date}", { date: shortDate(s.ends_on, dateLocale(locale)) })}`}
+        {hours > 0 && ` · ${tr("{hours} estimerat", { hours: formatHours(hours) })}`}
       </span>
       <span className="ml-auto flex items-center gap-1">
         {section.kind === "active" ? null : confirm ? (
           <span className="flex items-center gap-1 text-xs">
-            <span className="text-ink-2">Ta bort? Ärendena går tillbaka till backloggen.</span>
+            <span className="text-ink-2">{tr("Ta bort? Ärendena går tillbaka till backloggen.")}</span>
             <button type="button" onClick={onDelete} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
-              Ta bort
+              {tr("Ta bort")}
             </button>
             <button type="button" onClick={() => setConfirm(false)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle hover:text-ink">
-              Avbryt
+              {tr("Avbryt")}
             </button>
           </span>
         ) : (
           <button
             type="button"
             onClick={() => setConfirm(true)}
-            aria-label={`Ta bort ${s.name}`}
-            title="Ta bort sprinten"
+            aria-label={tr("Ta bort {name}", { name: s.name })}
+            title={tr("Ta bort sprinten")}
             className="rounded-md p-1 text-muted hover:bg-subtle hover:text-alert"
           >
             <Trash2 size={14} />
@@ -357,6 +360,7 @@ function SectionHeader({
 /** Namnet på en kommande sprint – klicka för att byta namn, Enter eller klick utanför sparar. */
 function SprintName({ sprint, total }: { sprint: Sprint; total: number }) {
   const router = useRouter();
+  const tr = useT();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(sprint.name);
   const [error, setError] = useState<string | null>(null);
@@ -389,11 +393,11 @@ function SprintName({ sprint, total }: { sprint: Sprint; total: number }) {
               setEditing(false);
             }
           }}
-          aria-label="Sprintens namn"
+          aria-label={tr("Sprintens namn")}
           className="w-48 rounded-md border border-line px-2 py-0.5 text-sm font-medium outline-none focus:border-primary"
         />
       ) : (
-        <button type="button" onClick={() => setEditing(true)} title="Byt namn" className="-mx-1 rounded-md px-1 hover:bg-subtle">
+        <button type="button" onClick={() => setEditing(true)} title={tr("Byt namn")} className="-mx-1 rounded-md px-1 hover:bg-subtle">
           {sprint.name}
         </button>
       )}{" "}
@@ -405,6 +409,7 @@ function SprintName({ sprint, total }: { sprint: Sprint; total: number }) {
 
 /** Meny för att flytta ett ärende: till aktivt bräde, en kommande sprint eller backloggen. */
 function MoveMenu({ targets, onMove }: { targets: { id: string | null; label: string; board: boolean }[]; onMove: (id: string | null) => void }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useClickOutside(root, open, () => setOpen(false));
@@ -414,8 +419,8 @@ function MoveMenu({ targets, onMove }: { targets: { id: string | null; label: st
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Flytta till sprint"
-        title="Flytta till sprint"
+        aria-label={tr("Flytta till sprint")}
+        title={tr("Flytta till sprint")}
         onClick={() => setOpen((o) => !o)}
         className="rounded-md p-1 text-muted opacity-0 hover:bg-surface hover:text-ink focus:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"
       >
@@ -435,7 +440,7 @@ function MoveMenu({ targets, onMove }: { targets: { id: string | null; label: st
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle"
               >
                 {m.board ? <KanbanSquare size={14} className="text-primary" /> : <ArrowRightLeft size={14} className="text-muted" />}
-                <span className="truncate">{m.board ? "Skicka till aktivt bräde" : `Flytta till ${m.label}`}</span>
+                <span className="truncate">{m.board ? tr("Skicka till aktivt bräde") : tr("Flytta till {name}", { name: m.label })}</span>
               </button>
             </li>
           ))}
@@ -447,11 +452,12 @@ function MoveMenu({ targets, onMove }: { targets: { id: string | null; label: st
 
 /** Estimerade timmar per person i en kommande sprint. */
 function Load({ cards, people }: { cards: BoardCard[]; people: Person[] }) {
+  const tr = useT();
   const byPerson = new Map<string, number>();
   for (const c of cards) byPerson.set(c.assignee_id ?? "none", (byPerson.get(c.assignee_id ?? "none") ?? 0) + (c.estimate_hours ?? 0) + c.subtasks.hours);
   if (byPerson.size === 0) return null;
   return (
-    <ul aria-label="Timmar per person" className="mt-2 flex flex-wrap gap-1.5">
+    <ul aria-label={tr("Timmar per person")} className="mt-2 flex flex-wrap gap-1.5">
       {[...byPerson.entries()]
         .sort((a, b) => b[1] - a[1])
         .map(([id, hours]) => {
@@ -460,7 +466,7 @@ function Load({ cards, people }: { cards: BoardCard[]; people: Person[] }) {
           return (
             <li key={id} className="flex items-center gap-1.5 rounded-full border border-line bg-surface py-0.5 pl-0.5 pr-2.5 text-xs">
               <Avatar name={name} src={p?.avatar_url} />
-              <span className="text-ink-2">{name?.split(" ")[0] ?? "Ej tilldelad"}</span>
+              <span className="text-ink-2">{name?.split(" ")[0] ?? tr("Ej tilldelad")}</span>
               <span className="font-medium tabular-nums">{formatHours(hours)}</span>
             </li>
           );
@@ -470,6 +476,7 @@ function Load({ cards, people }: { cards: BoardCard[]; people: Person[] }) {
 }
 
 function NewSprint({ onCreate, disabled }: { onCreate: () => void; disabled: boolean }) {
+  const tr = useT();
   return (
     <button
       type="button"
@@ -478,7 +485,7 @@ function NewSprint({ onCreate, disabled }: { onCreate: () => void; disabled: boo
       className="flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink-2 transition-colors hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
     >
       <Plus size={14} className="shrink-0" aria-hidden />
-      Ny sprint
+      {tr("Ny sprint")}
     </button>
   );
 }

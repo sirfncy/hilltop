@@ -5,9 +5,11 @@ import { SmilePlus } from "lucide-react";
 import { toggleReaction } from "@/lib/actions/tasks";
 import { REACTION_EMOJIS, type Reaction } from "@/lib/types";
 import { useClickOutside } from "./TaskBits";
+import { useT } from "./LocaleProvider";
 
 /** Reaktioner under en kommentar: de som finns som små piller, plus en knapp för att lägga till. */
 export function Reactions({ comment, onChange, className = "mt-2" }: { comment: { id: string; reactions: Reaction[] }; onChange: (r: Reaction[]) => void; className?: string }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useClickOutside(root, open, () => setOpen(false));
@@ -47,7 +49,7 @@ export function Reactions({ comment, onChange, className = "mt-2" }: { comment: 
       <div ref={root} className="relative">
         <button
           type="button"
-          aria-label="Reagera"
+          aria-label={tr("Reagera")}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className="grid size-6 place-items-center rounded-full text-muted hover:bg-subtle hover:text-ink"
@@ -55,7 +57,7 @@ export function Reactions({ comment, onChange, className = "mt-2" }: { comment: 
           <SmilePlus size={14} />
         </button>
         {open && (
-          <div role="menu" aria-label="Välj reaktion" className="absolute bottom-full left-0 z-20 mb-1 flex gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg">
+          <div role="menu" aria-label={tr("Välj reaktion")} className="absolute bottom-full left-0 z-20 mb-1 flex gap-0.5 rounded-full border border-line bg-surface p-1 shadow-lg">
             {REACTION_EMOJIS.map((e) => (
               <button
                 key={e}

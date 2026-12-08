@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
 import { useState, useTransition } from "react";
 import { Star } from "lucide-react";
 import { setProjectStar } from "../actions";
@@ -7,6 +8,7 @@ import { clearStarOverride, setStarOverride } from "@/lib/starStore";
 
 /** Stjärna efter projektnamnet: markerade projekt hamnar i sidomenyn under Projekt. */
 export function StarButton({ projectId, name, starred: initial }: { projectId: string; name: string; starred: boolean }) {
+  const tr = useT();
   const [starred, setStarred] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -16,8 +18,8 @@ export function StarButton({ projectId, name, starred: initial }: { projectId: s
       <button
         type="button"
         aria-pressed={starred}
-        aria-label={starred ? "Ta bort stjärnmarkering" : "Stjärnmarkera projektet"}
-        title={starred ? "Ta bort från sidomenyn" : "Visa i sidomenyn"}
+        aria-label={starred ? tr("Ta bort stjärnmarkering") : tr("Stjärnmarkera projektet")}
+        title={starred ? tr("Ta bort från sidomenyn") : tr("Visa i sidomenyn")}
         onClick={() => {
           const next = !starred;
           setStarred(next);

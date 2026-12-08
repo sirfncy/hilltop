@@ -1,5 +1,7 @@
 /** Typer och etiketter för ledighet/VAB – delas mellan server och klient. */
 
+import type { Locale } from "@/lib/i18n";
+
 export type AbsenceKind = "semester" | "ledighet" | "foraldraledighet" | "vab" | "sjuk";
 export type AbsenceStatus = "pending" | "approved" | "rejected";
 
@@ -45,10 +47,15 @@ export function vacationPeriod(todayISO: string, startMonth: number): { start: s
   return { start: `${sy}-${mm}-01`, end: `${ey}-${String(endMonth).padStart(2, "0")}-${endDay}` };
 }
 
-/** "1 april 2026" */
-export const longDate = (iso: string) => `${Number(iso.slice(8, 10))} ${MONTH_NAMES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+/** "1 april 2026" / "1 April 2026" */
+export const longDate = (iso: string, locale: Locale = "sv") =>
+  `${Number(iso.slice(8, 10))} ${monthNames(locale)[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 
 export const MONTH_NAMES = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+const MONTH_NAMES_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Månadsnamn på valt språk. */
+export const monthNames = (locale: Locale) => (locale === "en" ? MONTH_NAMES_EN : MONTH_NAMES);
 
 export const ABSENCE_STATUS_LABEL: Record<AbsenceStatus, string> = {
   pending: "Väntar",

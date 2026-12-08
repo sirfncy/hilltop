@@ -7,6 +7,7 @@ import type { ClaudeConnectionStatus } from "@/lib/mcp/tokens";
 import { disconnectGoogle } from "./actions";
 import { Notice } from "@/components/Notice";
 import { t, type Locale } from "@/lib/i18n";
+import { useT } from "@/components/LocaleProvider";
 
 type Msg = { text: string; ok?: boolean } | null;
 export type GoogleStatus = "unavailable" | "disconnected" | "connected" | "reconnect";
@@ -65,13 +66,14 @@ export function Card({
   );
 }
 
-const primary = "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
+const primary = "rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
 const secondary = "rounded-md border border-line px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent";
 
 export function Unavailable({ title = NOT_SET_UP, label = "Koppla" }: { title?: string; label?: string } = {}) {
+  const tr = useT();
   return (
-    <button type="button" disabled title={title} className={primary}>
-      {label}
+    <button type="button" disabled title={tr(title)} className={primary}>
+      {tr(label)}
     </button>
   );
 }
@@ -79,6 +81,7 @@ export function Unavailable({ title = NOT_SET_UP, label = "Koppla" }: { title?: 
 function Disconnect({ action, onDone }: { action: () => Promise<{ error?: string }>; onDone?: () => void }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const tr = useT();
   return (
     <>
       {error && <span role="alert" className="text-xs text-alert">{error}</span>}
@@ -95,7 +98,7 @@ function Disconnect({ action, onDone }: { action: () => Promise<{ error?: string
         }
         className={secondary}
       >
-        {pending ? "Kopplar från…" : "Koppla från"}
+        {pending ? tr("Kopplar från…") : tr("Koppla från")}
       </button>
     </>
   );
@@ -106,18 +109,19 @@ function Disconnect({ action, onDone }: { action: () => Promise<{ error?: string
 // ---------------------------------------------------------------------------
 
 function GoogleAction({ status }: { status: GoogleStatus }) {
+  const tr = useT();
   if (status === "unavailable") return <Unavailable />;
   if (status === "disconnected")
     return (
       <a href="/api/google/connect" className={primary}>
-        Koppla
+        {tr("Koppla")}
       </a>
     );
   return (
     <>
       {status === "reconnect" && (
-        <a href="/api/google/connect" title="Godkänn de nya rättigheterna hos Google" className={primary}>
-          Koppla om
+        <a href="/api/google/connect" title={tr("Godkänn de nya rättigheterna hos Google")} className={primary}>
+          {tr("Koppla om")}
         </a>
       )}
       <Disconnect action={disconnectGoogle} />

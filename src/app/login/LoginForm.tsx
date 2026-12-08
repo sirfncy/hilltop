@@ -3,7 +3,10 @@
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { signIn, signInWithGoogle } from "./actions";
+import Link from "next/link";
 import { Notice } from "@/components/Notice";
+import { useClientLocale } from "@/lib/clientLocale";
+import { t } from "@/lib/i18n";
 
 const ERRORS: Record<string, string> = {
   inte_inbjuden: "Kontot är inte inbjudet till Hilltop. Be en admin om en inbjudan.",
@@ -13,6 +16,8 @@ const ERRORS: Record<string, string> = {
 /** Google och e-post/lösenord visas direkt. */
 export function LoginForm() {
   const params = useSearchParams();
+  const locale = useClientLocale();
+  const tr = (text: string) => t(locale, text);
   const [state, action, pending] = useActionState(signIn, null);
   const [googleState, googleAction, googlePending] = useActionState(signInWithGoogle, null);
   const urlError = ERRORS[params.get("fel") ?? ""];
@@ -21,9 +26,9 @@ export function LoginForm() {
   const input =
     "w-full rounded-lg border border-line bg-surface px-3 py-2.5 outline-none transition-colors placeholder:text-disabled-ink focus:border-primary";
   const primary =
-    "w-full rounded-lg bg-primary py-2.5 font-medium text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
+    "w-full rounded-lg bg-primary py-2.5 font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
 
-  const error = googleState?.error ?? urlError;
+  const error = googleState?.error ?? (urlError ? tr(urlError) : undefined);
   return (
     <div>
       <form action={googleAction}>
@@ -33,27 +38,27 @@ export function LoginForm() {
           className="flex w-full items-center justify-center gap-3 rounded-lg border border-line-strong bg-surface py-2.5 font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:text-disabled-ink"
         >
           <GoogleLogo />
-          {googlePending ? "Skickar vidare…" : "Fortsätt med Google"}
+          {googlePending ? tr("Skickar vidare…") : tr("Fortsätt med Google")}
         </button>
       </form>
       <div className="flex items-center gap-3 py-5 text-xs text-muted">
         <span className="h-px flex-1 bg-line" />
-        eller
+        {tr("eller")}
         <span className="h-px flex-1 bg-line" />
       </div>
       <form action={action} className="space-y-4">
         <input type="hidden" name="next" value={next} />
         <label className="block">
-          <span className="mb-1.5 block text-sm text-ink-2">E-post</span>
-          <input name="email" type="email" required autoComplete="email" placeholder="namn@foretag.se" className={input} />
+          <span className="mb-1.5 block text-sm text-ink-2">{tr("E-post")}</span>
+          <input name="email" type="email" required autoComplete="email" placeholder={tr("namn@foretag.se")} className={input} />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-sm text-ink-2">Lösenord</span>
+          <span className="mb-1.5 block text-sm text-ink-2">{tr("Lösenord")}</span>
           <input name="password" type="password" required autoComplete="current-password" className={input} />
         </label>
         {state?.error && <Notice tone="error">{state.error}</Notice>}
         <button aria-busy={pending} disabled={pending} className={`${primary} mt-2`}>
-          {pending ? "Loggar in…" : "Logga in"}
+          {pending ? tr("Loggar in…") : tr("Logga in")}
         </button>
       </form>
       {error && (
@@ -62,6 +67,17 @@ export function LoginForm() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Visas på inloggningssidan när Supabase inte är kopplat (demoläge). */
+export function DemoLoginNotice() {
+  const locale = useClientLocale();
+  return (
+    <p className="text-muted">
+      {t(locale, "Supabase är inte kopplat än – appen körs i demoläge.")}{" "}
+      <Link href="/veckoplan" className="text-primary underline">{t(locale, "Gå till appen")}</Link>
+    </p>
   );
 }
 

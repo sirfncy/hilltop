@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getCurrentProfile } from "@/lib/auth";
@@ -9,7 +10,8 @@ import { isValidTimeZone } from "@/lib/timezone";
 
 /** Sparar webbläsarens tidszon på din profil (och i en cookie för demoläget). */
 export async function setTimeZone(tz: string) {
-  if (!isValidTimeZone(tz)) return { error: "Okänd tidszon" };
+  const tr = await getT();
+  if (!isValidTimeZone(tz)) return { error: tr("Okänd tidszon") };
   (await cookies()).set("tz", tz, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   if (isSupabaseConfigured) {
     const profile = await getCurrentProfile();

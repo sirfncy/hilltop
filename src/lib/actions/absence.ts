@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { AbsenceKind } from "@/lib/absence";
+import { getT } from "@/lib/locale";
 
 type Result = { error?: string };
-const DEMO: Result = { error: "Demoläge – inget sparas." };
 const KINDS: AbsenceKind[] = ["semester", "ledighet", "foraldraledighet", "vab", "sjuk"];
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -28,15 +28,16 @@ export async function requestAbsence(input: {
   hoursPerDay: number | null;
   note: string;
 }): Promise<Result> {
-  if (!KINDS.includes(input.kind)) return { error: "Välj typ av frånvaro." };
-  if (!isDate(input.startDate) || !isDate(input.endDate)) return { error: "Välj från- och till-datum." };
-  if (input.endDate < input.startDate) return { error: "Till-datum kan inte vara före från-datum." };
+  const tr = await getT();
+  if (!KINDS.includes(input.kind)) return { error: tr("Välj typ av frånvaro.") };
+  if (!isDate(input.startDate) || !isDate(input.endDate)) return { error: tr("Välj från- och till-datum.") };
+  if (input.endDate < input.startDate) return { error: tr("Till-datum kan inte vara före från-datum.") };
   if (input.hoursPerDay != null) {
     const h = input.hoursPerDay;
-    if (!Number.isFinite(h) || h <= 0 || h > 24) return { error: "Ange timmar per dag, t.ex. 4." };
-    if (Math.abs(h * 4 - Math.round(h * 4)) > 1e-6) return { error: "Ange timmar i kvartar, t.ex. 2,5 eller 4." };
+    if (!Number.isFinite(h) || h <= 0 || h > 24) return { error: tr("Ange timmar per dag, t.ex. 4.") };
+    if (Math.abs(h * 4 - Math.round(h * 4)) > 1e-6) return { error: tr("Ange timmar i kvartar, t.ex. 2,5 eller 4.") };
   }
-  if (!isSupabaseConfigured) return DEMO;
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const { supabase, user } = await requireUser();
   const { error } = await supabase.from("absence_requests").insert({
     user_id: user.id,
@@ -49,7 +50,7 @@ export async function requestAbsence(input: {
   });
   if (error) {
     console.error("requestAbsence:", error.message);
-    return { error: "Ansökan kunde inte skickas." };
+    return { error: tr("Ansökan kunde inte skickas.") };
   }
   revalidatePath("/tidrapportering");
   return {};
@@ -60,10 +61,11 @@ export async function requestAbsence(input: {
  * Semesterdagarna kommer tillbaka och admin får en notis.
  */
 export async function cancelAbsence(id: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("absence_requests").delete().eq("id", id).select("id");
-  if (error || !data?.length) return { error: "Den kunde inte tas bort – frånvaro som redan har varit går inte att ta bort." };
+  if (error || !data?.length) return { error: tr("Den kunde inte tas bort – frånvaro som redan har varit går inte att ta bort.") };
   revalidatePath("/tidrapportering");
   return {};
 }
@@ -71,6 +73,7 @@ export async function cancelAbsence(id: string): Promise<Result> {
 /** Admin/ekonomi: godkänn eller neka. Vid nekande kan en anledning följa med (den som ansökt ser den i Inbox). */
 export async function decideAbsence(id: string, approve: boolean, reason?: string): Promise<Result> {
   if (!isSupabaseConfigured) return {}; // demoläge: beslutet visas men sparas inte
+  const tr = await getT();
   const { supabase, user } = await requireUser();
   const note = !approve && reason?.trim() ? reason.trim().slice(0, 500) : null;
   const update = (extra: object) =>
@@ -82,8 +85,8 @@ export async function decideAbsence(id: string, approve: boolean, reason?: strin
       .select("id");
   let { data, error } = await update(note ? { decision_note: note } : {});
   if (error && note) ({ data, error } = await update({})); // innan migrationen för anledning är körd
-  if (error) return { error: "Beslutet kunde inte sparas." };
-  if (!data?.length) return { error: "Bara admin och ekonomi kan besluta om ledighet – eller så är den redan beslutad." };
+  if (error) return { error: tr("Beslutet kunde inte sparas.") };
+  if (!data?.length) return { error: tr("Bara admin och ekonomi kan besluta om ledighet – eller så är den redan beslutad.") };
   // Din notis om ansökan är nu hanterad
   await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("absence_id", id).eq("user_id", user.id).is("read_at", null);
   revalidatePath("/tidrapportering");

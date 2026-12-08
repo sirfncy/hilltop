@@ -6,7 +6,7 @@ import { AvatarUpload } from "@/components/AvatarUpload";
 import { Avatar } from "@/components/AssigneeMenu";
 import { setMyBirthday, setMyName } from "@/lib/actions/users";
 import { Notice } from "@/components/Notice";
-import { t, type Locale } from "@/lib/i18n";
+import { dateLocale, t, type Locale } from "@/lib/i18n";
 
 /** Min profil: profilbild och namn. */
 export function ProfileSettings({
@@ -35,7 +35,7 @@ export function ProfileSettings({
   const [bPending, bStart] = useTransition();
   const bChanged = month !== (birthday ? String(birthday.month) : "") || day !== (birthday ? String(birthday.day) : "");
   const bReady = (month !== "" && day !== "") || (month === "" && day === "");
-  const monthNames = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", { month: "long", timeZone: "UTC" }));
+  const monthNames = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(2000, i, 1)).toLocaleDateString(dateLocale(locale), { month: "long", timeZone: "UTC" }));
   const saveBirthday = (e: React.FormEvent) => {
     e.preventDefault();
     setBError(null);
@@ -78,7 +78,7 @@ export function ProfileSettings({
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Namn")}</h2>
       <form onSubmit={save} className="mt-4 flex flex-wrap items-start gap-3">
         <label className="sr-only" htmlFor="profile-name">
-          Namn
+          {t(locale, "Namn")}
         </label>
         <input
           id="profile-name"
@@ -92,7 +92,7 @@ export function ProfileSettings({
           type="submit"
           aria-busy={pending}
           disabled={!changed || pending}
-          className="rounded-lg bg-primary px-4 py-2 font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+          className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
           {pending ? t(locale, "Sparar…") : t(locale, "Spara")}
         </button>
@@ -134,7 +134,7 @@ export function ProfileSettings({
           type="submit"
           aria-busy={bPending}
           disabled={!bChanged || !bReady || bPending}
-          className="rounded-lg bg-primary px-4 py-2 font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+          className="rounded-lg bg-primary px-4 py-2 font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
           {bPending ? t(locale, "Sparar…") : t(locale, "Spara")}
         </button>

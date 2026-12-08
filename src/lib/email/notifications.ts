@@ -96,6 +96,8 @@ export async function sendPendingNotificationEmails(): Promise<number> {
     const perType = (p?.email_notify as Record<string, boolean> | undefined)?.[n.type];
     if (!to || p?.email_enabled === false || perType === false) continue;
     if (await sendMail({ to, ...render(n) })) sent++;
+    // Misslyckades utskicket: släpp markeringen så att nästa körning (inom 24 h) försöker igen
+    else await db.from("notifications").update({ emailed_at: null }).eq("id", n.id);
   }
   return sent;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/LocaleProvider";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2 } from "lucide-react";
@@ -25,14 +26,15 @@ export function ProjectIcon({ name, src, size = "sm" }: { name: string; src?: st
 
 /** Projektikonen inne på projektet: klicka för att byta bild. Laddas upp till Storage (avatars/<ditt id>/…). */
 export function ProjectIconUpload({ projectId, userId, name, src }: { projectId: string; userId: string; name: string; src?: string | null }) {
+  const tr = useT();
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   async function upload(file: File) {
-    if (!file.type.startsWith("image/")) return setError("Välj en bild.");
-    if (file.size > MAX_MB * 1024 * 1024) return setError(`Bilden får vara högst ${MAX_MB} MB.`);
+    if (!file.type.startsWith("image/")) return setError(tr("Välj en bild."));
+    if (file.size > MAX_MB * 1024 * 1024) return setError(tr("Bilden får vara högst {mb} MB.", { mb: MAX_MB }));
     setBusy(true);
     setError(null);
     const supabase = createClient();
@@ -41,7 +43,7 @@ export function ProjectIconUpload({ projectId, userId, name, src }: { projectId:
     const { error: upErr } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: false });
     if (upErr) {
       setBusy(false);
-      return setError("Bilden kunde inte laddas upp.");
+      return setError(tr("Bilden kunde inte laddas upp."));
     }
     const url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     const res = await setProjectIcon(projectId, url);
@@ -55,12 +57,12 @@ export function ProjectIconUpload({ projectId, userId, name, src }: { projectId:
       <button
         type="button"
         onClick={() => picker.current?.click()}
-        aria-label={`Byt ikon för ${name}`}
-        title="Byt ikon"
+        aria-label={tr("Byt ikon för {name}", { name })}
+        title={tr("Byt ikon")}
         className="group relative grid place-items-center overflow-hidden rounded-full"
       >
         <ProjectIcon name={name} src={src} size="lg" />
-        <span className="absolute inset-0 grid place-items-center rounded-full bg-ink/40 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span className="absolute inset-0 grid place-items-center rounded-full bg-scrim/40 text-on-scrim opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
         </span>
       </button>

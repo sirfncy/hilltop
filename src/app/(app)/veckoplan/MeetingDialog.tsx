@@ -8,11 +8,15 @@ import { checkAvailability, listMeetingRooms, sendMeetingInvite, type Availabili
 import type { MeetingRoom } from "@/lib/google";
 import type { Person } from "@/lib/types";
 import { Notice } from "@/components/Notice";
+import { useT } from "@/components/LocaleProvider";
+
+type Tr = (text: string, vars?: Record<string, string | number>) => string;
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
 /** Skicka en mötesinbjudan via Google Kalender: titel, tid, deltagare, rum eller Google Meet. */
 export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, onClose }: { people: Person[]; defaultDate: string; defaultStart?: string | null; defaultEnd?: string | null; onClose: () => void }) {
+  const tr = useT();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(defaultDate);
   const [start, setStart] = useState(defaultStart ?? "10:00");
@@ -79,21 +83,21 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
 
   return (
     <>
-      <div className="fade-in fixed inset-0 z-40 bg-ink/10" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label="Nytt möte" className="dialog fixed left-1/2 top-16 z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
+      <div className="fade-in fixed inset-0 z-40 bg-scrim/10" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-label={tr("Nytt möte")} className="dialog fixed left-1/2 top-16 z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-medium">Nytt möte</h2>
-          <button type="button" onClick={onClose} aria-label="Stäng" className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+          <h2 className="font-display text-lg font-medium">{tr("Nytt möte")}</h2>
+          <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={18} />
           </button>
         </div>
 
         {done ? (
           <div className="mt-4 space-y-3 text-sm">
-            <p>Inbjudan är skickad till {attendees.length} {attendees.length === 1 ? "person" : "personer"}.</p>
+            <p>{tr(attendees.length === 1 ? "Inbjudan är skickad till {n} person." : "Inbjudan är skickad till {n} personer.", { n: attendees.length })}</p>
             {done.meet && (
               <p>
-                Meet-länk:{" "}
+                {tr("Meet-länk:")}{" "}
                 <a href={done.meet} target="_blank" rel="noreferrer" className="text-primary hover:underline">
                   {done.meet.replace("https://", "")}
                 </a>
@@ -101,12 +105,12 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
             )}
             {done.link && (
               <a href={done.link} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                Öppna i Google Kalender
+                {tr("Öppna i Google Kalender")}
               </a>
             )}
             <div className="flex justify-end">
-              <button type="button" onClick={onClose} className="rounded-md bg-primary px-3 py-1.5 font-medium text-white hover:bg-primary-hover">
-                Klar
+              <button type="button" onClick={onClose} className="rounded-md bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover">
+                {tr("Klar")}
               </button>
             </div>
           </div>
@@ -133,25 +137,25 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
               });
             }}
           >
-            <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titel" aria-label="Titel" className={field} />
+            <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("Titel")} aria-label={tr("Titel")} className={field} />
 
             <div className="grid grid-cols-[1fr_auto_auto] gap-2">
               <label className="text-xs text-ink-2">
-                Dag
+                {tr("Dag")}
                 <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
               </label>
               <label className="text-xs text-ink-2">
-                Från
+                {tr("Från")}
                 <input type="time" step={900} value={start} onChange={(e) => moveStart(e.target.value)} className={field} />
               </label>
               <label className="text-xs text-ink-2">
-                Till
+                {tr("Till")}
                 <input type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} className={field} />
               </label>
             </div>
 
             <div>
-              <span className="text-xs text-ink-2">Deltagare</span>
+              <span className="text-xs text-ink-2">{tr("Deltagare")}</span>
               <div className="relative mt-1 flex flex-wrap items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 focus-within:border-primary">
                 {attendees.map((a) => {
                   const p = personOf(a);
@@ -159,7 +163,7 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
                     <span key={a} className="flex items-center gap-1 rounded-full bg-subtle py-0.5 pl-0.5 pr-1.5 text-xs">
                       <Avatar name={p?.full_name ?? a} src={p?.avatar_url} />
                       {p?.full_name ?? a}
-                      <button type="button" aria-label={`Ta bort ${a}`} onClick={() => setAttendees(attendees.filter((x) => x !== a))} className="text-muted hover:text-ink">
+                      <button type="button" aria-label={tr("Ta bort {name}", { name: a })} onClick={() => setAttendees(attendees.filter((x) => x !== a))} className="text-muted hover:text-ink">
                         <X size={12} />
                       </button>
                     </span>
@@ -182,8 +186,8 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
                     }
                     if (e.key === "Backspace" && !query && attendees.length) setAttendees(attendees.slice(0, -1));
                   }}
-                  placeholder={attendees.length ? "" : "Namn eller e-post"}
-                  aria-label="Lägg till deltagare"
+                  placeholder={attendees.length ? "" : tr("Namn eller e-post")}
+                  aria-label={tr("Lägg till deltagare")}
                   className="min-w-32 flex-1 bg-transparent px-1 py-0.5 text-sm outline-none"
                 />
                 {suggestions.length > 0 && (
@@ -207,10 +211,10 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
               </div>
             </div>
 
-            <div role="radiogroup" aria-label="Var" className="grid grid-cols-2 gap-2">
+            <div role="radiogroup" aria-label={tr("Var")} className="grid grid-cols-2 gap-2">
               {[
-                { value: true, label: "Digitalt", hint: "Google Meet-länk skapas", Icon: Video },
-                { value: false, label: "På plats", hint: "Ange rum eller adress", Icon: MapPin },
+                { value: true, label: tr("Digitalt"), hint: tr("Google Meet-länk skapas"), Icon: Video },
+                { value: false, label: tr("På plats"), hint: tr("Ange rum eller adress"), Icon: MapPin },
               ].map((o) => (
                 <button
                   key={o.label}
@@ -232,25 +236,25 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
               <div className="space-y-2">
                 {rooms && rooms.length > 0 && (
                   <SearchSelect
-                    label="Rum"
-                    placeholder="Välj rum…"
-                    emptyLabel="Inget rum"
-                    options={rooms.map((r) => ({ value: r.id, label: roomHint(r) ? `${r.name} (${roomHint(r)})` : r.name }))}
+                    label={tr("Rum")}
+                    placeholder={tr("Välj rum…")}
+                    emptyLabel={tr("Inget rum")}
+                    options={rooms.map((r) => ({ value: r.id, label: roomHint(r, tr) ? `${r.name} (${roomHint(r, tr)})` : r.name }))}
                     value={roomId}
                     onChange={setRoomId}
                   />
                 )}
                 {room?.capacity != null && attendees.length + 1 > room.capacity && (
                   <Notice tone="warning">
-                    {room.name} har {room.capacity} platser – mötet har {attendees.length + 1} personer med dig.
+                    {tr("{room} har {n} platser – mötet har {people} personer med dig.", { room: room.name, n: room.capacity, people: attendees.length + 1 })}
                   </Notice>
                 )}
                 {!room && (
                   <input
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder={rooms?.length ? "…eller skriv en adress" : "Rum eller adress"}
-                    aria-label="Plats"
+                    placeholder={rooms?.length ? tr("…eller skriv en adress") : tr("Rum eller adress")}
+                    aria-label={tr("Plats")}
                     className={field}
                   />
                 )}
@@ -260,8 +264,8 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Beskrivning (valfritt)"
-              aria-label="Beskrivning"
+              placeholder={tr("Beskrivning (valfritt)")}
+              aria-label={tr("Beskrivning")}
               rows={3}
               className={`${field} resize-none`}
             />
@@ -271,10 +275,10 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
             {error && <Notice tone="error">{error}</Notice>}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
-                Avbryt
+                {tr("Avbryt")}
               </button>
-              <button aria-busy={pending} type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
-                {pending ? "Skickar…" : "Skicka inbjudan"}
+              <button aria-busy={pending} type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
+                {pending ? tr("Skickar…") : tr("Skicka inbjudan")}
               </button>
             </div>
           </form>
@@ -285,16 +289,17 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
 }
 
 /** "SH, våning 2 · 4 platser" */
-const roomHint = (r: MeetingRoom) => [r.location, r.capacity ? `${r.capacity} platser` : null].filter(Boolean).join(" · ");
+const roomHint = (r: MeetingRoom, tr: Tr) => [r.location, r.capacity ? tr("{n} platser", { n: r.capacity }) : null].filter(Boolean).join(" · ");
 
 /** Visar vilka deltagare och rum som redan är bokade under mötets tid. */
 function AvailabilityNote({ availability, nameOf }: { availability: Availability | null; nameOf: (id: string) => string }) {
+  const tr = useT();
   if (!availability) return null;
   const { busy, unknown, checked } = availability;
   return (
     <div role="status" aria-live="polite" className="space-y-1.5 text-sm">
       {busy.length > 0 ? (
-        <Notice tone="warning" title="Redan bokat under den tiden">
+        <Notice tone="warning" title={tr("Redan bokat under den tiden")}>
           <ul className="space-y-0.5">
             {busy.map((b) => (
               <li key={b.id}>
@@ -306,11 +311,11 @@ function AvailabilityNote({ availability, nameOf }: { availability: Availability
       ) : unknown.length === checked ? null : (
         <p className="flex items-center gap-1.5 text-ink-2">
           <Check size={14} className="text-primary" aria-hidden />
-          {unknown.length > 0 ? "De vi kan se är lediga." : "Alla är lediga."}
+          {unknown.length > 0 ? tr("De vi kan se är lediga.") : tr("Alla är lediga.")}
         </p>
       )}
       {unknown.length > 0 && (
-        <p className="text-xs text-muted">Kan inte se kalendern för {unknown.map(nameOf).join(", ")} (utanför organisationen).</p>
+        <p className="text-xs text-muted">{tr("Kan inte se kalendern för {names} (utanför organisationen).", { names: unknown.map(nameOf).join(", ") })}</p>
       )}
     </div>
   );

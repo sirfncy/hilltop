@@ -32,7 +32,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     setText("");
     startTransition(async () => {
       const res = await addInboxTodo(title);
-      if (res.error || !res.id) fail(res.error ?? "Kunde inte spara.", () => setTodos(prev));
+      if (res.error || !res.id) fail(res.error ?? t(locale, "Kunde inte spara."), () => setTodos(prev));
       else {
         setError(null);
         setTodos((cur) => cur.map((x) => (x.id === tempId ? { ...x, id: res.id! } : x)));
@@ -76,7 +76,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
                   aria-checked={todo.done}
                   aria-label={todo.title}
                   onClick={() => toggle(todo)}
-                  className={`flex size-5 shrink-0 items-center justify-center rounded border ${todo.done ? "border-primary bg-primary text-white" : "border-line-strong hover:border-primary"}`}
+                  className={`flex size-5 shrink-0 items-center justify-center rounded border ${todo.done ? "border-primary bg-primary text-on-primary" : "border-line-strong hover:border-primary"}`}
                 >
                   {todo.done && <Check size={13} strokeWidth={3} />}
                 </button>

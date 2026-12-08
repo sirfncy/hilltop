@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { AssigneeMenu } from "./AssigneeMenu";
 import type { Person } from "@/lib/types";
+import { useT } from "./LocaleProvider";
 
 export type QuickTask = { title: string; assignee_id: string | null; estimate_hours: number | null };
 
@@ -15,7 +16,7 @@ export function QuickCreate({
   meId,
   onCreate,
   onCancel,
-  placeholder = "Vad ska göras?",
+  placeholder,
   autoFocus = false,
   compact = false,
 }: {
@@ -28,6 +29,7 @@ export function QuickCreate({
   /** Smal variant (i en brädkolumn): person och estimat på en egen rad */
   compact?: boolean;
 }) {
+  const tr = useT();
   const [title, setTitle] = useState("");
   const [assignee, setAssignee] = useState<string | null>(meId);
   const [estimate, setEstimate] = useState("");
@@ -39,7 +41,7 @@ export function QuickCreate({
     const clean = title.trim();
     if (!clean) return onCancel?.();
     const hours = estimate.trim() === "" ? null : Number(estimate.replace(",", "."));
-    if (hours !== null && (!Number.isFinite(hours) || hours < 0)) return setError("Estimatet ska vara ett antal timmar.");
+    if (hours !== null && (!Number.isFinite(hours) || hours < 0)) return setError(tr("Estimatet ska vara ett antal timmar."));
     setSaving(true);
     const err = await onCreate({ title: clean, assignee_id: assignee, estimate_hours: hours });
     setSaving(false);
@@ -59,10 +61,10 @@ export function QuickCreate({
           onChange={(e) => setEstimate(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), submit())}
           placeholder="–"
-          aria-label="Estimat i timmar"
+          aria-label={tr("Estimat i timmar")}
           className="field-sizing-content min-w-[1ch] max-w-12 bg-transparent text-right text-ink outline-none placeholder:text-muted"
         />
-        h
+        {tr("h")}
       </label>
       <AssigneeMenu people={people} value={assignee} onChange={setAssignee} />
     </div>
@@ -91,11 +93,11 @@ export function QuickCreate({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           disabled={saving}
-          placeholder={placeholder}
-          aria-label="Titel på nytt ärende"
+          placeholder={placeholder ?? tr("Vad ska göras?")}
+          aria-label={tr("Titel på nytt ärende")}
           className="w-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
         />
-        {compact ? <div className="mt-2 flex items-center justify-between">{extras}<span className="text-[11px] text-muted">Enter sparar</span></div> : extras}
+        {compact ? <div className="mt-2 flex items-center justify-between">{extras}<span className="text-[11px] text-muted">{tr("Enter sparar")}</span></div> : extras}
       </div>
       {error && (
         <p role="alert" className="mt-1 px-1 text-xs text-alert">

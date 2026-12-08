@@ -2,13 +2,12 @@ import { KanbanBoard } from "../../braden/KanbanBoard";
 import { getTaskRef } from "@/lib/data/projectExtras";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayInTz } from "@/lib/timezone";
-import { getLocale } from "@/lib/locale";
+import { getLocale, getT } from "@/lib/locale";
 import { Suspense } from "react";
 import { ProjectPageSkeleton } from "@/components/RouteSkeleton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { PageHeader } from "@/components/PageHeader";
 import { getMyRole, getPeople } from "@/lib/data/people";
 import { getBoardView, getProject, isProjectStarred } from "@/lib/data/projects";
 import { ProjectIcon, ProjectIconUpload } from "@/components/ProjectIcon";
@@ -41,6 +40,7 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
 
 async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[id]">, "params" | "searchParams">) {
   const [{ id }, { flik, arende }] = await Promise.all([params, searchParams, connection()]);
+  const tr = await getT();
   const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare"] as const;
   const tab = TABS.find((t) => t === flik) ?? "bradet";
   const [project, view, allPeople, role, me, sprints, members, documents, releaseTasks, subprojects] = await Promise.all([
@@ -90,27 +90,27 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
             {!isCustomer && <StarButton projectId={project.id} name={project.name} starred={starred} />}
           </div>
-          {project.work_mode === "continuous" && <p className="mt-1 text-xs text-muted">Löpande arbete</p>}
+          {project.work_mode === "continuous" && <p className="mt-1 text-xs text-muted">{tr("Löpande arbete")}</p>}
         </div>
         {isAdmin && <ProjectSettingsButton project={project} people={people} subprojects={subprojects} />}
       </header>
 
       {paused && (
-        <Notice tone="warning" title="Projektet är pausat" className="mb-6">
-          Det syns inte på bräden, i veckoplanen eller i tidrapporteringen förrän det är aktivt igen.
+        <Notice tone="warning" title={tr("Projektet är pausat")} className="mb-6">
+          {tr("Det syns inte på bräden, i veckoplanen eller i tidrapporteringen förrän det är aktivt igen.")}
         </Notice>
       )}
 
       {/* Kunder har flikarna i sidomenyn (CustomerSidebar) */}
-      {me?.user_type !== "kund" && <nav aria-label="Projekt" className="mb-8 flex gap-6 border-b border-line">
+      {me?.user_type !== "kund" && <nav aria-label={tr("Projekt")} className="mb-8 flex gap-6 border-b border-line">
         {[
-          { key: "bradet", label: "Brädet", count: null, href: `/projekt/${project.id}` },
-          { key: "backlog", label: "Backlog", count: openCount, href: `/projekt/${project.id}?flik=backlog` },
-          { key: "avslutade", label: "Avslutade", count: doneCount || null, href: `/projekt/${project.id}?flik=avslutade` },
-          { key: "epics", label: "Epics", count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
-          { key: "releaser", label: "Releaser", count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
-          { key: "dokument", label: "Dokument", count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/projekt/${project.id}?flik=dokument` },
-          { key: "anvandare", label: "Användare", count: members.members.length, href: `/projekt/${project.id}?flik=anvandare` },
+          { key: "bradet", label: tr("Brädet"), count: null, href: `/projekt/${project.id}` },
+          { key: "backlog", label: tr("Backlog"), count: openCount, href: `/projekt/${project.id}?flik=backlog` },
+          { key: "avslutade", label: tr("Avslutade"), count: doneCount || null, href: `/projekt/${project.id}?flik=avslutade` },
+          { key: "epics", label: tr("Epics"), count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
+          { key: "releaser", label: tr("Releaser"), count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
+          { key: "dokument", label: tr("Dokument"), count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/projekt/${project.id}?flik=dokument` },
+          { key: "anvandare", label: tr("Användare"), count: members.members.length, href: `/projekt/${project.id}?flik=anvandare` },
         ].map((t) => (
           <Link
             key={t.key}
@@ -129,7 +129,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
         {tab === "bradet" && board && (
           <div className="flex h-[calc(100dvh-14rem)] min-h-[30rem] flex-col">
             {board.columns.length === 0 ? (
-              <p className="max-w-xl rounded-xl border border-line bg-surface p-8 text-ink-2">Det finns inget bräde än.</p>
+              <p className="max-w-xl rounded-xl border border-line bg-surface p-8 text-ink-2">{tr("Det finns inget bräde än.")}</p>
             ) : (
               <KanbanBoard
                 key={openRef?.id ?? "board"}

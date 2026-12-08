@@ -1,3 +1,8 @@
+import { common } from "./translations/common";
+import { projects } from "./translations/projects";
+import { tasks } from "./translations/tasks";
+import { time } from "./translations/time";
+
 export type Locale = "sv" | "en";
 export const LOCALES: { key: Locale; label: string }[] = [
   { key: "sv", label: "Svenska" },
@@ -8,7 +13,24 @@ export const LOCALES: { key: Locale; label: string }[] = [
  * Engelska översättningar. Nyckeln är den svenska texten – saknas den visas svenska.
  * Lägg till fler rader här för att översätta fler delar av appen.
  */
-const en: Record<string, string> = {
+const core: Record<string, string> = {
+  // Veckoplan: tomma rutor i kalendern
+  "Klicka för att lägga in något här": "Click to add something here",
+  "Lägg in något kl.": "Add something at",
+  // Brädet: flytta kort med tangentbordet
+  Öppna: "Open",
+  "Alt + pil vänster/höger flyttar kortet": "Alt + left/right arrow moves the card",
+  // Felsidor
+  "Något gick fel": "Something went wrong",
+  "Sidan kunde inte visas just nu. Det beror oftast på ett tillfälligt avbrott – försök igen om en stund.":
+    "The page couldn't be shown right now. This is usually a temporary outage – try again in a moment.",
+  "Försök igen": "Try again",
+  "Till startsidan": "Go to start page",
+  Felkod: "Error code",
+  "Sidan finns inte": "Page not found",
+  "Länken kan vara fel, eller så har sidan tagits bort eller flyttats.": "The link may be wrong, or the page has been removed or moved.",
+  // Ärendepanelen
+  "Ärendet kunde inte hämtas. Stäng panelen och försök igen.": "The task could not be loaded. Close the panel and try again.",
   // Veckoplan: välj rapporteringsdag
   "Vilken dag ska tiden rapporteras?": "Which day should the time be reported on?",
   mötesdagen: "day of the meeting",
@@ -90,7 +112,7 @@ const en: Record<string, string> = {
   "Rensa alla notiser": "Clear all notifications",
   Snabbuppgifter: "Quick tasks",
   Snabbuppgift: "Quick task",
-  Ärende: "Issue",
+  Ärende: "Task",
   Möte: "Meeting",
   Sammanfattning: "Summary",
   "Skapa en annan": "Create another",
@@ -305,6 +327,19 @@ const en: Record<string, string> = {
   "Födelsedagen kunde inte sparas.": "The birthday couldn't be saved.",
 };
 
-export function t(locale: Locale, text: string): string {
-  return locale === "en" ? (en[text] ?? text) : text;
+// Alla engelska texter: grundlistan ovan plus listorna per område i src/lib/translations/
+const en: Record<string, string> = { ...common, ...projects, ...tasks, ...time, ...core };
+
+/**
+ * Översätter en svensk text. Variabler skrivs som {namn} i texten:
+ * t(locale, "Vecka {n}", { n: 50 }) → "Vecka 50" / "Week 50".
+ */
+export function t(locale: Locale, text: string, vars?: Record<string, string | number>): string {
+  const out = locale === "en" ? (en[text] ?? text) : text;
+  return vars ? out.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : out;
+}
+
+/** Språkkod för datum och siffror (toLocaleDateString m.m.). */
+export function dateLocale(locale: Locale): string {
+  return locale === "en" ? "en-GB" : "sv-SE";
 }

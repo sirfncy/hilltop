@@ -1,9 +1,10 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isSupabaseConfigured, supabaseUrl } from "@/lib/supabase/config";
 import { driveFolderId, getDriveFolderName, getGoogleAccessToken } from "@/lib/google";
 import type { ProjectSettings } from "@/lib/types";
 
@@ -20,25 +21,26 @@ async function requireUser() {
 
 /** Skapar ett projekt (projektets medlemmar och admin – styrs av RLS). Brädet skapas av databasen. */
 export async function createProject(_: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const name = String(formData.get("name") ?? "").trim();
   const code = String(formData.get("code") ?? "").trim().toUpperCase();
-  if (!name) return { error: "Ge projektet ett namn." };
+  if (!name) return { error: tr("Ge projektet ett namn.") };
   if (!/^[A-Z][A-Z0-9]{1,9}$/.test(code)) {
-    return { error: "Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav." };
+    return { error: tr("Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.") };
   }
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
 
   const { supabase, user } = await requireUser();
   const { data: me } = await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle();
-  if (me?.user_type === "kund") return { error: "Du har inte behörighet att skapa projekt." };
+  if (me?.user_type === "kund") return { error: tr("Du har inte behörighet att skapa projekt.") };
   // Id skapas här: du blir medlem först när raden finns, så den kan inte läsas tillbaka i samma anrop
   const data = { id: crypto.randomUUID() };
   const { error } = await supabase.from("projects").insert({ id: data.id, name, code, project_manager_id: user.id });
 
   if (error) {
-    if (error.code === "23505") return { error: `Nyckeln ${code} används redan av ett annat projekt.` };
-    if (error.code === "42501") return { error: "Du har inte behörighet att skapa projekt." };
-    return { error: "Projektet kunde inte sparas." };
+    if (error.code === "23505") return { error: tr("Nyckeln {code} används redan av ett annat projekt.", { code }) };
+    if (error.code === "42501") return { error: tr("Du har inte behörighet att skapa projekt.") };
+    return { error: tr("Projektet kunde inte sparas.") };
   }
 
   revalidatePath("/projekt");
@@ -47,16 +49,17 @@ export async function createProject(_: FormState, formData: FormData): Promise<F
 
 /** Skapar en task i ett projekt. Nummer (t.ex. HIL-4) och kolumn sätts av databasen. */
 export async function createTask(projectId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const tr = await getT();
   const title = String(formData.get("title") ?? "").trim();
-  if (!title) return { error: "Skriv en titel." };
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  if (!title) return { error: tr("Skriv en titel.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
 
   const { supabase, user } = await requireUser();
   const { error } = await supabase
     .from("tasks")
     .insert({ title, project_id: projectId, assignee_id: user.id, status: "inbox" });
 
-  if (error) return { error: "Tasken kunde inte sparas." };
+  if (error) return { error: tr("Tasken kunde inte sparas.") };
   revalidatePath(`/projekt/${projectId}`);
   revalidatePath("/braden");
   return {};
@@ -64,14 +67,15 @@ export async function createTask(projectId: string, _: FormState, formData: Form
 
 /** Byter namn på ett projekt (projektets medlemmar och admin – styrs av RLS). Brädet byter namn automatiskt. */
 export async function renameProject(projectId: string, name: string): Promise<{ error?: string }> {
+  const tr = await getT();
   const clean = name.trim();
-  if (!clean) return { error: "Projektet måste ha ett namn." };
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  if (!clean) return { error: tr("Projektet måste ha ett namn.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
 
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("projects").update({ name: clean }).eq("id", projectId).select("id");
-  if (error) return { error: "Namnet kunde inte sparas." };
-  if (!data?.length) return { error: "Bara projektets medlemmar och admin kan byta namn på projekt." };
+  if (error) return { error: tr("Namnet kunde inte sparas.") };
+  if (!data?.length) return { error: tr("Bara projektets medlemmar och admin kan byta namn på projekt.") };
 
   revalidatePath("/projekt", "layout");
   revalidatePath("/braden");
@@ -100,17 +104,18 @@ type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "proj
 
 /** Admin: debiterbart, aktivt/pausat, projektledare och sprintar/löpande. */
 export async function updateProjectSettings(projectId: string, patch: SettingsPatch): Promise<{ error?: string }> {
-  if (patch.status && !["aktivt", "pausat"].includes(patch.status)) return { error: "Okänd status." };
-  if (patch.work_mode && !["sprint", "continuous"].includes(patch.work_mode)) return { error: "Okänt arbetssätt." };
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const tr = await getT();
+  if (patch.status && !["aktivt", "pausat"].includes(patch.status)) return { error: tr("Okänd status.") };
+  if (patch.work_mode && !["sprint", "continuous"].includes(patch.work_mode)) return { error: tr("Okänt arbetssätt.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
-  if (!admin) return { error: "Bara admin kan ändra projektets inställningar." };
+  if (!admin) return { error: tr("Bara admin kan ändra projektets inställningar.") };
   const { data, error } = await admin.supabase.from("projects").update(patch).eq("id", projectId).select("id");
   if (error) {
     console.error("updateProjectSettings:", error.message);
-    return { error: "Inställningen kunde inte sparas." };
+    return { error: tr("Inställningen kunde inte sparas.") };
   }
-  if (!data?.length) return { error: "Projektet hittades inte." };
+  if (!data?.length) return { error: tr("Projektet hittades inte.") };
   refreshProject(projectId);
   return {};
 }
@@ -120,12 +125,13 @@ export async function updateProjectSettings(projectId: string, patch: SettingsPa
  * Mappens namn hämtas om ditt Google-konto får läsa Drive.
  */
 export async function setProjectDriveFolder(projectId: string, input: string): Promise<{ error?: string }> {
+  const tr = await getT();
   const clean = input.trim();
   const id = clean ? driveFolderId(clean) : null;
-  if (clean && !id) return { error: "Klistra in länken till mappen, t.ex. https://drive.google.com/drive/folders/…" };
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  if (clean && !id) return { error: tr("Klistra in länken till mappen, t.ex. https://drive.google.com/drive/folders/…") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
-  if (!admin) return { error: "Bara admin kan koppla en Drive-mapp." };
+  if (!admin) return { error: tr("Bara admin kan koppla en Drive-mapp.") };
   const token = id ? await getGoogleAccessToken(admin.supabase) : null;
   const name = token && id ? await getDriveFolderName(token, id) : null;
   const { error } = await admin.supabase
@@ -134,7 +140,7 @@ export async function setProjectDriveFolder(projectId: string, input: string): P
     .eq("id", projectId);
   if (error) {
     console.error("setProjectDriveFolder:", error.message);
-    return { error: "Mappen kunde inte sparas." };
+    return { error: tr("Mappen kunde inte sparas.") };
   }
   refreshProject(projectId);
   return {};
@@ -143,64 +149,69 @@ export async function setProjectDriveFolder(projectId: string, input: string): P
 // ---------- Subprojekt (fakturering och tidrapportering) ----------
 
 export async function createSubproject(projectId: string, name: string): Promise<{ error?: string }> {
+  const tr = await getT();
   const clean = name.trim();
-  if (!clean) return { error: "Ge subprojektet ett namn." };
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  if (!clean) return { error: tr("Ge subprojektet ett namn.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
-  if (!admin) return { error: "Bara admin kan skapa subprojekt." };
+  if (!admin) return { error: tr("Bara admin kan skapa subprojekt.") };
   const { error } = await admin.supabase.from("subprojects").insert({ project_id: projectId, name: clean });
-  if (error) return { error: error.code === "23505" ? "Det finns redan ett subprojekt med det namnet." : "Subprojektet kunde inte skapas." };
+  if (error) return { error: error.code === "23505" ? tr("Det finns redan ett subprojekt med det namnet.") : tr("Subprojektet kunde inte skapas.") };
   refreshProject(projectId);
   return {};
 }
 
 export async function updateSubproject(projectId: string, id: string, change: { name?: string; active?: boolean }): Promise<{ error?: string }> {
-  if (change.name !== undefined && !change.name.trim()) return { error: "Subprojektet måste ha ett namn." };
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const tr = await getT();
+  if (change.name !== undefined && !change.name.trim()) return { error: tr("Subprojektet måste ha ett namn.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
-  if (!admin) return { error: "Bara admin kan ändra subprojekt." };
+  if (!admin) return { error: tr("Bara admin kan ändra subprojekt.") };
   const { error } = await admin.supabase
     .from("subprojects")
     .update({ ...change, ...(change.name !== undefined && { name: change.name.trim() }) })
     .eq("id", id)
     .eq("project_id", projectId);
-  if (error) return { error: error.code === "23505" ? "Det finns redan ett subprojekt med det namnet." : "Subprojektet kunde inte sparas." };
+  if (error) return { error: error.code === "23505" ? tr("Det finns redan ett subprojekt med det namnet.") : tr("Subprojektet kunde inte sparas.") };
   refreshProject(projectId);
   return {};
 }
 
 /** Tar bort ett subprojekt. Tid som redan registrerats på det ligger kvar på projektet. */
 export async function deleteSubproject(projectId: string, id: string): Promise<{ error?: string }> {
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
-  if (!admin) return { error: "Bara admin kan ta bort subprojekt." };
+  if (!admin) return { error: tr("Bara admin kan ta bort subprojekt.") };
   const { error } = await admin.supabase.from("subprojects").delete().eq("id", id).eq("project_id", projectId);
-  if (error) return { error: "Subprojektet kunde inte tas bort." };
+  if (error) return { error: tr("Subprojektet kunde inte tas bort.") };
   refreshProject(projectId);
   return {};
 }
 
 /** Sätter projektets ikon (adressen till en bild i Storage). null tar bort den. Kunder kan inte ändra. */
 export async function setProjectIcon(projectId: string, url: string | null): Promise<{ error?: string }> {
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
-  if (url && !url.includes("/storage/v1/object/public/avatars/")) return { error: "Ogiltig bild." };
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
+  if (url && !url.startsWith(`${supabaseUrl}/storage/v1/object/public/avatars/`)) return { error: tr("Ogiltig bild.") };
   const { supabase, user } = await requireUser();
   const { data: me } = await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle();
-  if (me?.user_type === "kund") return { error: "Du har inte behörighet att ändra projektet." };
+  if (me?.user_type === "kund") return { error: tr("Du har inte behörighet att ändra projektet.") };
   const { data, error } = await supabase.from("projects").update({ icon_url: url }).eq("id", projectId).select("id");
-  if (error || !data?.length) return { error: "Ikonen kunde inte sparas." };
+  if (error || !data?.length) return { error: tr("Ikonen kunde inte sparas.") };
   revalidatePath("/projekt", "layout");
   return {};
 }
 
 /** Stjärnmarkerar (eller tar bort markeringen på) ett projekt åt dig. Syns i sidomenyn. Inte för kunder. */
 export async function setProjectStar(projectId: string, starred: boolean): Promise<{ error?: string }> {
-  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const { supabase, user } = await requireUser();
   const { error } = starred
     ? await supabase.from("project_stars").upsert({ user_id: user.id, project_id: projectId }, { onConflict: "user_id,project_id" })
     : await supabase.from("project_stars").delete().eq("user_id", user.id).eq("project_id", projectId);
-  if (error) return { error: "Stjärnan kunde inte sparas." };
+  if (error) return { error: tr("Stjärnan kunde inte sparas.") };
   revalidatePath("/", "layout");
   return {};
 }

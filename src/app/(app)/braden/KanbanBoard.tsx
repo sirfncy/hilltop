@@ -21,7 +21,8 @@ import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { Notice } from "@/components/Notice";
-import type { Locale } from "@/lib/i18n";
+import { dateLocale, t, type Locale } from "@/lib/i18n";
+import { useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 
 type DropTarget = { columnKey: string; index: number };
@@ -121,11 +122,25 @@ export function KanbanBoard({
   function drop() {
     const card = cards.find((c) => c.id === dragId);
     if (!card || !target) return reset();
+    dropAt(card, target);
+  }
+
+  /** Tangentbord: Alt + pil vänster/höger flyttar kortet sist i grannkolumnen. */
+  function moveByKey(card: BoardCard, step: -1 | 1) {
+    const from = columns.findIndex((c) => c.key === keyOf.get(card.board_column_id));
+    const to = columns[from + step];
+    if (from === -1 || !to) return;
+    dropAt(card, { columnKey: to.key, index: shown(to.key).length });
+    // Behåll fokus på kortet i den nya kolumnen
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card-id="${card.id}"]`)?.focus());
+  }
+
+  function dropAt(card: BoardCard, target: DropTarget) {
 
     const column = columns.find((c) => c.key === target.columnKey)!;
     const realColumnId = column.byProject[card.project_id];
     if (!realColumnId) {
-      setError(`Projektet har ingen kolumn som heter ”${column.name}”.`);
+      setError(t(locale, "Projektet har ingen kolumn som heter ”{name}”.", { name: column.name }));
       return reset();
     }
 
@@ -152,7 +167,8 @@ export function KanbanBoard({
     const sameColumn = destination.filter((c) => c.board_column_id === realColumnId);
     const updated = new Map(sameColumn.map((c, i) => [c.id, { ...c, sort_order: i }]));
 
-    const before = cards;
+    // Bara korten den här flytten rör återställs om den misslyckas
+    const before = new Map(cards.filter((c) => updated.has(c.id)).map((c) => [c.id, c]));
     setCards(cards.map((c) => updated.get(c.id) ?? c));
     setError(null);
     reset();
@@ -160,7 +176,7 @@ export function KanbanBoard({
     startTransition(async () => {
       const res = await moveCard(card.id, realColumnId, sameColumn.map((c) => c.id));
       if (res.error) {
-        setCards(before);
+        if (!res.moved) setCards((cur) => cur.map((c) => before.get(c.id) ?? c));
         setError(res.error);
       }
     });
@@ -180,7 +196,7 @@ export function KanbanBoard({
 
   async function add(column: BoardColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {    const realColumnId = column.byProject[projectId];
     const res = await createCard(realColumnId, title, { assignee_id, estimate_hours });
-    if (res.error || !res.id) return res.error ?? "Kortet kunde inte sparas.";
+    if (res.error || !res.id) return res.error ?? t(locale, "Kortet kunde inte sparas.");
     setError(null);
     const assignee = people.find((p) => p.id === assignee_id);
     setCards((prev) => [
@@ -259,9 +275,9 @@ export function KanbanBoard({
 
       {/* Sprint och tid – egen grå rad över hela bredden */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-subtle px-4 py-2.5">
-        <p className="text-sm text-ink-2" title="Registrerad tid och estimat för ärendena som syns på brädet">
-          <span className="font-medium text-ink">{formatHours(timeSpent)}</span> registrerat
-          {estimate > 0 && <span className="text-muted"> av {formatHours(estimate)} estimerat</span>}
+        <p className="text-sm text-ink-2" title={t(locale, "Registrerad tid och estimat för ärendena som syns på brädet")}>
+          <span className="font-medium text-ink">{formatHours(timeSpent)}</span> {t(locale, "registrerat")}
+          {estimate > 0 && <span className="text-muted"> {t(locale, "av {hours} estimerat", { hours: formatHours(estimate) })}</span>}
         </p>
         <div className="ml-auto flex items-center gap-2">
           {sprintMode ? (
@@ -278,7 +294,7 @@ export function KanbanBoard({
               />
             </>
           ) : (
-            <span className="text-sm text-muted">Löpande arbete – inga sprintar</span>
+            <span className="text-sm text-muted">{t(locale, "Löpande arbete – inga sprintar")}</span>
           )}
         </div>
       </div>
@@ -286,10 +302,10 @@ export function KanbanBoard({
       <div className="flex flex-wrap items-center gap-2">
         <TaskSearch value={query} onChange={setQuery} />
         <FilterMenu
-          label="Epic"
+          label={t(locale, "Epic")}
           icon={<Layers size={14} className="shrink-0" />}
-          allLabel="Alla epics"
-          searchPlaceholder="Sök epic…"
+          allLabel={t(locale, "Alla epics")}
+          searchPlaceholder={t(locale, "Sök epic…")}
           value={epicFilter}
           options={epicOptions}
           onChange={setEpicFilter}
@@ -298,14 +314,14 @@ export function KanbanBoard({
           <PersonFilter people={people} assigned={assigned} value={personFilter} onChange={setPersonFilter} />
         </div>
         <Segmented
-          label="Vy"
+          label={t(locale, "Vy")}
           size="sm"
           className="ml-auto"
           value={view}
           onChange={chooseView}
           options={[
-            { value: "board", label: "Kanban", icon: <Columns3 size={15} />, iconOnly: true },
-            { value: "table", label: "Tabell", icon: <Table2 size={15} />, iconOnly: true },
+            { value: "board", label: t(locale, "Kanban"), icon: <Columns3 size={15} />, iconOnly: true },
+            { value: "table", label: t(locale, "Tabell"), icon: <Table2 size={15} />, iconOnly: true },
           ]}
         />
       </div>
@@ -379,6 +395,7 @@ export function KanbanBoard({
                     {isTarget && target.index === i && <DropLine />}
                     <Card
                       card={card}
+                      locale={locale}
                       epic={epics.find((e) => e.id === card.epic_id) ?? null}
                       people={people}
                       dragging={dragId === card.id}
@@ -390,6 +407,7 @@ export function KanbanBoard({
                       onAssign={(assignee_id) => patch(card.id, { assignee_id })}
                       onDragStart={() => setDragId(card.id)}
                       onDragEnd={reset}
+                      onMoveBy={(step) => moveByKey(card, step)}
                     />
                   </li>
                 ))}
@@ -399,7 +417,7 @@ export function KanbanBoard({
                     data-dropzone="true"
                     className="rounded-lg border border-dashed border-line-strong px-3 py-6 text-center text-xs text-muted"
                   >
-                    Inga ärenden
+                    {t(locale, "Inga ärenden")}
                   </li>
                 )}
               </ol>
@@ -443,6 +461,7 @@ export function KanbanBoard({
 
       {panel && (
         <TaskPanel
+          locale={locale}
           {...panel}
           people={people}
           epics={epics}
@@ -456,6 +475,7 @@ export function KanbanBoard({
 
 function Card({
   card,
+  locale,
   epic,
   people,
   dragging,
@@ -464,6 +484,7 @@ function Card({
   onAssign,
   onDragStart,
   onDragEnd,
+  onMoveBy,
 }: {
   card: BoardCard;
   epic: Epic | null;
@@ -474,20 +495,32 @@ function Card({
   onAssign: (personId: string | null) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
+  /** Alt + pil: flytta till kolumnen till vänster (-1) eller höger (1) */
+  onMoveBy: (step: -1 | 1) => void;
+  locale: Locale;
 }) {
   const tz = useTimeZone();
   const done = card.status === "done";
   const due = card.due_date
-    ? new Date(card.due_date + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" })
+    ? new Date(card.due_date + "T00:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" })
     : null;
   return (
     <article
       role="button"
       tabIndex={0}
-      aria-label={`${card.key ? card.key + " " : ""}${card.title}. Öppna`}
+      data-card-id={card.id}
+      aria-label={`${card.key ? card.key + " " : ""}${card.title}. ${t(locale, "Öppna")}`}
+      aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+      title={t(locale, "Alt + pil vänster/höger flyttar kortet")}
       onClick={onOpen}
       onContextMenu={onContext}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return; // tangenter i menyn inne i kortet
+        if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+          e.preventDefault();
+          onMoveBy(e.key === "ArrowLeft" ? -1 : 1);
+          return;
+        }
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onOpen();
@@ -500,7 +533,7 @@ function Card({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={`cursor-pointer rounded-lg border border-line bg-surface px-3 py-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-opacity hover:border-line-strong ${
+      className={`cursor-pointer rounded-lg border border-line bg-surface px-3 py-2.5 shadow-card transition-opacity hover:border-line-strong ${
         dragging ? "opacity-40" : ""
       }`}
     >
@@ -518,11 +551,11 @@ function Card({
           )}
           {card.ai_generated && <AiBadge />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
-          {card.estimate_hours != null && <span>{card.estimate_hours} h</span>}
+          {card.estimate_hours != null && <span>{card.estimate_hours} {t(locale, "h")}</span>}
           {card.subtasks.total > 0 && (
             <span
               className="inline-flex items-center gap-1"
-              title={`${card.subtasks.done} av ${card.subtasks.total} deluppgifter klara${card.subtasks.hours ? ` · ${formatHours(card.subtasks.hours)} estimerat` : ""}`}
+              title={`${t(locale, "{done} av {total} deluppgifter klara", { done: card.subtasks.done, total: card.subtasks.total })}${card.subtasks.hours ? ` · ${t(locale, "{hours} estimerat", { hours: formatHours(card.subtasks.hours) })}` : ""}`}
             >
               <ListTree size={12} />
               {card.subtasks.done}/{card.subtasks.total}
@@ -537,7 +570,7 @@ function Card({
           )}
           <span className="ml-auto flex items-center gap-1.5">
             {card.assignee_id && card.assignee_seen_at && (
-              <SeenIcon label={`Sedd av ${card.assignee_name ?? "tilldelad"} · ${formatSeen(card.assignee_seen_at, tz)}`} />
+              <SeenIcon label={`${t(locale, "Sedd av {names}", { names: card.assignee_name ?? t(locale, "tilldelad") })} · ${formatSeen(card.assignee_seen_at, tz, locale)}`} />
             )}
             <AssigneeMenu people={people} value={card.assignee_id} onChange={onAssign} />
           </span>
@@ -547,6 +580,7 @@ function Card({
 }
 
 function AddCard({ people, meId, onAdd }: { people: Person[]; meId: string | null; onAdd: (task: QuickTask) => Promise<string | void> }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
 
   if (!open) {
@@ -557,7 +591,7 @@ function AddCard({ people, meId, onAdd }: { people: Person[]; meId: string | nul
         className="mx-2 mb-2 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-ink"
       >
         <Plus size={14} />
-        Lägg till ärende
+        {tr("Lägg till ärende")}
       </button>
     );
   }
@@ -599,6 +633,7 @@ function BoardTable({
   onOpen: (id: string) => void;
   onContext: (e: React.MouseEvent, card: BoardCard) => void;
 }) {
+  const tr = useT();
   const order = new Map(columns.map((c, i) => [c.key, i]));
   const rows = [...cards].sort(
     (a, b) =>
@@ -608,7 +643,7 @@ function BoardTable({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-2">
       {rows.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface px-5 py-10 text-center text-muted">Inga ärenden.</p>
+        <p className="rounded-xl border border-line bg-surface px-5 py-10 text-center text-muted">{tr("Inga ärenden.")}</p>
       ) : (
         <TaskList>
           <li><TaskColumnsHeader /></li>
@@ -640,6 +675,7 @@ function CardMenu({
   onOpen: () => void;
   onBacklog: () => void;
 }) {
+  const tr = useT();
   const root = useRef<HTMLUListElement>(null);
   useClickOutside(root, true, onClose);
   const item = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle";
@@ -652,13 +688,13 @@ function CardMenu({
     >
       <li role="none">
         <button type="button" role="menuitem" className={item} onClick={() => (onClose(), onOpen())}>
-          <ExternalLink size={14} className="text-muted" /> Öppna
+          <ExternalLink size={14} className="text-muted" /> {tr("Öppna")}
         </button>
       </li>
       {canBacklog && (
         <li role="none">
           <button type="button" role="menuitem" className={item} onClick={() => (onClose(), onBacklog())}>
-            <Undo2 size={14} className="text-muted" /> Skicka till backlog
+            <Undo2 size={14} className="text-muted" /> {tr("Skicka till backlog")}
           </button>
         </li>
       )}
@@ -678,6 +714,7 @@ function ImportTask({
   onImported: (task: PrepTask) => void;
   onError: (message: string) => void;
 }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<PrepTask[] | null>(null);
   const [query, setQuery] = useState("");
@@ -706,7 +743,7 @@ function ImportTask({
         className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-ink"
       >
         <Download size={14} />
-        Importera ärende
+        {tr("Importera ärende")}
       </button>
       {open && (
         <div className="absolute bottom-full left-0 z-30 mb-1 w-72 rounded-lg border border-line bg-surface shadow-lg">
@@ -714,13 +751,13 @@ function ImportTask({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Sök i backloggen…"
-            aria-label="Sök i backloggen"
+            placeholder={tr("Sök i backloggen…")}
+            aria-label={tr("Sök i backloggen")}
             className="w-full rounded-t-lg border-b border-line bg-transparent px-3 py-2 text-sm outline-none placeholder:text-muted"
           />
           <ul className="max-h-60 overflow-y-auto p-1">
-            {!list && <li className="px-2 py-1.5 text-sm text-muted">Hämtar…</li>}
-            {list && matchesNone(list, query) && <li className="px-2 py-1.5 text-sm text-muted">{list.length ? "Inga träffar" : "Backloggen är tom"}</li>}
+            {!list && <li className="px-2 py-1.5 text-sm text-muted">{tr("Hämtar…")}</li>}
+            {list && matchesNone(list, query) && <li className="px-2 py-1.5 text-sm text-muted">{list.length ? tr("Inga träffar") : tr("Backloggen är tom")}</li>}
             {list
               ?.filter((t) => matchesSearch(t, query))
               .map((t) => (

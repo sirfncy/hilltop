@@ -6,6 +6,7 @@ import { ArrowLeftRight, Check } from "lucide-react";
 import { switchAccount } from "@/lib/actions/dev";
 import type { Profile } from "@/lib/types";
 import { Avatar } from "./AssigneeMenu";
+import { useT } from "./LocaleProvider";
 
 const ROLE: Record<Profile["role"], string> = {
   admin: "Admin",
@@ -27,6 +28,7 @@ export function DevAccountSwitcher({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
+  const tr = useT();
 
   useEffect(() => {
     if (!open) return;
@@ -50,8 +52,8 @@ export function DevAccountSwitcher({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        title="Byt konto (endast under utveckling)"
-        aria-label="Byt konto"
+        title={tr("Byt konto (endast under utveckling)")}
+        aria-label={tr("Byt konto")}
         className="rounded p-0.5 text-muted hover:text-ink"
       >
         <ArrowLeftRight size={16} />
@@ -60,8 +62,8 @@ export function DevAccountSwitcher({
       {open && (
         <div className="absolute bottom-full left-0 z-30 mb-2 w-64 rounded-lg border border-line bg-surface p-1 shadow-lg">
           <p className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
-            Byt konto
-            <span className="rounded bg-sun-100 px-1 py-px text-[10px] normal-case tracking-normal text-sun-900">Utveckling</span>
+            {tr("Byt konto")}
+            <span className="rounded bg-sun-100 px-1 py-px text-[10px] normal-case tracking-normal text-sun-900">{tr("Utveckling")}</span>
           </p>
           <ul>
             {accounts.map((a) => (
@@ -75,14 +77,14 @@ export function DevAccountSwitcher({
                   <Avatar name={a.full_name ?? a.email} size="md" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{a.full_name ?? a.email}</span>
-                    <span className="block text-xs text-muted">{ROLE[a.role]}</span>
+                    <span className="block text-xs text-muted">{tr(ROLE[a.role])}</span>
                   </span>
                   {a.id === currentId && <Check size={14} className="text-primary" />}
                 </button>
               </li>
             ))}
           </ul>
-          {pending && <p className="px-2 py-1.5 text-xs text-muted">Byter…</p>}
+          {pending && <p className="px-2 py-1.5 text-xs text-muted">{tr("Byter…")}</p>}
           {error && (
             <p role="alert" className="px-2 py-1.5 text-xs text-alert">
               {error}

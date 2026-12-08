@@ -6,10 +6,12 @@ import Link from "next/link";
 import { ChevronRight, Pause, Search } from "lucide-react";
 import { AvatarStack } from "@/components/AssigneeMenu";
 import { ProjectIcon } from "@/components/ProjectIcon";
+import { useT } from "@/components/LocaleProvider";
 import type { ProjectSummary } from "@/lib/types";
 
 /** Projektlistan med sökfält – filtrerar på namn och nyckel medan du skriver. */
 export function ProjectSearchList({ projects, showIcons = true }: { projects: ProjectSummary[]; /** Kunder ser inga projektikoner */ showIcons?: boolean }) {
+  const tr = useT();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const matches = q ? projects.filter((p) => `${p.name} ${p.code ?? ""}`.toLowerCase().includes(q)) : projects;
@@ -25,13 +27,13 @@ export function ProjectSearchList({ projects, showIcons = true }: { projects: Pr
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           autoFocus
-          placeholder="Sök projekt…"
-          aria-label="Sök projekt på namn"
+          placeholder={tr("Sök projekt…")}
+          aria-label={tr("Sök projekt på namn")}
           className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-primary"
         />
       </label>
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-        {shown.length === 0 && <li className="px-5 py-4 text-sm text-muted">Inga projekt matchar ”{query}”.</li>}
+        {shown.length === 0 && <li className="px-5 py-4 text-sm text-muted">{tr("Inga projekt matchar ”{query}”.", { query })}</li>}
         {shown.map((p) => {
           const paused = p.status === "pausat";
           return (
@@ -54,10 +56,11 @@ export function ProjectSearchList({ projects, showIcons = true }: { projects: Pr
 
 /** Tydlig markering att ett projekt är pausat (det syns då bara här). */
 export function PausedBadge() {
+  const tr = useT();
   return (
     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sun-700/30 bg-sun-100 px-2 py-0.5 text-[11px] font-medium text-sun-900">
       <Pause size={10} aria-hidden />
-      Pausat
+      {tr("Pausat")}
     </span>
   );
 }

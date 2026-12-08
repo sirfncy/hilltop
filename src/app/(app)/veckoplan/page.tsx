@@ -13,6 +13,7 @@ import { WeekView } from "./WeekView";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getLocale } from "@/lib/locale";
 import { dayRangeUtc, todayDateInTz } from "@/lib/timezone";
+import { dateLocale, t } from "@/lib/i18n";
 
 export const metadata = { title: "Veckoplan · Hilltop" };
 
@@ -44,16 +45,16 @@ async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> })
 
   return (
     <WeekView
-      eyebrow={weekStart.toLocaleDateString("sv-SE", { month: "long", year: "numeric" })}
+      eyebrow={weekStart.toLocaleDateString(dateLocale(locale), { month: "long", year: "numeric" })}
       prevWeek={toISODate(addDays(weekStart, -7))}
       nextWeek={toISODate(addDays(weekStart, 7))}
       isCurrentWeek={toISODate(weekStart) === toISODate(startOfWeek(today))}
       absences={absence.week}
       away={away}
-      title={`Vecka ${isoWeekNumber(weekStart)}`}
+      title={t(locale, "Vecka {n}", { n: isoWeekNumber(weekStart) })}
       days={DAY_NAMES.map((name, i) => {
         const date = addDays(weekStart, i);
-        return { name, iso: toISODate(date), dayOfMonth: date.getDate() };
+        return { name: t(locale, name), iso: toISODate(date), dayOfMonth: date.getDate() };
       })}
       todayISO={toISODate(today)}
       tasks={[...ownTasks, ...events]}

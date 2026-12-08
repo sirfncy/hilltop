@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getLocale } from "@/lib/locale";
 import { getTimeZone } from "@/lib/timezone-server";
 import { TimeZoneProvider } from "@/components/TimeZoneProvider";
+import { LocaleProvider } from "@/components/LocaleProvider";
 import { devSwitcherEnabled } from "@/lib/dev/admin";
 import type { Profile } from "@/lib/types";
 
@@ -44,22 +45,30 @@ async function SidebarWithProfile() {
     // Kunden får en egen, avskalad meny: bara sina projekt och projektets flikar
     const projects = await getProjects({ includePaused: true });
     return (
+      <LocaleProvider locale={await getLocale()}>
       <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
         <CustomerSidebar profile={profile} demo={!isSupabaseConfigured} projects={projects} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
       </TimeZoneProvider>
+      </LocaleProvider>
     );
   }
   return (
+    <LocaleProvider locale={await getLocale()}>
     <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
       <Sidebar starred={await getStarredProjects()} profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
     </TimeZoneProvider>
+    </LocaleProvider>
   );
 }
 
-/** Användarens tidszon till alla klientkomponenter (useTimeZone). */
+/** Användarens tidszon och språk till alla klientkomponenter (useTimeZone, useLocale, useT). */
 async function WithTimeZone({ children }: { children: React.ReactNode }) {
   await connection();
-  return <TimeZoneProvider timeZone={await getTimeZone()}>{children}</TimeZoneProvider>;
+  return (
+    <LocaleProvider locale={await getLocale()}>
+      <TimeZoneProvider timeZone={await getTimeZone()}>{children}</TimeZoneProvider>
+    </LocaleProvider>
+  );
 }
 
 /** Konton för kontoväxlaren – bara under lokal utveckling. */

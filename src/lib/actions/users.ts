@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -26,42 +27,45 @@ function refresh() {
 
 /** Sparar profilbildens adress (din egen, eller vems som helst om du är admin – styrs av RLS). */
 export async function setAvatarUrl(userId: string, url: string | null): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase } = await me();
-  if (url && !url.startsWith(`${supabaseUrl}/storage/v1/object/public/avatars/`)) return { error: "Ogiltig bild." };
+  if (url && !url.startsWith(`${supabaseUrl}/storage/v1/object/public/avatars/`)) return { error: tr("Ogiltig bild.") };
   const { data, error } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", userId).select("id");
-  if (error || !data?.length) return { error: "Bilden kunde inte sparas." };
+  if (error || !data?.length) return { error: tr("Bilden kunde inte sparas.") };
   refresh();
   return {};
 }
 
 /** Byter ditt eget namn (Inställningar → Min profil). */
 export async function setMyName(fullName: string): Promise<Result> {
+  const tr = await getT();
   const name = fullName.trim().replace(/\s+/g, " ").slice(0, 120);
-  if (!name) return { error: "Skriv ditt namn." };
-  if (!isSupabaseConfigured) return DEMO;
+  if (!name) return { error: tr("Skriv ditt namn.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase, user } = await me();
   const { error } = await supabase.from("profiles").update({ full_name: name }).eq("id", user.id);
-  if (error) return { error: "Namnet kunde inte sparas." };
+  if (error) return { error: tr("Namnet kunde inte sparas.") };
   refresh();
   return {};
 }
 
 /** Sparar din födelsedag (bara dag och månad – året sätts till 2000, så ingen ålder syns). null tar bort den. */
 export async function setMyBirthday(month: number | null, day: number | null): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   let value: string | null = null;
   if (month !== null || day !== null) {
-    if (!Number.isInteger(month) || !Number.isInteger(day) || month! < 1 || month! > 12 || day! < 1 || day! > 31) return { error: "Välj både dag och månad." };
+    if (!Number.isInteger(month) || !Number.isInteger(day) || month! < 1 || month! > 12 || day! < 1 || day! > 31) return { error: tr("Välj både dag och månad.") };
     const d = new Date(Date.UTC(2000, month! - 1, day!));
-    if (d.getUTCMonth() !== month! - 1) return { error: "Det datumet finns inte." };
+    if (d.getUTCMonth() !== month! - 1) return { error: tr("Det datumet finns inte.") };
     value = `2000-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
   const { supabase, user } = await me();
   const { error } = await supabase.from("profiles").update({ birthday: value }).eq("id", user.id);
   if (error) {
     console.error("setMyBirthday:", error.message);
-    return { error: "Födelsedagen kunde inte sparas." };
+    return { error: tr("Födelsedagen kunde inte sparas.") };
   }
   refresh();
   return {};
@@ -69,36 +73,38 @@ export async function setMyBirthday(month: number | null, day: number | null): P
 
 /** Admin: byter roll. Två roller: admin och användare (medarbetare). */
 export async function setUserRole(userId: string, role: "admin" | "medarbetare"): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase, user, isAdmin } = await me();
-  if (!isAdmin) return { error: "Bara admin kan ändra roller." };
-  if (userId === user.id && role !== "admin") return { error: "Du kan inte ta bort din egen admin-roll." };
+  if (!isAdmin) return { error: tr("Bara admin kan ändra roller.") };
+  if (userId === user.id && role !== "admin") return { error: tr("Du kan inte ta bort din egen admin-roll.") };
   const { data: target } = await supabase.from("profiles").select("user_type").eq("id", userId).maybeSingle();
-  if (target?.user_type === "kund") return { error: "En kund kan inte få någon annan roll." };
+  if (target?.user_type === "kund") return { error: tr("En kund kan inte få någon annan roll.") };
   const { error } = await supabase.from("profiles").update({ role }).eq("id", userId);
-  if (error) return { error: /minst en admin/i.test(error.message) ? "Det måste alltid finnas minst en admin." : "Rollen kunde inte sparas." };
+  if (error) return { error: /minst en admin/i.test(error.message) ? tr("Det måste alltid finnas minst en admin.") : tr("Rollen kunde inte sparas.") };
   refresh();
   return {};
 }
 
 /** Admin: bjuder in en ny användare via e-post (får en länk för att välja lösenord). Namn, e-post och företag krävs. */
 export async function inviteUser(input: { email: string; fullName: string; company: string; userType?: "anstalld" | "kund"; role?: "admin" | "medarbetare"; projectId?: string }): Promise<Result> {
+  const tr = await getT();
   const clean = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim().slice(0, 120);
   const company = input.company.trim().slice(0, 120);
-  if (!fullName) return { error: "Skriv personens namn." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { error: "Skriv en giltig e-postadress." };
-  if (!company) return { error: "Skriv vilket företag personen tillhör." };
+  if (!fullName) return { error: tr("Skriv personens namn.") };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { error: tr("Skriv en giltig e-postadress.") };
+  if (!company) return { error: tr("Skriv vilket företag personen tillhör.") };
   const isCustomer = input.userType === "kund";
-  if (isCustomer && !input.projectId) return { error: "Välj vilket projekt kunden ska tillhöra." };
-  if (!isSupabaseConfigured) return DEMO;
+  if (isCustomer && !input.projectId) return { error: tr("Välj vilket projekt kunden ska tillhöra.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase: db, isAdmin } = await me();
-  if (!isAdmin) return { error: "Bara admin kan bjuda in." };
+  if (!isAdmin) return { error: tr("Bara admin kan bjuda in.") };
   if (isCustomer) {
     const { data: project } = await db.from("projects").select("id").eq("id", input.projectId!).maybeSingle();
-    if (!project) return { error: "Projektet finns inte." };
+    if (!project) return { error: tr("Projektet finns inte.") };
   }
-  if (!serviceConfigured) return { error: "SUPABASE_SECRET_KEY saknas i .env.local – den behövs för inbjudningar." };
+  if (!serviceConfigured) return { error: tr("SUPABASE_SECRET_KEY saknas i .env.local – den behövs för inbjudningar.") };
 
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
@@ -110,12 +116,12 @@ export async function inviteUser(input: { email: string; fullName: string; compa
   let tokenHash: string | undefined;
   if (ownMail) {
     const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email: clean, options: { data: userData } });
-    if (error) return inviteFailed(error.message);
+    if (error) return inviteFailed(error.message, tr);
     invitedUser = data.user;
     tokenHash = data.properties.hashed_token;
   } else {
     const { data, error } = await admin.auth.admin.inviteUserByEmail(clean, { data: userData, redirectTo: `${origin}/auth/valj-losenord` });
-    if (error) return inviteFailed(error.message);
+    if (error) return inviteFailed(error.message, tr);
     invitedUser = data.user;
   }
   const invited = { user: invitedUser };
@@ -130,7 +136,7 @@ export async function inviteUser(input: { email: string; fullName: string; compa
         // Utan projekt får kunden inte finnas kvar – dra tillbaka inbjudan
         console.error("inviteUser member:", memberError.message);
         await admin.auth.admin.deleteUser(invited.user.id);
-        return { error: "Kunden kunde inte kopplas till projektet, inbjudan drogs tillbaka." };
+        return { error: tr("Kunden kunde inte kopplas till projektet, inbjudan drogs tillbaka.") };
       }
     }
   }
@@ -141,30 +147,31 @@ export async function inviteUser(input: { email: string; fullName: string; compa
       if (isCustomer) {
         // Utan mejl når kunden aldrig sin länk – dra tillbaka inbjudan så den kan skickas om
         await admin.auth.admin.deleteUser(invited.user.id);
-        return { error: "Välkomstmejlet kunde inte skickas, inbjudan drogs tillbaka. Försök igen." };
+        return { error: tr("Välkomstmejlet kunde inte skickas, inbjudan drogs tillbaka. Försök igen.") };
       }
       refresh();
-      return { error: "Användaren är inbjuden, men välkomstmejlet kunde inte skickas." };
+      return { error: tr("Användaren är inbjuden, men välkomstmejlet kunde inte skickas.") };
     }
   }
   refresh();
   return {};
 }
 
-function inviteFailed(message: string): Result {
-  if (/already|registered|exists/i.test(message)) return { error: "Det finns redan en användare med den adressen." };
+function inviteFailed(message: string, tr: Awaited<ReturnType<typeof getT>>): Result {
+  if (/already|registered|exists/i.test(message)) return { error: tr("Det finns redan en användare med den adressen.") };
   console.error("inviteUser:", message);
-  return { error: "Inbjudan kunde inte skickas." };
+  return { error: tr("Inbjudan kunde inte skickas.") };
 }
 
 /** Admin: tar bort (inaktiverar) en användare – kan inte logga in, försvinner ur listor. Historiken finns kvar. */
 export async function setUserActive(userId: string, active: boolean): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase, user, isAdmin } = await me();
-  if (!isAdmin) return { error: "Bara admin kan ta bort användare." };
-  if (userId === user.id) return { error: "Du kan inte ta bort dig själv." };
+  if (!isAdmin) return { error: tr("Bara admin kan ta bort användare.") };
+  if (userId === user.id) return { error: tr("Du kan inte ta bort dig själv.") };
   const { error } = await supabase.from("profiles").update({ active }).eq("id", userId);
-  if (error) return { error: /minst en admin/i.test(error.message) ? "Det måste alltid finnas minst en admin." : "Ändringen kunde inte sparas." };
+  if (error) return { error: /minst en admin/i.test(error.message) ? tr("Det måste alltid finnas minst en admin.") : tr("Ändringen kunde inte sparas.") };
   if (serviceConfigured) {
     const { error: banError } = await createServiceClient().auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" });
     if (banError) console.error("setUserActive ban:", banError.message);
@@ -176,38 +183,41 @@ export async function setUserActive(userId: string, active: boolean): Promise<Re
 
 /** Dina notisval. Allt är på från början; avstängda typer sparas som false. */
 export async function saveNotifyPrefs(prefs: Partial<Record<NotificationType, boolean>>): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase, user } = await me();
   const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, notify: prefs }, { onConflict: "user_id" });
-  if (error) return { error: "Inställningen kunde inte sparas." };
+  if (error) return { error: tr("Inställningen kunde inte sparas.") };
   revalidatePath("/installningar");
   return {};
 }
 
 /** Dina mejlval för notiser: huvudreglage och per typ. */
 export async function saveEmailPrefs(enabled: boolean, types: Partial<Record<NotificationType, boolean>>): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase, user } = await me();
   const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, email_enabled: enabled, email_notify: types }, { onConflict: "user_id" });
-  if (error) return { error: "Inställningen kunde inte sparas." };
+  if (error) return { error: tr("Inställningen kunde inte sparas.") };
   revalidatePath("/installningar");
   return {};
 }
 
 /** Admin: drar tillbaka en inbjudan (bara för den som aldrig har loggat in). */
 export async function revokeInvite(userId: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { isAdmin } = await me();
-  if (!isAdmin) return { error: "Bara admin kan dra tillbaka inbjudningar." };
-  if (!serviceConfigured) return { error: "SUPABASE_SECRET_KEY saknas i .env.local." };
+  if (!isAdmin) return { error: tr("Bara admin kan dra tillbaka inbjudningar.") };
+  if (!serviceConfigured) return { error: tr("SUPABASE_SECRET_KEY saknas i .env.local.") };
   const admin = createServiceClient();
   const { data, error: getError } = await admin.auth.admin.getUserById(userId);
-  if (getError || !data.user) return { error: "Inbjudan finns inte." };
-  if (data.user.last_sign_in_at) return { error: "Personen har redan loggat in – ta bort användaren i stället." };
+  if (getError || !data.user) return { error: tr("Inbjudan finns inte.") };
+  if (data.user.last_sign_in_at) return { error: tr("Personen har redan loggat in – ta bort användaren i stället.") };
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) {
     console.error("revokeInvite:", error.message);
-    return { error: "Inbjudan kunde inte dras tillbaka." };
+    return { error: tr("Inbjudan kunde inte dras tillbaka.") };
   }
   refresh();
   return {};
@@ -218,23 +228,24 @@ export async function revokeInvite(userId: string): Promise<Result> {
  * har gjort (tid, kommentarer, anteckningar …) finns kvar, kopplat till "Borttagen användare".
  */
 export async function deleteUser(userId: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { user, isAdmin } = await me();
-  if (!isAdmin) return { error: "Bara admin kan ta bort användare." };
-  if (userId === user.id) return { error: "Du kan inte ta bort dig själv." };
-  if (!serviceConfigured) return { error: "SUPABASE_SECRET_KEY saknas i .env.local." };
+  if (!isAdmin) return { error: tr("Bara admin kan ta bort användare.") };
+  if (userId === user.id) return { error: tr("Du kan inte ta bort dig själv.") };
+  if (!serviceConfigured) return { error: tr("SUPABASE_SECRET_KEY saknas i .env.local.") };
   const admin = createServiceClient();
 
   // Sista admin får inte tas bort – kolla innan något hunnit spärras
   const { data: victim } = await admin.from("profiles").select("role, active").eq("id", userId).maybeSingle();
   if (victim?.role === "admin" && victim.active) {
     const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("active", true).neq("id", userId);
-    if (!count) return { error: "Det måste alltid finnas minst en admin." };
+    if (!count) return { error: tr("Det måste alltid finnas minst en admin.") };
   }
 
   // 1. Spärra inloggningen direkt, så inget hinner hända om något längre ned misslyckas.
   const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
-  if (banError) return { error: "Användaren kunde inte tas bort." };
+  if (banError) return { error: tr("Användaren kunde inte tas bort.") };
 
   // 2. Anonymisera profilen (raden behålls så att historiken har något att peka på).
   const { error: anonError } = await admin
@@ -253,7 +264,7 @@ export async function deleteUser(userId: string): Promise<Result> {
     .eq("id", userId);
   if (anonError) {
     console.error("deleteUser anonymize:", anonError.message);
-    return { error: "Användaren kunde inte anonymiseras." };
+    return { error: tr("Användaren kunde inte anonymiseras.") };
   }
 
   // 3. Rensa rent personligt: medlemskap, kopplingar, inställningar, notiser, API-nycklar.
@@ -277,7 +288,7 @@ export async function deleteUser(userId: string): Promise<Result> {
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
   if (deleteError) {
     console.error("deleteUser auth:", deleteError.message);
-    return { error: "Profilen är anonymiserad och inloggningen spärrad, men kontot kunde inte raderas helt." };
+    return { error: tr("Profilen är anonymiserad och inloggningen spärrad, men kontot kunde inte raderas helt.") };
   }
   refresh();
   return {};

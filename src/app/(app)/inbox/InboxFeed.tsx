@@ -13,7 +13,7 @@ import { hideInboxItem, respondToInvite } from "@/lib/actions/inbox";
 import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
-import { t, type Locale } from "@/lib/i18n";
+import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { Avatar, AvatarStack } from "@/components/AssigneeMenu";
 import { Reactions } from "@/components/Reactions";
 import { TaskChip } from "@/components/TaskChip";
@@ -60,7 +60,7 @@ const NOTI_TONE: Record<NotificationType, string> = {
 };
 /** Knappar i raderna: samma storlek överallt */
 const BTN = "inline-flex items-center gap-1.5 rounded-md border border-line px-3.5 py-2 text-sm text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
-const BTN_PRIMARY = "inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
+const BTN_PRIMARY = "inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
 /** Ett kort tonar först bort, sedan fälls raden ihop så att kortet under glider upp. */
 const EXIT_MS = 420;
 const EXIT_TRANSITION =
@@ -106,11 +106,11 @@ function MailProblemNotice({ problem, locale }: { problem: NonNullable<InboxData
   );
 }
 
-function dayLabel(day: string, today: string) {
+function dayLabel(day: string, today: string, locale: Locale) {
   const diff = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
-  if (diff === 0) return "Idag";
-  if (diff === 1) return "Igår";
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString("sv-SE", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+  if (diff === 0) return t(locale, "Idag");
+  if (diff === 1) return t(locale, "Igår");
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString(dateLocale(locale), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 }
 
 function notificationHref(n: AppNotification) {
@@ -159,26 +159,33 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
       });
     }, EXIT_MS + (ids.length - 1) * step);
   };
-  const clearIds = (ids: string[], all?: boolean) => {
-    const prev = cleared;
-    setCleared(new Set([...cleared, ...ids]));
+  // Lägger till/tar bort id:n utifrån senaste läget, så att två snabba klick inte skriver över varandra
+  const addCleared = (ids: string[]) => setCleared((cur) => new Set([...cur, ...ids]));
+  const undoCleared = (ids: string[]) =>
+    setCleared((cur) => {
+      const next = new Set(cur);
+      ids.forEach((id) => next.delete(id));
+      return next;
+    });
+  /** Rensar notiser. Kortens id är "n-<id i databasen>". */
+  const clearIds = (ids: string[]) => {
+    addCleared(ids);
     startTransition(async () => {
-      const res = all ? await deleteNotifications() : await deleteNotifications(ids[0]);
+      const res = await deleteNotifications(ids.map((id) => id.replace(/^n-/, "")));
       if (res.error) {
         setError(res.error);
-        setCleared(prev);
+        undoCleared(ids);
       } else setError(null);
     });
   };
   /** Döljer en sak (mejl, inbjudan, påminnelse) utan att läsa den. */
   const hide = (id: string) => {
-    const prev = cleared;
-    setCleared(new Set([...cleared, id]));
+    addCleared([id]);
     startTransition(async () => {
       const res = await hideInboxItem(id);
       if (res.error) {
         setError(res.error);
-        setCleared(prev);
+        undoCleared([id]);
       } else setError(null);
     });
   };
@@ -187,13 +194,13 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
   return (
     <div className="page">
       <PageHeader
-        title="Inbox"
+        title={t(locale, "Inbox")}
         actions={
           <div className="flex items-center gap-2">
           {clearable.length > 0 && (
             <button
               type="button"
-              onClick={() => exit(clearable.map((i) => i.id), () => clearIds(clearable.map((i) => i.id), true))}
+              onClick={() => exit(clearable.map((i) => i.id), () => clearIds(clearable.map((i) => i.id)))}
               className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
             >
               <Trash2 size={14} />
@@ -220,7 +227,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
         <div className="space-y-8">
           {groups.map(([day, items]) => (
             <section key={day}>
-              <h2 className="mb-3 font-medium">{dayLabel(day, data.todayISO)}</h2>
+              <h2 className="mb-3 font-medium">{dayLabel(day, data.todayISO, locale)}</h2>
               <ul className="space-y-2">
                 {items.map((i) => (
                   <li
@@ -347,7 +354,7 @@ function Row({
           tone={TONE.yellow}
           action={
             <Link href={item.href} className={BTN}>
-              <LinkSpinner size={12}>Registrera tid</LinkSpinner>
+              <LinkSpinner size={12}>{t(locale, "Registrera tid")}</LinkSpinner>
             </Link>
           }
           dismiss={dismiss}
@@ -385,8 +392,8 @@ function Row({
                 href={item.link}
                 target="_blank"
                 rel="noreferrer"
-                aria-label="Öppna i Gmail i ny flik"
-                title="Öppna i Gmail i ny flik"
+                aria-label={t(locale, "Öppna i Gmail i ny flik")}
+                title={t(locale, "Öppna i Gmail i ny flik")}
                 className={`${BTN} !px-2.5`}
               >
                 <span className="grid size-5 place-items-center">
@@ -462,14 +469,14 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
         pendingRequest ? (
           <span className="flex shrink-0 items-center gap-2">
             <button type="button" disabled={deciding} onClick={() => setDialog("deny")} className={BTN}>
-              <X size={14} /> Neka
+              <X size={14} /> {t(locale, "Neka")}
             </button>
             <button type="button" disabled={deciding} onClick={() => decide(true)} className={BTN_PRIMARY}>
-              <Check size={14} /> Godkänn
+              <Check size={14} /> {t(locale, "Godkänn")}
             </button>
           </span>
         ) : decidedAs ? (
-          <span className="shrink-0 text-sm text-muted">{decidedAs === "approved" ? "Godkänd" : "Nekad"}</span>
+          <span className="shrink-0 text-sm text-muted">{decidedAs === "approved" ? t(locale, "Godkänd") : t(locale, "Nekad")}</span>
         ) : rejectedForMe ? (
           <button
             type="button"
@@ -479,7 +486,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
             }}
             className={BTN}
           >
-            Se anledning
+            {t(locale, "Se anledning")}
           </button>
         ) : (
           (n.comment || showOpen) && (
@@ -487,7 +494,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
               {n.comment && <Reactions comment={{ id: n.comment.id, reactions }} onChange={setReactions} className="" />}
               {showOpen && (
                 <button type="button" onClick={open} className={BTN}>
-                  {n.task_id ? "Öppna ärendet" : n.note_id ? "Öppna anteckningen" : "Öppna tidrapportering"}
+                  {t(locale, n.task_id ? "Öppna ärendet" : n.note_id ? "Öppna anteckningen" : "Öppna tidrapportering")}
                 </button>
               )}
             </span>
@@ -509,7 +516,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
       <p className={TITLE}>
         {taskTitle ? (
           <>
-            {n.title}:{" "}
+            {t(locale, n.title)}:{" "}
             {href ? (
               <TaskChip title={taskTitle} taskKey={n.task_key} status={n.task_status} href={href} onClick={markRead} locale={locale} />
             ) : (
@@ -517,14 +524,14 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
             )}
           </>
         ) : (
-          n.title
+          t(locale, n.title)
         )}
       </p>
       {ingress && <p className={`mt-0.5 line-clamp-2 ${BODY}`}>{ingress}</p>}
       {error && <p role="alert" className="mt-1 text-sm text-alert">{error}</p>}
     </Shell>
-    {dialog === "deny" && <DenyDialog subtitle={`${n.title} · ${n.body ?? ""}`} onSubmit={(reason) => decide(false, reason)} onClose={() => setDialog(null)} />}
-    {dialog === "reason" && <ReasonDialog title={n.title} subtitle={n.body ?? ""} reason={abs?.decision_note ?? null} onClose={() => setDialog(null)} />}
+    {dialog === "deny" && <DenyDialog subtitle={`${t(locale, n.title)} · ${n.body ?? ""}`} onSubmit={(reason) => decide(false, reason)} onClose={() => setDialog(null)} />}
+    {dialog === "reason" && <ReasonDialog title={t(locale, n.title)} subtitle={n.body ?? ""} reason={abs?.decision_note ?? null} onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -534,10 +541,10 @@ const firstName = (n: string) => n.split(" ")[0];
 
 /** "Anna", "Anna och Erik", "Anna, Erik och Sara" – eller "Anna, Erik och 3 till" när det är många. */
 function nameList(names: string[], locale: Locale, max = 3) {
-  const and = locale === "en" ? "and" : "och";
+  const and = t(locale, "och");
   if (names.length <= max) return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${and} ${names[names.length - 1]}`;
   const rest = names.length - (max - 1);
-  return `${names.slice(0, max - 1).join(", ")} ${and} ${rest} ${locale === "en" ? "more" : "till"}`;
+  return `${names.slice(0, max - 1).join(", ")} ${and} ${t(locale, "{n} till", { n: rest })}`;
 }
 
 function awayTitle(kind: AbsenceKind, people: AwayCluster["people"], locale: Locale) {
@@ -549,7 +556,7 @@ function awayTitle(kind: AbsenceKind, people: AwayCluster["people"], locale: Loc
 }
 
 function dateSpan(start: string, end: string, locale: Locale) {
-  const f = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", { timeZone: "UTC", ...o });
+  const f = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString(dateLocale(locale), { timeZone: "UTC", ...o });
   if (start === end) return f(start, { day: "numeric", month: "short" });
   if (start.slice(0, 7) === end.slice(0, 7)) return `${f(start, { day: "numeric" })}–${f(end, { day: "numeric", month: "short" })}`;
   return `${f(start, { day: "numeric", month: "short" })} – ${f(end, { day: "numeric", month: "short" })}`;
@@ -590,7 +597,7 @@ function InviteRow({ item, locale, onHide }: { item: Extract<InboxItem, { kind: 
   const [response, setResponse] = useState<InviteResponse>(item.response);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const when = `${formatInTz(item.start, tz, { weekday: "short", day: "numeric", month: "short" })} ${clock(item.start, tz)}${item.end ? `–${clock(item.end, tz)}` : ""}`;
+  const when = `${formatInTz(item.start, tz, { weekday: "short", day: "numeric", month: "short" }, dateLocale(locale))} ${clock(item.start, tz)}${item.end ? `–${clock(item.end, tz)}` : ""}`;
   const answer = (r: "accepted" | "tentative" | "declined") =>
     startTransition(async () => {
       const res = await respondToInvite(item.eventId, r);
@@ -609,18 +616,18 @@ function InviteRow({ item, locale, onHide }: { item: Extract<InboxItem, { kind: 
         response === "needsAction" ? (
           <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
             <button type="button" disabled={pending} onClick={() => answer("accepted")} className={BTN_PRIMARY}>
-              Tacka ja
+              {t(locale, "Tacka ja")}
             </button>
-            <button type="button" disabled={pending} onClick={() => answer("tentative")} className={BTN}>Kanske</button>
-            <button type="button" disabled={pending} onClick={() => answer("declined")} className={BTN}>Tacka nej</button>
+            <button type="button" disabled={pending} onClick={() => answer("tentative")} className={BTN}>{t(locale, "Kanske")}</button>
+            <button type="button" disabled={pending} onClick={() => answer("declined")} className={BTN}>{t(locale, "Tacka nej")}</button>
             {item.link && (
               <a href={item.link} target="_blank" rel="noreferrer" className={BTN}>
-                Visa i kalendern <ExternalLink size={12} />
+                {t(locale, "Visa i kalendern")} <ExternalLink size={12} />
               </a>
             )}
           </span>
         ) : (
-          <span className="shrink-0 text-sm text-muted">{ANSWERS[response]}</span>
+          <span className="shrink-0 text-sm text-muted">{t(locale, ANSWERS[response])}</span>
         )
       }
       dismiss={<HideButton onClick={onHide} locale={locale} />}

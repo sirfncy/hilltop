@@ -7,6 +7,7 @@ import { requestAbsence } from "@/lib/actions/absence";
 import { ABSENCE_LABEL, type AbsenceKind, type VacationBalance } from "@/lib/absence";
 import { isWorkday } from "@/lib/holidays";
 import { Notice } from "@/components/Notice";
+import { useT } from "@/components/LocaleProvider";
 
 const KINDS: { value: AbsenceKind; hint: string }[] = [
   { value: "semester", hint: "Betald semester" },
@@ -16,10 +17,12 @@ const KINDS: { value: AbsenceKind; hint: string }[] = [
   { value: "sjuk", hint: "Sjukanmälan – behöver inte godkännas" },
 ];
 
-const dayText = (n: number) => `${String(Math.round(n * 10) / 10).replace(".", ",")} ${n === 1 ? "dag" : "dagar"}`;
+type Tr = (text: string, vars?: Record<string, string | number>) => string;
+const dayText = (n: number, tr: Tr) => tr(n === 1 ? "{n} dag" : "{n} dagar", { n: String(Math.round(n * 10) / 10).replace(".", ",") });
 
 /** Knapp + sidopanel för att ansöka om ledighet eller anmäla sjukdom. */
 export function AbsenceRequest({ todayISO, dailyHours, vacation }: { todayISO: string; dailyHours: number; vacation: VacationBalance | null }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -29,7 +32,7 @@ export function AbsenceRequest({ todayISO, dailyHours, vacation }: { todayISO: s
         className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
       >
         <Palmtree size={16} />
-        Frånvaro
+        {tr("Frånvaro")}
       </button>
       {open && <Panel todayISO={todayISO} dailyHours={dailyHours} vacation={vacation} onClose={() => setOpen(false)} />}
     </>
@@ -37,6 +40,7 @@ export function AbsenceRequest({ todayISO, dailyHours, vacation }: { todayISO: s
 }
 
 function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { todayISO: string; dailyHours: number; vacation: VacationBalance | null; onClose: () => void }) {
+  const tr = useT();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const noVacation = vacation != null && vacation.remaining <= 0;
   const [kind, setKind] = useState<AbsenceKind>("semester");
@@ -70,7 +74,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
 
   const submit = () => {
     const h = fullDay ? null : Number(hours.replace(",", ".").replace(/h$/, "").trim());
-    if (!fullDay && (!h || !Number.isFinite(h))) return setError("Skriv hur många timmar per dag, t.ex. 4.");
+    if (!fullDay && (!h || !Number.isFinite(h))) return setError(tr("Skriv hur många timmar per dag, t.ex. 4."));
     startTransition(async () => {
       const res = await requestAbsence({ kind, startDate: start, endDate: end, hoursPerDay: h, note });
       if (res.error) return setError(res.error);
@@ -82,21 +86,21 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
     <Slideover onClose={onClose} closing={closing} labelledBy="absence-title" width={420} panelRef={panel}>
     <header className="flex items-center border-b border-line px-6 py-3">
       <h2 id="absence-title" className="font-display text-lg font-medium">
-        Frånvaro
+        {tr("Frånvaro")}
       </h2>
-      <button type="button" onClick={onClose} aria-label="Stäng" className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+      <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
         <X size={18} />
       </button>
     </header>
 
     {sent ? (
       <div className="flex flex-1 flex-col items-start gap-3 px-6 py-8">
-        <p className="font-medium">{kind === "sjuk" ? "Sjukanmälan är registrerad" : "Ansökan är skickad"}</p>
+        <p className="font-medium">{kind === "sjuk" ? tr("Sjukanmälan är registrerad") : tr("Ansökan är skickad")}</p>
         <p className="text-sm text-ink-2">
-          {kind === "sjuk" ? "Krya på dig! Admin har fått en notis." : "Admin får en notis och godkänner eller nekar. Du ser hur det går under ”Min frånvaro”."}
+          {kind === "sjuk" ? tr("Krya på dig! Admin har fått en notis.") : tr("Admin får en notis och godkänner eller nekar. Du ser hur det går under ”Min frånvaro”.")}
         </p>
-        <button type="button" onClick={onClose} className="mt-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover">
-          Klar
+        <button type="button" onClick={onClose} className="mt-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover">
+          {tr("Klar")}
         </button>
       </div>
     ) : (
@@ -109,7 +113,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
       >
         <div className="flex-1 space-y-5 px-6 py-5">
           <fieldset>
-            <legend className="text-xs text-ink-2">Typ</legend>
+            <legend className="text-xs text-ink-2">{tr("Typ")}</legend>
             <div className="mt-1 grid gap-2">
               {KINDS.map((k) => {
                 return (
@@ -127,9 +131,9 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
                       onChange={() => setKind(k.value)}
                       className="accent-[var(--color-primary)]"
                     />
-                    <span className="text-sm font-medium">{ABSENCE_LABEL[k.value]}</span>
+                    <span className="text-sm font-medium">{tr(ABSENCE_LABEL[k.value])}</span>
                     <span className="text-xs text-muted">
-                      {k.value === "semester" && vacation ? (noVacation ? "Inga dagar kvar" : `${dayText(vacation.remaining)} kvar`) : k.hint}
+                      {k.value === "semester" && vacation ? (noVacation ? tr("Inga dagar kvar") : tr("{n} kvar", { n: dayText(vacation.remaining, tr) })) : tr(k.hint)}
                     </span>
                   </label>
                 );
@@ -139,7 +143,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="block text-xs text-ink-2">Från</span>
+              <span className="block text-xs text-ink-2">{tr("Från")}</span>
               <input
                 type="date"
                 required
@@ -152,7 +156,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
               />
             </label>
             <label className="block">
-              <span className="block text-xs text-ink-2">Till och med</span>
+              <span className="block text-xs text-ink-2">{tr("Till och med")}</span>
               <input
                 type="date"
                 required
@@ -165,15 +169,15 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
           </div>
 
           <fieldset>
-            <legend className="text-xs text-ink-2">Omfattning</legend>
+            <legend className="text-xs text-ink-2">{tr("Omfattning")}</legend>
             <div className="mt-1 flex flex-wrap items-center gap-4 text-sm">
               <label className="flex items-center gap-2">
                 <input type="radio" name="scope" checked={fullDay} onChange={() => setFullDay(true)} className="accent-[var(--color-primary)]" />
-                Hela dagar <span className="text-muted">({String(dailyHours).replace(".", ",")} h)</span>
+                {tr("Hela dagar")} <span className="text-muted">({String(dailyHours).replace(".", ",")} h)</span>
               </label>
               <label className="flex items-center gap-2">
                 <input type="radio" name="scope" checked={!fullDay} onChange={() => setFullDay(false)} className="accent-[var(--color-primary)]" />
-                Del av dag
+                {tr("Del av dag")}
               </label>
               {!fullDay && (
                 <span className="flex items-baseline gap-1 rounded-md border border-line px-2 py-1 focus-within:border-primary">
@@ -183,10 +187,10 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
                     inputMode="decimal"
                     autoFocus
                     placeholder="4"
-                    aria-label="Timmar per dag"
+                    aria-label={tr("Timmar per dag")}
                     className="w-10 bg-transparent text-right tabular-nums outline-none"
                   />
-                  <span className="text-xs text-muted">h/dag</span>
+                  <span className="text-xs text-muted">{tr("h/dag")}</span>
                 </span>
               )}
             </div>
@@ -194,22 +198,26 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
 
           <label className="block">
             <span className="block text-xs text-ink-2">
-              Kommentar <span className="text-muted">(valfritt)</span>
+              {tr("Kommentar")} <span className="text-muted">{tr("(valfritt)")}</span>
             </span>
             <textarea
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={kind === "vab" ? "T.ex. vilket barn" : "Något som är bra att veta"}
+              placeholder={kind === "vab" ? tr("T.ex. vilket barn") : tr("Något som är bra att veta")}
               className="mt-1 w-full resize-none rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
             />
           </label>
 
           {unpaidDays > 1e-6 && (
-            <Notice tone="warning" title="Fler semesterdagar än du har kvar">
+            <Notice tone="warning" title={tr("Fler semesterdagar än du har kvar")}>
               {noVacation
-                ? `Du har inga semesterdagar kvar, så ${dayText(unpaidDays)} blir obetald ledighet.`
-                : `Perioden tar ${dayText(askedDays)} i semesterperioden men du har ${dayText(vacation!.remaining)} kvar. ${dayText(unpaidDays).replace(/^./, (c) => c.toUpperCase())} blir obetald ledighet.`}
+                ? tr("Du har inga semesterdagar kvar, så {n} blir obetald ledighet.", { n: dayText(unpaidDays, tr) })
+                : tr("Perioden tar {asked} i semesterperioden men du har {left} kvar. {unpaid} blir obetald ledighet.", {
+                    asked: dayText(askedDays, tr),
+                    left: dayText(vacation!.remaining, tr),
+                    unpaid: dayText(unpaidDays, tr).replace(/^./, (c) => c.toUpperCase()),
+                  })}
             </Notice>
           )}
           {error && <Notice tone="error">{error}</Notice>}
@@ -217,15 +225,15 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
 
         <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
-            Avbryt
+            {tr("Avbryt")}
           </button>
           <button
             aria-busy={pending}
             type="submit"
             disabled={pending}
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
-            {pending ? "Skickar…" : kind === "sjuk" ? "Anmäl sjuk" : "Skicka ansökan"}
+            {pending ? tr("Skickar…") : kind === "sjuk" ? tr("Anmäl sjuk") : tr("Skicka ansökan")}
           </button>
         </div>
       </form>

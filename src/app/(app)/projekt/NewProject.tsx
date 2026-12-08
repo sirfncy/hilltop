@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { createProject } from "./actions";
 import { Notice } from "@/components/Notice";
+import { useT } from "@/components/LocaleProvider";
 
 /** Föreslår en nyckel från namnet, t.ex. "Ny webbplats" → "NW", "Hilltop" → "HIL". */
 function suggestCode(name: string) {
@@ -20,6 +21,7 @@ function suggestCode(name: string) {
 }
 
 export function NewProject() {
+  const tr = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, action, pending] = useActionState(createProject, undefined);
   const [name, setName] = useState("");
@@ -31,26 +33,26 @@ export function NewProject() {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover"
+        className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
       >
         <Plus size={16} />
-        Nytt projekt
+        {tr("Nytt projekt")}
       </button>
 
       <dialog
         ref={dialog}
         aria-labelledby="new-project-title"
-        className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-ink/20"
+        className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
       >
         <form action={action} className="p-6">
           <div className="flex items-start justify-between">
             <h2 id="new-project-title" className="font-display text-lg font-medium">
-              Nytt projekt
+              {tr("Nytt projekt")}
             </h2>
             <button
               type="button"
               onClick={() => dialog.current?.close()}
-              aria-label="Stäng"
+              aria-label={tr("Stäng")}
               className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
             >
               <X size={16} />
@@ -58,7 +60,7 @@ export function NewProject() {
           </div>
 
           <label className="mt-5 block">
-            <span className="block text-xs text-ink-2">Namn</span>
+            <span className="block text-xs text-ink-2">{tr("Namn")}</span>
             <input
               name="name"
               required
@@ -68,13 +70,13 @@ export function NewProject() {
                 setName(e.target.value);
                 if (!codeTouched) setCode(suggestCode(e.target.value));
               }}
-              placeholder="t.ex. Ny webbplats – Kund AB"
+              placeholder={tr("t.ex. Ny webbplats – Kund AB")}
               className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
             />
           </label>
 
           <label className="mt-4 block">
-            <span className="block text-xs text-ink-2">Nyckel</span>
+            <span className="block text-xs text-ink-2">{tr("Nyckel")}</span>
             <input
               name="code"
               required
@@ -87,7 +89,7 @@ export function NewProject() {
               className="mt-1 w-32 rounded-lg border border-line px-3 py-2 font-medium tracking-wide outline-none focus:border-primary"
             />
             <span className="mt-1 block text-xs text-muted">
-              Används i tasknummer, t.ex. {code || "WEB"}-1. Går inte att ändra senare.
+              {tr("Används i tasknummer, t.ex. {code}-1. Går inte att ändra senare.", { code: code || "WEB" })}
             </span>
           </label>
 
@@ -101,15 +103,15 @@ export function NewProject() {
               onClick={() => dialog.current?.close()}
               className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle"
             >
-              Avbryt
+              {tr("Avbryt")}
             </button>
             <button
               aria-busy={pending}
               type="submit"
               disabled={pending}
-              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+              className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
             >
-              {pending ? "Skapar…" : "Skapa projekt"}
+              {pending ? tr("Skapar…") : tr("Skapa projekt")}
             </button>
           </div>
         </form>

@@ -12,6 +12,9 @@ import { getBirthdaysOn, getTeamAway, type AwayCluster, type Birthday } from "@/
 import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getCurrentProfile } from "@/lib/auth";
+import { getT } from "@/lib/locale";
+
+type Tr = Awaited<ReturnType<typeof getT>>;
 
 /** Det som en kund får se i Inbox: sådant som rör deras egna ärenden. Inget om kollegors ledighet, tid, mejl eller möten. */
 const CUSTOMER_NOTIFICATIONS: AppNotification["type"][] = ["assigned", "mention", "comment", "deadline"];
@@ -67,7 +70,7 @@ async function getHidden(): Promise<string[]> {
   return Array.isArray(hidden) ? (hidden as string[]) : [];
 }
 
-async function reminders(now: Date, todayISO: string, tz: string): Promise<InboxItem[]> {
+async function reminders(now: Date, todayISO: string, tz: string, tr: Tr): Promise<InboxItem[]> {
   const out: InboxItem[] = [];
   const today = await getReminderStatus(todayISO);
   if (!today.enabled) return out;
@@ -83,8 +86,8 @@ async function reminders(now: Date, todayISO: string, tz: string): Promise<Inbox
       kind: "reminder",
       id: `time-${prev}`,
       at: zonedToUtc(prev, "08:00", tz),
-      title: "Tid saknas för förra arbetsdagen",
-      body: `Du har registrerat ${fmtHours(before.logged)} av ${fmtHours(before.required)} timmar.`,
+      title: tr("Tid saknas för förra arbetsdagen"),
+      body: tr("Du har registrerat {logged} av {required} timmar.", { logged: fmtHours(before.logged), required: fmtHours(before.required) }),
       href: "/tidrapportering",
     });
   }
@@ -93,8 +96,8 @@ async function reminders(now: Date, todayISO: string, tz: string): Promise<Inbox
       kind: "reminder",
       id: `time-${todayISO}`,
       at: now.toISOString(),
-      title: "Dags att registrera tid",
-      body: `Du har registrerat ${fmtHours(today.logged)} av ${fmtHours(today.required)} timmar idag.`,
+      title: tr("Dags att registrera tid"),
+      body: tr("Du har registrerat {logged} av {required} timmar idag.", { logged: fmtHours(today.logged), required: fmtHours(today.required) }),
       href: "/tidrapportering",
     });
   }
@@ -113,7 +116,7 @@ type GEvent = {
   organizer?: { displayName?: string; email?: string; self?: boolean };
 };
 
-async function invites(token: string, now: Date): Promise<InboxItem[]> {
+async function invites(token: string, now: Date, tr: Tr): Promise<InboxItem[]> {
   const params = new URLSearchParams({
     timeMin: now.toISOString(),
     timeMax: new Date(now.getTime() + 30 * 86_400_000).toISOString(),
@@ -134,7 +137,7 @@ async function invites(token: string, now: Date): Promise<InboxItem[]> {
       id: `invite-${e.id}`,
       at: e.created ?? e.start!.dateTime!,
       eventId: e.id,
-      title: e.summary || "(Ingen titel)",
+      title: e.summary || tr("(Ingen titel)"),
       start: e.start!.dateTime!,
       end: e.end?.dateTime ?? null,
       organizer: e.organizer?.displayName ?? e.organizer?.email ?? null,
@@ -143,7 +146,7 @@ async function invites(token: string, now: Date): Promise<InboxItem[]> {
     }));
 }
 
-async function mail(token: string): Promise<{ items: InboxItem[]; problem: MailProblem | null }> {
+async function mail(token: string, tr: Tr): Promise<{ items: InboxItem[]; problem: MailProblem | null }> {
   const base = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
   const headers = { Authorization: `Bearer ${token}` };
   const list = await fetch(`${base}?${new URLSearchParams({ q: "is:unread newer_than:7d", labelIds: "INBOX", maxResults: "15" })}`, { headers, cache: "no-store" });
@@ -169,7 +172,7 @@ async function mail(token: string): Promise<{ items: InboxItem[]; problem: MailP
       id: `mail-${m.id}`,
       at: new Date(Number(m.internalDate ?? Date.now())).toISOString(),
       from: from.replace(/\s*<.*>$/, "").replace(/^"|"$/g, "") || from,
-      subject: h("subject") || "(Inget ämne)",
+      subject: h("subject") || tr("(Inget ämne)"),
       snippet: (m.snippet ?? "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&"),
       link: `https://mail.google.com/mail/u/0/#inbox/${m.id}`,
     };
@@ -195,7 +198,7 @@ async function away(todayISO: string, tz: string): Promise<InboxItem[]> {
   }));
 }
 
-function demo(now: Date, todayISO: string): InboxData {
+function demo(now: Date, todayISO: string, tr: Tr): InboxData {
   const day = (n: number) => shiftISODate(todayISO, n);
   const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const inHours = (h: number) => new Date(now.getTime() + h * 3_600_000).toISOString();
@@ -250,7 +253,7 @@ function demo(now: Date, todayISO: string): InboxData {
         },
       },
       { kind: "away", id: "away-demo-2", at: inHours(30), cluster: { kind: "foraldraledighet", start: day(1), end: day(60), people: [{ id: "e", name: "Maja Ek", avatar: null, start: day(1), end: day(60) }] } },
-      { kind: "reminder", id: "time-demo", at: ago(0.2), title: "Dags att registrera tid", body: "Du har registrerat 4 av 8 timmar idag.", href: "/tidrapportering" },
+      { kind: "reminder", id: "time-demo", at: ago(0.2), title: tr("Dags att registrera tid"), body: tr("Du har registrerat {logged} av {required} timmar idag.", { logged: 4, required: 8 }), href: "/tidrapportering" },
       { kind: "mail", id: "mail-1", at: ago(3), from: "Erik Berg", subject: "Underlag inför kundmötet", snippet: "Hej! Här kommer underlaget vi pratade om, hör av dig om något saknas.", link: "https://mail.google.com" },
     ],
   };
@@ -310,15 +313,16 @@ async function getInboxUncached(): Promise<InboxData> {
   const now = new Date();
   const tz = await getTimeZone();
   const todayISO = todayInTz(tz);
-  if (!isSupabaseConfigured) return demo(now, todayISO);
+  const tr = await getT();
+  if (!isSupabaseConfigured) return demo(now, todayISO, tr);
 
   const customer = (await getCurrentProfile().catch(() => null))?.user_type === "kund";
   const token = !customer && googleConfigured ? await getGoogleAccessToken() : null;
   const [notis, rem, inv, mails, off, hidden, projects, people, auth, bdays, awayItems] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
-    customer ? [] : reminders(now, todayISO, tz).catch(() => []),
-    token ? invites(token, now).catch(() => []) : [],
-    token ? mail(token).catch(() => ({ items: [], problem: "failed" as const })) : { items: [], problem: null },
+    customer ? [] : reminders(now, todayISO, tz, tr).catch(() => []),
+    token ? invites(token, now, tr).catch(() => []) : [],
+    token ? mail(token, tr).catch(() => ({ items: [], problem: "failed" as const })) : { items: [], problem: null },
     getOff(),
     getHidden(),
     getProjects().catch(() => []),

@@ -1,5 +1,6 @@
 "use server";
 
+import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -17,35 +18,38 @@ function refresh(projectId?: string) {
 
 /** Skapar en kommande (planerad) sprint. Det kan finnas flera. */
 export async function planNextSprint(projectId: string, name: string, endsOn: string | null): Promise<Result & { id?: string }> {
-  if (!name.trim()) return { error: "Ge sprinten ett namn." };
-  if (endsOn && !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return { error: "Ogiltigt slutdatum." };
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!name.trim()) return { error: tr("Ge sprinten ett namn.") };
+  if (endsOn && !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return { error: tr("Ogiltigt slutdatum.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sprints")
     .insert({ project_id: projectId, name: name.trim(), ends_on: endsOn, status: "planned" })
     .select("id")
     .single();
-  if (error?.code === "23505") return { error: "Kör databasändringen först – just nu går det bara att ha en planerad sprint." };
-  if (error) return { error: "Sprinten kunde inte skapas." };
+  if (error?.code === "23505") return { error: tr("Kör databasändringen först – just nu går det bara att ha en planerad sprint.") };
+  if (error) return { error: tr("Sprinten kunde inte skapas.") };
   refresh(projectId);
   return { id: data?.id };
 }
 
 export async function updatePlannedSprint(sprintId: string, change: { name?: string; ends_on?: string | null }): Promise<Result> {
-  if (change.name !== undefined && !change.name.trim()) return { error: "Sprinten måste ha ett namn." };
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (change.name !== undefined && !change.name.trim()) return { error: tr("Sprinten måste ha ett namn.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const { error } = await supabase.from("sprints").update(change).eq("id", sprintId).eq("status", "planned");
-  return error ? { error: "Sprinten kunde inte sparas." } : {};
+  return error ? { error: tr("Sprinten kunde inte sparas.") } : {};
 }
 
 /** Tar bort en planerad sprint. Ärendena i den går tillbaka till backloggen. */
 export async function deletePlannedSprint(projectId: string, sprintId: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const { data, error } = await supabase.from("sprints").delete().eq("id", sprintId).eq("status", "planned").select("id");
-  if (error || !data?.length) return { error: "Sprinten kunde inte tas bort." };
+  if (error || !data?.length) return { error: tr("Sprinten kunde inte tas bort.") };
   refresh(projectId);
   return {};
 }
@@ -54,8 +58,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Flyttar ett ärende (med deluppgifter) till en sprint, eller tillbaka till backloggen (null). */
 export async function setTaskSprint(projectId: string, taskId: string, sprintId: string | null): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
-  if (!UUID.test(taskId)) return { error: "Ogiltigt ärende." };
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
+  if (!UUID.test(taskId)) return { error: tr("Ogiltigt ärende.") };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("tasks")
@@ -63,7 +68,7 @@ export async function setTaskSprint(projectId: string, taskId: string, sprintId:
     .or(`id.eq.${taskId},parent_id.eq.${taskId}`)
     .eq("project_id", projectId)
     .select("id");
-  if (error || !data?.length) return { error: "Ärendet kunde inte flyttas." };
+  if (error || !data?.length) return { error: tr("Ärendet kunde inte flyttas.") };
   refresh(projectId);
   return {};
 }
@@ -81,25 +86,27 @@ async function memberGuard(supabase: Awaited<ReturnType<typeof createClient>>, t
 }
 
 export async function addProjectMember(projectId: string, userId: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const guard = await memberGuard(supabase, userId);
-  if (guard) return { error: guard };
+  if (guard) return { error: tr(guard) };
   const { error } = await supabase.from("project_members").insert({ project_id: projectId, user_id: userId });
-  if (error && error.code !== "23505") return { error: "Personen kunde inte läggas till. Bara projektets medlemmar och admin kan bjuda in." };
+  if (error && error.code !== "23505") return { error: tr("Personen kunde inte läggas till. Bara projektets medlemmar och admin kan bjuda in.") };
   refresh(projectId);
   return {};
 }
 
 export async function removeProjectMember(projectId: string, userId: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const guard = await memberGuard(supabase, userId);
-  if (guard) return { error: guard };
+  if (guard) return { error: tr(guard) };
   const { count } = await supabase.from("project_members").select("user_id", { count: "exact", head: true }).eq("project_id", projectId);
-  if ((count ?? 0) <= 1) return { error: "Projektet måste ha minst en medlem." };
+  if ((count ?? 0) <= 1) return { error: tr("Projektet måste ha minst en medlem.") };
   const { data, error } = await supabase.from("project_members").delete().eq("project_id", projectId).eq("user_id", userId).select("user_id");
-  if (error || !data?.length) return { error: "Personen kunde inte tas bort." };
+  if (error || !data?.length) return { error: tr("Personen kunde inte tas bort.") };
   refresh(projectId);
   return {};
 }
@@ -114,24 +121,26 @@ function kindOf(url: string): "doc" | "sheet" | "slides" | "other" {
 }
 
 export async function addProjectDocument(projectId: string, title: string, url: string): Promise<Result> {
+  const tr = await getT();
   const cleanUrl = url.trim();
-  if (!/^https:\/\//.test(cleanUrl)) return { error: "Klistra in en länk som börjar med https://" };
+  if (!/^https:\/\//.test(cleanUrl)) return { error: tr("Klistra in en länk som börjar med https://") };
   const cleanTitle = title.trim() || (kindOf(cleanUrl) === "sheet" ? "Kalkylark" : kindOf(cleanUrl) === "doc" ? "Dokument" : "Länk");
-  if (!isSupabaseConfigured) return DEMO;
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const { error } = await supabase
     .from("project_documents")
     .insert({ project_id: projectId, title: cleanTitle, url: cleanUrl, kind: kindOf(cleanUrl) });
-  if (error) return { error: "Dokumentet kunde inte sparas." };
+  if (error) return { error: tr("Dokumentet kunde inte sparas.") };
   refresh(projectId);
   return {};
 }
 
 export async function deleteProjectDocument(projectId: string, id: string): Promise<Result> {
-  if (!isSupabaseConfigured) return DEMO;
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const { error } = await supabase.from("project_documents").delete().eq("id", id);
-  if (error) return { error: "Dokumentet kunde inte tas bort." };
+  if (error) return { error: tr("Dokumentet kunde inte tas bort.") };
   refresh(projectId);
   return {};
 }
@@ -142,19 +151,20 @@ export async function createProjectTask(
   projectId: string,
   input: { title: string; assignee_id: string | null; estimate_hours: number | null; description?: string | null; epic_id?: string | null },
 ): Promise<Result> {
+  const tr = await getT();
   const title = input.title.trim();
-  if (!title) return { error: "Skriv en titel." };
-  if (!isSupabaseConfigured) return DEMO;
+  if (!title) return { error: tr("Skriv en titel.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   // Kunder får bara skapa ärenden i projekt de har tillgång till (RLS släpper bara igenom deras egna projekt)
   const { data: mine } = await supabase.from("profiles").select("user_type").eq("id", auth.user?.id ?? "").maybeSingle();
   if (mine?.user_type === "kund") {
     const { data: project } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
-    if (!project) return { error: "Du har inte tillgång till det projektet." };
+    if (!project) return { error: tr("Du har inte tillgång till det projektet.") };
     if (input.assignee_id) {
       const { data: member } = await supabase.from("project_members").select("user_id").eq("project_id", projectId).eq("user_id", input.assignee_id).maybeSingle();
-      if (!member) return { error: "Personen är inte med i projektet." };
+      if (!member) return { error: tr("Personen är inte med i projektet.") };
     }
   }
   const { error } = await supabase.from("tasks").insert({
@@ -166,7 +176,7 @@ export async function createProjectTask(
     epic_id: input.epic_id || null,
     status: "inbox", // databasen lägger det i brädets första kolumn och tar dess status
   });
-  if (error) return { error: "Ärendet kunde inte sparas." };
+  if (error) return { error: tr("Ärendet kunde inte sparas.") };
   refresh(projectId);
   return {};
 }

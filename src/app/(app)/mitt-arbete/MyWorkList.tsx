@@ -6,6 +6,7 @@ import { TaskPanel } from "@/components/TaskPanel";
 import type { MyWorkCard } from "@/lib/data/myWork";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import type { Epic, Person } from "@/lib/types";
+import { useT } from "@/components/LocaleProvider";
 
 const byDue = (a: MyWorkCard, b: MyWorkCard) =>
   (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.project_name.localeCompare(b.project_name, "sv");
@@ -22,12 +23,13 @@ export function MyWorkList({
   people: Person[];
   meId: string | null;
 }) {
+  const tr = useT();
   const { cards, epics, patch, move, addEpic, error, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const editing = { people, epics, patch, move, addEpic };
   const all = cards as MyWorkCard[];
   const sections = [
-    { title: "Att göra", empty: "Inget på brädet just nu.", rows: all.filter((c) => c.on_board).sort(byDue) },
-    { title: "Senare", empty: "Inget planerat för senare.", rows: all.filter((c) => !c.on_board).sort(byDue) },
+    { title: tr("Att göra"), empty: tr("Inget på brädet just nu."), rows: all.filter((c) => c.on_board).sort(byDue) },
+    { title: tr("Senare"), empty: tr("Inget planerat för senare."), rows: all.filter((c) => !c.on_board).sort(byDue) },
   ];
 
   return (

@@ -153,7 +153,7 @@ export function SprintPickModal({
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-ink/20" onClick={onClose} aria-hidden />
+      <div className="fixed inset-0 z-40 bg-scrim/20" onClick={onClose} aria-hidden />
       <div
         role="dialog"
         aria-modal="true"
@@ -235,7 +235,7 @@ export function SprintPickModal({
             type="button"
             onClick={done}
             disabled={pending || !tasks}
-            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
             {pending ? t(locale, "Startar…") : t(locale, "Starta sprint")}
           </button>
