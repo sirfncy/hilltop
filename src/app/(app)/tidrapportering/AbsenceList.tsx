@@ -170,8 +170,14 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
             </button>
           </span>
         ) : (
-          <button type="button" onClick={() => setConfirm(true)} className="text-sm text-muted hover:text-alert">
-            {tr("Ta bort")}
+          <button
+            type="button"
+            onClick={() => setConfirm(true)}
+            aria-label={tr("Ta bort")}
+            title={tr("Ta bort")}
+            className="rounded-md p-1 text-muted hover:bg-subtle hover:text-alert"
+          >
+            <X size={16} />
           </button>
         ))}
       {error && <p role="alert" className="w-full text-xs text-alert">{error}</p>}

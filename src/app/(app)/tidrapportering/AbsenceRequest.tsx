@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Palmtree, X } from "lucide-react";
 import { requestAbsence } from "@/lib/actions/absence";
 import { ABSENCE_LABEL, type AbsenceKind, type VacationBalance } from "@/lib/absence";
-import { isWorkday } from "@/lib/holidays";
+import { holidayName, isWorkday } from "@/lib/holidays";
+import { DatePicker } from "@/components/DatePicker";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
 
@@ -46,6 +47,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
   const [kind, setKind] = useState<AbsenceKind>("semester");
   const [start, setStart] = useState(todayISO);
   const [end, setEnd] = useState(todayISO);
+  const [endChosen, setEndChosen] = useState(false);
   const [fullDay, setFullDay] = useState(true);
   const [hours, setHours] = useState("");
   const [note, setNote] = useState("");
@@ -71,6 +73,16 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
   const askedDays = fullDay ? weekdays : weekdays * Math.min(partHours / dailyHours, 1);
   // Fler dagar än man har går bra – överskottet blir obetald ledighet
   const unpaidDays = kind === "semester" && vacation != null ? Math.max(0, askedDays - Math.max(vacation.remaining, 0)) : 0;
+
+  // Det som bokas oavsett period och typ: arbetsdagar i intervallet (helger och röda dagar räknas inte)
+  let bookedWorkdays = 0;
+  let redDays = 0;
+  for (let d = new Date(`${start}T12:00`); d <= new Date(`${end}T12:00`); d.setDate(d.getDate() + 1)) {
+    const day = d.toLocaleDateString("sv-SE");
+    if (isWorkday(day)) bookedWorkdays++;
+    else if (d.getDay() !== 0 && d.getDay() !== 6 && holidayName(day)) redDays++;
+  }
+  const booked = fullDay ? bookedWorkdays : bookedWorkdays * Math.min(partHours / dailyHours, 1);
 
   const submit = () => {
     const h = fullDay ? null : Number(hours.replace(",", ".").replace(/h$/, "").trim());
@@ -142,30 +154,27 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
           </fieldset>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="block text-xs text-ink-2">{tr("Från")}</span>
-              <input
-                type="date"
-                required
-                value={start}
-                onChange={(e) => {
-                  setStart(e.target.value);
-                  if (end < e.target.value) setEnd(e.target.value);
-                }}
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
-              />
-            </label>
-            <label className="block">
-              <span className="block text-xs text-ink-2">{tr("Till och med")}</span>
-              <input
-                type="date"
-                required
-                min={start}
-                value={end}
-                onChange={(e) => setEnd(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
-              />
-            </label>
+            <DatePicker
+              label={tr("Från")}
+              value={start}
+              todayISO={todayISO}
+              onChange={(v) => {
+                setStart(v);
+                if (end < v) setEnd(v);
+              }}
+            />
+            <DatePicker
+              label={tr("Till och med")}
+              value={end}
+              todayISO={todayISO}
+              min={start}
+              rangeFrom={start}
+              align="right"
+              onChange={(v) => {
+                setEnd(v);
+                setEndChosen(true);
+              }}
+            />
           </div>
 
           <fieldset>
@@ -209,6 +218,15 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
             />
           </label>
 
+          {endChosen && (
+            <Notice tone="info" title={booked > 0 ? tr("{n} bokas", { n: dayText(booked, tr) }) : tr("Inga arbetsdagar bokas")}>
+              {booked > 0
+                ? redDays > 0
+                  ? tr("Helger och röda dagar ({n}) räknas inte.", { n: redDays })
+                  : tr("Helger räknas inte.")
+                : tr("Perioden består bara av helger och röda dagar.")}
+            </Notice>
+          )}
           {unpaidDays > 1e-6 && (
             <Notice tone="warning" title={tr("Fler semesterdagar än du har kvar")}>
               {noVacation
