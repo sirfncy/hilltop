@@ -137,7 +137,6 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
   const tr = useT();
   const locale = useLocale();
   const [gone, setGone] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   if (gone) return null;
@@ -158,28 +157,18 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
       {item.kind !== "sjuk" && (
         <span className={`rounded px-1.5 py-px text-[11px] font-medium ${STATUS_STYLE[item.status]}`}>{tr(ABSENCE_STATUS_LABEL[item.status])}</span>
       )}
-      {canRemove &&
-        (confirm ? (
-          <span className="flex items-center gap-2 text-sm">
-            <span className="text-ink-2">{item.kind === "semester" ? tr("Ta bort? Dagarna kommer tillbaka.") : tr("Ta bort?")}</span>
-            <button type="button" onClick={remove} disabled={pending} className="rounded-md bg-alert px-2 py-0.5 font-medium text-on-alert hover:opacity-90">
-              {tr("Ta bort")}
-            </button>
-            <button type="button" onClick={() => setConfirm(false)} className="rounded-md px-1.5 py-0.5 text-ink-2 hover:bg-subtle">
-              {tr("Nej")}
-            </button>
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirm(true)}
-            aria-label={tr("Ta bort")}
-            title={tr("Ta bort")}
-            className="rounded-md p-1 text-muted hover:bg-subtle hover:text-alert"
-          >
-            <X size={16} />
-          </button>
-        ))}
+      {canRemove && (
+        <button
+          type="button"
+          onClick={remove}
+          disabled={pending}
+          aria-label={tr("Ta bort")}
+          title={tr("Ta bort")}
+          className="rounded-md p-1 text-muted hover:bg-subtle hover:text-alert disabled:cursor-not-allowed"
+        >
+          <X size={16} />
+        </button>
+      )}
       {error && <p role="alert" className="w-full text-xs text-alert">{error}</p>}
     </li>
   );

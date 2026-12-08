@@ -197,6 +197,7 @@ export const time: Record<string, string> = {
   "Hela dagar": "Full days",
   "Del av dag": "Part of day",
   "Timmar per dag": "Hours per day",
+  "Ange antal timmar": "Enter hours",
   "h/dag": "h/day",
   "T.ex. vilket barn": "E.g. which child",
   "Något som är bra att veta": "Anything good to know",

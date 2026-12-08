@@ -179,29 +179,48 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
 
           <fieldset>
             <legend className="text-xs text-ink-2">{tr("Omfattning")}</legend>
-            <div className="mt-1 flex flex-wrap items-center gap-4 text-sm">
-              <label className="flex items-center gap-2">
-                <input type="radio" name="scope" checked={fullDay} onChange={() => setFullDay(true)} className="accent-[var(--color-primary)]" />
-                {tr("Hela dagar")} <span className="text-muted">({String(dailyHours).replace(".", ",")} h)</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="radio" name="scope" checked={!fullDay} onChange={() => setFullDay(false)} className="accent-[var(--color-primary)]" />
-                {tr("Del av dag")}
-              </label>
-              {!fullDay && (
-                <span className="flex items-baseline gap-1 rounded-md border border-line px-2 py-1 focus-within:border-primary">
-                  <input
-                    value={hours}
-                    onChange={(e) => setHours(e.target.value)}
-                    inputMode="decimal"
-                    autoFocus
-                    placeholder="4"
-                    aria-label={tr("Timmar per dag")}
-                    className="w-10 bg-transparent text-right tabular-nums outline-none"
-                  />
-                  <span className="text-xs text-muted">{tr("h/dag")}</span>
-                </span>
-              )}
+            <div role="radiogroup" aria-label={tr("Omfattning")} className="mt-1 grid grid-cols-2 gap-2">
+              {[true, false].map((full) => {
+                const active = fullDay === full;
+                return (
+                  <div
+                    key={String(full)}
+                    role="radio"
+                    aria-checked={active}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => setFullDay(full)}
+                    onKeyDown={(e) => {
+                      if (e.key === " " || e.key === "Enter") {
+                        e.preventDefault();
+                        setFullDay(full);
+                      }
+                    }}
+                    className={`cursor-pointer rounded-lg border px-3 py-2 text-left outline-none focus-visible:border-primary ${active ? "border-primary bg-primary-soft" : "border-line hover:border-line-strong"}`}
+                  >
+                    <span className="block text-sm font-medium">{full ? tr("Hela dagar") : tr("Del av dag")}</span>
+                    <span className="flex h-6 items-center text-xs text-muted">
+                      {full ? (
+                        `${String(dailyHours).replace(".", ",")} ${tr("h/dag")}`
+                      ) : active ? (
+                        <span className="flex items-baseline gap-1 rounded border border-line bg-surface px-1.5 focus-within:border-primary">
+                          <input
+                            value={hours}
+                            onChange={(e) => setHours(e.target.value)}
+                            inputMode="decimal"
+                            autoFocus
+                            placeholder="4"
+                            aria-label={tr("Timmar per dag")}
+                            className="w-8 bg-transparent text-right tabular-nums text-ink outline-none"
+                          />
+                          <span>{tr("h/dag")}</span>
+                        </span>
+                      ) : (
+                        tr("Ange antal timmar")
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </fieldset>
 
