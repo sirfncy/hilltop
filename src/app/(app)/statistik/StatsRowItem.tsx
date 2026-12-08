@@ -6,13 +6,14 @@ type Props = {
   row: { name: string; code: string | null };
   planned: string;
   worked: string;
+  amount: string;
   subs: { id: string; name: string; worked: string }[];
   showLabel: string;
   hideLabel: string;
 };
 
 /** Projektrad som kan fällas ut för att visa timmar per delprojekt. */
-export function StatsRowItem({ row, planned, worked, subs, showLabel, hideLabel }: Props) {
+export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hideLabel }: Props) {
   const [open, setOpen] = useState(false);
   const expandable = subs.length > 0;
   return (
@@ -39,6 +40,7 @@ export function StatsRowItem({ row, planned, worked, subs, showLabel, hideLabel 
         </td>
         <td className="px-5 py-3 text-right tabular-nums text-ink-2">{planned}</td>
         <td className="px-5 py-3 text-right tabular-nums">{worked}</td>
+        <td className="px-5 py-3 text-right tabular-nums">{amount}</td>
       </tr>
       {open &&
         subs.map((s) => (
@@ -46,6 +48,7 @@ export function StatsRowItem({ row, planned, worked, subs, showLabel, hideLabel 
             <td className="py-2 pl-12 pr-5 text-[13px]">{s.name}</td>
             <td className="px-5 py-2" />
             <td className="px-5 py-2 text-right text-[13px] tabular-nums">{s.worked}</td>
+            <td className="px-5 py-2" />
           </tr>
         ))}
     </>

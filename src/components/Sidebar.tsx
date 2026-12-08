@@ -8,7 +8,6 @@ import { ChevronsUpDown, LogOut, Menu, Settings, Star, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
-import { LinkSpinner } from "./Spinner";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
 import { CreateMenu } from "./CreateMenu";
@@ -82,15 +81,13 @@ export function Sidebar({
             active ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
           }`}
         >
-          <LinkSpinner size={18}>
-            <Icon
+          <Icon
               size={18}
               strokeWidth={1.8}
               className={`transition-[translate,scale,color] duration-200 ease-out motion-safe:group-hover:-translate-y-px motion-safe:group-hover:scale-110 ${
                 active ? "text-primary" : "text-muted group-hover:text-ink-2"
               }`}
             />
-          </LinkSpinner>
           {t(locale, item.label)}
           {item.href === "/inbox" && inboxUnread > 0 && (
             <span className="ml-auto size-2 rounded-full bg-alert">

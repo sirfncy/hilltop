@@ -17,12 +17,11 @@ type Props = {
   person: string;
   people: { id: string; name: string }[];
   isCurrent: boolean;
-  tab: "timmar" | "intakter";
 };
 
 const navBtn = "rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink";
 
-export function StatsToolbar({ locale, view, anchor, prev, next, person, people, isCurrent, tab }: Props) {
+export function StatsToolbar({ locale, view, anchor, prev, next, person, people, isCurrent }: Props) {
   const router = useRouter();
   const href = (o: { vy?: string; d?: string; person?: string }) => {
     const p = new URLSearchParams();
@@ -31,13 +30,11 @@ export function StatsToolbar({ locale, view, anchor, prev, next, person, people,
     if (vy !== "vecka") p.set("vy", vy);
     if (o.d) p.set("d", o.d);
     if (pid) p.set("person", pid);
-    if (tab !== "timmar") p.set("fl", tab);
     const s = p.toString();
     return `/statistik${s ? `?${s}` : ""}`;
   };
   const exportParams = new URLSearchParams({ vy: view, d: anchor });
   if (person) exportParams.set("person", person);
-  if (tab !== "timmar") exportParams.set("fl", tab);
   const prevLabel = t(locale, view === "vecka" ? "Förra veckan" : "Förra månaden");
   const nextLabel = t(locale, view === "vecka" ? "Nästa vecka" : "Nästa månad");
 

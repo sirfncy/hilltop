@@ -6,7 +6,6 @@ import { useState } from "react";
 import { CheckCircle2, FileText, Inbox, KanbanSquare, FolderKanban, ListChecks, Menu, Rocket, Users, X, Layers, type LucideIcon } from "lucide-react";
 import type { Profile, ProjectSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
-import { LinkSpinner } from "./Spinner";
 import { ProfileMenu } from "./Sidebar";
 import { SearchMenu } from "./SearchMenu";
 import { CreateMenu } from "./CreateMenu";
@@ -107,9 +106,7 @@ export function CustomerSidebar({
           <ul>
             <li className="py-px">
               <Link href="/inbox" aria-current={pathname === "/inbox" ? "page" : undefined} className={itemClass(pathname === "/inbox")}>
-                <LinkSpinner size={18}>
-                  <Inbox size={18} strokeWidth={1.8} className={pathname === "/inbox" ? "text-primary" : "text-muted"} />
-                </LinkSpinner>
+                <Inbox size={18} strokeWidth={1.8} className={pathname === "/inbox" ? "text-primary" : "text-muted"} />
                 {t(locale, "Inbox")}
                 {inboxUnread > 0 && (
                   <span className="ml-auto size-2 rounded-full bg-alert">
@@ -126,9 +123,7 @@ export function CustomerSidebar({
                     href={`/projekt/${p.id}`}
                     className={itemClass(false)}
                   >
-                    <LinkSpinner size={18}>
-                      <FolderKanban size={18} strokeWidth={1.8} className={open ? "text-primary" : "text-muted"} />
-                    </LinkSpinner>
+                    <FolderKanban size={18} strokeWidth={1.8} className={open ? "text-primary" : "text-muted"} />
                     <span className={`min-w-0 flex-1 truncate ${open ? "font-medium text-ink" : ""}`}>{p.name}</span>
                   </Link>
                   {open && (
@@ -143,9 +138,7 @@ export function CustomerSidebar({
                               aria-current={active ? "page" : undefined}
                               className={itemClass(active)}
                             >
-                              <LinkSpinner size={16}>
-                                <Icon size={16} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
-                              </LinkSpinner>
+                              <Icon size={16} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
                               {t(locale, tab.label)}
                             </Link>
                           </li>

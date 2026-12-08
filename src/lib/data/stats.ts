@@ -24,7 +24,7 @@ export function statsPeriod(view: "vecka" | "manad", anchor: Date): StatsPeriod 
 }
 
 export type StatsSub = { id: string; name: string; worked: number };
-export type StatsRow = { id: string; name: string; code: string | null; planned: number; worked: number; subs: StatsSub[] };
+export type StatsRow = { id: string; name: string; code: string | null; planned: number; worked: number; amount: number; subs: StatsSub[] };
 
 /**
  * Per projekt: planerat (estimat på öppna ärenden i sprint eller att göra) och arbetade timmar.
@@ -32,7 +32,7 @@ export type StatsRow = { id: string; name: string; code: string | null; planned:
  */
 export async function getStats(period: StatsPeriod, personId: string | null, today: Date): Promise<StatsRow[]> {
   const projects = await getProjects({ includePaused: true });
-  const rows = new Map<string, StatsRow>(projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0, subs: [] }]));
+  const rows = new Map<string, StatsRow>(projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0, amount: 0, subs: [] }]));
 
   if (!isSupabaseConfigured) {
     const demo: Record<string, [number, number]> = {};
@@ -40,6 +40,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     const factor = period.view === "manad" ? 4 : 1;
     for (const r of rows.values()) {
       [r.planned, r.worked] = (demo[r.id] ?? [0, 0]).map((v) => v * factor) as [number, number];
+      r.amount = r.id === "internt" ? 0 : r.worked * 1100;
       if (r.worked > 0) {
         r.subs = [
           { id: `${r.id}-a`, name: "Design", worked: Math.round(r.worked * 0.6 * 100) / 100 },
@@ -51,7 +52,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   }
 
   const supabase = await createClient();
-  let time = supabase.from("time_entries").select("project_id, subproject_id, hours").eq("status", "approved").gte("date", period.from).lte("date", period.to).limit(20000);
+  let time = supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").gte("date", period.from).lte("date", period.to).limit(20000);
   if (personId) time = time.eq("user_id", personId);
 
   const { data: sprintRows } = await supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]);
@@ -67,11 +68,14 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   tasks = sprints.length ? tasks.or(`status.eq.todo,sprint_id.in.(${sprints.map((s) => s.id).join(",")})`) : tasks.eq("status", "todo");
   if (personId) tasks = tasks.eq("assignee_id", personId);
 
-  const [{ data: timeRows, error: te }, { data: taskRows, error: ke }, { data: subRows }] = await Promise.all([
+  const [{ data: timeRows, error: te }, { data: taskRows, error: ke }, { data: subRows }, { data: rateRows }] = await Promise.all([
     time,
     tasks,
     supabase.from("subprojects").select("id, project_id, name").order("name"),
+    supabase.from("projects").select("id, hourly_rate, billable"),
   ]);
+  // Intäkt = godkänd debiterbar tid × projektets timpris (inget pris eller ej debiterbart projekt = 0)
+  const rates = new Map((rateRows ?? []).map((r) => [r.id as string, r.billable !== false && r.hourly_rate != null ? Number(r.hourly_rate) : 0]));
   const subName = new Map((subRows ?? []).map((sp) => [sp.id as string, sp.name as string]));
   if (te) console.error("getStats time:", te.message);
   if (ke) console.error("getStats tasks:", ke.message);
@@ -80,12 +84,13 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   const to = parse(period.to);
   const get = (id: string) => rows.get(id);
 
-  for (const e of (timeRows ?? []) as { project_id: string | null; subproject_id: string | null; hours: number | string }[]) {
+  for (const e of (timeRows ?? []) as { project_id: string | null; subproject_id: string | null; hours: number | string; billable: boolean | null }[]) {
     if (!e.project_id) continue;
     const r = get(e.project_id);
     if (!r) continue;
     const h = Number(e.hours);
     r.worked += h;
+    if (e.billable) r.amount += h * (rates.get(e.project_id) ?? 0);
     const subId = e.subproject_id && subName.has(e.subproject_id) ? e.subproject_id : null;
     if (subId) {
       const sub = r.subs.find((x) => x.id === subId);
@@ -122,44 +127,6 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   return [...rows.values()];
 }
 
-export type RevenueRow = { id: string; name: string; code: string | null; hours: number; rate: number | null; amount: number };
-
-/**
- * Intäkter per projekt: godkänd, debiterbar tid × projektets timpris.
- * Tid som inte är debiterbar (eller på ett icke-debiterbart projekt) räknas inte.
- */
-export async function getRevenue(period: StatsPeriod, personId: string | null): Promise<RevenueRow[]> {
-  const projects = await getProjects({ includePaused: true });
-  if (!isSupabaseConfigured) {
-    const factor = period.view === "manad" ? 4 : 1;
-    return projects
-      .filter((p) => p.id !== "internt")
-      .map((p, i) => {
-        const hours = [18, 9.5, 12][i % 3] * factor;
-        return { id: p.id, name: p.name, code: p.code, hours, rate: 1100, amount: hours * 1100 };
-      });
-  }
-  const supabase = await createClient();
-  let time = supabase.from("time_entries").select("project_id, hours").eq("status", "approved").eq("billable", true).gte("date", period.from).lte("date", period.to).limit(20000);
-  if (personId) time = time.eq("user_id", personId);
-  const [{ data: timeRows, error }, { data: rateRows, error: re }] = await Promise.all([time, supabase.from("projects").select("id, hourly_rate, billable")]);
-  if (error) console.error("getRevenue time:", error.message);
-  if (re) console.error("getRevenue rates:", re.message);
-  const info = new Map((rateRows ?? []).map((r) => [r.id as string, { rate: r.hourly_rate == null ? null : Number(r.hourly_rate), billable: r.billable !== false }]));
-  const rows = new Map<string, RevenueRow>();
-  for (const e of (timeRows ?? []) as { project_id: string | null; hours: number | string }[]) {
-    if (!e.project_id) continue;
-    const i = info.get(e.project_id);
-    const p = projects.find((x) => x.id === e.project_id);
-    if (!i?.billable || !p) continue;
-    const r = rows.get(p.id) ?? { id: p.id, name: p.name, code: p.code, hours: 0, rate: i.rate, amount: 0 };
-    r.hours += Number(e.hours);
-    r.amount = r.rate == null ? 0 : r.hours * r.rate;
-    rows.set(p.id, r);
-  }
-  return [...rows.values()];
-}
-
 /** Rader som har något att visa, störst först. */
 export const visibleRows = (rows: StatsRow[]) => rows.filter((r) => r.planned > 0 || r.worked > 0).sort((a, b) => b.worked + b.planned - (a.worked + a.planned));
 
@@ -169,6 +136,5 @@ export function parseStatsParams(sp: { vy?: string | string[]; d?: string | stri
   const view = one(sp.vy) === "manad" ? "manad" : "vecka";
   const d = one(sp.d);
   const anchor = d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(`${d}T12:00`).getTime()) ? new Date(`${d}T12:00`) : today;
-  const tab: "timmar" | "intakter" = one(sp.fl) === "intakter" ? "intakter" : "timmar";
-  return { period: statsPeriod(view, anchor), person: one(sp.person) || null, tab };
+  return { period: statsPeriod(view, anchor), person: one(sp.person) || null };
 }
