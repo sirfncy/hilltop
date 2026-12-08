@@ -456,6 +456,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
           setError(null);
           setDecision(approve ? "approved" : "rejected");
           markRead();
+          onClear(); // beslutad – notisen försvinner
         }
         resolve(res.error ?? null);
       }),
