@@ -15,6 +15,7 @@ import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
 import { AiBadge, Lightbox, MentionText, MentionTextarea, PriorityMenu, findMentions } from "./TaskBits";
 import { Reactions } from "./Reactions";
+import { TaskChip } from "./TaskChip";
 import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
 import { PanelSkeleton } from "./Skeletons";
 import { AddMenu, TaskLinks, type AddKind } from "./TaskLinks";
@@ -116,14 +117,11 @@ export function TaskPanel({
 
         <div ref={scroller} className="flex-1 overflow-y-auto px-6 py-5">
           {detail?.parent && (
-            <button
-              type="button"
-              onClick={() => onOpenTask?.(detail.parent!)}
-              className="mb-1 inline-flex max-w-full items-center gap-1 rounded-md px-1 py-0.5 text-xs text-muted hover:bg-subtle hover:text-ink"
-            >
-              <CornerLeftUp size={12} className="shrink-0" />
-              <span className="truncate">Deluppgift till {detail.parent.key ? `${detail.parent.key} ` : ""}{detail.parent.title}</span>
-            </button>
+            <div className="mb-2 flex max-w-full items-center gap-2 text-xs text-muted">
+              <CornerLeftUp size={12} className="shrink-0" aria-hidden />
+              <span className="shrink-0">Deluppgift till</span>
+              <TaskChip title={detail.parent.title} taskKey={detail.parent.key} status={detail.parent.status} onClick={() => onOpenTask?.(detail.parent!)} />
+            </div>
           )}
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
@@ -357,7 +355,7 @@ export function TaskPanel({
                       </div>
                       {c.body && (
                         <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">
-                          <MentionText text={c.body} people={people} />
+                          <MentionText text={c.body} people={people} linkTasks />
                         </p>
                       )}
                       {c.attachments.length > 0 && (
@@ -549,22 +547,18 @@ function Description({
 
   if (!editing) {
     return (
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setEditing(true)}
-        aria-label="Redigera beskrivning"
-        className={`group relative flex min-h-20 items-start text-left transition-colors enabled:hover:border-line-strong ${box}`}
-      >
+      <div className={`group relative flex min-h-20 items-start text-left transition-colors ${disabled ? "" : "hover:border-line-strong"} ${box}`}>
+        {/* Hela rutan är en knapp som öppnar redigering; ärendekorten ligger ovanpå och går att klicka separat. */}
+        <button type="button" disabled={disabled} onClick={() => setEditing(true)} aria-label="Redigera beskrivning" className="absolute inset-0 rounded-lg" />
         {text.trim() ? (
-          <span className="block whitespace-pre-wrap text-ink-2">
-            <MentionText text={text} people={people} />
+          <span className="pointer-events-none relative block whitespace-pre-wrap text-ink-2 [&_a]:pointer-events-auto">
+            <MentionText text={text} people={people} linkTasks />
           </span>
         ) : (
-          <span className="block text-muted">Lägg till en beskrivning… Skriv @ för att nämna någon</span>
+          <span className="pointer-events-none block text-muted">Lägg till en beskrivning… Skriv @ för att nämna någon</span>
         )}
-        {!disabled && <Pencil size={13} className="absolute right-2.5 top-2.5 text-muted opacity-0 group-hover:opacity-100" aria-hidden />}
-      </button>
+        {!disabled && <Pencil size={13} className="pointer-events-none absolute right-2.5 top-2.5 text-muted opacity-0 group-hover:opacity-100" aria-hidden />}
+      </div>
     );
   }
 

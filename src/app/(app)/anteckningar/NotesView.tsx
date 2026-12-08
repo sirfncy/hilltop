@@ -345,7 +345,7 @@ function NoteDialog({
           />
         ) : (
           <p className="whitespace-pre-wrap p-2 text-[15px] leading-relaxed">
-            <MentionText text={note.body} people={people} />
+            <MentionText text={note.body} people={people} linkTasks />
           </p>
         )}
       </div>

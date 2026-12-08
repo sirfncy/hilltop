@@ -84,6 +84,8 @@ const en: Record<string, string> = {
   Klar: "Done",
   "Att göra": "To do",
   Pågår: "In progress",
+  Klart: "Done",
+  Inkorg: "Inbox",
   "Rensa": "Clear",
   "Rensa alla notiser": "Clear all notifications",
   Snabbuppgifter: "Quick tasks",

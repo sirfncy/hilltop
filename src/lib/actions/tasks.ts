@@ -585,6 +585,34 @@ export async function searchTasks(query: string, excludeId?: string, projectId?:
   return (data as unknown as RefRow[]).map(toRef);
 }
 
+/** Slår upp ärendenycklar som "HT-42" (projektets nyckel + nummer, eller Jira-nyckel) så att de kan visas som ärendekort i text. */
+export async function resolveTaskKeys(keys: string[]): Promise<Record<string, TaskRef & { project_id: string | null }>> {
+  if (!isSupabaseConfigured) return {};
+  const wanted = [...new Set(keys)].filter((k) => /^[A-Z][A-Z0-9]{1,9}-\d{1,6}$/.test(k)).slice(0, 30);
+  if (!wanted.length) return {};
+  const { supabase } = await requireUser();
+  const parsed = wanted.map((k) => ({ key: k, code: k.slice(0, k.lastIndexOf("-")), number: Number(k.slice(k.lastIndexOf("-") + 1)) }));
+  const { data: projects } = await supabase.from("projects").select("id, code").in("code", [...new Set(parsed.map((p) => p.code))]);
+  const idByCode = new Map((projects ?? []).map((p) => [p.code as string, p.id as string]));
+  const out: Record<string, TaskRef & { project_id: string | null }> = {};
+  const ids = [...idByCode.values()];
+  const [{ data: byNumber }, { data: byJira }] = await Promise.all([
+    ids.length
+      ? supabase.from("tasks").select(`${REF}, project_id`).eq("is_event", false).in("project_id", ids).in("number", parsed.map((p) => p.number))
+      : Promise.resolve({ data: [] }),
+    supabase.from("tasks").select(`${REF}, project_id, jira_issue_key`).eq("is_event", false).in("jira_issue_key", wanted),
+  ]);
+  for (const row of (byNumber ?? []) as unknown as (RefRow & { project_id: string | null })[]) {
+    const ref = toRef(row);
+    if (ref.key && wanted.includes(ref.key)) out[ref.key] = { ...ref, project_id: row.project_id };
+  }
+  for (const row of (byJira ?? []) as unknown as (RefRow & { project_id: string | null; jira_issue_key?: string })[]) {
+    const k = (row as { jira_issue_key?: string }).jira_issue_key;
+    if (k && !out[k]) out[k] = { ...toRef(row), key: k, project_id: row.project_id };
+  }
+  return out;
+}
+
 /**
  * Markerar att du har öppnat ärendet nu (visas som "Sedd" för andra).
  * Ritar inte om sidan – det syns för andra nästa gång de laddar, och gör att ärendet öppnas snabbare.

@@ -7,6 +7,7 @@ import { EpicMenu } from "@/components/EpicMenu";
 import { hoursText, parseHours } from "@/components/HoursField";
 import { SeenIcon, formatSeen } from "@/components/Seen";
 import { AiBadge, PriorityMenu, useClickOutside } from "@/components/TaskBits";
+import { TASK_STATUS } from "@/components/TaskChip";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { getProjectColumns, type TaskPatch } from "@/lib/actions/tasks";
 import type { EpicColor } from "@/lib/epicColors";
@@ -33,12 +34,7 @@ export const TASK_COL = {
   person: "w-14 shrink-0",
 } as const;
 
-const STATUS: Record<BoardCard["status"], { label: string; tag: string; dot: string }> = {
-  inbox: { label: "Inkorg", tag: "border-line bg-subtle text-ink-2", dot: "border border-line-strong bg-surface" },
-  todo: { label: "Att göra", tag: "border-line bg-subtle text-ink-2", dot: "border border-line-strong bg-surface" },
-  in_progress: { label: "Pågår", tag: "border-sun-700/40 bg-sun-100 text-sun-900", dot: "bg-sun-700" },
-  done: { label: "Klart", tag: "border-leaf-700/30 bg-leaf-100 text-leaf-900", dot: "bg-leaf-700" },
-};
+const STATUS = TASK_STATUS;
 
 const shortDate = (d: string) => new Date(d + "T00:00").toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
 

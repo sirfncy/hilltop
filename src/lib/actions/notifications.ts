@@ -34,6 +34,8 @@ export type AppNotification = {
   actor_avatar?: string | null;
   /** Ärendets titel och början av beskrivningen, för notiser som gäller ett ärende */
   task_title?: string | null;
+  task_key?: string | null;
+  task_status?: "inbox" | "todo" | "in_progress" | "done" | null;
   task_description?: string | null;
 };
 

@@ -201,7 +201,14 @@ function demo(now: Date, todayISO: string): InboxData {
     at: ago(h),
     n: { id, type, title, body, task_id: null, project_id: null, actor_name: actor || null, created_at: ago(h), read, absence: null, ...extra },
   });
-  const task = (id: string, title: string, description: string) => ({ task_id: id, project_id: "p1", task_title: title, task_description: description });
+  const task = (id: string, title: string, description: string, status: NonNullable<AppNotification["task_status"]> = "in_progress") => ({
+    task_id: id,
+    project_id: "p1",
+    task_title: title,
+    task_description: description,
+    task_key: `HT-${id.replace(/\D/g, "")}`,
+    task_status: status,
+  });
   const r = (emoji: string, count: number, mine = false, names: string[] = []) => ({ emoji, count, mine, names });
   return {
     todayISO,
@@ -252,11 +259,15 @@ async function withTasks(items: AppNotification[]): Promise<AppNotification[]> {
   const ids = [...new Set(items.map((n) => n.task_id).filter((x): x is string => Boolean(x)))];
   if (!ids.length) return items;
   const supabase = await createClient();
-  const { data } = await supabase.from("tasks").select("id, title, description").in("id", ids);
-  const byId = new Map((data ?? []).map((t) => [t.id as string, t as { id: string; title: string; description: string | null }]));
+  const { data } = await supabase.from("tasks").select("id, title, description, status, number, jira_issue_key, projects(code)").in("id", ids);
+  type Row = { id: string; title: string; description: string | null; status: NonNullable<AppNotification["task_status"]>; number: number | null; jira_issue_key: string | null; projects: { code: string | null } | { code: string | null }[] | null };
+  const byId = new Map(((data ?? []) as unknown as Row[]).map((t) => [t.id, t]));
   return items.map((n) => {
     const t = n.task_id ? byId.get(n.task_id) : null;
-    return t ? { ...n, task_title: t.title, task_description: t.description } : n;
+    if (!t) return n;
+    const code = Array.isArray(t.projects) ? t.projects[0]?.code : t.projects?.code;
+    const key = t.jira_issue_key ?? (code && t.number ? `${code}-${t.number}` : null);
+    return { ...n, task_title: t.title, task_description: t.description, task_key: key, task_status: t.status };
   });
 }
 

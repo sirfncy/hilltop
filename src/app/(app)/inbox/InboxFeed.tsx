@@ -16,6 +16,7 @@ import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
 import { Avatar, AvatarStack } from "@/components/AssigneeMenu";
 import { Reactions } from "@/components/Reactions";
+import { TaskChip } from "@/components/TaskChip";
 import { DenyDialog, ReasonDialog } from "./AbsenceDialog";
 import { decideAbsence } from "@/lib/actions/absence";
 import { ABSENCE_STYLE, type AbsenceKind } from "@/lib/absence";
@@ -60,6 +61,8 @@ const NOTI_TONE: Record<NotificationType, string> = {
 /** Knappar i raderna: samma storlek överallt */
 const BTN = "inline-flex items-center gap-1.5 rounded-md border border-line px-3.5 py-2 text-sm text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
 const BTN_PRIMARY = "inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
+/** Hur länge ett kort animeras ut (ms) – ska stämma med duration-klassen i listan */
+const EXIT_MS = 400;
 const TITLE = "text-base font-medium text-ink";
 const BODY = "text-sm text-ink-2";
 const LINK = "hover:underline focus-visible:underline";
@@ -138,6 +141,22 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
     return [...map.entries()];
   }, [visible, tz]);
 
+  /** Kort som håller på att försvinna: id -> fördröjning (ms). Raden animeras ut innan den tas bort på riktigt. */
+  const [leaving, setLeaving] = useState<Map<string, number>>(new Map());
+  const exit = (ids: string[], then: () => void) => {
+    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return then();
+    const step = ids.length > 1 ? 45 : 0;
+    setLeaving((m) => new Map([...m, ...ids.map((id, n) => [id, n * step] as const)]));
+    setTimeout(() => {
+      then();
+      setLeaving((m) => {
+        const next = new Map(m);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+    }, EXIT_MS + (ids.length - 1) * step);
+  };
   const clearIds = (ids: string[], all?: boolean) => {
     const prev = cleared;
     setCleared(new Set([...cleared, ...ids]));
@@ -172,7 +191,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           {clearable.length > 0 && (
             <button
               type="button"
-              onClick={() => clearIds(clearable.map((i) => i.id), true)}
+              onClick={() => exit(clearable.map((i) => i.id), () => clearIds(clearable.map((i) => i.id), true))}
               className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
             >
               <Trash2 size={14} />
@@ -202,8 +221,16 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
               <h2 className="mb-3 font-medium">{dayLabel(day, data.todayISO)}</h2>
               <ul className="space-y-2">
                 {items.map((i) => (
-                  <li key={i.id}>
-                    <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => clearIds([i.id])} onHide={() => hide(i.id)} onMail={(mail, mode) => setDialog({ mail, mode })} />
+                  <li
+                    key={i.id}
+                    style={leaving.has(i.id) ? { transitionDelay: `${leaving.get(i.id)}ms` } : undefined}
+                    className={`grid transition-[grid-template-rows,opacity,transform,margin] duration-[400ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+                      leaving.has(i.id) ? "pointer-events-none grid-rows-[0fr] translate-x-10 scale-95 opacity-0 !mb-0" : "grid-rows-[1fr]"
+                    }`}
+                  >
+                    <div className={leaving.has(i.id) ? "min-h-0 overflow-hidden" : "min-h-0"}>
+                      <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => exit([i.id], () => clearIds([i.id]))} onHide={() => exit([i.id], () => hide(i.id))} onMail={(mail, mode) => setDialog({ mail, mode })} />
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -468,9 +495,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
           <>
             {n.title}:{" "}
             {href ? (
-              <Link href={href} onClick={markRead} className={`font-medium text-ink ${LINK}`}>
-                {taskTitle}
-              </Link>
+              <TaskChip title={taskTitle} taskKey={n.task_key} status={n.task_status} href={href} onClick={markRead} locale={locale} />
             ) : (
               <span className="font-medium text-ink">{taskTitle}</span>
             )}
