@@ -68,9 +68,20 @@ export async function setTaskSprint(projectId: string, taskId: string, sprintId:
 // ---------- Medlemmar ----------
 
 /** Lägger till en befintlig användare i projektet. */
+/** Kunder hanterar inte medlemmar, och en kund är låst till sitt projekt (kan varken läggas till i andra eller tas bort). */
+async function memberGuard(supabase: Awaited<ReturnType<typeof createClient>>, targetId: string): Promise<string | null> {
+  const { data: auth } = await supabase.auth.getUser();
+  const { data: rows } = await supabase.from("profiles").select("id, user_type").in("id", [auth.user?.id ?? "", targetId]);
+  if (rows?.find((r) => r.id === auth.user?.id)?.user_type === "kund") return "Kunder kan inte ändra projektets medlemmar.";
+  if (rows?.find((r) => r.id === targetId)?.user_type === "kund") return "En kund tillhör ett enda projekt och kan inte flyttas eller läggas till i andra.";
+  return null;
+}
+
 export async function addProjectMember(projectId: string, userId: string): Promise<Result> {
   if (!isSupabaseConfigured) return DEMO;
   const supabase = await createClient();
+  const guard = await memberGuard(supabase, userId);
+  if (guard) return { error: guard };
   const { error } = await supabase.from("project_members").insert({ project_id: projectId, user_id: userId });
   if (error && error.code !== "23505") return { error: "Personen kunde inte läggas till. Bara projektets medlemmar och admin kan bjuda in." };
   refresh(projectId);
@@ -80,6 +91,8 @@ export async function addProjectMember(projectId: string, userId: string): Promi
 export async function removeProjectMember(projectId: string, userId: string): Promise<Result> {
   if (!isSupabaseConfigured) return DEMO;
   const supabase = await createClient();
+  const guard = await memberGuard(supabase, userId);
+  if (guard) return { error: guard };
   const { count } = await supabase.from("project_members").select("user_id", { count: "exact", head: true }).eq("project_id", projectId);
   if ((count ?? 0) <= 1) return { error: "Projektet måste ha minst en medlem." };
   const { data, error } = await supabase.from("project_members").delete().eq("project_id", projectId).eq("user_id", userId).select("user_id");
@@ -131,6 +144,16 @@ export async function createProjectTask(
   if (!isSupabaseConfigured) return DEMO;
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
+  // Kunder får bara skapa ärenden i projekt de har tillgång till (RLS släpper bara igenom deras egna projekt)
+  const { data: mine } = await supabase.from("profiles").select("user_type").eq("id", auth.user?.id ?? "").maybeSingle();
+  if (mine?.user_type === "kund") {
+    const { data: project } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
+    if (!project) return { error: "Du har inte tillgång till det projektet." };
+    if (input.assignee_id) {
+      const { data: member } = await supabase.from("project_members").select("user_id").eq("project_id", projectId).eq("user_id", input.assignee_id).maybeSingle();
+      if (!member) return { error: "Personen är inte med i projektet." };
+    }
+  }
   const { error } = await supabase.from("tasks").insert({
     title,
     project_id: projectId,

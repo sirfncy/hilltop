@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getCurrentProfile } from "@/lib/auth";
 import { getAllUsers } from "@/lib/settings";
+import { getProjects } from "@/lib/data/projects";
 import { serviceConfigured } from "@/lib/supabase/service";
 import { InvitedList, UserList } from "./AdminUsers";
 import { InviteButton } from "./InvitePanel";
@@ -14,12 +15,25 @@ export const metadata = { title: "Användare · Hilltop" };
 export default function Page({ searchParams }: PageProps<"/anvandare">) {
   return (
     <div className="page">
-      <PageHeader title="Användare" actions={<InviteButton canInvite={serviceConfigured} />} />
+      <PageHeader
+        title="Användare"
+        actions={
+          <Suspense fallback={null}>
+            <Invite />
+          </Suspense>
+        }
+      />
       <Suspense fallback={<ListSkeleton header={false} rows={4} />}>
         <Users searchParams={searchParams} />
       </Suspense>
     </div>
   );
+}
+
+/** Bjud in-knappen med projekten kunder kan kopplas till. */
+async function Invite() {
+  const projects = await getProjects({ includePaused: true });
+  return <InviteButton canInvite={serviceConfigured} projects={projects.map((p) => ({ id: p.id, name: p.name }))} />;
 }
 
 /** Bara admin: alla användare och väntande inbjudningar i varsin flik. */

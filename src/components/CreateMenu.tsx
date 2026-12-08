@@ -12,6 +12,8 @@ import type { Person } from "@/lib/types";
 type Options = {
   projects: { id: string; name: string; code: string | null }[];
   people: Person[];
+  /** Kunder: vilka personer som är med i vilket projekt (bara de kan tilldelas) */
+  members?: Record<string, string[]>;
   epics: { id: string; name: string; project_id: string }[];
 };
 
@@ -23,14 +25,15 @@ const FIELD = "w-full appearance-none rounded-lg border border-line bg-surface p
  * Plusknappen vid loggan: skapa ett ärende var du än är. Bara sammanfattningen är obligatorisk.
  * Utan projekt blir det en snabbuppgift i Mitt arbete (bara du ser den); med projekt ett ärende alla ser.
  */
-export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
+export function CreateMenu({ meId, locale, customer = false, defaultProjectId = "" }: { meId: string; locale: Locale; /** Kund: ärendet måste höra till ett av kundens projekt, ingen snabbuppgift och ingen person att välja. */ customer?: boolean; /** Projektet du är i just nu (förvalt för kunder). */ defaultProjectId?: string }) {
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<Options | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(defaultProjectId);
   const [epicId, setEpicId] = useState("");
-  const [assigneeId, setAssigneeId] = useState(meId);
+  const defaultAssignee = customer ? "" : meId;
+  const [assigneeId, setAssigneeId] = useState(defaultAssignee);
   const [estimate, setEstimate] = useState("");
   const [another, setAnother] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +53,8 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
   const close = () => {
     setOpen(false);
     reset();
-    setProjectId("");
-    setAssigneeId(meId);
+    setProjectId(defaultProjectId);
+    setAssigneeId(defaultAssignee);
     setError(null);
     setSaved(null);
   };
@@ -76,9 +79,19 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
   const epics = options?.epics.filter((e) => e.project_id === projectId) ?? [];
   const isTask = projectId !== "";
 
+  // Kund: projektet väljs automatiskt – det man är i, annars det första man har tillgång till
+  useEffect(() => {
+    if (!customer || !open || !options || projectId) return;
+    const mine = options.projects.find((p) => p.id === defaultProjectId) ?? options.projects[0];
+    if (mine) setProjectId(mine.id);
+  }, [customer, open, options, projectId, defaultProjectId]);
+
+  const assignable = customer ? (options?.people.filter((p) => options.members?.[projectId]?.includes(p.id)) ?? []) : (options?.people ?? []);
+
   function submit() {
     const clean = title.trim();
     if (!clean) return setError(t(locale, "Skriv en sammanfattning."));
+    if (customer && !projectId) return setError(t(locale, "Du har inget projekt att skapa ärendet i än."));
     const hours = estimate.trim() === "" ? null : Number(estimate.replace(",", "."));
     if (hours !== null && (!Number.isFinite(hours) || hours < 0)) return setError(t(locale, "Estimatet ska vara ett antal timmar."));
     setError(null);
@@ -150,7 +163,7 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
               </div>
 
               <div className="mx-8 grid gap-3 border-t border-line py-5 sm:grid-cols-2">
-                <label className="block">
+                {!customer && <label className="block">
                   <span className="mb-1 block text-xs text-ink-2">{t(locale, "Projekt")}</span>
                   <select
                     value={projectId}
@@ -165,7 +178,7 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                   </select>
-                </label>
+                </label>}
                 <label className="block">
                   <span className="mb-1 block text-xs text-ink-2">{t(locale, "Epic")}</span>
                   <select value={epicId} onChange={(e) => setEpicId(e.target.value)} disabled={!isTask || epics.length === 0} className={FIELD}>
@@ -179,7 +192,7 @@ export function CreateMenu({ meId, locale }: { meId: string; locale: Locale }) {
                   <span className="mb-1 block text-xs text-ink-2">{t(locale, "Tilldelad")}</span>
                   <select value={isTask ? assigneeId : meId} onChange={(e) => setAssigneeId(e.target.value)} disabled={!isTask} className={FIELD}>
                     <option value="">{t(locale, "Ingen")}</option>
-                    {options?.people.map((p) => (
+                    {assignable.map((p) => (
                       <option key={p.id} value={p.id}>{p.full_name ?? p.email}{p.id === meId ? ` (${t(locale, "du")})` : ""}</option>
                     ))}
                   </select>

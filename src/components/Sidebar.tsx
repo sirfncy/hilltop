@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronsUpDown, LogOut, Menu, Settings, X } from "lucide-react";
+import { ChevronsUpDown, LogOut, Menu, Settings, Star, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
@@ -18,6 +18,7 @@ export function Sidebar({
   demo,
   devAccounts,
   inboxUnread = 0,
+  starred = [],
   locale = "sv",
 }: {
   profile: Profile;
@@ -26,6 +27,8 @@ export function Sidebar({
   devAccounts?: Profile[] | null;
   /** Antal olästa i Inbox, visas som märke vid menyvalet. */
   inboxUnread?: number;
+  /** Stjärnmarkerade projekt – visas under Projekt */
+  starred?: { id: string; name: string }[];
   locale?: Locale;
 }) {
   const pathname = usePathname();
@@ -79,6 +82,27 @@ export function Sidebar({
             </span>
           )}
         </Link>
+        {item.href === "/projekt" && starred.length > 0 && (
+          <ul aria-label={t(locale, "Stjärnmarkerade projekt")} className="mb-1 mt-0.5">
+            {starred.map((p) => {
+              const open = pathname === `/projekt/${p.id}` || pathname.startsWith(`/projekt/${p.id}/`);
+              return (
+                <li key={p.id}>
+                  <Link
+                    href={`/projekt/${p.id}`}
+                    aria-current={open ? "page" : undefined}
+                    className={`flex items-center gap-2.5 rounded-md py-1.5 pl-[22px] pr-3 text-[13px] transition-colors ${
+                      open ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
+                    }`}
+                  >
+                    <Star size={12} className="shrink-0 fill-primary text-primary" aria-hidden />
+                    <span className="min-w-0 truncate">{p.name}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </li>
     );
   };
@@ -157,7 +181,7 @@ export function Sidebar({
 }
 
 /** Profilen längst ner: meny med Min profil, Inställningar och Logga ut. */
-function ProfileMenu({ profile, demo, locale }: { profile: Profile; demo: boolean; locale: Locale }) {
+export function ProfileMenu({ profile, demo, locale }: { profile: Profile; demo: boolean; locale: Locale }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const name = profile.full_name ?? profile.email ?? "?";
@@ -193,7 +217,7 @@ function ProfileMenu({ profile, demo, locale }: { profile: Profile; demo: boolea
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{name}</span>
-          <span className="block text-xs text-muted">{profile.role === "admin" ? "Admin" : profile.role === "ekonomi" ? (locale === "en" ? "Finance" : "Ekonomi") : t(locale, "Användare")}</span>
+          <span className="block text-xs text-muted">{profile.user_type === "kund" ? t(locale, "Kund") : profile.role === "admin" ? "Admin" : profile.role === "ekonomi" ? (locale === "en" ? "Finance" : "Ekonomi") : t(locale, "Användare")}</span>
         </span>
         <ChevronsUpDown size={14} className="shrink-0 text-muted" />
       </button>

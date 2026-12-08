@@ -116,7 +116,9 @@ const en: Record<string, string> = {
   "Kommer snart": "Coming soon",
   "(kommer snart)": "(coming soon)",
   "Öppna menyn": "Open menu",
+  "Kund": "Customer",
   "Stäng menyn": "Close menu",
+  "Stjärnmarkerade projekt": "Starred projects",
   "olästa": "unread",
   // Inställningar
   Integrationer: "Integrations",

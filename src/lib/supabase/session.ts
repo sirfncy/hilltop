@@ -34,5 +34,18 @@ export async function updateSession(request: NextRequest) {
     url.search = next ? `?next=${encodeURIComponent(next)}` : "";
     return NextResponse.redirect(url);
   }
+
+  // Kunder får bara se projekt (och sina egna inställningar) – alla andra sidor skickas till projektlistan
+  const path = request.nextUrl.pathname;
+  const customerAllowed = ["/projekt", "/installningar", "/api", "/oauth", "/_next"].some((p) => path === p || path.startsWith(p + "/"));
+  if (data?.claims && !isPublic && !customerAllowed) {
+    const { data: profile } = await supabase.from("profiles").select("user_type").eq("id", data.claims.sub).maybeSingle();
+    if (profile?.user_type === "kund") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/projekt";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+  }
   return response;
 }

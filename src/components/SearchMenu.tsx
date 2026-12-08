@@ -44,7 +44,7 @@ const GROUPS: { key: Group; label: string; icon: LucideIcon }[] = [
 type Row = { id: string; group: Group; title: string; detail: string | null; href: string | null; url?: string; icon: LucideIcon };
 
 /** Sökknappen vid loggan (och Ctrl/⌘ + K): realtidssök över allt, sorterat i kategorier. */
-export function SearchMenu({ role, locale, shortcut = true }: { role: AppRole; locale: Locale; /** Ctrl/⌘ + K. Av för den extra knappen i mobilens toppbalk, så att bara en lyssnar. */ shortcut?: boolean }) {
+export function SearchMenu({ role, locale, shortcut = true, customer = false }: { role: AppRole; locale: Locale; /** Kund: söker bara i sina projekt, inga sidor i appen. */ customer?: boolean; /** Ctrl/⌘ + K. Av för den extra knappen i mobilens toppbalk, så att bara en lyssnar. */ shortcut?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -103,7 +103,7 @@ export function SearchMenu({ role, locale, shortcut = true }: { role: AppRole; l
   const rows = useMemo<Row[]>(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    const pages: Row[] = [...mainNav, ...adminNav]
+    const pages: Row[] = customer ? [] : [...mainNav, ...adminNav]
       .filter((i) => canSee(i, role) && !i.comingSoon && t(locale, i.label).toLowerCase().includes(q))
       .map((i) => ({ id: i.href, group: "page", title: t(locale, i.label), detail: null, href: i.href, icon: i.icon }));
     const found: Row[] = hits.map((h) => ({
@@ -121,7 +121,7 @@ export function SearchMenu({ role, locale, shortcut = true }: { role: AppRole; l
       icon: GROUPS.find((g) => g.key === h.category)?.icon ?? Search,
     }));
     return [...pages, ...found];
-  }, [hits, query, role, locale, tz]);
+  }, [hits, query, role, locale, tz, customer]);
 
   // Sorterat per kategori; tangentbordspilarna följer samma ordning
   const sections = useMemo(

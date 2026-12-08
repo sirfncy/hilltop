@@ -9,7 +9,7 @@ import { Notice } from "@/components/Notice";
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
 /** Knappen "Bjud in" uppe till höger. Öppnar en sidopanel med allt som behövs för inbjudan. */
-export function InviteButton({ canInvite }: { canInvite: boolean }) {
+export function InviteButton({ canInvite, projects }: { canInvite: boolean; projects: { id: string; name: string }[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -21,22 +21,23 @@ export function InviteButton({ canInvite }: { canInvite: boolean }) {
         <UserPlus size={15} />
         Bjud in
       </button>
-      {open && <InvitePanel canInvite={canInvite} onClose={() => setOpen(false)} />}
+      {open && <InvitePanel canInvite={canInvite} projects={projects} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function InvitePanel({ canInvite, onClose: onCloseProp }: { canInvite: boolean; onClose: () => void }) {
+function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite: boolean; projects: { id: string; name: string }[]; onClose: () => void }) {
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [userType, setUserType] = useState<"anstalld" | "kund">("anstalld");
   const [role, setRole] = useState<"medarbetare" | "admin">("medarbetare");
+  const [projectId, setProjectId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const complete = Boolean(name.trim() && email.trim() && company.trim());
+  const complete = Boolean(name.trim() && email.trim() && company.trim() && (userType !== "kund" || projectId));
 
   return (
     <Slideover onClose={onClose} closing={closing} label="Bjud in användare" width={420}>
@@ -52,7 +53,7 @@ function InvitePanel({ canInvite, onClose: onCloseProp }: { canInvite: boolean; 
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const res = await inviteUser({ email, fullName: name, company, userType, role });
+          const res = await inviteUser({ email, fullName: name, company, userType, role, projectId: userType === "kund" ? projectId : undefined });
           if (res.error) return setError(res.error);
           setError(null);
           setSent(email.trim());
@@ -61,6 +62,7 @@ function InvitePanel({ canInvite, onClose: onCloseProp }: { canInvite: boolean; 
           setCompany("");
           setUserType("anstalld");
           setRole("medarbetare");
+          setProjectId("");
         });
       }}
     >
@@ -102,6 +104,18 @@ function InvitePanel({ canInvite, onClose: onCloseProp }: { canInvite: boolean; 
             ))}
           </div>
         </fieldset>
+        {userType === "kund" ? (
+          <label className="block text-xs text-ink-2">
+            Projekt
+            <select required value={projectId} onChange={(e) => setProjectId(e.target.value)} className={field}>
+              <option value="">Välj projekt</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <span className="mt-1 block text-muted">Kunden ser bara det här projektet och kan inte flyttas till ett annat.</span>
+          </label>
+        ) : (
         <fieldset>
           <legend className="text-xs text-ink-2">Roll</legend>
           <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
@@ -124,6 +138,7 @@ function InvitePanel({ canInvite, onClose: onCloseProp }: { canInvite: boolean; 
             ))}
           </div>
         </fieldset>
+        )}
         {!canInvite && <p className="text-xs text-muted">Inbjudningar kräver SUPABASE_SECRET_KEY i .env.local.</p>}
         {error && (
           <Notice tone="error">{error}</Notice>

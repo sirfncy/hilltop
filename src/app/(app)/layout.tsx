@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { CloudDecoration } from "@/components/CloudDecoration";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Sidebar } from "@/components/Sidebar";
+import { CustomerSidebar } from "@/components/CustomerSidebar";
+import { getProjects, getStarredProjects } from "@/lib/data/projects";
 import { getInboxUnread } from "@/lib/data/inbox";
 import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -38,9 +40,18 @@ async function SidebarWithProfile() {
   await connection(); // inloggningen läses per besök, inte vid bygget
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
+  if (profile.user_type === "kund") {
+    // Kunden får en egen, avskalad meny: bara sina projekt och projektets flikar
+    const projects = await getProjects({ includePaused: true });
+    return (
+      <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
+        <CustomerSidebar profile={profile} demo={!isSupabaseConfigured} projects={projects} locale={await getLocale()} />
+      </TimeZoneProvider>
+    );
+  }
   return (
     <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
-      <Sidebar profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
+      <Sidebar starred={await getStarredProjects()} profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
     </TimeZoneProvider>
   );
 }

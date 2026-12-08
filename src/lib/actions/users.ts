@@ -78,16 +78,22 @@ export async function setUserRole(userId: string, role: "admin" | "medarbetare")
 }
 
 /** Admin: bjuder in en ny användare via e-post (får en länk för att välja lösenord). Namn, e-post och företag krävs. */
-export async function inviteUser(input: { email: string; fullName: string; company: string; userType?: "anstalld" | "kund"; role?: "admin" | "medarbetare" }): Promise<Result> {
+export async function inviteUser(input: { email: string; fullName: string; company: string; userType?: "anstalld" | "kund"; role?: "admin" | "medarbetare"; projectId?: string }): Promise<Result> {
   const clean = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim().slice(0, 120);
   const company = input.company.trim().slice(0, 120);
   if (!fullName) return { error: "Skriv personens namn." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { error: "Skriv en giltig e-postadress." };
   if (!company) return { error: "Skriv vilket företag personen tillhör." };
+  const isCustomer = input.userType === "kund";
+  if (isCustomer && !input.projectId) return { error: "Välj vilket projekt kunden ska tillhöra." };
   if (!isSupabaseConfigured) return DEMO;
-  const { isAdmin } = await me();
+  const { supabase: db, isAdmin } = await me();
   if (!isAdmin) return { error: "Bara admin kan bjuda in." };
+  if (isCustomer) {
+    const { data: project } = await db.from("projects").select("id").eq("id", input.projectId!).maybeSingle();
+    if (!project) return { error: "Projektet finns inte." };
+  }
   if (!serviceConfigured) return { error: "SUPABASE_SECRET_KEY saknas i .env.local – den behövs för inbjudningar." };
 
   const h = await headers();
@@ -103,9 +109,19 @@ export async function inviteUser(input: { email: string; fullName: string; compa
     return { error: "Inbjudan kunde inte skickas." };
   }
   if (invited.user) {
-    const role = input.role === "admin" ? "admin" : "medarbetare";
+    // En kund är aldrig admin och tillhör exakt ett projekt
+    const role = isCustomer ? "medarbetare" : input.role === "admin" ? "admin" : "medarbetare";
     const { error: profileError } = await admin.from("profiles").update({ full_name: fullName, company, role, user_type: input.userType === "kund" ? "kund" : "anstalld" }).eq("id", invited.user.id);
     if (profileError) console.error("inviteUser profile:", profileError.message);
+    if (isCustomer) {
+      const { error: memberError } = await admin.from("project_members").insert({ project_id: input.projectId!, user_id: invited.user.id });
+      if (memberError) {
+        // Utan projekt får kunden inte finnas kvar – dra tillbaka inbjudan
+        console.error("inviteUser member:", memberError.message);
+        await admin.auth.admin.deleteUser(invited.user.id);
+        return { error: "Kunden kunde inte kopplas till projektet, inbjudan drogs tillbaka." };
+      }
+    }
   }
   refresh();
   return {};

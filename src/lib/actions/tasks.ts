@@ -69,7 +69,18 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
   }
   if (!isSupabaseConfigured) return {}; // demoläge: inget sparas
 
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  // Kunder kan bara tilldela personer som är med i ärendets projekt
+  if (patch.assignee_id) {
+    const { data: me } = await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle();
+    if (me?.user_type === "kund") {
+      const { data: task } = await supabase.from("tasks").select("project_id").eq("id", taskId).maybeSingle();
+      const { data: member } = task?.project_id
+        ? await supabase.from("project_members").select("user_id").eq("project_id", task.project_id).eq("user_id", patch.assignee_id).maybeSingle()
+        : { data: null };
+      if (!member) return { error: "Personen är inte med i projektet." };
+    }
+  }
   const { data, error } = await supabase
     .from("tasks")
     .update({ ...patch, ...(patch.title !== undefined && { title: patch.title.trim() }) })

@@ -33,10 +33,11 @@ type Section = { key: string; sprint: Sprint | null; kind: "active" | "planned" 
 /**
  * Projektets ärenden som backlog (som i Jira): pågående sprint, kommande sprintar och backloggen.
  * Dra ärenden upp och ner för att ändra ordning, eller in i en sprint för att planera.
- * Filtret "Visa" väljer mellan ärenden att göra, avslutade eller alla.
+ * Avslutade ärenden visas under en egen flik (mode "avslutade").
  */
 export function ProjectTasks({
   projectId,
+  mode,
   meId,
   cards: serverCards,
   epics: serverEpics,
@@ -46,6 +47,8 @@ export function ProjectTasks({
   sprintCount,
 }: {
   projectId: string;
+  /** backlog = ärenden att göra (med sprintar), avslutade = klara ärenden */
+  mode: "backlog" | "avslutade";
   meId: string | null;
   cards: BoardCard[];
   epics: Epic[];
@@ -55,7 +58,7 @@ export function ProjectTasks({
   sprintCount: number;
 }) {
   const { cards, setCards, epics, patch, move, setSprint, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
-  const [show, setShow] = useState<Show>("todo");
+  const show: Show = mode === "avslutade" ? "done" : "todo";
   const [query, setQuery] = useState("");
   const [epicFilter, setEpicFilter] = useState("");
   const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
@@ -145,18 +148,6 @@ export function ProjectTasks({
     <>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <TaskSearch value={query} onChange={setQuery} />
-        <FilterMenu
-          label="Visa"
-          neutral
-          allLabel="Visa alla"
-          searchPlaceholder="Sök…"
-          value={show}
-          options={[
-            { value: "todo", label: "Att göra" },
-            { value: "done", label: "Avslutade" },
-          ]}
-          onChange={(v) => setShow(v as Show)}
-        />
         <FilterMenu
           label="Epic"
           icon={<Layers size={14} className="shrink-0" />}

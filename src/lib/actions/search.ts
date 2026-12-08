@@ -121,7 +121,7 @@ export async function searchEverything(raw: string): Promise<SearchHit[]> {
       category: "task",
       title: r.title,
       detail: [code, r.projects?.name, STATUS[r.status]].filter(Boolean).join(" · "),
-      href: r.project_id ? `/braden?projekt=${r.project_id}&arende=${r.id}` : "/mitt-arbete",
+      href: r.project_id ? `/projekt/${r.project_id}?arende=${r.id}` : "/mitt-arbete",
     });
   }
 
@@ -146,6 +146,9 @@ export async function searchEverything(raw: string): Promise<SearchHit[]> {
   for (const t of todos.data ?? []) {
     out.push({ id: t.id, category: "todo", title: t.title, detail: t.done ? "Klar" : null, href: "/mitt-arbete" });
   }
+  // Kunder söker bara inom sina projekt (projekt, ärenden, epics, releaser, dokument) – RLS begränsar redan till deras projekt
+  const customerHits = new Set<SearchCategory>(["project", "task", "epic", "release", "document"]);
+  if (me.user_type === "kund") return out.filter((h) => customerHits.has(h.category));
   for (const p of people.data ?? []) {
     out.push({
       id: p.id,

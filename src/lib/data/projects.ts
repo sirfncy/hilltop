@@ -27,7 +27,7 @@ export async function getProjects({ includePaused = false }: { includePaused?: b
   }
 
   const supabase = await createClient();
-  let query = supabase.from("projects").select("id, name, code, status, tasks(status)").order("name", { ascending: true });
+  let query = supabase.from("projects").select("id, name, code, status, icon_url, tasks(status)").order("name", { ascending: true });
   if (!includePaused) query = query.neq("status", "pausat");
   const { data, error } = await query;
 
@@ -83,6 +83,7 @@ export async function getProject(id: string): Promise<Project | null> {
     id: row.id as string,
     name: row.name as string,
     code: (row.code as string | null) ?? null,
+    icon_url: (row.icon_url as string | null) ?? null,
     status: row.status as ProjectSummary["status"],
     billable: row.billable !== false,
     owner_id: (row.owner_id as string | null) ?? null,
@@ -330,4 +331,32 @@ function demoBoardView(projectId: string | null): BoardView {
     })),
   );
   return { columns, cards, epics: [], activeSprint: null, sprintCount: 0 };
+}
+
+/** Projekten du har stjärnmarkerat (för sidomenyn). Pausade syns inte. */
+export async function getStarredProjects(): Promise<Pick<ProjectSummary, "id" | "name" | "icon_url">[]> {
+  if (!isSupabaseConfigured) return [];
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return [];
+  const { data } = await supabase
+    .from("project_stars")
+    .select("projects!inner(id, name, icon_url, status)")
+    .eq("user_id", auth.user.id);
+  type Row = { projects: { id: string; name: string; icon_url: string | null; status: string } | null };
+  return ((data ?? []) as unknown as Row[])
+    .map((r) => r.projects)
+    .filter((p): p is NonNullable<Row["projects"]> => Boolean(p) && p!.status !== "pausat")
+    .map((p) => ({ id: p.id, name: p.name, icon_url: p.icon_url }))
+    .sort((a, b) => a.name.localeCompare(b.name, "sv"));
+}
+
+/** Har du stjärnmarkerat projektet? */
+export async function isProjectStarred(projectId: string): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return false;
+  const { data } = await supabase.from("project_stars").select("project_id").eq("user_id", auth.user.id).eq("project_id", projectId).maybeSingle();
+  return Boolean(data);
 }

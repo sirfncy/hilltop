@@ -1,0 +1,38 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Star } from "lucide-react";
+import { setProjectStar } from "../actions";
+
+/** Stjärna efter projektnamnet: markerade projekt hamnar i sidomenyn under Projekt. */
+export function StarButton({ projectId, starred: initial }: { projectId: string; starred: boolean }) {
+  const [starred, setStarred] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  return (
+    <span className="relative inline-flex">
+      <button
+        type="button"
+        aria-pressed={starred}
+        aria-label={starred ? "Ta bort stjärnmarkering" : "Stjärnmarkera projektet"}
+        title={starred ? "Ta bort från sidomenyn" : "Visa i sidomenyn"}
+        onClick={() => {
+          const next = !starred;
+          setStarred(next);
+          startTransition(async () => {
+            const res = await setProjectStar(projectId, next);
+            if (res.error) {
+              setStarred(!next);
+              setError(res.error);
+            } else setError(null);
+          });
+        }}
+        className="rounded-md p-1.5 text-muted transition-colors hover:bg-subtle hover:text-ink"
+      >
+        <Star size={20} className={starred ? "fill-primary text-primary" : ""} />
+      </button>
+      {error && <span role="alert" className="absolute left-0 top-full mt-1 whitespace-nowrap text-xs text-alert">{error}</span>}
+    </span>
+  );
+}

@@ -40,12 +40,13 @@ export async function getProjectMembers(projectId: string): Promise<{ members: P
   const supabase = await createClient();
   const [{ data: rows }, { data: people }] = await Promise.all([
     supabase.from("project_members").select("user_id").eq("project_id", projectId),
-    supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).order("full_name"),
+    supabase.from("profiles").select("id, full_name, email, avatar_url, user_type").eq("active", true).order("full_name"),
   ]);
   const ids = new Set((rows ?? []).map((r) => r.user_id));
   return {
     members: (people ?? []).filter((p) => ids.has(p.id)),
-    others: (people ?? []).filter((p) => !ids.has(p.id)),
+    // Kunder tillhör ett enda projekt och kan inte bjudas in till andra
+    others: (people ?? []).filter((p) => !ids.has(p.id) && p.user_type !== "kund"),
   };
 }
 

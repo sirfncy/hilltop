@@ -5,6 +5,8 @@ export type Profile = {
   full_name: string | null;
   email: string | null;
   role: AppRole;
+  /** "kund" = extern användare som bara ser sina projekt */
+  user_type?: "anstalld" | "kund";
   avatar_url?: string | null;
   /** IANA-tidszon, t.ex. Europe/Stockholm eller Asia/Karachi */
   time_zone?: string | null;
@@ -28,6 +30,8 @@ export type ProjectSummary = {
   status: "planerat" | "aktivt" | "pausat" | "avslutat";
   task_count: number;
   open_count: number;
+  /** Rund projektikon (bild) */
+  icon_url?: string | null;
   /** false = tid på projektet faktureras aldrig */
   billable?: boolean;
 };
@@ -144,6 +148,8 @@ export type Person = {
   full_name: string | null;
   email: string | null;
   avatar_url?: string | null;
+  /** "kund" = extern; tillhör ett enda projekt */
+  user_type?: "anstalld" | "kund";
 };
 
 export type Attachment = {

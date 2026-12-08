@@ -29,6 +29,8 @@ export async function createProject(_: FormState, formData: FormData): Promise<F
   if (!isSupabaseConfigured) return { error: DEMO_ERROR };
 
   const { supabase, user } = await requireUser();
+  const { data: me } = await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle();
+  if (me?.user_type === "kund") return { error: "Du har inte behörighet att skapa projekt." };
   // Id skapas här: du blir medlem först när raden finns, så den kan inte läsas tillbaka i samma anrop
   const data = { id: crypto.randomUUID() };
   const { error } = await supabase.from("projects").insert({ id: data.id, name, code, project_manager_id: user.id });
@@ -175,5 +177,30 @@ export async function deleteSubproject(projectId: string, id: string): Promise<{
   const { error } = await admin.supabase.from("subprojects").delete().eq("id", id).eq("project_id", projectId);
   if (error) return { error: "Subprojektet kunde inte tas bort." };
   refreshProject(projectId);
+  return {};
+}
+
+/** Sätter projektets ikon (adressen till en bild i Storage). null tar bort den. Kunder kan inte ändra. */
+export async function setProjectIcon(projectId: string, url: string | null): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  if (url && !url.includes("/storage/v1/object/public/avatars/")) return { error: "Ogiltig bild." };
+  const { supabase, user } = await requireUser();
+  const { data: me } = await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle();
+  if (me?.user_type === "kund") return { error: "Du har inte behörighet att ändra projektet." };
+  const { data, error } = await supabase.from("projects").update({ icon_url: url }).eq("id", projectId).select("id");
+  if (error || !data?.length) return { error: "Ikonen kunde inte sparas." };
+  revalidatePath("/projekt", "layout");
+  return {};
+}
+
+/** Stjärnmarkerar (eller tar bort markeringen på) ett projekt åt dig. Syns i sidomenyn. Inte för kunder. */
+export async function setProjectStar(projectId: string, starred: boolean): Promise<{ error?: string }> {
+  if (!isSupabaseConfigured) return { error: DEMO_ERROR };
+  const { supabase, user } = await requireUser();
+  const { error } = starred
+    ? await supabase.from("project_stars").upsert({ user_id: user.id, project_id: projectId }, { onConflict: "user_id,project_id" })
+    : await supabase.from("project_stars").delete().eq("user_id", user.id).eq("project_id", projectId);
+  if (error) return { error: "Stjärnan kunde inte sparas." };
+  revalidatePath("/", "layout");
   return {};
 }

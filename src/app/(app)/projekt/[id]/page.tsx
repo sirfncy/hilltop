@@ -1,13 +1,20 @@
 import { LinkDot, LinkSpinner } from "@/components/Spinner";
+import { KanbanBoard } from "../../braden/KanbanBoard";
+import { getTaskRef } from "@/lib/data/projectExtras";
+import { getTimeZone } from "@/lib/timezone-server";
+import { todayInTz } from "@/lib/timezone";
+import { getLocale } from "@/lib/locale";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, KanbanSquare } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { getMyRole, getPeople } from "@/lib/data/people";
-import { getBoardView, getProject } from "@/lib/data/projects";
+import { getBoardView, getProject, isProjectStarred } from "@/lib/data/projects";
+import { ProjectIcon, ProjectIconUpload } from "@/components/ProjectIcon";
+import { StarButton } from "./StarButton";
 import { getProjectDocuments, getProjectDriveFiles, getProjectMembers, getProjectSprints, getSubprojects } from "@/lib/data/projectExtras";
 import { getProjectNotes } from "@/lib/data/notes";
 import { PausedBadge } from "../ProjectSearchList";
@@ -41,10 +48,10 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
 }
 
 async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[id]">, "params" | "searchParams">) {
-  const [{ id }, { flik }] = await Promise.all([params, searchParams, connection()]);
-  const TABS = ["arenden", "epics", "releaser", "dokument", "anvandare"] as const;
-  const tab = TABS.find((t) => t === flik) ?? "arenden";
-  const [project, view, people, role, me, sprints, members, documents, releaseTasks, subprojects] = await Promise.all([
+  const [{ id }, { flik, arende }] = await Promise.all([params, searchParams, connection()]);
+  const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare"] as const;
+  const tab = TABS.find((t) => t === flik) ?? "bradet";
+  const [project, view, allPeople, role, me, sprints, members, documents, releaseTasks, subprojects] = await Promise.all([
     getProject(id),
     getBoardView(id, { includeClosedSprints: true }),
     getPeople(),
@@ -62,10 +69,20 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
     getProjectDriveFiles(project.drive_folder_id),
     getProjectNotes(id),
   ]);
+  // Kunder kan bara tilldela personer som är med i projektet
+  const people = me?.user_type === "kund" ? allPeople.filter((p) => members.members.some((m) => m.id === p.id)) : allPeople;
+  const isCustomer = me?.user_type === "kund";
+  const starred = isCustomer ? false : await isProjectStarred(id);
   const isAdmin = role === "admin";
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
   const paused = project.status === "pausat";
   const openCount = view.cards.filter((c) => c.status !== "done").length;
+  const doneCount = view.cards.length - openCount;
+  // Brädet visar bara den aktiva sprinten, så det hämtas separat (och bara när fliken är öppen)
+  const [board, openRef] =
+    tab === "bradet"
+      ? await Promise.all([getBoardView(id), typeof arende === "string" ? getTaskRef(arende) : Promise.resolve(null)])
+      : [null, null];
 
   return (
     <>
@@ -76,20 +93,13 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
               <PausedBadge />
             </div>
           )}
-          <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
+          <div className="flex items-center gap-3">
+            {!isCustomer && (canEdit && me ? <ProjectIconUpload projectId={project.id} userId={me.id} name={project.name} src={project.icon_url} /> : <ProjectIcon name={project.name} src={project.icon_url} size="lg" />)}
+            <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
+            {!isCustomer && <StarButton projectId={project.id} starred={starred} />}
+          </div>
           {project.work_mode === "continuous" && <p className="mt-1 text-xs text-muted">Löpande arbete</p>}
         </div>
-        {!paused && (
-          <Link
-            href={`/braden?projekt=${project.id}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
-          >
-            <LinkSpinner>
-              <KanbanSquare size={16} />
-            </LinkSpinner>
-            Visa bräde
-          </Link>
-        )}
         {isAdmin && <ProjectSettingsButton project={project} people={people} subprojects={subprojects} />}
       </header>
 
@@ -99,9 +109,12 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
         </Notice>
       )}
 
-      <nav aria-label="Projekt" className="mb-8 flex gap-6 border-b border-line">
+      {/* Kunder har flikarna i sidomenyn (CustomerSidebar) */}
+      {me?.user_type !== "kund" && <nav aria-label="Projekt" className="mb-8 flex gap-6 border-b border-line">
         {[
-          { key: "arenden", label: "Ärenden", count: openCount, href: `/projekt/${project.id}` },
+          { key: "bradet", label: "Brädet", count: null, href: `/projekt/${project.id}` },
+          { key: "backlog", label: "Backlog", count: openCount, href: `/projekt/${project.id}?flik=backlog` },
+          { key: "avslutade", label: "Avslutade", count: doneCount || null, href: `/projekt/${project.id}?flik=avslutade` },
           { key: "epics", label: "Epics", count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
           { key: "releaser", label: "Releaser", count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
           { key: "dokument", label: "Dokument", count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/projekt/${project.id}?flik=dokument` },
@@ -119,12 +132,39 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             <LinkDot />
           </Link>
         ))}
-      </nav>
+      </nav>}
 
-      <div>
-        {tab === "arenden" && (
+      <div className={me?.user_type === "kund" ? "pt-2" : undefined}>
+        {tab === "bradet" && board && (
+          <div className="flex h-[calc(100dvh-14rem)] min-h-[30rem] flex-col">
+            {board.columns.length === 0 ? (
+              <p className="max-w-xl rounded-xl border border-line bg-surface p-8 text-ink-2">Det finns inget bräde än.</p>
+            ) : (
+              <KanbanBoard
+                key={openRef?.id ?? "board"}
+                columns={board.columns}
+                cards={board.cards}
+                projectId={project.id}
+                projects={[{ id: project.id, name: project.name, code: project.code }]}
+                people={people}
+                epics={board.epics}
+                activeSprint={board.activeSprint}
+                plannedSprint={board.plannedSprint ?? null}
+                sprintCount={board.sprintCount}
+                canManageSprint={canEdit}
+                workMode={project.work_mode}
+                meId={me?.id ?? null}
+                initialOpen={openRef}
+                todayISO={todayInTz(await getTimeZone())}
+                locale={await getLocale()}
+              />
+            )}
+          </div>
+        )}
+        {(tab === "backlog" || tab === "avslutade") && (
           <>
             <ProjectTasks
+              mode={tab}
               projectId={project.id}
               meId={me?.id ?? null}
               cards={view.cards}
@@ -145,7 +185,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
           />
         )}
         {tab === "dokument" && <ProjectDocuments projectId={project.id} documents={documents} notes={notes} drive={drive} driveFolder={project.drive_folder_id ? { id: project.drive_folder_id, name: project.drive_folder_name } : null} />}
-        {tab === "anvandare" && <ProjectMembers projectId={project.id} members={members.members} others={members.others} meId={me?.id ?? null} />}
+        {tab === "anvandare" && <ProjectMembers projectId={project.id} members={members.members} others={members.others} meId={me?.id ?? null} canManage={me?.user_type !== "kund"} />}
         {tab === "epics" && (
           <EpicManager
             projectId={project.id}

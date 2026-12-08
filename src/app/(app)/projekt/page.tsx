@@ -20,7 +20,7 @@ export default function Page() {
 
 async function ProjectList() {
   const [projects, profile] = await Promise.all([getProjects({ includePaused: true }), getCurrentProfile()]);
-  const canCreate = Boolean(profile); // alla kan skapa projekt (och blir medlem i dem)
+  const canCreate = Boolean(profile) && profile?.user_type !== "kund"; // anställda kan skapa projekt (och blir medlem i dem), kunder inte
 
   return (
     <>
@@ -31,7 +31,7 @@ async function ProjectList() {
           Inga projekt än.{canCreate && " Skapa det första med knappen ovan."}
         </div>
       ) : (
-        <ProjectSearchList projects={projects} />
+        <ProjectSearchList projects={projects} showIcons={profile?.user_type !== "kund"} />
       )}
     </>
   );
