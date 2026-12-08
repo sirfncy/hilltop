@@ -17,6 +17,8 @@ export type WeekDay = {
   holiday: string | null;
   /** Automatiskt ifylld tid för röd dag (en hel arbetsdag på vardagar) */
   holidayHours: number;
+  /** Automatiskt ifylld halvdag innan röd dag (0 om inställningen är av) */
+  eveHours: number;
   list: TimeEntry[];
   away: Absence[];
   awayHours: number;
@@ -62,7 +64,7 @@ export function WeekBoard({
                 </span>
                 <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
                     <span className="h-full bg-primary" style={{ width: `${Math.min(100, (d.total / dailyHours) * 100)}%` }} />
-                    <span className="h-full bg-line-strong" style={{ width: `${Math.min(100, (d.awayHours / dailyHours) * 100)}%` }} />
+                    <span className="h-full bg-line-strong" style={{ width: `${Math.min(100, ((d.awayHours + d.eveHours) / dailyHours) * 100)}%` }} />
                 </span>
                 <span className="inline-flex w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-sm text-primary opacity-0 transition-opacity group-hover:w-auto group-hover:opacity-100 group-focus-visible:w-auto group-focus-visible:opacity-100">
                   <Plus size={14} />
@@ -73,11 +75,18 @@ export function WeekBoard({
                 </span>
               </button>
 
-              {(d.holiday || d.list.length > 0 || d.away.length > 0 || daySuggestions.length > 0) && (
+              {(d.holiday || d.eveHours > 0 || d.list.length > 0 || d.away.length > 0 || daySuggestions.length > 0) && (
                 <ul className="-mt-1.5 space-y-0.5 pb-3 pl-3 pr-2 sm:pl-[11.25rem] sm:pr-3">
                   {d.holiday && (
                     <li className="flex items-center gap-2 px-2 py-1 text-sm">
                       <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">{tr(d.holiday)}</span>
+                    </li>
+                  )}
+                  {d.eveHours > 0 && (
+                    <li className="flex items-center gap-2 px-2 py-1 text-sm">
+                      <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">{tr("Ledig halvdag")}</span>
+                      <span className="min-w-0 flex-1 truncate text-muted">{tr("Dagen före röd dag")}</span>
+                      <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(d.eveHours)}</span>
                     </li>
                   )}
                   {d.away.map((a) => (

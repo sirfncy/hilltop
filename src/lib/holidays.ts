@@ -73,6 +73,14 @@ export function holidayName(date: string): string | null {
   return swedishHolidays(Number(date.slice(0, 4))).get(date) ?? null;
 }
 
+/** Dagen före en röd dag på en vardag (en arbetsdag vars nästa dag är ledig helgdag). */
+export function isHolidayEve(date: string): boolean {
+  if (!isWorkday(date)) return false;
+  const next = addDaysISO(date, 1);
+  const day = new Date(`${next}T12:00:00Z`).getUTCDay();
+  return day !== 0 && day !== 6 && holidayName(next) !== null;
+}
+
 /** Arbetsdag = måndag–fredag som inte är en röd dag. */
 export function isWorkday(date: string): boolean {
   const day = new Date(`${date}T12:00:00Z`).getUTCDay();

@@ -2,7 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
 import { getRecentMeetings } from "@/lib/google";
-import { isWorkday } from "@/lib/holidays";
+import { getHalfDayBeforeHoliday } from "@/lib/settings";
+import { isHolidayEve, isWorkday } from "@/lib/holidays";
 import { dateInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 
@@ -259,7 +260,8 @@ export async function getMyFlex(dailyHours: number): Promise<FlexBalance | null>
   }
   const row = (Array.isArray(data) ? data[0] : data) as { balance: number | string; since: string | null } | undefined;
   const logged = (todayRows ?? []).reduce((sum, e) => sum + Number(e.hours), 0);
-  const required = isWorkday(today) ? dailyHours : 0;
+  const halfEve = await getHalfDayBeforeHoliday();
+  const required = !isWorkday(today) ? 0 : halfEve && isHolidayEve(today) ? dailyHours / 2 : dailyHours;
   const away = required ? Math.min(required, (awayRows ?? []).reduce((sum, a) => sum + (a.hours_per_day == null ? required : Number(a.hours_per_day)), 0)) : 0;
   const todayExtra = Math.max(0, logged + away - required);
   const since = row?.since ?? (logged > 0 ? today : null);

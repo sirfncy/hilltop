@@ -11,7 +11,7 @@ import {
   type FlexBalance,
 } from "@/lib/data/time";
 import { PendingTime } from "./PendingTime";
-import { getVacationMonth, getWeeklyHours } from "@/lib/settings";
+import { getHalfDayBeforeHoliday, getVacationMonth, getWeeklyHours } from "@/lib/settings";
 import { TimeSettings } from "./TimeSettings";
 import { getCurrentProfile } from "@/lib/auth";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
@@ -25,7 +25,7 @@ import { AbsenceList } from "./AbsenceList";
 import { WeekBoard, type WeekDay } from "./WeekBoard";
 import { WeekNav } from "./WeekNav";
 import { fmtHours } from "@/lib/format";
-import { holidayName } from "@/lib/holidays";
+import { holidayName, isHolidayEve } from "@/lib/holidays";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
@@ -58,7 +58,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   // de väntar på sitt eget underlag i stället för på hela den första omgången.
   const weeklyHoursP = getWeeklyHours();
   const entriesP = getWeekTime(weekStart);
-  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale, vacationMonth] = await Promise.all([
+  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale, vacationMonth, halfEve] = await Promise.all([
     entriesP,
     projectsOnce(),
     weeklyHoursP,
@@ -72,6 +72,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     weeklyHoursP.then((h) => getMyFlex(h / 5)),
     getLocale(),
     getVacationMonth(),
+    getHalfDayBeforeHoliday(),
   ]);
   // Föreslå inte ett ärende som redan väntar under "Att godkänna" samma dag
   const suggestions = commented.filter((s) => !pending.some((p) => p.task_id === s.task_id && p.date === s.date));
@@ -89,7 +90,9 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     const holiday = holidayName(iso);
     // Röd dag: ingen tid behövs, så frånvaro räknas inte heller
     const away = weekend || holiday ? [] : absence.week.filter((a) => a.start_date <= iso && a.end_date >= iso);
-    const awayHours = Math.min(dailyHours, away.reduce((s, a) => s + (a.hours_per_day ?? dailyHours), 0));
+    // Ledig halvdag innan röd dag: halva dagen fylls i automatiskt
+    const eveHours = halfEve && !weekend && isHolidayEve(iso) ? dailyHours / 2 : 0;
+    const awayHours = Math.min(dailyHours - eveHours, away.reduce((s, a) => s + (a.hours_per_day ?? dailyHours), 0));
     return {
       name: t(locale, name),
       label: date.toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" }),
@@ -97,6 +100,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
       holiday,
       // Röd dag på en vardag fylls i automatiskt med en hel arbetsdag
       holidayHours: holiday && !weekend ? dailyHours : 0,
+      eveHours,
       list,
       away,
       awayHours,
@@ -108,7 +112,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   const workedTotal = days.reduce((s, d) => s + d.total, 0);
   const weekAway = days.reduce((s, d) => s + d.awayHours, 0);
   // Röda dagar på vardagar minskar veckans mål i stället för att fyllas i
-  const weekHoliday = days.reduce((s, d) => s + d.holidayHours, 0);
+  const weekHoliday = days.reduce((s, d) => s + d.holidayHours + d.eveHours, 0);
   const target = Math.max(0, weeklyHours - weekAway - weekHoliday);
   const billableHours = entries.filter((e) => e.billable && e.project_id).reduce((s, e) => s + e.hours, 0);
 
@@ -125,7 +129,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
               </span>
             )}
             <WeekNav prev={toISODate(addDays(weekStart, -7))} next={toISODate(addDays(weekStart, 7))} isCurrentWeek={isCurrentWeek} />
-            {isAdmin && <TimeSettings weeklyHours={weeklyHours} vacationMonth={vacationMonth} />}
+            {isAdmin && <TimeSettings weeklyHours={weeklyHours} vacationMonth={vacationMonth} halfDayBeforeHoliday={halfEve} />}
             <span className="ml-2">
               <AbsenceRequest todayISO={todayISO} dailyHours={dailyHours} vacation={vacation} />
             </span>

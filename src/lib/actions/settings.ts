@@ -4,8 +4,8 @@ import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getDailyHours, getReminderSettings } from "@/lib/settings";
-import { isWorkday } from "@/lib/holidays";
+import { getDailyHours, getHalfDayBeforeHoliday, getReminderSettings } from "@/lib/settings";
+import { isHolidayEve, isWorkday } from "@/lib/holidays";
 
 type Result = { error?: string };
 
@@ -48,6 +48,22 @@ export async function saveWeeklyHours(hours: number): Promise<Result> {
   return {};
 }
 
+/** Admin: ledig halvdag innan röd dag – halva dagen fylls då i automatiskt. */
+export async function saveHalfDayBeforeHoliday(enabled: boolean): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("app_settings")
+    .update({ half_day_before_holiday: enabled, updated_at: new Date().toISOString() })
+    .eq("id", 1)
+    .select("id");
+  if (error) return { error: tr("Inställningen kunde inte sparas.") };
+  if (!data?.length) return { error: tr("Bara admin kan ändra den här inställningen.") };
+  revalidatePath("/", "layout");
+  return {};
+}
+
 /** Admin: månaden då ny semesterperiod börjar (den 1:a). */
 export async function saveVacationMonth(month: number): Promise<Result> {
   const tr = await getT();
@@ -72,9 +88,10 @@ export async function getReminderStatus(dateISO: string): Promise<{
   required: number;
   logged: number;
 }> {
-  const [settings, daily] = await Promise.all([getReminderSettings(), getDailyHours()]);
-  // Röda dagar och helger kräver ingen tid
-  const required = /^\d{4}-\d{2}-\d{2}$/.test(dateISO) && !isWorkday(dateISO) ? 0 : daily;
+  const [settings, daily, halfEve] = await Promise.all([getReminderSettings(), getDailyHours(), getHalfDayBeforeHoliday()]);
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(dateISO);
+  // Röda dagar och helger kräver ingen tid, dagen före röd dag kan kräva en halv dag
+  const required = validDate && !isWorkday(dateISO) ? 0 : validDate && halfEve && isHolidayEve(dateISO) ? daily / 2 : daily;
   if (!isSupabaseConfigured || !/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
     return { ...settings, required, logged: 0 };
   }

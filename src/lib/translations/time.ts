@@ -1,5 +1,11 @@
 /** Engelska översättningar (time). Nyckel = svensk text exakt som i koden. Slås ihop i src/lib/i18n.ts. */
 export const time: Record<string, string> = {
+  // Ledig halvdag innan röd dag
+  "Ledig halvdag innan röd dag": "Half day off before a public holiday",
+  "Dagen före en röd dag räknas som en halv arbetsdag. Resten fylls i automatiskt, så ingen behöver registrera den tiden.": "The day before a public holiday counts as a half working day. The rest is filled in automatically, so nobody needs to log that time.",
+  "Ledig halvdag": "Half day off",
+  "Dagen före röd dag": "Day before a public holiday",
+  "Bara admin kan ändra den här inställningen.": "Only admins can change this setting.",
   // Frånvaro – typer och status
   Semester: "Vacation",
   Ledighet: "Leave",

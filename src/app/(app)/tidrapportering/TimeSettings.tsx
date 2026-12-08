@@ -4,11 +4,12 @@ import { useRef, useState } from "react";
 import { Settings, X } from "lucide-react";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { WeeklyHoursSetting } from "./WeeklyHoursSetting";
+import { HalfDayBeforeHolidaySetting } from "./HalfDayBeforeHolidaySetting";
 import { VacationPeriodSetting } from "./VacationPeriodSetting";
 import { useT } from "@/components/LocaleProvider";
 
 /** Admin: kugghjul som öppnar en sidopanel med inställningar för tidrapportering. */
-export function TimeSettings({ weeklyHours, vacationMonth }: { weeklyHours: number; vacationMonth: number }) {
+export function TimeSettings({ weeklyHours, vacationMonth, halfDayBeforeHoliday }: { weeklyHours: number; vacationMonth: number; halfDayBeforeHoliday: boolean }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -30,6 +31,7 @@ export function TimeSettings({ weeklyHours, vacationMonth }: { weeklyHours: numb
         <SettingsPanel
           weeklyHours={weeklyHours}
           vacationMonth={vacationMonth}
+          halfDayBeforeHoliday={halfDayBeforeHoliday}
           onClose={() => {
             setOpen(false);
             button.current?.focus();
@@ -40,7 +42,7 @@ export function TimeSettings({ weeklyHours, vacationMonth }: { weeklyHours: numb
   );
 }
 
-function SettingsPanel({ weeklyHours, vacationMonth, onClose: onCloseProp }: { weeklyHours: number; vacationMonth: number; onClose: () => void }) {
+function SettingsPanel({ weeklyHours, vacationMonth, halfDayBeforeHoliday, onClose: onCloseProp }: { weeklyHours: number; vacationMonth: number; halfDayBeforeHoliday: boolean; onClose: () => void }) {
   const tr = useT();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   return (
@@ -55,6 +57,7 @@ function SettingsPanel({ weeklyHours, vacationMonth, onClose: onCloseProp }: { w
       </header>
       <div className="flex-1 space-y-4 overflow-y-auto px-6 py-6">
         <WeeklyHoursSetting hours={weeklyHours} />
+        <HalfDayBeforeHolidaySetting enabled={halfDayBeforeHoliday} />
         <VacationPeriodSetting month={vacationMonth} />
       </div>
     </Slideover>

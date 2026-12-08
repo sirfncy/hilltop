@@ -25,6 +25,14 @@ export async function getWeeklyHours(): Promise<number> {
   return old ? Number(old.daily_hours) * 5 : DEFAULT_DAILY_HOURS * 5;
 }
 
+/** Är "ledig halvdag innan röd dag" påslaget? (sätts av admin) */
+export async function getHalfDayBeforeHoliday(): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const supabase = await createClient();
+  const { data } = await supabase.from("app_settings").select("half_day_before_holiday").eq("id", 1).maybeSingle();
+  return Boolean(data?.half_day_before_holiday);
+}
+
 /** Månaden (1–12) då en ny semesterperiod börjar, den 1:a. Standard april. */
 export async function getVacationMonth(): Promise<number> {
   if (!isSupabaseConfigured) return 4;
