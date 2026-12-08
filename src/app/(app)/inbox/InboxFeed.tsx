@@ -5,7 +5,7 @@ import { MailTaskDialog } from "./MailTaskDialog";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Sparkles, SquareCheckBig, X } from "lucide-react";
+import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Sparkles, SquareCheckBig, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
@@ -16,6 +16,7 @@ import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
 import { Avatar, AvatarStack } from "@/components/AssigneeMenu";
 import { Reactions } from "@/components/Reactions";
+import { TaskChip } from "@/components/TaskChip";
 import { DenyDialog, ReasonDialog } from "./AbsenceDialog";
 import { decideAbsence } from "@/lib/actions/absence";
 import { ABSENCE_STYLE, type AbsenceKind } from "@/lib/absence";
@@ -60,6 +61,10 @@ const NOTI_TONE: Record<NotificationType, string> = {
 /** Knappar i raderna: samma storlek överallt */
 const BTN = "inline-flex items-center gap-1.5 rounded-md border border-line px-3.5 py-2 text-sm text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
 const BTN_PRIMARY = "inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
+/** Ett kort tonar först bort, sedan fälls raden ihop så att kortet under glider upp. */
+const EXIT_MS = 420;
+const EXIT_TRANSITION =
+  "opacity 220ms ease-out, grid-template-rows 320ms cubic-bezier(0.4,0,0.2,1) 100ms, margin 320ms cubic-bezier(0.4,0,0.2,1) 100ms";
 const TITLE = "text-base font-medium text-ink";
 const BODY = "text-sm text-ink-2";
 const LINK = "hover:underline focus-visible:underline";
@@ -138,6 +143,22 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
     return [...map.entries()];
   }, [visible, tz]);
 
+  /** Kort som håller på att försvinna: id -> fördröjning (ms). Raden animeras ut innan den tas bort på riktigt. */
+  const [leaving, setLeaving] = useState<Map<string, number>>(new Map());
+  const exit = (ids: string[], then: () => void) => {
+    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return then();
+    const step = ids.length > 1 ? 45 : 0;
+    setLeaving((m) => new Map([...m, ...ids.map((id, n) => [id, n * step] as const)]));
+    setTimeout(() => {
+      then();
+      setLeaving((m) => {
+        const next = new Map(m);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+    }, EXIT_MS + (ids.length - 1) * step);
+  };
   const clearIds = (ids: string[], all?: boolean) => {
     const prev = cleared;
     setCleared(new Set([...cleared, ...ids]));
@@ -172,7 +193,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           {clearable.length > 0 && (
             <button
               type="button"
-              onClick={() => clearIds(clearable.map((i) => i.id), true)}
+              onClick={() => exit(clearable.map((i) => i.id), () => clearIds(clearable.map((i) => i.id), true))}
               className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
             >
               <Trash2 size={14} />
@@ -194,7 +215,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
       {data.mailProblem && !off.has("mail") && <MailProblemNotice problem={data.mailProblem} locale={locale} />}
 
       {groups.length === 0 ? (
-        <p className="py-16 text-center text-sm text-muted">Inget nytt just nu.</p>
+        <CaughtUp locale={locale} />
       ) : (
         <div className="space-y-8">
           {groups.map(([day, items]) => (
@@ -202,8 +223,14 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
               <h2 className="mb-3 font-medium">{dayLabel(day, data.todayISO)}</h2>
               <ul className="space-y-2">
                 {items.map((i) => (
-                  <li key={i.id}>
-                    <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => clearIds([i.id])} onHide={() => hide(i.id)} onMail={(mail, mode) => setDialog({ mail, mode })} />
+                  <li
+                    key={i.id}
+                    style={{ transition: EXIT_TRANSITION, transitionDelay: `${leaving.get(i.id) ?? 0}ms` }}
+                    className={`grid ${leaving.has(i.id) ? "pointer-events-none grid-rows-[0fr] opacity-0 !mb-0" : "grid-rows-[1fr]"}`}
+                  >
+                    <div className={leaving.has(i.id) ? "min-h-0 overflow-hidden" : "min-h-0"}>
+                      <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => exit([i.id], () => clearIds([i.id]))} onHide={() => exit([i.id], () => hide(i.id))} onMail={(mail, mode) => setDialog({ mail, mode })} />
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -227,6 +254,22 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           }}
         />
       )}
+    </div>
+  );
+}
+
+/** Inget kvar att göra: en lugn box med en ikon som svävar. */
+function CaughtUp({ locale }: { locale: Locale }) {
+  return (
+    <div className="mx-auto mt-6 flex max-w-md flex-col items-center rounded-2xl border border-line px-8 py-12 text-center">
+      <span className="relative mb-6 grid size-16 place-items-center">
+        <span aria-hidden className="absolute inset-0 rounded-2xl bg-primary-200 motion-safe:animate-[ring-out_3.2s_ease-out_infinite]" />
+        <span className="relative grid size-16 place-items-center rounded-2xl bg-surface text-primary shadow-sm ring-1 ring-line-strong motion-safe:animate-[float-soft_4s_ease-in-out_infinite]">
+          <CheckCheck size={30} strokeWidth={1.8} />
+        </span>
+      </span>
+      <h2 className="text-xl font-medium text-ink">{t(locale, "Du är helt ikapp")}</h2>
+      <p className="mt-1.5 text-base text-ink-2">{t(locale, "Inget nytt just nu. Nya notiser, mejl och inbjudningar dyker upp här.")}</p>
     </div>
   );
 }
@@ -468,9 +511,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
           <>
             {n.title}:{" "}
             {href ? (
-              <Link href={href} onClick={markRead} className={`font-medium text-ink ${LINK}`}>
-                {taskTitle}
-              </Link>
+              <TaskChip title={taskTitle} taskKey={n.task_key} status={n.task_status} href={href} onClick={markRead} locale={locale} />
             ) : (
               <span className="font-medium text-ink">{taskTitle}</span>
             )}

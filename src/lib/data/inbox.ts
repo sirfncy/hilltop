@@ -11,6 +11,10 @@ import { isWorkday } from "@/lib/holidays";
 import { getBirthdaysOn, getTeamAway, type AwayCluster, type Birthday } from "@/lib/data/birthday";
 import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
+import { getCurrentProfile } from "@/lib/auth";
+
+/** Det som en kund får se i Inbox: sådant som rör deras egna ärenden. Inget om kollegors ledighet, tid, mejl eller möten. */
+const CUSTOMER_NOTIFICATIONS: AppNotification["type"][] = ["assigned", "mention", "comment", "deadline"];
 
 export type InviteResponse = "needsAction" | "accepted" | "tentative" | "declined";
 
@@ -201,7 +205,14 @@ function demo(now: Date, todayISO: string): InboxData {
     at: ago(h),
     n: { id, type, title, body, task_id: null, project_id: null, actor_name: actor || null, created_at: ago(h), read, absence: null, ...extra },
   });
-  const task = (id: string, title: string, description: string) => ({ task_id: id, project_id: "p1", task_title: title, task_description: description });
+  const task = (id: string, title: string, description: string, status: NonNullable<AppNotification["task_status"]> = "in_progress") => ({
+    task_id: id,
+    project_id: "p1",
+    task_title: title,
+    task_description: description,
+    task_key: `HT-${id.replace(/\D/g, "")}`,
+    task_status: status,
+  });
   const r = (emoji: string, count: number, mine = false, names: string[] = []) => ({ emoji, count, mine, names });
   return {
     todayISO,
@@ -252,11 +263,15 @@ async function withTasks(items: AppNotification[]): Promise<AppNotification[]> {
   const ids = [...new Set(items.map((n) => n.task_id).filter((x): x is string => Boolean(x)))];
   if (!ids.length) return items;
   const supabase = await createClient();
-  const { data } = await supabase.from("tasks").select("id, title, description").in("id", ids);
-  const byId = new Map((data ?? []).map((t) => [t.id as string, t as { id: string; title: string; description: string | null }]));
+  const { data } = await supabase.from("tasks").select("id, title, description, status, number, jira_issue_key, projects(code)").in("id", ids);
+  type Row = { id: string; title: string; description: string | null; status: NonNullable<AppNotification["task_status"]>; number: number | null; jira_issue_key: string | null; projects: { code: string | null } | { code: string | null }[] | null };
+  const byId = new Map(((data ?? []) as unknown as Row[]).map((t) => [t.id, t]));
   return items.map((n) => {
     const t = n.task_id ? byId.get(n.task_id) : null;
-    return t ? { ...n, task_title: t.title, task_description: t.description } : n;
+    if (!t) return n;
+    const code = Array.isArray(t.projects) ? t.projects[0]?.code : t.projects?.code;
+    const key = t.jira_issue_key ?? (code && t.number ? `${code}-${t.number}` : null);
+    return { ...n, task_title: t.title, task_description: t.description, task_key: key, task_status: t.status };
   });
 }
 
@@ -297,10 +312,11 @@ async function getInboxUncached(): Promise<InboxData> {
   const todayISO = todayInTz(tz);
   if (!isSupabaseConfigured) return demo(now, todayISO);
 
-  const token = googleConfigured ? await getGoogleAccessToken() : null;
+  const customer = (await getCurrentProfile().catch(() => null))?.user_type === "kund";
+  const token = !customer && googleConfigured ? await getGoogleAccessToken() : null;
   const [notis, rem, inv, mails, off, hidden, projects, people, auth, bdays, awayItems] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
-    reminders(now, todayISO, tz).catch(() => []),
+    customer ? [] : reminders(now, todayISO, tz).catch(() => []),
     token ? invites(token, now).catch(() => []) : [],
     token ? mail(token).catch(() => ({ items: [], problem: "failed" as const })) : { items: [], problem: null },
     getOff(),
@@ -308,11 +324,12 @@ async function getInboxUncached(): Promise<InboxData> {
     getProjects().catch(() => []),
     getPeople().catch(() => []),
     createClient().then((c) => c.auth.getUser()),
-    birthdays(todayISO, tz).catch(() => []),
-    away(todayISO, tz).catch(() => []),
+    customer ? [] : birthdays(todayISO, tz).catch(() => []),
+    customer ? [] : away(todayISO, tz).catch(() => []),
   ]);
   const hide = new Set(hidden);
-  const notisWithTasks = await withTasks(notis.items).catch(() => notis.items);
+  const myNotis = customer ? notis.items.filter((n) => CUSTOMER_NOTIFICATIONS.includes(n.type)) : notis.items;
+  const notisWithTasks = await withTasks(myNotis).catch(() => myNotis);
   const notisWithComments = await withComments(notisWithTasks, auth.data.user?.id ?? null).catch(() => notisWithTasks);
   const items: InboxItem[] = [
     ...notisWithComments.filter((n) => n.type !== "ai_task").map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),

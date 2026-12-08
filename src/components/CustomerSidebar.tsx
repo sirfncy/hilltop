@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { CheckCircle2, FileText, KanbanSquare, FolderKanban, ListChecks, Menu, Rocket, Users, X, Layers, type LucideIcon } from "lucide-react";
+import { CheckCircle2, FileText, Inbox, KanbanSquare, FolderKanban, ListChecks, Menu, Rocket, Users, X, Layers, type LucideIcon } from "lucide-react";
 import type { Profile, ProjectSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 import { LinkSpinner } from "./Spinner";
@@ -35,11 +35,13 @@ export function CustomerSidebar({
   profile,
   demo,
   projects,
+  inboxUnread = 0,
   locale = "sv",
 }: {
   profile: Profile;
   demo: boolean;
   projects: ProjectSummary[];
+  inboxUnread?: number;
   locale?: Locale;
 }) {
   const pathname = usePathname();
@@ -103,6 +105,19 @@ export function CustomerSidebar({
 
         <nav className="flex-1 overflow-y-auto px-3 pb-3">
           <ul>
+            <li className="py-px">
+              <Link href="/inbox" aria-current={pathname === "/inbox" ? "page" : undefined} className={itemClass(pathname === "/inbox")}>
+                <LinkSpinner size={18}>
+                  <Inbox size={18} strokeWidth={1.8} className={pathname === "/inbox" ? "text-primary" : "text-muted"} />
+                </LinkSpinner>
+                {t(locale, "Inbox")}
+                {inboxUnread > 0 && (
+                  <span className="ml-auto size-2 rounded-full bg-alert">
+                    <span className="sr-only">{t(locale, "olästa")}</span>
+                  </span>
+                )}
+              </Link>
+            </li>
             {projects.map((p) => {
               const open = p.id === activeProjectId;
               return (

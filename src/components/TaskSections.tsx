@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUpRight, Check, Link2, Search, X } from "lucide-react";
+import { Check, Search, X } from "lucide-react";
 import {
   addChecklistItem,
   createSubtask,
@@ -17,6 +17,7 @@ import { formatHours } from "@/lib/format";
 import type { ChecklistItem, Person, TaskRef } from "@/lib/types";
 import { AssigneeMenu } from "./AssigneeMenu";
 import { QuickCreate } from "./QuickCreate";
+import { TaskChip } from "./TaskChip";
 import { useClickOutside } from "./TaskBits";
 import { useTimeZone } from "./TimeZoneProvider";
 import { todayInTz } from "@/lib/timezone";
@@ -262,16 +263,9 @@ export function LinkedTasks({
         <ul className="mt-2 space-y-1">
           {items.map((t) => (
             <li key={t.id} className="group flex items-center gap-2 text-sm">
-              <button
-                type="button"
-                onClick={() => onOpen(t.id)}
-                className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-subtle"
-              >
-                <Link2 size={14} className="shrink-0 text-muted" />
-                {t.key && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-px text-[11px] font-medium text-leaf-900">{t.key}</span>}
-                <span className={`truncate ${t.status === "done" ? "text-muted line-through" : ""}`}>{t.title}</span>
-                <ArrowUpRight size={13} className="shrink-0 text-muted opacity-0 group-hover:opacity-100" />
-              </button>
+              <div className="flex min-w-0 flex-1">
+                <TaskChip title={t.title} taskKey={t.key} status={t.status} onClick={() => onOpen(t.id)} />
+              </div>
               <button
                 type="button"
                 aria-label={`Ta bort länken till ${t.title}`}

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Sparkles, X } from "lucide-react";
-import type { Person, Priority } from "@/lib/types";
+import { resolveTaskKeys } from "@/lib/actions/tasks";
+import type { Person, Priority, TaskRef } from "@/lib/types";
+import { TaskChip } from "./TaskChip";
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
   high: "Hög",
@@ -255,10 +257,57 @@ export function MentionTextarea({
   );
 }
 
-/** Text där @Namn (personer i listan) visas med färg och fetare stil. */
-export function MentionText({ text, people }: { text: string; people: Person[] }) {
+const TASK_KEY = /\b([A-Z][A-Z0-9]{1,9}-\d{1,6})\b/g;
+type ResolvedTask = TaskRef & { project_id: string | null };
+/** Redan uppslagna nycklar (null = finns inte), delas av alla texter på sidan. */
+const keyCache = new Map<string, ResolvedTask | null>();
+
+/** Slår upp ärendenycklar i texten och ger tillbaka dem som hittats. Tomt tills svaret kommit. */
+function useTaskKeys(text: string, enabled: boolean): Map<string, ResolvedTask | null> {
+  const [, bump] = useState(0);
+  const keys = enabled ? [...new Set(text.match(TASK_KEY) ?? [])] : [];
+  const missing = keys.filter((k) => !keyCache.has(k)).join(",");
+  useEffect(() => {
+    if (!missing) return;
+    const list = missing.split(",");
+    let alive = true;
+    resolveTaskKeys(list)
+      .then((found) => {
+        for (const k of list) keyCache.set(k, found[k] ?? null);
+      })
+      .catch(() => {
+        for (const k of list) keyCache.set(k, null);
+      })
+      .finally(() => alive && bump((n) => n + 1));
+    return () => {
+      alive = false;
+    };
+  }, [missing]);
+  return keyCache;
+}
+
+/** Vanlig text där nycklar som hör till ett riktigt ärende blir ärendekort. */
+function withTaskChips(text: string, found: Map<string, ResolvedTask | null>, keyPrefix: string): React.ReactNode {
+  const parts = text.split(TASK_KEY);
+  if (parts.length === 1) return text;
+  return parts.map((part, i) => {
+    if (i % 2 === 0) return part;
+    const t = found.get(part);
+    if (!t) return part;
+    const href = t.project_id ? `/projekt/${t.project_id}?arende=${t.id}` : null;
+    return <TaskChip key={`${keyPrefix}-${i}`} title={t.title} taskKey={part} status={t.status} href={href} />;
+  });
+}
+
+/**
+ * Text där @Namn (personer i listan) visas med färg och fetare stil.
+ * Med `linkTasks` blir ärendenycklar som "HT-42" ärendekort (används i kommentarer och anteckningar).
+ */
+export function MentionText({ text, people, linkTasks = false }: { text: string; people: Person[]; linkTasks?: boolean }) {
+  const found = useTaskKeys(text, linkTasks);
   const parts = splitMentions(text, people);
-  if (!parts) return <>{text}</>;
+  const plain = (s: string, k: string) => (linkTasks ? withTaskChips(s, found, k) : s);
+  if (!parts) return <>{plain(text, "t")}</>;
   return (
     <>
       {parts.map((part, i) =>
@@ -267,7 +316,7 @@ export function MentionText({ text, people }: { text: string; people: Person[] }
             {part}
           </span>
         ) : (
-          part
+          <span key={i}>{plain(part, String(i))}</span>
         ),
       )}
     </>
