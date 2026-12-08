@@ -118,7 +118,7 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
         title={t(locale, "Skapa")}
         className="rounded-md p-1.5 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
       >
-        <Plus size={24} />
+        <Plus size={20} />
       </button>
 
             {open && (
