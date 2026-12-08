@@ -88,7 +88,6 @@ export function WeekView({
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [prevTasks, setPrevTasks] = useState(tasks);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [, startTransition] = useTransition();
 
@@ -102,7 +101,6 @@ export function WeekView({
   function toggle(t: Task, done: boolean, registerDate?: string) {
     setOverrides((o) => ({ ...o, [t.id]: done }));
     setError(null);
-    setNotice(null);
     if (demo) return; // demoläge: bara på skärmen
     startTransition(async () => {
       const res = await setPlannerDone(
@@ -122,8 +120,6 @@ export function WeekView({
       if (res.error) {
         setOverrides((o) => ({ ...o, [t.id]: !done }));
         setError(res.error);
-      } else if (res.needsApproval) {
-        setNotice("Tiden väntar på ditt godkännande under Tidrapportering – där väljer du projekt.");
       }
     });
   }
@@ -199,7 +195,6 @@ export function WeekView({
         />
       )}
 
-      {notice && !error && <Notice tone="info" className="mb-3">{notice}</Notice>}
       {error && (
         <Notice tone="error" className="mb-3">{error}</Notice>
       )}

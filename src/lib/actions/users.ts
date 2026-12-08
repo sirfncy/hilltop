@@ -5,6 +5,8 @@ import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
+import { postmarkConfigured } from "@/lib/email/postmark";
+import { sendWelcomeEmail } from "@/lib/email/welcome";
 import type { NotificationType } from "@/lib/actions/notifications";
 
 type Result = { error?: string };
@@ -99,15 +101,22 @@ export async function inviteUser(input: { email: string; fullName: string; compa
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const admin = createServiceClient();
-  const { data: invited, error } = await admin.auth.admin.inviteUserByEmail(clean, {
-    data: { full_name: fullName, company },
-    redirectTo: `${origin}/login`,
-  });
-  if (error) {
-    if (/already|registered|exists/i.test(error.message)) return { error: "Det finns redan en användare med den adressen." };
-    console.error("inviteUser:", error.message);
-    return { error: "Inbjudan kunde inte skickas." };
+  // Med Postmark skickar vi eget välkomstmejl; utan faller vi tillbaka på Supabases egna inbjudningsmejl.
+  const ownMail = postmarkConfigured;
+  const userData = { full_name: fullName, company };
+  let invitedUser: { id: string } | null = null;
+  let tokenHash: string | undefined;
+  if (ownMail) {
+    const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email: clean, options: { data: userData } });
+    if (error) return inviteFailed(error.message);
+    invitedUser = data.user;
+    tokenHash = data.properties.hashed_token;
+  } else {
+    const { data, error } = await admin.auth.admin.inviteUserByEmail(clean, { data: userData, redirectTo: `${origin}/auth/valj-losenord` });
+    if (error) return inviteFailed(error.message);
+    invitedUser = data.user;
   }
+  const invited = { user: invitedUser };
   if (invited.user) {
     // En kund är aldrig admin och tillhör exakt ett projekt
     const role = isCustomer ? "medarbetare" : input.role === "admin" ? "admin" : "medarbetare";
@@ -123,8 +132,27 @@ export async function inviteUser(input: { email: string; fullName: string; compa
       }
     }
   }
+  if (ownMail && invited.user) {
+    const passwordUrl = isCustomer ? `${origin}/auth/valj-losenord?token_hash=${encodeURIComponent(tokenHash!)}&type=invite` : undefined;
+    const sent = await sendWelcomeEmail({ to: clean, fullName, origin, passwordUrl });
+    if (!sent) {
+      if (isCustomer) {
+        // Utan mejl når kunden aldrig sin länk – dra tillbaka inbjudan så den kan skickas om
+        await admin.auth.admin.deleteUser(invited.user.id);
+        return { error: "Välkomstmejlet kunde inte skickas, inbjudan drogs tillbaka. Försök igen." };
+      }
+      refresh();
+      return { error: "Användaren är inbjuden, men välkomstmejlet kunde inte skickas." };
+    }
+  }
   refresh();
   return {};
+}
+
+function inviteFailed(message: string): Result {
+  if (/already|registered|exists/i.test(message)) return { error: "Det finns redan en användare med den adressen." };
+  console.error("inviteUser:", message);
+  return { error: "Inbjudan kunde inte skickas." };
 }
 
 /** Admin: tar bort (inaktiverar) en användare – kan inte logga in, försvinner ur listor. Historiken finns kvar. */
