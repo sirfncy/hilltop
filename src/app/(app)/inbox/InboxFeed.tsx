@@ -15,6 +15,7 @@ import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
 import { AvatarStack } from "@/components/AssigneeMenu";
+import { Reactions } from "@/components/Reactions";
 import { ABSENCE_STYLE, type AbsenceKind } from "@/lib/absence";
 import type { AwayCluster } from "@/lib/data/birthday";
 
@@ -151,7 +152,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           {groups.map(([day, items]) => (
             <section key={day}>
               <h2 className="mb-3 font-medium">{dayLabel(day, data.todayISO)}</h2>
-              <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+              <ul className="space-y-2">
                 {items.map((i) => (
                   <li key={i.id}>
                     <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => clearIds([i.id])} onHide={() => hide(i.id)} onMail={(mail, mode) => setDialog({ mail, mode })} />
@@ -188,6 +189,7 @@ function Shell({
   unread,
   children,
   action,
+  dismiss,
 }: {
   icon?: typeof Bell;
   /** Stor ikon i en färgad ruta – för sådant som inte är en uppgift åt dig (födelsedagar, ledighet) */
@@ -195,10 +197,13 @@ function Shell({
   unread?: boolean;
   children: React.ReactNode;
   action?: React.ReactNode;
+  /** Kryss utanför kortet, vertikalt centrerat */
+  dismiss?: React.ReactNode;
 }) {
   const Big = big?.icon;
   return (
-    <div className={`flex items-start gap-3 px-5 ${big ? "py-4" : "py-3.5"}`}>
+    <div className="flex items-center gap-1.5">
+      <div className={`flex min-w-0 flex-1 items-start gap-3 rounded-xl border border-line bg-surface px-5 ${big ? "py-4" : "py-3.5"}`}>
       {Big ? (
         <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${big!.tone}`}>
           <Big size={22} strokeWidth={1.8} />
@@ -208,6 +213,8 @@ function Shell({
       )}
       <div className="min-w-0 flex-1">{children}</div>
       {action}
+      </div>
+      {dismiss}
     </div>
   );
 }
@@ -251,9 +258,9 @@ function Row({
               <Link href={item.href} className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
                 <LinkSpinner size={12}>Registrera tid</LinkSpinner>
               </Link>
-              <HideButton onClick={onHide} locale={locale} />
             </span>
           }
+          dismiss={<HideButton onClick={onHide} locale={locale} />}
         >
           <p className="text-sm font-medium">{item.title}</p>
           <p className="text-xs text-ink-2">{item.body}</p>
@@ -263,7 +270,7 @@ function Row({
       return (
         <Shell
           big={{ icon: Cake, tone: "bg-primary-soft text-primary" }}
-          action={<HideButton onClick={onHide} locale={locale} />}
+          dismiss={<HideButton onClick={onHide} locale={locale} />}
         >
           <p className="text-sm font-medium">{item.person.name} {t(locale, "fyller år idag")}</p>
           <p className="text-xs text-ink-2">{t(locale, "Dags att gratulera!")}</p>
@@ -287,9 +294,9 @@ function Row({
               <a href={item.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
                 Öppna i Gmail <ExternalLink size={11} />
               </a>
-              <HideButton onClick={onHide} locale={locale} />
             </span>
           }
+          dismiss={<HideButton onClick={onHide} locale={locale} />}
         >
           <p className="truncate text-sm font-medium">{item.subject}</p>
           <p className="truncate text-xs text-ink-2">{item.snippet}</p>
@@ -302,6 +309,7 @@ function Row({
 function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: string; locale: Locale; onClear: () => void }) {
   const tz = useTimeZone();
   const [read, setRead] = useState(n.read);
+  const [reactions, setReactions] = useState(n.comment?.reactions ?? []);
   const router = useRouter();
   const href = notificationHref(n);
   const open = () => {
@@ -322,21 +330,24 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
               Öppna ärendet
             </button>
           )}
-          <button
-            type="button"
-            onClick={onClear}
-            aria-label={t(locale, "Rensa")}
-            title={t(locale, "Rensa")}
-            className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink"
-          >
-            <X size={14} />
-          </button>
         </span>
+      }
+      dismiss={
+        <button
+          type="button"
+          onClick={onClear}
+          aria-label={t(locale, "Rensa")}
+          title={t(locale, "Rensa")}
+          className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink"
+        >
+          <X size={14} />
+        </button>
       }
     >
       <p className={`text-sm ${read ? "text-ink-2" : "font-medium"}`}>{n.title}</p>
       {n.body && <p className="truncate text-xs text-ink-2">{n.body}</p>}
       <p className="text-[11px] text-muted">{n.actor_name && `${n.actor_name} · `}{clock(at, tz)}</p>
+      {n.comment && <Reactions comment={{ id: n.comment.id, reactions }} onChange={setReactions} />}
     </Shell>
   );
 }
@@ -390,9 +401,9 @@ function AwayRow({ cluster, todayISO, locale, onHide }: { cluster: AwayCluster; 
               <ChevronDown size={12} className={open ? "rotate-180" : ""} />
             </button>
           )}
-          <HideButton onClick={onHide} locale={locale} />
         </span>
       }
+      dismiss={<HideButton onClick={onHide} locale={locale} />}
     >
       <p className="text-sm font-medium">{awayTitle(kind, people, locale)}</p>
       <p className="text-xs text-ink-2">
@@ -437,7 +448,7 @@ function InviteRow({ item, locale, onHide }: { item: Extract<InboxItem, { kind: 
     });
   const btn = "rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent";
   return (
-    <Shell icon={response === "needsAction" ? CalendarClock : CalendarCheck} unread={response === "needsAction"} action={<HideButton onClick={onHide} locale={locale} />}>
+    <Shell icon={response === "needsAction" ? CalendarClock : CalendarCheck} unread={response === "needsAction"} dismiss={<HideButton onClick={onHide} locale={locale} />}>
       <p className="text-sm font-medium">{item.title}</p>
       <p className="text-xs text-ink-2">{when}{item.organizer && ` · ${item.organizer}`}</p>
       {response === "needsAction" ? (

@@ -8,7 +8,7 @@ import { deleteUser, revokeInvite, setUserActive, setUserRole } from "@/lib/acti
 import type { AdminUser } from "@/lib/settings";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
-import { formatInTz } from "@/lib/timezone";
+import { clockInTz, formatInTz } from "@/lib/timezone";
 
 function useRun() {
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +25,7 @@ const sub = (u: AdminUser) => [u.email, u.company].filter(Boolean).join(" · ");
 
 /** Fliken Användare: alla som har konto – roll, profilbild och ta bort. */
 export function UserList({ users, meId }: { users: AdminUser[]; meId: string | null }) {
+  const tz = useTimeZone();
   const { error, pending, run } = useRun();
   const [confirming, setConfirming] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -88,6 +89,9 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
               </span>
               <span className="block truncate text-xs text-muted">{sub(u)}</span>
             </span>
+            <span className="hidden shrink-0 text-xs text-muted sm:block">
+              {u.last_sign_in_at ? `Senast inloggad ${lastSeen(u.last_sign_in_at, tz)}` : "Har inte loggat in"}
+            </span>
             <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? "Kund" : "Anställd"}</span>
             <select
               value={u.role === "admin" ? "admin" : "medarbetare"}
@@ -138,6 +142,8 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
   );
 }
 
+const lastSeen = (iso: string, tz: string) =>
+  formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" }) + ` ${clockInTz(iso, tz)}`;
 const date = (iso: string | null, tz: string) => (iso ? formatInTz(iso, tz, { day: "numeric", month: "short" }) : "");
 
 /** Fliken Inbjudna: har fått en inbjudan men inte loggat in än. */

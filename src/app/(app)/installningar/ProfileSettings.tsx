@@ -144,7 +144,6 @@ export function ProfileSettings({
           </span>
         )}
       </form>
-      <p className="mt-2 max-w-md text-sm text-muted">{t(locale, "Dina kollegor får en notis i Inbox på din födelsedag. Året visas aldrig.")}</p>
       {bError && (
         <Notice tone="error" className="mt-2">{bError}</Notice>
       )}

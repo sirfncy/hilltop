@@ -295,7 +295,6 @@ const en: Record<string, string> = {
   "Dölj lista": "Hide list",
   "Min födelsedag": "My birthday",
   "Dag": "Day",
-  "Dina kollegor får en notis i Inbox på din födelsedag. Året visas aldrig.": "Your colleagues get a notice in their Inbox on your birthday. The year is never shown.",
   "Välj både dag och månad.": "Choose both day and month.",
   "Det datumet finns inte.": "That date doesn't exist.",
   "Födelsedagen kunde inte sparas.": "The birthday couldn't be saved.",

@@ -60,6 +60,8 @@ export type AdminUser = {
   /** Inbjuden men har inte loggat in än */
   invited: boolean;
   invited_at: string | null;
+  /** Senaste inloggning (null = har aldrig loggat in) */
+  last_sign_in_at: string | null;
 };
 
 /** Alla användare (även inaktiva) – för admin. */
@@ -72,8 +74,8 @@ export async function getAllUsers(): Promise<AdminUser[]> {
   ]);
   type Status = { id: string; invited_at: string | null; last_sign_in_at: string | null };
   const byId = new Map(((status ?? []) as Status[]).map((s) => [s.id, s]));
-  return ((data ?? []) as Omit<AdminUser, "invited" | "invited_at">[]).map((u) => {
+  return ((data ?? []) as Omit<AdminUser, "invited" | "invited_at" | "last_sign_in_at">[]).map((u) => {
     const s = byId.get(u.id);
-    return { ...u, invited: Boolean(s?.invited_at && !s.last_sign_in_at), invited_at: s?.invited_at ?? null };
+    return { ...u, invited: Boolean(s?.invited_at && !s.last_sign_in_at), invited_at: s?.invited_at ?? null, last_sign_in_at: s?.last_sign_in_at ?? null };
   });
 }

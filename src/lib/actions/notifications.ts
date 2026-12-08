@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import type { Reaction } from "@/lib/types";
 
 export type NotificationType =
   | "assigned"
@@ -28,6 +29,8 @@ export type AppNotification = {
   read: boolean;
   /** Ledighetsansökan som notisen gäller (admin kan besluta direkt i notisen) */
   absence: { id: string; status: "pending" | "approved" | "rejected" } | null;
+  /** Kommentaren notisen gäller, med reaktioner (bara kommentar- och omnämnandenotiser) */
+  comment?: { id: string; reactions: Reaction[] } | null;
 };
 
 /**

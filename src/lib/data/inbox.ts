@@ -6,7 +6,7 @@ import { getReminderStatus } from "@/lib/actions/settings";
 import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
 import { getProjects } from "@/lib/data/projects";
 import { getPeople } from "@/lib/data/people";
-import type { Person } from "@/lib/types";
+import type { Person, Reaction } from "@/lib/types";
 import { isWorkday } from "@/lib/holidays";
 import { getBirthdaysOn, getTeamAway, type AwayCluster, type Birthday } from "@/lib/data/birthday";
 import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
@@ -238,6 +238,37 @@ function demo(now: Date, todayISO: string): InboxData {
 
 /** Allt som är relevant för dig: notiser, mötesinbjudningar, påminnelser och mejl – nyast först. */
 export const getInbox = cache(getInboxUncached);
+/** Kopplar kommentarsnotiser till själva kommentaren (den senaste i ärendet före notisen) så att man kan reagera direkt i Inbox. */
+async function withComments(items: AppNotification[], me: string | null): Promise<AppNotification[]> {
+  const wanted = items.filter((n) => n.task_id && (n.type === "comment" || (n.type === "mention" && n.title.includes("kommentar"))));
+  if (!wanted.length || !me) return items;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("task_comments")
+    .select("id, task_id, author_id, created_at, comment_reactions(user_id, emoji, profiles(full_name))")
+    .in("task_id", [...new Set(wanted.map((n) => n.task_id as string))])
+    .neq("author_id", me)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  type Row = { id: string; task_id: string; created_at: string; comment_reactions: { user_id: string; emoji: string; profiles: { full_name: string | null } | null }[] | null };
+  const rows = (data ?? []) as unknown as Row[];
+  return items.map((n) => {
+    if (!wanted.includes(n)) return n;
+    const limit = Date.parse(n.created_at) + 5_000;
+    const c = rows.find((r) => r.task_id === n.task_id && Date.parse(r.created_at) <= limit);
+    if (!c) return n;
+    const by = new Map<string, Reaction>();
+    for (const r of c.comment_reactions ?? []) {
+      const e = by.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false, names: [] };
+      e.count += 1;
+      e.mine ||= r.user_id === me;
+      if (r.profiles?.full_name) e.names.push(r.profiles.full_name);
+      by.set(r.emoji, e);
+    }
+    return { ...n, comment: { id: c.id, reactions: [...by.values()] } };
+  });
+}
+
 async function getInboxUncached(): Promise<InboxData> {
   const now = new Date();
   const tz = await getTimeZone();
@@ -259,8 +290,9 @@ async function getInboxUncached(): Promise<InboxData> {
     away(todayISO, tz).catch(() => []),
   ]);
   const hide = new Set(hidden);
+  const notisWithComments = await withComments(notis.items, auth.data.user?.id ?? null).catch(() => notis.items);
   const items: InboxItem[] = [
-    ...notis.items.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
+    ...notisWithComments.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
     ...rem,
     ...bdays,
     ...awayItems,
