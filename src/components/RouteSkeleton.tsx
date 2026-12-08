@@ -1,0 +1,61 @@
+"use client";
+
+import { Suspense } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import {
+  AllocationSkeleton,
+  InboxSkeleton,
+  ListSkeleton,
+  MyWorkSkeleton,
+  NotesSkeleton,
+  PlaceholderSkeleton,
+  ProjectSkeleton,
+  ProjectsSkeleton,
+  SettingsSkeleton,
+  StatsSkeleton,
+  TimeSkeleton,
+  UsersSkeleton,
+  WeekSkeleton,
+} from "./Skeletons";
+
+/**
+ * Skelettet som visas medan appens ram läser in inloggning och tidszon (vid sidladdning, inte vid byte mellan sidor).
+ * Väljer skelett efter adressen, så att det redan är rätt och inte byts ut när sidan själv börjar ladda.
+ */
+function Skeletons() {
+  const pathname = usePathname();
+  const tab = useSearchParams().get("flik") ?? undefined;
+  const page = (node: React.ReactNode) => <div className="page">{node}</div>;
+
+  if (pathname === "/inbox") return page(<InboxSkeleton />);
+  if (pathname === "/mitt-arbete") return page(<MyWorkSkeleton />);
+  if (pathname === "/anteckningar") return page(<NotesSkeleton />);
+  if (pathname === "/veckoplan" || pathname === "/") return <div className="page h-full"><WeekSkeleton /></div>;
+  if (pathname === "/projekt") return page(<ProjectsSkeleton />);
+  if (pathname.startsWith("/projekt/")) return page(<ProjectSkeleton tab={tab} />);
+  if (pathname === "/allokering") return page(<AllocationSkeleton />);
+  if (pathname === "/tidrapportering") return page(<TimeSkeleton />);
+  if (pathname === "/statistik") return page(<StatsSkeleton />);
+  if (pathname === "/anvandare") return page(<UsersSkeleton />);
+  if (pathname === "/installningar") return page(<SettingsSkeleton />);
+  if (pathname === "/fakturering") return page(<PlaceholderSkeleton title="Fakturering" />);
+  if (pathname === "/support") return page(<PlaceholderSkeleton title="Support" />);
+  return page(<ListSkeleton />);
+}
+
+/** Projektsidans skelett med rätt flik, för sidans egen Suspense (fliken står i adressen). */
+export function ProjectPageSkeleton() {
+  return <ProjectSkeleton tab={useSearchParams().get("flik") ?? undefined} />;
+}
+
+/**
+ * Layoutens fallback. URL-hooks i en fallback kräver en egen Suspense (se Next-dokumentationen för
+ * Cache Components), annars kan bygget falla på sidor med dynamiska delar i adressen.
+ */
+export function RouteSkeleton() {
+  return (
+    <Suspense fallback={null}>
+      <Skeletons />
+    </Suspense>
+  );
+}

@@ -1,6 +1,6 @@
 import { LinkDot } from "@/components/Spinner";
 import { Suspense } from "react";
-import { ListSkeleton } from "@/components/Skeletons";
+import { SettingsSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, GOOGLE_SCOPES, googleConfigured } from "@/lib/google";
@@ -48,7 +48,7 @@ type TabKey = (typeof TABS)[number]["key"];
 export default function Page({ searchParams }: PageProps<"/installningar">) {
   return (
     <div className="page">
-      <Suspense fallback={<><PageHeader title="Profilinställningar" /><ListSkeleton header={false} rows={4} /></>}>
+      <Suspense fallback={<SettingsSkeleton />}>
         <Settings searchParams={searchParams} />
       </Suspense>
     </div>

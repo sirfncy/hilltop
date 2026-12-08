@@ -17,7 +17,7 @@ import { AiBadge, Lightbox, MentionText, MentionTextarea, PriorityMenu, findMent
 import { Reactions } from "./Reactions";
 import { TaskChip } from "./TaskChip";
 import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
-import { PanelSkeleton } from "./Skeletons";
+import { PanelSkeleton, Skeleton } from "./Skeletons";
 import { AddMenu, TaskLinks, type AddKind } from "./TaskLinks";
 import { useTimeZone } from "./TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
@@ -258,7 +258,7 @@ export function TaskPanel({
           <section className="mt-6">
             <h3 className="text-xs font-medium uppercase tracking-wider text-muted">Beskrivning</h3>
             {loading ? (
-              <div className="mt-2 h-16 animate-pulse rounded-lg bg-subtle" />
+              <Skeleton className="mt-2 h-16 w-full rounded-lg bg-subtle" />
             ) : (
               <Description
                 key={detail?.id ?? "none"}

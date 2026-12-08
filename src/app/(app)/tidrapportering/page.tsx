@@ -1,5 +1,5 @@
 import { Suspense, cache } from "react";
-import { GridSkeleton } from "@/components/Skeletons";
+import { TimeSkeleton } from "@/components/Skeletons";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -39,7 +39,7 @@ const signed = (h: number) => `${h > 0 ? "+" : h < 0 ? "−" : ""}${fmtHours(Mat
 
 export default function Page({ searchParams }: PageProps<"/tidrapportering">) {
   return (
-    <Suspense fallback={<div className="page"><GridSkeleton /></div>}>
+    <Suspense fallback={<div className="page"><TimeSkeleton /></div>}>
       <TimeWeek searchParams={searchParams} />
     </Suspense>
   );

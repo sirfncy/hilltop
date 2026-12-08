@@ -1,6 +1,6 @@
 import { LinkDot } from "@/components/Spinner";
 import { Suspense } from "react";
-import { ListSkeleton } from "@/components/Skeletons";
+import { UsersSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { getCurrentProfile } from "@/lib/auth";
@@ -23,7 +23,7 @@ export default function Page({ searchParams }: PageProps<"/anvandare">) {
           </Suspense>
         }
       />
-      <Suspense fallback={<ListSkeleton header={false} rows={4} />}>
+      <Suspense fallback={<UsersSkeleton />}>
         <Users searchParams={searchParams} />
       </Suspense>
     </div>

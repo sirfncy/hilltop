@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { ListSkeleton } from "@/components/Skeletons";
+import { NotesSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
 import { getPeople } from "@/lib/data/people";
 import { getProjects } from "@/lib/data/projects";
@@ -12,7 +12,7 @@ export const metadata = { title: "Anteckningar · Hilltop" };
 
 export default function Page({ searchParams }: PageProps<"/anteckningar">) {
   return (
-    <Suspense fallback={<div className="page"><ListSkeleton rows={5} /></div>}>
+    <Suspense fallback={<div className="page"><NotesSkeleton /></div>}>
       <Notes searchParams={searchParams} />
     </Suspense>
   );

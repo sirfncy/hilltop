@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CloudDecoration } from "@/components/CloudDecoration";
-import { ListSkeleton } from "@/components/Skeletons";
+import { RouteSkeleton } from "@/components/RouteSkeleton";
 import { Sidebar } from "@/components/Sidebar";
 import { CustomerSidebar } from "@/components/CustomerSidebar";
 import { getProjects, getStarredProjects } from "@/lib/data/projects";
@@ -28,7 +28,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <SidebarWithProfile />
       </Suspense>
       <main className="relative z-10 min-w-0 flex-1 overflow-auto transition-opacity duration-150 group-has-[[data-page-loading]]/app:pointer-events-none group-has-[[data-page-loading]]/app:opacity-50">
-        <Suspense fallback={<div className="page"><ListSkeleton /></div>}>
+        <Suspense fallback={<RouteSkeleton />}>
           <WithTimeZone>{children}</WithTimeZone>
         </Suspense>
       </main>

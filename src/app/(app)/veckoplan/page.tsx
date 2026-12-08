@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { GridSkeleton } from "@/components/Skeletons";
+import { WeekSkeleton } from "@/components/Skeletons";
 import { connection } from "next/server";
 import { getProjects } from "@/lib/data/projects";
 import { getPeople } from "@/lib/data/people";
@@ -20,7 +20,7 @@ const DAY_NAMES = ["Mån", "Tis", "Ons", "Tor", "Fre"];
 
 export default function VeckoplanPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   return (
-    <Suspense fallback={<div className="page"><GridSkeleton /></div>}>
+    <Suspense fallback={<div className="page h-full"><WeekSkeleton /></div>}>
       <Week searchParams={searchParams} />
     </Suspense>
   );

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ListSkeleton } from "@/components/Skeletons";
+import { ProjectsSkeleton } from "@/components/Skeletons";
 import { PageHeader } from "@/components/PageHeader";
 import { getCurrentProfile } from "@/lib/auth";
 import { getProjects } from "@/lib/data/projects";
@@ -11,7 +11,7 @@ export const metadata = { title: "Projekt · Hilltop" };
 export default function Page() {
   return (
     <div className="page">
-      <Suspense fallback={<ListSkeleton />}>
+      <Suspense fallback={<ProjectsSkeleton />}>
         <ProjectList />
       </Suspense>
     </div>

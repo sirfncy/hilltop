@@ -4,7 +4,7 @@ import { getTimeZone } from "@/lib/timezone-server";
 import { todayInTz } from "@/lib/timezone";
 import { getLocale } from "@/lib/locale";
 import { Suspense } from "react";
-import { ListSkeleton } from "@/components/Skeletons";
+import { ProjectPageSkeleton } from "@/components/RouteSkeleton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -32,7 +32,7 @@ export const metadata = { title: "Projekt · Hilltop" };
 export default function Page({ params, searchParams }: PageProps<"/projekt/[id]">) {
   return (
     <div className="page">
-      <Suspense fallback={<ListSkeleton header={false} />}>
+      <Suspense fallback={<ProjectPageSkeleton />}>
         <ProjectView params={params} searchParams={searchParams} />
       </Suspense>
     </div>

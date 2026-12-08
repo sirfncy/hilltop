@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
-import { GridSkeleton } from "@/components/Skeletons";
+import { StatsSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
 import { getPeople } from "@/lib/data/people";
 import { getStats, parseStatsParams } from "@/lib/data/stats";
@@ -19,7 +19,7 @@ export const metadata = { title: "Statistik & rapporter · Hilltop" };
 
 export default function Page({ searchParams }: PageProps<"/statistik">) {
   return (
-    <Suspense fallback={<div className="page"><GridSkeleton /></div>}>
+    <Suspense fallback={<div className="page"><StatsSkeleton /></div>}>
       <Stats searchParams={searchParams} />
     </Suspense>
   );

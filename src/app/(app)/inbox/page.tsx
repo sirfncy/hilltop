@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { ListSkeleton } from "@/components/Skeletons";
+import { InboxSkeleton } from "@/components/Skeletons";
 import { getInbox } from "@/lib/data/inbox";
 import { InboxFeed } from "./InboxFeed";
 import { getLocale } from "@/lib/locale";
@@ -9,7 +9,7 @@ export const metadata = { title: "Inbox · Hilltop" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="page"><ListSkeleton rows={6} /></div>}>
+    <Suspense fallback={<div className="page"><InboxSkeleton /></div>}>
       <Inbox />
     </Suspense>
   );
