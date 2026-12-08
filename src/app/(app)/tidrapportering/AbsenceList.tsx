@@ -15,9 +15,9 @@ export const absenceAmount = (a: Absence, locale: Locale = "sv") =>
   a.hours_per_day == null ? t(locale, "hela dagar") : t(locale, "{n} h/dag", { n: String(a.hours_per_day).replace(".", ",") });
 
 const STATUS_STYLE: Record<Absence["status"], string> = {
-  pending: "text-ink-2",
-  approved: "text-leaf-900",
-  rejected: "text-muted line-through",
+  pending: "bg-subtle text-ink-2",
+  approved: "bg-leaf-100 text-leaf-900",
+  rejected: "bg-subtle text-muted line-through",
 };
 
 const days = (n: number, locale: Locale) => t(locale, n === 1 ? "{n} dag" : "{n} dagar", { n: String(Math.round(n * 10) / 10).replace(".", ",") });
@@ -155,7 +155,7 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
       <span className="text-sm text-muted">{absenceAmount(item, locale)}</span>
       <span className="flex-1" />
       {item.kind !== "sjuk" && (
-        <span className={`text-xs font-medium ${STATUS_STYLE[item.status]}`}>{tr(ABSENCE_STATUS_LABEL[item.status])}</span>
+        <span className={`rounded px-1.5 py-px text-[11px] font-medium ${STATUS_STYLE[item.status]}`}>{tr(ABSENCE_STATUS_LABEL[item.status])}</span>
       )}
       {canRemove && (
         <button
