@@ -78,12 +78,18 @@ export function Sidebar({
         <Link
           href={item.href}
           aria-current={active ? "page" : undefined}
-          className={`flex items-center gap-3 rounded-md px-3 py-2 transition-colors ${
+          className={`group flex items-center gap-3 rounded-md px-3 py-2 transition-colors ${
             active ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
           }`}
         >
           <LinkSpinner size={18}>
-            <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
+            <Icon
+              size={18}
+              strokeWidth={1.8}
+              className={`transition-[translate,scale,color] duration-200 ease-out motion-safe:group-hover:-translate-y-px motion-safe:group-hover:scale-110 ${
+                active ? "text-primary" : "text-muted group-hover:text-ink-2"
+              }`}
+            />
           </LinkSpinner>
           {t(locale, item.label)}
           {item.href === "/inbox" && inboxUnread > 0 && (
