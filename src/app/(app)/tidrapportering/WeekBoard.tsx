@@ -59,7 +59,7 @@ export function WeekBoard({
                   <span className="text-sm text-muted">{d.label}</span>
                 </span>
                 <span className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
-                    <span className="h-full bg-leaf-700" style={{ width: `${Math.min(100, (d.total / dailyHours) * 100)}%` }} />
+                    <span className="h-full bg-primary/60" style={{ width: `${Math.min(100, (d.total / dailyHours) * 100)}%` }} />
                     <span className="h-full bg-line-strong" style={{ width: `${Math.min(100, (d.awayHours / dailyHours) * 100)}%` }} />
                 </span>
                 <span className="inline-flex w-0 items-center gap-1 overflow-hidden whitespace-nowrap text-sm text-primary opacity-0 transition-opacity group-hover:w-auto group-hover:opacity-100 group-focus-visible:w-auto group-focus-visible:opacity-100">

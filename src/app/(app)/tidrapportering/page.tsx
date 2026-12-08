@@ -181,13 +181,13 @@ function WeekStats({
               {" "}
               av {fmtHours(target)}
             </span>
-            {diff > 0 && <span className="text-sm font-normal text-leaf-900"> ({signed(diff)} över)</span>}
+            {diff > 0 && <span className="text-sm font-normal text-primary"> ({signed(diff)} över)</span>}
           </dd>
           {diff < 0 && <dd className="text-xs text-muted">{fmtHours(-diff)} kvar</dd>}
-          {diff > 0 && <dd className="mt-1 text-xs text-leaf-900">Det som är över går till flex</dd>}
+          {diff > 0 && <dd className="mt-1 text-xs text-primary">Det som är över går till flex</dd>}
           <dd className="mt-auto pt-3" aria-hidden>
             <div className="h-2 overflow-hidden rounded-full bg-subtle">
-              <div className="h-full bg-leaf-700" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
+              <div className="h-full bg-primary/60" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
             </div>
           </dd>
         </div>
@@ -205,7 +205,7 @@ function WeekStats({
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">Flexsaldo</dt>
-          <dd className={`mt-0.5 text-xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-leaf-900" : ""}`}>
+          <dd className={`mt-0.5 text-xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-primary" : ""}`}>
             {flex ? signed(flex.balance) : "–"}
           </dd>
           {!flex?.since && <dd className="text-xs text-muted">Räknas när du har registrerat tid</dd>}
