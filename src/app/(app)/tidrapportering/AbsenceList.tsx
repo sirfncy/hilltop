@@ -149,7 +149,7 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
       else setGone(true);
     });
   return (
-    <li className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 ${pending ? "opacity-60" : ""} ${past ? "text-muted" : ""}`}>
+    <li className={`flex cursor-default flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 ${pending ? "opacity-60" : ""} ${past ? "text-muted" : ""}`}>
       <Kind item={item} />
       <span className="text-sm">{absenceRange(item, locale)}</span>
       <span className="text-sm text-muted">{absenceAmount(item, locale)}</span>
