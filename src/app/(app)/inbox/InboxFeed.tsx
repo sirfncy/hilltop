@@ -301,7 +301,8 @@ function Shell({
 }) {
   return (
     <div className="@container flex items-center gap-1.5">
-      <div className="group/card flex min-w-0 flex-1 items-center gap-4 rounded-xl border border-line bg-surface px-5 py-5 transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1.1,0.36,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01]">
+      <div className="group/card flex min-w-0 flex-1 flex-col gap-4 rounded-xl border border-line bg-surface px-5 py-5 transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1.1,0.36,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center">
+        <div className="flex min-w-0 flex-1 items-start gap-4 @3xl:items-center">
         <span className={`grid size-12 shrink-0 place-items-center rounded-xl transition-transform duration-500 ease-[cubic-bezier(0.22,1.1,0.36,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${tone}`}>
           <Icon size={22} strokeWidth={1.8} />
         </span>
@@ -309,8 +310,11 @@ function Shell({
           {children}
           {meta && <p className="mt-1.5 text-xs text-muted @3xl:hidden">{meta("sm")}</p>}
         </div>
+        </div>
         {meta && <p className="hidden shrink-0 whitespace-nowrap text-right text-sm text-muted @3xl:block">{meta("md")}</p>}
-        {action}
+        {action && (
+          <div className="min-w-0 pl-16 @3xl:shrink-0 @3xl:pl-0 [&>span]:flex-wrap [&>span]:justify-start @3xl:[&>span]:justify-end">{action}</div>
+        )}
       </div>
       {dismiss}
     </div>
@@ -404,7 +408,7 @@ function Row({
           }
           dismiss={dismiss}
         >
-          <p className={`truncate ${TITLE}`}>
+          <p className={`line-clamp-2 break-words ${TITLE}`}>
             <a href={item.link} target="_blank" rel="noreferrer" className={LINK}>{item.subject}</a>
           </p>
           <p className={`line-clamp-2 ${BODY}`}>{item.snippet}</p>
