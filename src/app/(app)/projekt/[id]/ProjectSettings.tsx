@@ -125,7 +125,7 @@ function SettingsPanel({
         />
       </label>
 
-      <HourlyRate key={project.hourly_rate ?? "none"} project={project} run={run} />
+      {project.billable && <HourlyRate key={project.hourly_rate ?? "none"} project={project} run={run} />}
 
       <Field label={tr("Projektledare")}>
         <SearchSelect
@@ -171,7 +171,7 @@ function HourlyRate({ project, run }: { project: Project; run: Run }) {
     run(() => updateProjectSettings(project.id, { hourly_rate: value }));
   };
   return (
-    <Field label={tr("Timpris")} hint={project.billable ? tr("Används för att räkna ut intäkter i Statistik. Bara debiterbar tid räknas.") : tr("Projektet är inte debiterbart – inga intäkter räknas.")}>
+    <Field label={tr("Timpris")}>
       <div className="relative">
         <input
           value={text}

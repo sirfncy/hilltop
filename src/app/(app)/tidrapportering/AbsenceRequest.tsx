@@ -48,7 +48,10 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
   const [start, setStart] = useState(todayISO);
   const [end, setEnd] = useState(todayISO);
   const [endChosen, setEndChosen] = useState(false);
-  const [fullDay, setFullDay] = useState(true);
+  const [partDay, setFullDay_] = useState(false);
+  // Semester är alltid hela dagar
+  const fullDay = kind === "semester" || !partDay;
+  const setFullDay = (full: boolean) => setFullDay_(!full);
   const [hours, setHours] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -177,6 +180,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
             />
           </div>
 
+          {kind !== "semester" && (
           <fieldset>
             <legend className="text-xs text-ink-2">{tr("Omfattning")}</legend>
             <div role="radiogroup" aria-label={tr("Omfattning")} className="mt-1 grid grid-cols-2 gap-2">
@@ -223,6 +227,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
               })}
             </div>
           </fieldset>
+          )}
 
           <label className="block">
             <span className="block text-xs text-ink-2">

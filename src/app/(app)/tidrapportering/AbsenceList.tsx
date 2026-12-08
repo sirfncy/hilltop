@@ -128,7 +128,7 @@ function Kind({ item }: { item: Absence }) {
   const tr = useT();
   return (
     <span className="w-32 shrink-0">
-      <span className={`rounded px-1.5 py-px text-[11px] font-medium ${ABSENCE_STYLE[item.kind]}`}>{tr(ABSENCE_LABEL[item.kind])}</span>
+      <span className={`inline-block rounded px-1.5 py-px text-[11px] font-medium ${ABSENCE_STYLE[item.kind]}`}>{tr(ABSENCE_LABEL[item.kind])}</span>
     </span>
   );
 }

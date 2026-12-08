@@ -322,8 +322,6 @@ export const projects: Record<string, string> = {
   "Timpris (kr)": "Hourly rate (SEK)",
   "Intäkt (kr)": "Revenue (SEK)",
   "kr/timme": "SEK/hour",
-  "Används för att räkna ut intäkter i Statistik. Bara debiterbar tid räknas.": "Used to calculate revenue in Statistics. Only billable time counts.",
-  "Projektet är inte debiterbart – inga intäkter räknas.": "The project isn't billable – no revenue is counted.",
   "Ange ett timpris mellan 0 och 99 999 kr.": "Enter an hourly rate between 0 and 99,999 SEK.",
   "Totalt": "Total",
 };
