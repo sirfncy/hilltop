@@ -17,12 +17,15 @@ export function Sidebar({
   profile,
   demo,
   devAccounts,
+  inboxUnread = 0,
   locale = "sv",
 }: {
   profile: Profile;
   demo: boolean;
   /** Bara under lokal utveckling: konton att växla mellan. */
   devAccounts?: Profile[] | null;
+  /** Antal olästa i Inbox, visas som märke vid menyvalet. */
+  inboxUnread?: number;
   locale?: Locale;
 }) {
   const pathname = usePathname();
@@ -69,6 +72,12 @@ export function Sidebar({
             <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
           </LinkSpinner>
           {t(locale, item.label)}
+          {item.href === "/inbox" && inboxUnread > 0 && (
+            <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-alert px-1.5 text-xs font-semibold leading-none tabular-nums text-white">
+              {inboxUnread > 99 ? "99+" : inboxUnread}
+              <span className="sr-only"> {t(locale, "olästa")}</span>
+            </span>
+          )}
         </Link>
       </li>
     );

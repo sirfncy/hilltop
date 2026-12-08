@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -88,6 +89,7 @@ export async function markNotificationsRead(id?: string): Promise<void> {
   if (id) q = q.eq("id", id);
   const { error } = await q;
   if (error) console.error("markNotificationsRead:", error.message);
+  else revalidatePath("/", "layout"); // uppdaterar märket vid Inbox
 }
 
 /** Tar bort en notis (eller alla dina, om id saknas). RLS gör att man bara når sina egna. */
@@ -103,5 +105,6 @@ export async function deleteNotifications(id?: string): Promise<{ error?: string
     console.error("deleteNotifications:", error.message);
     return { error: "Det gick inte att rensa." };
   }
+  revalidatePath("/", "layout");
   return {};
 }

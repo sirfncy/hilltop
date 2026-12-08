@@ -113,6 +113,7 @@ const en: Record<string, string> = {
   "(kommer snart)": "(coming soon)",
   "Öppna menyn": "Open menu",
   "Stäng menyn": "Close menu",
+  "olästa": "unread",
   // Inställningar
   Integrationer: "Integrations",
   Notiser: "Notifications",

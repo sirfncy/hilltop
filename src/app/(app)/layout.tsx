@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { CloudDecoration } from "@/components/CloudDecoration";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Sidebar } from "@/components/Sidebar";
+import { getInboxUnread } from "@/lib/data/inbox";
 import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +40,7 @@ async function SidebarWithProfile() {
   if (!profile) redirect("/login");
   return (
     <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
-      <Sidebar profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} locale={await getLocale()} />
+      <Sidebar profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
     </TimeZoneProvider>
   );
 }

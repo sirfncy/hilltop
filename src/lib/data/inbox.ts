@@ -278,3 +278,11 @@ export async function getInbox(): Promise<InboxData> {
     me: auth.data.user?.id ?? null,
   };
 }
+
+/** Antal olästa notiser till märket vid Inbox i menyn (respekterar vad du valt bort). */
+export async function getInboxUnread(): Promise<number> {
+  if (!isSupabaseConfigured) return demo(new Date(), todayInTz(await getTimeZone())).items.filter((i) => i.kind === "notification" && !i.n.read).length;
+  const [notis, off] = await Promise.all([getNotifications().catch(() => ({ items: [] as AppNotification[], unread: 0 })), getOff()]);
+  if (off.includes("notifications")) return 0;
+  return notis.items.filter((n) => !n.read && !off.includes(`n:${n.type}`)).length;
+}
