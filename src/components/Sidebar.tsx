@@ -86,7 +86,7 @@ export function Sidebar({
           </LinkSpinner>
           {t(locale, item.label)}
           {item.href === "/inbox" && inboxUnread > 0 && (
-            <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-alert px-1.5 text-xs font-semibold leading-none tabular-nums text-white">
+            <span className="ml-auto grid h-4 min-w-4 place-items-center rounded-full bg-alert px-1 text-[11px] font-semibold leading-none tabular-nums text-white">
               {inboxUnread > 99 ? "99+" : inboxUnread}
               <span className="sr-only"> {t(locale, "olästa")}</span>
             </span>
