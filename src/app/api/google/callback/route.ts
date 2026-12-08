@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { emailFromIdToken, exchangeCode, revokeToken } from "@/lib/google";
 import { createClient } from "@/lib/supabase/server";
+import { encryptSecret } from "@/lib/crypto";
 import { syncRooms } from "@/lib/rooms";
 
 /** Google skickar tillbaka hit efter godkännande. Sparar kopplingen och går till inställningar. */
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
   const { error } = await supabase.from("google_connections").upsert({
     user_id: auth.user.id,
     google_email: emailFromIdToken(token.id_token),
-    refresh_token: token.refresh_token,
+    refresh_token: encryptSecret(token.refresh_token),
     scopes: token.scope,
     connected_at: new Date().toISOString(),
   });

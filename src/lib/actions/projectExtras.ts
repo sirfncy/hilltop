@@ -50,9 +50,12 @@ export async function deletePlannedSprint(projectId: string, sprintId: string): 
   return {};
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Flyttar ett ärende (med deluppgifter) till en sprint, eller tillbaka till backloggen (null). */
 export async function setTaskSprint(projectId: string, taskId: string, sprintId: string | null): Promise<Result> {
   if (!isSupabaseConfigured) return DEMO;
+  if (!UUID.test(taskId)) return { error: "Ogiltigt ärende." };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("tasks")

@@ -54,6 +54,7 @@ async function Consent({ searchParams }: { searchParams: Promise<Params> }) {
     redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${qs}`)}`);
   }
 
+  const returnHost = new URL(one("redirect_uri")).host;
   const hidden = ["client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state"];
   return (
     <form action={decide}>
@@ -65,6 +66,15 @@ async function Consent({ searchParams }: { searchParams: Promise<Params> }) {
         {t(locale, "Du är inloggad som")} <span className="font-medium text-ink">{data.user.email}</span>.{" "}
         {t(locale, "Claude får se dina projekt och ärenden, rapportera din tid och flytta ärenden – med samma rättigheter som du har i Hilltop.")}
       </p>
+      <div className="mt-4 rounded-lg border border-line bg-subtle p-3 text-sm">
+        <p>
+          {t(locale, "Appen")} <span className="font-medium text-ink">{client.client_name}</span> {t(locale, "ber om åtkomst.")}
+        </p>
+        <p className="mt-1 text-muted">
+          {t(locale, "Du skickas tillbaka till")} <span className="font-mono text-ink">{returnHost}</span>
+        </p>
+      </div>
+      <p className="mt-3 text-xs text-muted">{t(locale, "Godkänn bara om du själv startade kopplingen från Claude. Kommer länken från någon annan: tryck Avbryt.")}</p>
       <p className="mt-2 text-xs text-muted">{t(locale, "Du kan när som helst koppla från under Inställningar → Integrationer.")}</p>
       <div className="mt-6 flex gap-3">
         <button

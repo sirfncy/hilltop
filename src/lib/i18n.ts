@@ -166,6 +166,10 @@ const en: Record<string, string> = {
   // Claude-inloggning (OAuth)
   "Länken till kopplingen är ogiltig. Börja om från Claude.": "The connection link is invalid. Start over from Claude.",
   "Koppla Claude till Hilltop": "Connect Claude to Hilltop",
+  "Appen": "The app",
+  "ber om åtkomst.": "is asking for access.",
+  "Du skickas tillbaka till": "You will be sent back to",
+  "Godkänn bara om du själv startade kopplingen från Claude. Kommer länken från någon annan: tryck Avbryt.": "Only approve if you started the connection from Claude yourself. If the link came from someone else, press Cancel.",
   "Du är inloggad som": "You are signed in as",
   "Claude får se dina projekt och ärenden, rapportera din tid och flytta ärenden – med samma rättigheter som du har i Hilltop.":
     "Claude can see your projects and tasks, log your time and move tasks – with the same permissions you have in Hilltop.",

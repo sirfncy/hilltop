@@ -1,11 +1,16 @@
 import type { NextRequest } from "next/server";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { generateToken, hashToken } from "@/lib/mcp/tokens";
+import { clientIp, rateLimited } from "@/lib/rateLimit";
 import { jsonResponse, oauthError, OAUTH_TOKEN_NAME, pkceMatches, sha256 } from "@/lib/mcp/oauth";
 
 /** Byter engångskoden mot en personlig nyckel (samma sort som under Inställningar). */
 export async function POST(request: NextRequest) {
   if (!serviceConfigured) return oauthError("server_error", "Claude-kopplingen är inte uppsatt i Hilltop.", 503);
+
+  if (rateLimited(`oauth-token:${clientIp(request)}`, 30, 10 * 60 * 1000)) {
+    return oauthError("slow_down", "För många försök. Vänta en stund.", 429);
+  }
 
   const form = await request.formData().catch(() => null);
   const get = (k: string) => (typeof form?.get(k) === "string" ? (form!.get(k) as string) : "");

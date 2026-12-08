@@ -9,6 +9,9 @@ import { hashToken, TOKEN_PREFIX } from "./tokens";
  *  · Tid:       bara egen tid (time_insert/time_read för egen rad).
  */
 
+/** Hur länge en nyckel får ligga oanvänd innan den slutar gälla. */
+const TOKEN_IDLE_MS = 180 * 24 * 60 * 60 * 1000;
+
 export type Db = ReturnType<typeof createServiceClient>;
 
 export type McpContext = {
@@ -44,10 +47,14 @@ export async function authenticate(token: string): Promise<McpContext | null> {
 
   const { data: row } = await db
     .from("api_tokens")
-    .select("id, user_id, last_used_at")
+    .select("id, user_id, last_used_at, created_at")
     .eq("token_hash", hashToken(token))
     .maybeSingle();
   if (!row) return null;
+  // En nyckel går ut först när den legat oanvänd i 180 dagar. Används den förlängs den av sig själv,
+  // så den som använder Claude jämt behöver aldrig byta nyckel.
+  const lastSeen = new Date(row.last_used_at ?? row.created_at).getTime();
+  if (Date.now() - lastSeen > TOKEN_IDLE_MS) return null;
 
   const { data: profile } = await db.from("profiles").select("id, role, active").eq("id", row.user_id).maybeSingle();
   if (!profile || profile.active === false) return null;

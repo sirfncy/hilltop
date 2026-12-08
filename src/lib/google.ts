@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { decryptSecret, encryptionConfigured, encryptSecret, isEncrypted } from "@/lib/crypto";
 import type { Task } from "@/lib/types";
 import { dateInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -98,11 +99,16 @@ export async function getGoogleAccessToken(
 ): Promise<string | null> {
   if (!isSupabaseConfigured || !googleConfigured) return null;
   const supabase = client ?? (await createClient());
-  let query = supabase.from("google_connections").select("refresh_token");
+  let query = supabase.from("google_connections").select("user_id, refresh_token");
   if (userId) query = query.eq("user_id", userId);
   const { data: conn } = await query.maybeSingle();
   if (!conn) return null;
-  const token = await tokenRequest({ refresh_token: conn.refresh_token, grant_type: "refresh_token" });
+  const stored = conn.refresh_token as string;
+  const token = await tokenRequest({ refresh_token: decryptSecret(stored), grant_type: "refresh_token" });
+  // Gammal, okrypterad nyckel: kryptera den nu (om krypteringsnyckel finns)
+  if (!isEncrypted(stored) && encryptionConfigured()) {
+    await supabase.from("google_connections").update({ refresh_token: encryptSecret(stored) }).eq("user_id", conn.user_id);
+  }
   if (!token.access_token) {
     console.error("Google: kunde inte förnya åtkomst:", token.error);
     return null;

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "./config";
 
 // /api/mcp, /api/oauth, /.well-known, och /api/cron kollar själva nyckel/signatur (ingen inloggning via cookie)
-const PUBLIC_PATHS = ["/login", "/auth", "/api/mcp", "/api/oauth", "/.well-known", "/api/slack", "/api/intake"];
+const PUBLIC_PATHS = ["/login", "/auth", "/api/mcp", "/api/oauth", "/.well-known", "/api/cron"];
 
 /** Förnyar inloggningen och skickar utloggade användare till /login. */
 export async function updateSession(request: NextRequest) {

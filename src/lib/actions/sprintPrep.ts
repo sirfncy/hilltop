@@ -75,6 +75,8 @@ export async function getSprintPrep(projectId: string): Promise<PrepData> {
  * Sparar förberedelsen: den planerade sprinten (skapas om den saknas) får exakt de valda ärendena
  * (med deluppgifter). Bortvalda går tillbaka till backloggen.
  */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function saveSprintPrep(
   projectId: string,
   sprintId: string | null,
@@ -84,6 +86,7 @@ export async function saveSprintPrep(
 ): Promise<Result & { id?: string }> {
   if (!name.trim()) return { error: "Ge sprinten ett namn." };
   if (endsOn && !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return { error: "Ogiltigt slutdatum." };
+  if (!taskIds.every((t) => UUID.test(t))) return { error: "Ogiltigt ärende." };
   if (!isSupabaseConfigured) return { error: "Demoläge – sprintar sparas inte." };
   const supabase = await createClient();
 

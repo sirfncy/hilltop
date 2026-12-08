@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { serviceConfigured } from "@/lib/supabase/service";
+import { clientIp, rateLimited } from "@/lib/rateLimit";
 import { authenticate } from "@/lib/mcp/access";
 import { ERR, handleMessage, isRequest, rpcError, type JsonRpcResponse } from "@/lib/mcp/protocol";
 
@@ -47,8 +48,12 @@ export async function POST(request: NextRequest) {
     return json(rpcError(firstId, ERR.unavailable, "Claude-kopplingen är inte uppsatt i Hilltop (demoläge eller SUPABASE_SECRET_KEY saknas)."), 503);
   }
 
+  const ip = clientIp(request);
+  // Gissning av nycklar: högst 20 felaktiga försök per kvart och IP. Vanlig användning: 600 anrop per minut.
+  if (rateLimited(`mcp-all:${ip}`, 600, 60 * 1000)) return json(rpcError(firstId, ERR.unavailable, "För många anrop. Vänta en stund."), 429);
   const ctx = await authenticate(readToken(request)).catch(() => null);
   if (!ctx) {
+    if (rateLimited(`mcp-bad:${ip}`, 20, 15 * 60 * 1000)) return json(rpcError(firstId, ERR.unavailable, "För många felaktiga försök. Vänta en stund."), 429);
     // resource_metadata får Claude att öppna inloggningen (OAuth) i stället för att be om en nyckel
     return json(rpcError(firstId, ERR.unauthorized, "Ogiltig eller borttagen API-nyckel. Skapa en ny under Inställningar i Hilltop."), 401, {
       "WWW-Authenticate": challenge(request),
