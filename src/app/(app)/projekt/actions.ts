@@ -100,13 +100,14 @@ function refreshProject(projectId: string) {
   revalidatePath("/allokering");
 }
 
-type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "project_manager_id" | "work_mode">>;
+type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "project_manager_id" | "work_mode" | "hourly_rate">>;
 
 /** Admin: debiterbart, aktivt/pausat, projektledare och sprintar/löpande. */
 export async function updateProjectSettings(projectId: string, patch: SettingsPatch): Promise<{ error?: string }> {
   const tr = await getT();
   if (patch.status && !["aktivt", "pausat"].includes(patch.status)) return { error: tr("Okänd status.") };
   if (patch.work_mode && !["sprint", "continuous"].includes(patch.work_mode)) return { error: tr("Okänt arbetssätt.") };
+  if (patch.hourly_rate !== undefined && patch.hourly_rate !== null && !(Number.isFinite(patch.hourly_rate) && patch.hourly_rate >= 0 && patch.hourly_rate < 100000)) return { error: tr("Ange ett timpris mellan 0 och 99 999 kr.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
   if (!admin) return { error: tr("Bara admin kan ändra projektets inställningar.") };

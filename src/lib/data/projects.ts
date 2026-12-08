@@ -71,6 +71,7 @@ export async function getProject(id: string): Promise<Project | null> {
           work_mode: "sprint",
           drive_folder_id: null,
           drive_folder_name: null,
+          hourly_rate: p.id !== "internt" ? 1100 : null,
         }
       : null;
   }
@@ -99,6 +100,7 @@ export async function getProject(id: string): Promise<Project | null> {
     work_mode: row.work_mode === "continuous" ? "continuous" : "sprint",
     drive_folder_id: (row.drive_folder_id as string | null) ?? null,
     drive_folder_name: (row.drive_folder_name as string | null) ?? null,
+    hourly_rate: row.hourly_rate == null ? null : Number(row.hourly_rate),
     task_count: list.length,
     open_count: list.filter((t) => t.status !== "done").length,
   };

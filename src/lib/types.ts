@@ -48,6 +48,8 @@ export type ProjectSettings = {
   work_mode: "sprint" | "continuous";
   drive_folder_id: string | null;
   drive_folder_name: string | null;
+  /** Timpris i kr (null = inget satt) */
+  hourly_rate: number | null;
 };
 
 /** Underprojekt för fakturering och tidrapportering, t.ex. "Bolån" och "Retainer". */

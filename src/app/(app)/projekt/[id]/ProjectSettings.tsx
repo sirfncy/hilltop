@@ -125,6 +125,8 @@ function SettingsPanel({
         />
       </label>
 
+      <HourlyRate key={project.hourly_rate ?? "none"} project={project} run={run} />
+
       <Field label={tr("Projektledare")}>
         <SearchSelect
           label={tr("Projektledare")}
@@ -156,6 +158,35 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
   return <Segmented label={label} value={value} onChange={onChange} options={options.map(([key, text]) => ({ value: key, label: text }))} />;
+}
+
+/** Timpris i kr. Används i Statistik > Intäkter (bara debiterbar tid räknas). */
+function HourlyRate({ project, run }: { project: Project; run: Run }) {
+  const tr = useT();
+  const [text, setText] = useState(project.hourly_rate == null ? "" : String(project.hourly_rate).replace(".", ","));
+  const save = () => {
+    const clean = text.trim().replace(/\s/g, "").replace(",", ".");
+    const value = clean === "" ? null : Number(clean);
+    if (value === project.hourly_rate || (value !== null && Number.isNaN(value))) return;
+    run(() => updateProjectSettings(project.id, { hourly_rate: value }));
+  };
+  return (
+    <Field label={tr("Timpris")} hint={project.billable ? tr("Används för att räkna ut intäkter i Statistik. Bara debiterbar tid räknas.") : tr("Projektet är inte debiterbart – inga intäkter räknas.")}>
+      <div className="relative">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          inputMode="decimal"
+          placeholder="0"
+          aria-label={tr("Timpris")}
+          className="w-full rounded-lg border border-line py-1.5 pl-3 pr-16 text-sm tabular-nums outline-none focus:border-primary"
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{tr("kr/timme")}</span>
+      </div>
+    </Field>
+  );
 }
 
 /** Google Drive-mapp: allt i mappen (och undermappar) visas under Dokument. */
