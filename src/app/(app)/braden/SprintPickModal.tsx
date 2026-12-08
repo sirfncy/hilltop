@@ -133,7 +133,7 @@ export function SprintPickModal({
         className={`group flex cursor-grab items-center gap-3 py-2 pl-2 pr-3 text-sm hover:bg-subtle ${dragId === task.id ? "opacity-40" : ""}`}
       >
         <GripVertical size={14} className="shrink-0 text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />
-        {task.key && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{task.key}</span>}
+        {task.key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{task.key}</span>}
         <span className="min-w-0 flex-1 truncate">{task.title}</span>
         {task.epic_name && <span className="hidden shrink-0 text-xs text-muted sm:inline">{task.epic_name}</span>}
         {task.hours > 0 && <span className="shrink-0 text-xs tabular-nums text-muted">{formatHours(task.hours)}</span>}

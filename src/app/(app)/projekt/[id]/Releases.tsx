@@ -209,7 +209,7 @@ function ReleaseDetails({ release, free, run }: { release: Release; free: Releas
           <ul className="mt-1 divide-y divide-line rounded-lg border border-line">
             {release.tasks.map((t) => (
               <li key={t.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                {t.key && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{t.key}</span>}
+                {t.key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
                 <span className={`min-w-0 flex-1 truncate ${t.status === "done" ? "text-muted line-through" : ""}`}>{t.title}</span>
                 <span className="shrink-0 text-xs text-muted">{TASK_STATUS[t.status]}</span>
                 <button

@@ -135,7 +135,7 @@ export function SearchSelect({
                 o.value ? "" : "text-muted"
               }`}
             >
-              {o.hint && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{o.hint}</span>}
+              {o.hint && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{o.hint}</span>}
               <span className="min-w-0 flex-1 truncate">{o.label}</span>
               {o.value === value && <Check size={14} className="shrink-0 text-primary" />}
             </li>

@@ -97,7 +97,7 @@ export function WeekBoard({
                       >
                         {e.auto && <CalendarCheck size={13} className="shrink-0 text-muted" aria-label="Från Veckoplan" />}
                         {(e.task_key ?? e.project_code) && (
-                          <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-px text-[11px] font-medium text-leaf-900">{e.task_key ?? e.project_code}</span>
+                          <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{e.task_key ?? e.project_code}</span>
                         )}
                         <span className="min-w-0 flex-1 truncate">
                           {e.auto ? e.description : (e.task_title ?? e.project_name)}

@@ -262,7 +262,7 @@ export function TaskRow({
     >
       {lead}
       <span className={TASK_COL.key}>
-        {t.key && <span className="rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{t.key}</span>}
+        {t.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className={`truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>

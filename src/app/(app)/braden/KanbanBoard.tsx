@@ -514,7 +514,7 @@ function Card({
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
           {card.key && (
-            <span className="rounded bg-leaf-100 px-1.5 py-0.5 font-medium text-leaf-900">{card.key}</span>
+            <span className="rounded bg-primary-soft px-1.5 py-0.5 font-medium text-primary">{card.key}</span>
           )}
           {card.ai_generated && <AiBadge />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}

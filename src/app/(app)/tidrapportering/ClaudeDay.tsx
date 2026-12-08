@@ -188,7 +188,7 @@ function ClaudeDayPanel({
                         onClick={() => onPick({ date, projectId: task.project_id, taskId: task.id })}
                         className="group flex w-full items-center gap-2 rounded-md border border-line px-2.5 py-1.5 text-left text-sm text-ink-2 hover:border-primary hover:text-ink"
                       >
-                        {task.key && <span className="shrink-0 rounded bg-leaf-100 px-1.5 py-px text-[11px] font-medium text-leaf-900">{task.key}</span>}
+                        {task.key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{task.key}</span>}
                         <span className="min-w-0 flex-1 truncate">{task.title}</span>
                         <Plus size={14} className="shrink-0 text-primary" aria-hidden />
                       </button>

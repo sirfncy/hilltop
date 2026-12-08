@@ -57,7 +57,7 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
         {meeting ? <CalendarClock size={15} className="shrink-0 text-muted" /> : <CheckCircle2 size={15} className="shrink-0 text-leaf-700" />}
         <span className="w-24 shrink-0 text-xs text-muted">{day(item.date)}</span>
         <span className="min-w-0 flex-1 truncate text-sm">
-          {item.task_key && <span className="mr-1.5 rounded bg-leaf-100 px-1.5 py-px text-[11px] font-medium text-leaf-900">{item.task_key}</span>}
+          {item.task_key && <span className="mr-1.5 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{item.task_key}</span>}
           {item.task_title ?? item.description ?? "Tid"}
           {!meeting && <span className="text-muted"> · klart</span>}
         </span>

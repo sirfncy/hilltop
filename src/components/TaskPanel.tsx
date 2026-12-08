@@ -102,7 +102,7 @@ export function TaskPanel({
     <>
       <Slideover onClose={onClose} closing={closing} label={card.title} width={460}>
         <header className="flex items-center gap-2 border-b border-line px-6 py-3">
-          {card.key && <span className="rounded bg-leaf-100 px-1.5 py-0.5 text-[11px] font-medium text-leaf-900">{card.key}</span>}
+          {card.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
           <span className="truncate text-xs text-muted">{detail?.project_name}</span>
           {(detail?.ai_generated ?? card.ai_generated) && <AiBadge withLabel />}
           <button
