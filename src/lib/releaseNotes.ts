@@ -5,7 +5,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
-import { ANTHROPIC_MODEL, anthropicConfigured } from "@/lib/intake/claude";
+import { ANTHROPIC_MODEL, anthropicConfigured } from "@/lib/ai/claude";
 
 /** Ska Claude-knappen visas? Demoläge: ja, med påhittad text. */
 export async function releaseNotesEnabled(): Promise<boolean> {

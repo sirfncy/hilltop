@@ -36,13 +36,6 @@ const MESSAGES: Record<string, { text: string; ok?: boolean }> = {
   "rum-fel": { text: "Rummen kunde inte hämtas från Google. Försök igen." },
 };
 
-const SLACK_MESSAGES: Record<string, { text: string; ok?: boolean }> = {
-  kopplad: { text: "Slack är nu kopplat.", ok: true },
-  avbrutet: { text: "Slack-kopplingen avbröts. Inget har sparats." },
-  fel: { text: "Något gick fel vid Slack-kopplingen. Försök igen." },
-  "saknar-nycklar": { text: "Slack är inte uppsatt än (SLACK_CLIENT_ID och SLACK_CLIENT_SECRET saknas)." },
-  "bara-admin": { text: "Bara admin kan koppla Slack." },
-};
 
 const TABS = [
   { key: "profil", label: "Min profil" },
@@ -66,9 +59,8 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
   const [params, locale] = await Promise.all([searchParams, getLocale()]);
   const tabs = TABS;
   const google = typeof params.google === "string" ? params.google : undefined;
-  const slack = typeof params.slack === "string" ? params.slack : undefined;
-  // Tillbaka från Google/Slack: visa Integrationer, annars Min profil
-  const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? (google || slack ? "integrationer" : "profil");
+  // Tillbaka från Google: visa Integrationer, annars Min profil
+  const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? (google ? "integrationer" : "profil");
 
   return (
     <div>
@@ -90,7 +82,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
       </nav>
 
       {tab === "profil" && <Profile locale={locale} />}
-      {tab === "integrationer" && <Integrations google={google} slack={slack} locale={locale} />}
+      {tab === "integrationer" && <Integrations google={google} locale={locale} />}
       {tab === "notiser" && <Notifications locale={locale} />}
       {tab === "design" && <DesignSettings />}
     </div>
@@ -148,8 +140,8 @@ async function Notifications({ locale }: { locale: Locale }) {
   );
 }
 
-async function Integrations({ google, slack, locale }: { google?: string; slack?: string; locale: Locale }) {
-  const message = (google ? MESSAGES[google] : slack ? SLACK_MESSAGES[slack] : undefined) ?? null;
+async function Integrations({ google, locale }: { google?: string; locale: Locale }) {
+  const message = (google ? MESSAGES[google] : undefined) ?? null;
   const [connection, claude] = await Promise.all([getGoogleConnection(), getClaudeConnection()]);
 
   // Saknar kopplingen någon av rättigheterna vi ber om nu? Då behöver man koppla om.

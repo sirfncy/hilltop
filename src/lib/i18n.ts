@@ -9,6 +9,9 @@ export const LOCALES: { key: Locale; label: string }[] = [
  * Lägg till fler rader här för att översätta fler delar av appen.
  */
 const en: Record<string, string> = {
+  // Veckoplan: välj rapporteringsdag
+  "Vilken dag ska tiden rapporteras?": "Which day should the time be reported on?",
+  mötesdagen: "day of the meeting",
   // Veckoplan: kollegor som är lediga
   Lediga: "Away",
   ledig: "away",
@@ -147,7 +150,7 @@ const en: Record<string, string> = {
   "Deadline idag": "Deadline today",
   "På morgonen den dag ett av dina ärenden ska vara klart": "In the morning on the day one of your tasks is due",
   "Ärenden från Claude": "Tasks from Claude",
-  "När Claude skapat ett ärende från mejl eller Slack": "When Claude has created a task from email or Slack",
+  "När Claude skapat ett ärende från mejl": "When Claude has created a task from email",
   "Tid att godkänna": "Time to approve",
   "När det finns tidsförslag som väntar på dig": "When there are time suggestions waiting for you",
   "Beslut om ledighet": "Decision on leave",
@@ -202,7 +205,6 @@ const en: Record<string, string> = {
   "Kunde inte kopiera – markera adressen och kopiera själv.": "Couldn't copy – select the address and copy it yourself.",
   Kopiera: "Copy",
   Kopierad: "Copied",
-  "Claude skapar ärenden från Slack": "Claude creates tasks from Slack",
   "Claude läser meddelanden där appen är inbjuden och gör ärenden av uppgifter.": "Claude reads messages where the app is invited and turns to-dos into tasks.",
   "Claude väljer projekt. Om osäker:": "Claude picks the project. If unsure:",
   "Hoppa över": "Skip",
@@ -215,8 +217,6 @@ const en: Record<string, string> = {
   "Inget projekt hittat": "No project found",
   "Gick inte": "Failed",
   "Inte uppsatt än – nycklar saknas.": "Not set up yet – keys are missing.",
-  "Koppla Slack för att slå på.": "Connect Slack to turn on.",
-  "Bara den som kopplade Slack kan ändra.": "Only the person who connected Slack can change this.",
   "Mejlen kunde inte hämtas från Gmail": "Couldn't get your email from Gmail",
   "Gmail är inte påslaget i Hilltops Google Cloud-projekt. Den som sköter Google-uppsättningen behöver slå på Gmail API.":
     "Gmail isn't turned on in Hilltop's Google Cloud project. Whoever manages the Google setup needs to turn on the Gmail API.",

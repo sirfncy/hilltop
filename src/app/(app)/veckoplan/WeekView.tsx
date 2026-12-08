@@ -186,6 +186,7 @@ export function WeekView({
         <RegisterDayDialog
           task={ask.task}
           todayISO={todayISO}
+          locale={locale}
           onPick={(date) => {
             const t = ask.task;
             setAsk(null);
@@ -648,18 +649,20 @@ function ChooseKind({ draft, onPick, onClose }: { draft: Draft; onPick: (kind: "
 }
 
 /** Vid ikryssning av något som inte ligger på idag: på vilken dag ska tiden rapporteras? */
-function RegisterDayDialog({ task, todayISO, onPick, onClose }: { task: Task; todayISO: string; onPick: (date: string) => void; onClose: () => void }) {
-  const fmt = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" });
+function RegisterDayDialog({ task, todayISO, locale, onPick, onClose }: { task: Task; todayISO: string; locale: Locale; onPick: (date: string) => void; onClose: () => void }) {
+  const fmt = (iso: string) => {
+    const s = new Date(`${iso}T12:00:00`).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", { weekday: "long", day: "numeric", month: "long" });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
   const planned = task.scheduled_date!;
   return (
-    <Modal label="Vilken dag ska tiden rapporteras?" onClose={onClose}>
-      <p className="mt-1 text-sm text-muted">&ldquo;{task.title}&rdquo; låg på {fmt(planned)}.</p>
-      <div className="mt-4 grid gap-2">
-        <button type="button" autoFocus onClick={() => onPick(todayISO)} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-hover">
-          Idag ({fmt(todayISO)})
-        </button>
+    <Modal label={t(locale, "Vilken dag ska tiden rapporteras?")} onClose={onClose}>
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" onClick={() => onPick(planned)} className="rounded-lg border border-line px-4 py-2.5 text-sm hover:bg-subtle">
-          Den dag det låg ({fmt(planned)})
+          {fmt(planned)} ({t(locale, "mötesdagen")})
+        </button>
+        <button type="button" autoFocus onClick={() => onPick(todayISO)} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-hover">
+          {fmt(todayISO)} ({t(locale, "Idag")})
         </button>
       </div>
     </Modal>

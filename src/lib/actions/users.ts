@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isSupabaseConfigured, supabaseUrl } from "@/lib/supabase/config";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { postmarkConfigured } from "@/lib/email/postmark";
 import { sendWelcomeEmail } from "@/lib/email/welcome";
@@ -28,7 +28,7 @@ function refresh() {
 export async function setAvatarUrl(userId: string, url: string | null): Promise<Result> {
   if (!isSupabaseConfigured) return DEMO;
   const { supabase } = await me();
-  if (url && !url.includes("/storage/v1/object/public/avatars/")) return { error: "Ogiltig bild." };
+  if (url && !url.startsWith(`${supabaseUrl}/storage/v1/object/public/avatars/`)) return { error: "Ogiltig bild." };
   const { data, error } = await supabase.from("profiles").update({ avatar_url: url }).eq("id", userId).select("id");
   if (error || !data?.length) return { error: "Bilden kunde inte sparas." };
   refresh();
@@ -73,8 +73,10 @@ export async function setUserRole(userId: string, role: "admin" | "medarbetare")
   const { supabase, user, isAdmin } = await me();
   if (!isAdmin) return { error: "Bara admin kan ändra roller." };
   if (userId === user.id && role !== "admin") return { error: "Du kan inte ta bort din egen admin-roll." };
+  const { data: target } = await supabase.from("profiles").select("user_type").eq("id", userId).maybeSingle();
+  if (target?.user_type === "kund") return { error: "En kund kan inte få någon annan roll." };
   const { error } = await supabase.from("profiles").update({ role }).eq("id", userId);
-  if (error) return { error: "Rollen kunde inte sparas." };
+  if (error) return { error: /minst en admin/i.test(error.message) ? "Det måste alltid finnas minst en admin." : "Rollen kunde inte sparas." };
   refresh();
   return {};
 }
@@ -162,7 +164,7 @@ export async function setUserActive(userId: string, active: boolean): Promise<Re
   if (!isAdmin) return { error: "Bara admin kan ta bort användare." };
   if (userId === user.id) return { error: "Du kan inte ta bort dig själv." };
   const { error } = await supabase.from("profiles").update({ active }).eq("id", userId);
-  if (error) return { error: "Ändringen kunde inte sparas." };
+  if (error) return { error: /minst en admin/i.test(error.message) ? "Det måste alltid finnas minst en admin." : "Ändringen kunde inte sparas." };
   if (serviceConfigured) {
     const { error: banError } = await createServiceClient().auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" });
     if (banError) console.error("setUserActive ban:", banError.message);
@@ -222,6 +224,13 @@ export async function deleteUser(userId: string): Promise<Result> {
   if (userId === user.id) return { error: "Du kan inte ta bort dig själv." };
   if (!serviceConfigured) return { error: "SUPABASE_SECRET_KEY saknas i .env.local." };
   const admin = createServiceClient();
+
+  // Sista admin får inte tas bort – kolla innan något hunnit spärras
+  const { data: victim } = await admin.from("profiles").select("role, active").eq("id", userId).maybeSingle();
+  if (victim?.role === "admin" && victim.active) {
+    const { count } = await admin.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("active", true).neq("id", userId);
+    if (!count) return { error: "Det måste alltid finnas minst en admin." };
+  }
 
   // 1. Spärra inloggningen direkt, så inget hinner hända om något längre ned misslyckas.
   const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });

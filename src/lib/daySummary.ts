@@ -8,7 +8,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getRecentMeetings } from "@/lib/google";
 import { getProjectsWithTasks } from "@/lib/data/time";
-import { ANTHROPIC_MODEL, anthropicConfigured } from "@/lib/intake/claude";
+import { ANTHROPIC_MODEL, anthropicConfigured } from "@/lib/ai/claude";
 import { clockInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 

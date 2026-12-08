@@ -4,7 +4,11 @@ import { getStats, parseStatsParams } from "@/lib/data/stats";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
 
-const esc = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+// Text som börjar med = + - @ kan köras som formel i Excel – ett inledande ' gör den till ren text
+const esc = (raw: string) => {
+  const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+};
 const num = (h: number) => String(Math.round(h * 100) / 100).replace(".", ",");
 
 export async function GET(req: Request) {

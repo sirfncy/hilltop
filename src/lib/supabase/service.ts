@@ -3,7 +3,7 @@ import { isSupabaseConfigured, supabaseUrl } from "./config";
 
 /**
  * Supabase-klient med full behörighet (förbi RLS). BARA på servern, och bara där
- * ingen inloggad användare finns att gå via: Claude-kopplingen (MCP), mejl/Slack-
+ * ingen inloggad användare finns att gå via: Claude-kopplingen (MCP), mejl-
  * flödet och admins användarhantering. Kontrollera alltid behörighet själv innan.
  * Kräver SUPABASE_SECRET_KEY i .env.local (skickas aldrig till webbläsaren).
  */
