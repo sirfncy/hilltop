@@ -245,7 +245,7 @@ function toReactions(rows: { user_id: string; emoji: string; profiles: { full_na
 
 /** Sätter eller tar bort din reaktion på en kommentar. */
 export async function toggleReaction(commentId: string, emoji: string, on: boolean): Promise<Result> {
-  if (!isSupabaseConfigured) return { error: "Demoläge – inget sparas." };
+  if (!isSupabaseConfigured) return {}; // demoläge: reaktionen visas men sparas inte
   const { supabase, user } = await requireUser();
   const { error } = on
     ? await supabase.from("comment_reactions").upsert({ comment_id: commentId, user_id: user.id, emoji }, { onConflict: "comment_id,user_id,emoji", ignoreDuplicates: true })

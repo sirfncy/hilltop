@@ -28,9 +28,13 @@ export type AppNotification = {
   created_at: string;
   read: boolean;
   /** Ledighetsansökan som notisen gäller (admin kan besluta direkt i notisen) */
-  absence: { id: string; status: "pending" | "approved" | "rejected" } | null;
+  absence: { id: string; status: "pending" | "approved" | "rejected"; decision_note?: string | null } | null;
   /** Kommentaren notisen gäller, med reaktioner (bara kommentar- och omnämnandenotiser) */
-  comment?: { id: string; reactions: Reaction[] } | null;
+  comment?: { id: string; body: string; reactions: Reaction[] } | null;
+  actor_avatar?: string | null;
+  /** Ärendets titel och början av beskrivningen, för notiser som gäller ett ärende */
+  task_title?: string | null;
+  task_description?: string | null;
 };
 
 /**
@@ -43,9 +47,10 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { items: [], unread: 0 };
   await supabase.rpc("ensure_deadline_notifications");
-  const base = "id, type, title, body, task_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email)";
+  const base = "id, type, title, body, task_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email, avatar_url)";
   const query = (sel: string) => supabase.from("notifications").select(sel).eq("user_id", auth.user!.id).order("created_at", { ascending: false }).limit(30);
-  let { data, error } = await query(`${base}, note_id, absence:absence_requests(id, status)`);
+  let { data, error } = await query(`${base}, note_id, absence:absence_requests(id, status, decision_note)`);
+  if (error) ({ data, error } = await query(`${base}, note_id, absence:absence_requests(id, status)`)); // innan migrationen för anledning är körd
   if (error) ({ data, error } = await query(`${base}, absence:absence_requests(id, status)`)); // innan anteckningsmigrationen är körd
   if (error) ({ data, error } = await query(base)); // innan migrationen för ledighetsnotiser är körd
   if (error || !data) {
@@ -66,7 +71,7 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
     absence?: unknown;
   };
   const items = (data as unknown as Row[]).map((n) => {
-    const a = n.actor as { full_name: string | null; email: string | null } | null;
+    const a = n.actor as { full_name: string | null; email: string | null; avatar_url: string | null } | null;
     return {
       id: n.id,
       type: n.type as NotificationType,
@@ -76,6 +81,7 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
       note_id: n.note_id ?? null,
       project_id: n.project_id,
       actor_name: a ? (a.full_name ?? a.email) : null,
+      actor_avatar: a?.avatar_url ?? null,
       created_at: n.created_at,
       read: Boolean(n.read_at),
       absence: (n.absence as AppNotification["absence"] | undefined) ?? null,

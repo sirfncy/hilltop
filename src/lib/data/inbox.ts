@@ -195,12 +195,14 @@ function demo(now: Date, todayISO: string): InboxData {
   const day = (n: number) => shiftISODate(todayISO, n);
   const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const inHours = (h: number) => new Date(now.getTime() + h * 3_600_000).toISOString();
-  const n = (id: string, type: AppNotification["type"], title: string, body: string, h: number, read = false): InboxItem => ({
+  const n = (id: string, type: AppNotification["type"], title: string, body: string, h: number, read = false, actor = "Anna Lind", extra: Partial<AppNotification> = {}): InboxItem => ({
     kind: "notification",
     id: `n-${id}`,
     at: ago(h),
-    n: { id, type, title, body, task_id: null, project_id: null, actor_name: "Anna Lind", created_at: ago(h), read, absence: null },
+    n: { id, type, title, body, task_id: null, project_id: null, actor_name: actor || null, created_at: ago(h), read, absence: null, ...extra },
   });
+  const task = (id: string, title: string, description: string) => ({ task_id: id, project_id: "p1", task_title: title, task_description: description });
+  const r = (emoji: string, count: number, mine = false, names: string[] = []) => ({ emoji, count, mine, names });
   return {
     todayISO,
     google: true,
@@ -209,8 +211,15 @@ function demo(now: Date, todayISO: string): InboxData {
     people: [],
     me: null,
     items: [
-      n("1", "assigned", "Du har fått ärendet HT-42", "Uppdatera startsidan efter workshopen", 1),
-      n("2", "mention", "Anna nämnde dig i HT-37", "”@du kan du titta på kontrasterna?”", 5, true),
+      n("1", "assigned", "Nytt ärende till dig", "Uppdatera startsidan efter workshopen", 1, false, "Anna Lind", task("t42", "Uppdatera startsidan efter workshopen", "Efter workshopen i förra veckan vill vi lyfta fram de tre viktigaste flödena överst och korta ner hjälptexterna. Se anteckningarna i Figma för förslag på ordning.")),
+      n("2", "mention", "Du nämndes i en kommentar", "Kontraster", 5, true, "Anna Lind", { ...task("t37", "Kontraster i menyn", ""), comment: { id: "c2", body: "@du kan du titta på kontrasterna i sidomenyn? Några av grå texterna når inte AA.", reactions: [r("👍", 1, false, ["Anna Lind"])] } }),
+      n("3", "comment", "Ny kommentar", "Checkout-flödet", 0.5, false, "Sara Nord", { ...task("t51", "Checkout-flödet", ""), comment: { id: "c3", body: "Jag har lagt in nya texter på bekräftelsesidan, ser det bra ut? Jag har också bytt knappen till ”Slutför köp”.", reactions: [r("❤️", 2, true, ["Du", "Omar Khan"]), r("🎉", 1, false, ["Maja Ek"])] } }),
+      n("4", "comment", "Ny kommentar", "Onboarding", 2.5, false, "Omar Khan", { ...task("t52", "Onboarding för nya kunder", ""), comment: { id: "c4", body: "Klart från min sida, kan någon granska innan vi skickar till kunden?", reactions: [] } }),
+      n("5", "deadline", "Deadline idag", "Fixa kontrast i menyn", 4, false, "", task("t31", "Fixa kontrast i menyn", "Höj kontrasten på inaktiva menyval och hjälptexter så att de uppfyller AA.")),
+      n("7", "time_approval", "Tid väntar på godkännande", "Du har 3 tidsförslag som väntar på dig", 7, false, ""),
+      n("8", "absence_request", "Maja Ek ansöker om ledighet", "21–24 dec.", 8, false, "Maja Ek", { absence: { id: "demo-abs-1", status: "pending" } }),
+      n("9", "absence_decided", "Din semester är godkänd", "28 dec – 3 jan", 9, true, "Erik Berg", { absence: { id: "demo-abs-2", status: "approved" } }),
+      n("10", "absence_decided", "Din ledighet är nekad", "15–16 dec.", 10, false, "Erik Berg", { absence: { id: "demo-abs-3", status: "rejected", decision_note: "Två andra i teamet är redan lediga de dagarna och vi har kundleverans den 16:e. Hör av dig om du vill flytta ledigheten till veckan efter." } }),
       { kind: "invite", id: "invite-1", at: ago(2), eventId: "demo", title: "Designgenomgång", start: inHours(26), end: inHours(27), organizer: "Anna Lind", link: null, response: "needsAction" },
       { kind: "birthday", id: "birthday-demo", at: ago(0.1), person: { id: "demo-b", name: "Erik Berg", avatar: null } },
       {
@@ -238,6 +247,19 @@ function demo(now: Date, todayISO: string): InboxData {
 
 /** Allt som är relevant för dig: notiser, mötesinbjudningar, påminnelser och mejl – nyast först. */
 export const getInbox = cache(getInboxUncached);
+/** Lägger på ärendets titel och beskrivning på notiser som gäller ett ärende. */
+async function withTasks(items: AppNotification[]): Promise<AppNotification[]> {
+  const ids = [...new Set(items.map((n) => n.task_id).filter((x): x is string => Boolean(x)))];
+  if (!ids.length) return items;
+  const supabase = await createClient();
+  const { data } = await supabase.from("tasks").select("id, title, description").in("id", ids);
+  const byId = new Map((data ?? []).map((t) => [t.id as string, t as { id: string; title: string; description: string | null }]));
+  return items.map((n) => {
+    const t = n.task_id ? byId.get(n.task_id) : null;
+    return t ? { ...n, task_title: t.title, task_description: t.description } : n;
+  });
+}
+
 /** Kopplar kommentarsnotiser till själva kommentaren (den senaste i ärendet före notisen) så att man kan reagera direkt i Inbox. */
 async function withComments(items: AppNotification[], me: string | null): Promise<AppNotification[]> {
   const wanted = items.filter((n) => n.task_id && (n.type === "comment" || (n.type === "mention" && n.title.includes("kommentar"))));
@@ -245,12 +267,12 @@ async function withComments(items: AppNotification[], me: string | null): Promis
   const supabase = await createClient();
   const { data } = await supabase
     .from("task_comments")
-    .select("id, task_id, author_id, created_at, comment_reactions(user_id, emoji, profiles(full_name))")
+    .select("id, task_id, body, author_id, created_at, comment_reactions(user_id, emoji, profiles(full_name))")
     .in("task_id", [...new Set(wanted.map((n) => n.task_id as string))])
     .neq("author_id", me)
     .order("created_at", { ascending: false })
     .limit(200);
-  type Row = { id: string; task_id: string; created_at: string; comment_reactions: { user_id: string; emoji: string; profiles: { full_name: string | null } | null }[] | null };
+  type Row = { id: string; task_id: string; body: string; created_at: string; comment_reactions: { user_id: string; emoji: string; profiles: { full_name: string | null } | null }[] | null };
   const rows = (data ?? []) as unknown as Row[];
   return items.map((n) => {
     if (!wanted.includes(n)) return n;
@@ -265,7 +287,7 @@ async function withComments(items: AppNotification[], me: string | null): Promis
       if (r.profiles?.full_name) e.names.push(r.profiles.full_name);
       by.set(r.emoji, e);
     }
-    return { ...n, comment: { id: c.id, reactions: [...by.values()] } };
+    return { ...n, comment: { id: c.id, body: c.body, reactions: [...by.values()] } };
   });
 }
 
@@ -290,9 +312,10 @@ async function getInboxUncached(): Promise<InboxData> {
     away(todayISO, tz).catch(() => []),
   ]);
   const hide = new Set(hidden);
-  const notisWithComments = await withComments(notis.items, auth.data.user?.id ?? null).catch(() => notis.items);
+  const notisWithTasks = await withTasks(notis.items).catch(() => notis.items);
+  const notisWithComments = await withComments(notisWithTasks, auth.data.user?.id ?? null).catch(() => notisWithTasks);
   const items: InboxItem[] = [
-    ...notisWithComments.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
+    ...notisWithComments.filter((n) => n.type !== "ai_task").map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
     ...rem,
     ...bdays,
     ...awayItems,

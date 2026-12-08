@@ -5,7 +5,7 @@ import { MailTaskDialog } from "./MailTaskDialog";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Baby, Bell, Cake, CalendarOff, ChevronDown, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Sparkles, UserRoundPlus, X } from "lucide-react";
+import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Sparkles, SquareCheckBig, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
@@ -14,13 +14,29 @@ import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
-import { AvatarStack } from "@/components/AssigneeMenu";
+import { Avatar, AvatarStack } from "@/components/AssigneeMenu";
 import { Reactions } from "@/components/Reactions";
+import { DenyDialog, ReasonDialog } from "./AbsenceDialog";
+import { decideAbsence } from "@/lib/actions/absence";
 import { ABSENCE_STYLE, type AbsenceKind } from "@/lib/absence";
 import type { AwayCluster } from "@/lib/data/birthday";
 
+const TONE = {
+  task: "bg-leaf-100 text-leaf-900",
+  info: "bg-primary-soft text-primary",
+  orange: "bg-epic-orange-bg text-epic-orange-fg",
+  purple: "bg-epic-purple-bg text-epic-purple-fg",
+  yellow: "bg-epic-yellow-bg text-epic-yellow-fg",
+  teal: "bg-epic-teal-bg text-epic-teal-fg",
+  pink: "bg-epic-pink-bg text-epic-pink-fg",
+  blue: "bg-epic-blue-bg text-epic-blue-fg",
+  green: "bg-epic-green-bg text-epic-green-fg",
+  gray: "bg-epic-gray-bg text-epic-gray-fg",
+  red: "bg-epic-red-bg text-epic-red-fg",
+  read: "bg-subtle text-muted",
+};
 const NOTI_ICON: Record<NotificationType, typeof Bell> = {
-  assigned: UserRoundPlus,
+  assigned: SquareCheckBig,
   mention: AtSign,
   comment: MessageSquare,
   deadline: CalendarClock,
@@ -29,6 +45,38 @@ const NOTI_ICON: Record<NotificationType, typeof Bell> = {
   absence_request: Palmtree,
   absence_decided: Palmtree,
   absence_cancelled: CalendarX,
+};
+const NOTI_TONE: Record<NotificationType, string> = {
+  assigned: TONE.task,
+  mention: TONE.info,
+  comment: TONE.info,
+  deadline: TONE.orange,
+  ai_task: TONE.purple,
+  time_approval: TONE.yellow,
+  absence_request: TONE.blue,
+  absence_decided: TONE.green,
+  absence_cancelled: TONE.gray,
+};
+/** Knappar i raderna: samma storlek överallt */
+const BTN = "inline-flex items-center gap-1.5 rounded-md border border-line px-3.5 py-2 text-sm text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
+const BTN_PRIMARY = "inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
+const TITLE = "text-base font-medium text-ink";
+const BODY = "text-sm text-ink-2";
+const LINK = "hover:underline focus-visible:underline";
+
+/** Avsändare med avatar och tid. Får storlek av kortet (större i kolumnen, mindre under texten). */
+function Meta({ name, avatar, time, size }: { name?: string | null; avatar?: string | null; time: string; size: "sm" | "md" }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {name && <Avatar name={name} src={avatar} size={size} />}
+      <span>{name ? `${name} · ${time}` : time}</span>
+    </span>
+  );
+}
+/** Första raderna av en längre text som ingress */
+const snippet = (text: string | null | undefined, max = 180) => {
+  const clean = (text ?? "").replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max).trimEnd()}…` : clean;
 };
 const sourceOf = (i: InboxItem) =>
   i.kind === "notification" ? "notifications" : i.kind === "invite" ? "invites" : i.kind === "reminder" ? "reminders" : i.kind === "birthday" ? "birthdays" : i.kind === "away" ? "away" : "mail";
@@ -185,34 +233,34 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
 
 function Shell({
   icon: Icon,
-  big,
-  unread,
+  tone,
   children,
+  meta,
   action,
   dismiss,
 }: {
-  icon?: typeof Bell;
-  /** Stor ikon i en färgad ruta – för sådant som inte är en uppgift åt dig (födelsedagar, ledighet) */
-  big?: { icon: typeof Bell; tone: string };
-  unread?: boolean;
+  icon: typeof Bell;
+  /** Färg på ikonrutan */
+  tone: string;
   children: React.ReactNode;
+  /** Avsändare och tid: egen kolumn när kortet är brett, annars en liten rad under texten */
+  meta?: (size: "sm" | "md") => React.ReactNode;
   action?: React.ReactNode;
   /** Kryss utanför kortet, vertikalt centrerat */
   dismiss?: React.ReactNode;
 }) {
-  const Big = big?.icon;
   return (
-    <div className="flex items-center gap-1.5">
-      <div className={`flex min-w-0 flex-1 items-start gap-3 rounded-xl border border-line bg-surface px-5 ${big ? "py-4" : "py-3.5"}`}>
-      {Big ? (
-        <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${big!.tone}`}>
-          <Big size={22} strokeWidth={1.8} />
+    <div className="@container flex items-center gap-1.5">
+      <div className="group/card flex min-w-0 flex-1 items-center gap-4 rounded-xl border border-line bg-surface px-5 py-5 transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1.1,0.36,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01]">
+        <span className={`grid size-12 shrink-0 place-items-center rounded-xl transition-transform duration-500 ease-[cubic-bezier(0.22,1.1,0.36,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${tone}`}>
+          <Icon size={22} strokeWidth={1.8} />
         </span>
-      ) : (
-        Icon && <Icon size={16} className={`mt-0.5 shrink-0 ${unread ? "text-primary" : "text-muted"}`} />
-      )}
-      <div className="min-w-0 flex-1">{children}</div>
-      {action}
+        <div className="min-w-0 flex-1">
+          {children}
+          {meta && <p className="mt-1.5 text-xs text-muted @3xl:hidden">{meta("sm")}</p>}
+        </div>
+        {meta && <p className="hidden shrink-0 whitespace-nowrap text-right text-sm text-muted @3xl:block">{meta("md")}</p>}
+        {action}
       </div>
       {dismiss}
     </div>
@@ -243,6 +291,7 @@ function Row({
   onMail: (mail: Extract<InboxItem, { kind: "mail" }>, mode: "task" | "plan") => void;
 }) {
   const tz = useTimeZone();
+  const dismiss = <HideButton onClick={onHide} locale={locale} />;
   switch (item.kind) {
     case "notification":
       return <NotificationRow n={item.n} at={item.at} locale={locale} onClear={onClear} />;
@@ -252,28 +301,25 @@ function Row({
       return (
         <Shell
           icon={Clock}
-          unread
+          tone={TONE.yellow}
           action={
-            <span className="flex shrink-0 items-center gap-1">
-              <Link href={item.href} className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
-                <LinkSpinner size={12}>Registrera tid</LinkSpinner>
-              </Link>
-            </span>
+            <Link href={item.href} className={BTN}>
+              <LinkSpinner size={12}>Registrera tid</LinkSpinner>
+            </Link>
           }
-          dismiss={<HideButton onClick={onHide} locale={locale} />}
+          dismiss={dismiss}
         >
-          <p className="text-sm font-medium">{item.title}</p>
-          <p className="text-xs text-ink-2">{item.body}</p>
+          <p className={TITLE}>
+            <Link href={item.href} className={LINK}>{item.title}</Link>
+          </p>
+          <p className={BODY}>{item.body}</p>
         </Shell>
       );
     case "birthday":
       return (
-        <Shell
-          big={{ icon: Cake, tone: "bg-primary-soft text-primary" }}
-          dismiss={<HideButton onClick={onHide} locale={locale} />}
-        >
-          <p className="text-sm font-medium">{item.person.name} {t(locale, "fyller år idag")}</p>
-          <p className="text-xs text-ink-2">{t(locale, "Dags att gratulera!")}</p>
+        <Shell icon={Cake} tone={TONE.pink} action={<Avatar name={item.person.name} src={item.person.avatar} size="md" />} dismiss={dismiss}>
+          <p className={TITLE}>{item.person.name} {t(locale, "fyller år idag")}</p>
+          <p className={BODY}>{t(locale, "Dags att gratulera!")}</p>
         </Shell>
       );
     case "away":
@@ -282,25 +328,36 @@ function Row({
       return (
         <Shell
           icon={Mail}
-          unread
+          tone={TONE.blue}
+          meta={(size) => <Meta name={item.from} time={clock(item.at, tz)} size={size} />}
           action={
-            <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-              <button type="button" onClick={() => onMail(item, "task")} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-hover">
-                <ListPlus size={12} /> {t(locale, "Skapa ärende")}
+            <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              <button type="button" onClick={() => onMail(item, "task")} className={BTN}>
+                <ListPlus size={13} /> {t(locale, "Skapa ärende")}
               </button>
-              <button type="button" onClick={() => onMail(item, "plan")} className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
-                <CalendarPlus size={12} /> {t(locale, "Lägg i veckoplan")}
+              <button type="button" onClick={() => onMail(item, "plan")} className={BTN}>
+                <CalendarPlus size={13} /> {t(locale, "Lägg i veckoplan")}
               </button>
-              <a href={item.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
-                Öppna i Gmail <ExternalLink size={11} />
+              <a
+                href={item.link}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Öppna i Gmail i ny flik"
+                title="Öppna i Gmail i ny flik"
+                className={`${BTN} !px-2.5`}
+              >
+                <span className="grid size-5 place-items-center">
+                  <ExternalLink size={15} />
+                </span>
               </a>
             </span>
           }
-          dismiss={<HideButton onClick={onHide} locale={locale} />}
+          dismiss={dismiss}
         >
-          <p className="truncate text-sm font-medium">{item.subject}</p>
-          <p className="truncate text-xs text-ink-2">{item.snippet}</p>
-          <p className="text-[11px] text-muted">{item.from} · {clock(item.at, tz)}</p>
+          <p className={`truncate ${TITLE}`}>
+            <a href={item.link} target="_blank" rel="noreferrer" className={LINK}>{item.subject}</a>
+          </p>
+          <p className={`line-clamp-2 ${BODY}`}>{item.snippet}</p>
         </Shell>
       );
   }
@@ -310,6 +367,10 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
   const tz = useTimeZone();
   const [read, setRead] = useState(n.read);
   const [reactions, setReactions] = useState(n.comment?.reactions ?? []);
+  const [decision, setDecision] = useState<"approved" | "rejected" | null>(null);
+  const [dialog, setDialog] = useState<"deny" | "reason" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [deciding, startDeciding] = useTransition();
   const router = useRouter();
   const href = notificationHref(n);
   const open = () => {
@@ -319,18 +380,76 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
     }
     if (href) router.push(href);
   };
+  const taskTitle = n.task_title;
+  const ingress = n.comment ? snippet(n.comment.body) : snippet(n.task_description) || (n.body && n.body !== taskTitle ? n.body : "");
+  const markRead = () => {
+    if (!read) {
+      setRead(true);
+      markNotificationsRead(n.id);
+    }
+  };
+  // Ledighet: admin beslutar direkt i notisen; den som ansökt kan läsa varför det blev nej
+  const abs = n.absence;
+  const pendingRequest = n.type === "absence_request" && abs?.status === "pending" && !decision;
+  const decidedAs = n.type === "absence_request" && abs ? (decision ?? (abs.status === "pending" ? null : abs.status)) : null;
+  const rejectedForMe = n.type === "absence_decided" && abs?.status === "rejected";
+  const decide = (approve: boolean, reason?: string) =>
+    new Promise<string | null>((resolve) =>
+      startDeciding(async () => {
+        const res = await decideAbsence(abs!.id, approve, reason);
+        if (res.error) setError(res.error);
+        else {
+          setError(null);
+          setDecision(approve ? "approved" : "rejected");
+          markRead();
+        }
+        resolve(res.error ?? null);
+      }),
+    );
+  // Beskedet "godkänd" behöver ingen knapp; nekad har "Se anledning"
+  const showOpen = Boolean(href) && n.type !== "absence_decided";
+  const tone = rejectedForMe && !read ? TONE.red : read ? TONE.read : NOTI_TONE[n.type];
   return (
+    <>
     <Shell
-      icon={NOTI_ICON[n.type]}
-      unread={!read}
+      icon={rejectedForMe ? CalendarX : NOTI_ICON[n.type]}
+      tone={tone}
+      meta={(size) => <Meta name={n.actor_name} avatar={n.actor_avatar} time={clock(at, tz)} size={size} />}
       action={
-        <span className="flex shrink-0 items-center gap-1">
-          {href && (
-            <button type="button" onClick={open} className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle">
-              Öppna ärendet
+        pendingRequest ? (
+          <span className="flex shrink-0 items-center gap-2">
+            <button type="button" disabled={deciding} onClick={() => setDialog("deny")} className={BTN}>
+              <X size={14} /> Neka
             </button>
-          )}
-        </span>
+            <button type="button" disabled={deciding} onClick={() => decide(true)} className={BTN_PRIMARY}>
+              <Check size={14} /> Godkänn
+            </button>
+          </span>
+        ) : decidedAs ? (
+          <span className="shrink-0 text-sm text-muted">{decidedAs === "approved" ? "Godkänd" : "Nekad"}</span>
+        ) : rejectedForMe ? (
+          <button
+            type="button"
+            onClick={() => {
+              markRead();
+              setDialog("reason");
+            }}
+            className={BTN}
+          >
+            Se anledning
+          </button>
+        ) : (
+          (n.comment || showOpen) && (
+            <span className="flex shrink-0 items-center gap-2">
+              {n.comment && <Reactions comment={{ id: n.comment.id, reactions }} onChange={setReactions} className="" />}
+              {showOpen && (
+                <button type="button" onClick={open} className={BTN}>
+                  {n.task_id ? "Öppna ärendet" : n.note_id ? "Öppna anteckningen" : "Öppna tidrapportering"}
+                </button>
+              )}
+            </span>
+          )
+        )
       }
       dismiss={
         <button
@@ -344,11 +463,28 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
         </button>
       }
     >
-      <p className={`text-sm ${read ? "text-ink-2" : "font-medium"}`}>{n.title}</p>
-      {n.body && <p className="truncate text-xs text-ink-2">{n.body}</p>}
-      <p className="text-[11px] text-muted">{n.actor_name && `${n.actor_name} · `}{clock(at, tz)}</p>
-      {n.comment && <Reactions comment={{ id: n.comment.id, reactions }} onChange={setReactions} />}
+      <p className={TITLE}>
+        {taskTitle ? (
+          <>
+            {n.title}:{" "}
+            {href ? (
+              <Link href={href} onClick={markRead} className={`font-medium text-ink ${LINK}`}>
+                {taskTitle}
+              </Link>
+            ) : (
+              <span className="font-medium text-ink">{taskTitle}</span>
+            )}
+          </>
+        ) : (
+          n.title
+        )}
+      </p>
+      {ingress && <p className={`mt-0.5 line-clamp-2 ${BODY}`}>{ingress}</p>}
+      {error && <p role="alert" className="mt-1 text-sm text-alert">{error}</p>}
     </Shell>
+    {dialog === "deny" && <DenyDialog subtitle={`${n.title} · ${n.body ?? ""}`} onSubmit={(reason) => decide(false, reason)} onClose={() => setDialog(null)} />}
+    {dialog === "reason" && <ReasonDialog title={n.title} subtitle={n.body ?? ""} reason={abs?.decision_note ?? null} onClose={() => setDialog(null)} />}
+    </>
   );
 }
 
@@ -378,53 +514,30 @@ function dateSpan(start: string, end: string, locale: Locale) {
   return `${f(start, { day: "numeric", month: "short" })} – ${f(end, { day: "numeric", month: "short" })}`;
 }
 
-/** Kollegor som är lediga. Många samtidigt slås ihop till en rad (med avatarer och en lista man kan veckla ut). */
+/** Kollegor som är lediga. Många samtidigt slås ihop till en rad; avatarerna visar namn och datum när man hovrar. */
 function AwayRow({ cluster, todayISO, locale, onHide }: { cluster: AwayCluster; todayISO: string; locale: Locale; onHide: () => void }) {
-  const [open, setOpen] = useState(false);
   const { kind, people } = cluster;
   const ongoing = cluster.start <= todayISO;
   const when = ongoing ? `${t(locale, "Till och med")} ${dateSpan(cluster.end, cluster.end, locale)}` : dateSpan(cluster.start, cluster.end, locale);
-  const many = people.length > 1;
   return (
     <Shell
-      big={{ icon: AWAY_ICON[kind as keyof typeof AWAY_ICON] ?? CalendarOff, tone: ABSENCE_STYLE[kind] }}
+      icon={AWAY_ICON[kind as keyof typeof AWAY_ICON] ?? CalendarOff}
+      tone={ABSENCE_STYLE[kind]}
       action={
-        <span className="flex shrink-0 items-center gap-1">
-          {many && (
-            <button
-              type="button"
-              onClick={() => setOpen((o) => !o)}
-              aria-expanded={open}
-              className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle"
-            >
-              {t(locale, open ? "Dölj lista" : "Visa vilka")}
-              <ChevronDown size={12} className={open ? "rotate-180" : ""} />
-            </button>
-          )}
-        </span>
+        <AvatarStack
+          size="md"
+          tooltip
+          max={6}
+          people={people.map((p) => ({ name: p.name, src: p.avatar, label: `${p.name} · ${dateSpan(p.start, p.end, locale)}` }))}
+        />
       }
       dismiss={<HideButton onClick={onHide} locale={locale} />}
     >
-      <p className="text-sm font-medium">{awayTitle(kind, people, locale)}</p>
-      <p className="text-xs text-ink-2">
+      <p className={TITLE}>{awayTitle(kind, people, locale)}</p>
+      <p className={BODY}>
         {when}
-        {many && people.length > 3 && ` · ${nameList(people.map((p) => firstName(p.name)), locale, 3)}`}
+        {people.length > 3 && ` · ${nameList(people.map((p) => firstName(p.name)), locale, 3)}`}
       </p>
-      {many && !open && (
-        <span className="mt-1.5 block">
-          <AvatarStack size="md" people={people.slice(0, 6).map((p) => ({ name: p.name, src: p.avatar }))} />
-        </span>
-      )}
-      {open && (
-        <ul className="mt-2 space-y-1 text-xs">
-          {people.map((p) => (
-            <li key={p.id} className="flex items-baseline gap-2">
-              <span className="font-medium text-ink-2">{p.name}</span>
-              <span className="text-muted">{dateSpan(p.start, p.end, locale)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
     </Shell>
   );
 }
@@ -446,25 +559,39 @@ function InviteRow({ item, locale, onHide }: { item: Extract<InboxItem, { kind: 
         setResponse(r);
       }
     });
-  const btn = "rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent";
   return (
-    <Shell icon={response === "needsAction" ? CalendarClock : CalendarCheck} unread={response === "needsAction"} dismiss={<HideButton onClick={onHide} locale={locale} />}>
-      <p className="text-sm font-medium">{item.title}</p>
-      <p className="text-xs text-ink-2">{when}{item.organizer && ` · ${item.organizer}`}</p>
-      {response === "needsAction" ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <button type="button" disabled={pending} onClick={() => answer("accepted")} className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
-            Tacka ja
-          </button>
-          <button type="button" disabled={pending} onClick={() => answer("tentative")} className={btn}>Kanske</button>
-          <button type="button" disabled={pending} onClick={() => answer("declined")} className={btn}>Tacka nej</button>
-          {item.link && (
-            <a href={item.link} target="_blank" rel="noreferrer" className="ml-1 text-xs text-muted hover:text-ink">Visa i kalendern</a>
-          )}
-        </div>
-      ) : (
-        <p className="mt-1 text-xs text-muted">{ANSWERS[response]}</p>
-      )}
+    <Shell
+      icon={response === "needsAction" ? CalendarClock : CalendarCheck}
+      meta={item.organizer ? (size) => <Meta name={item.organizer} time={clock(item.at, tz)} size={size} /> : undefined}
+      tone={response === "needsAction" ? TONE.teal : TONE.read}
+      action={
+        response === "needsAction" ? (
+          <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+            <button type="button" disabled={pending} onClick={() => answer("accepted")} className={BTN_PRIMARY}>
+              Tacka ja
+            </button>
+            <button type="button" disabled={pending} onClick={() => answer("tentative")} className={BTN}>Kanske</button>
+            <button type="button" disabled={pending} onClick={() => answer("declined")} className={BTN}>Tacka nej</button>
+            {item.link && (
+              <a href={item.link} target="_blank" rel="noreferrer" className={BTN}>
+                Visa i kalendern <ExternalLink size={12} />
+              </a>
+            )}
+          </span>
+        ) : (
+          <span className="shrink-0 text-sm text-muted">{ANSWERS[response]}</span>
+        )
+      }
+      dismiss={<HideButton onClick={onHide} locale={locale} />}
+    >
+      <p className={TITLE}>
+        {item.link ? (
+          <a href={item.link} target="_blank" rel="noreferrer" className={LINK}>{item.title}</a>
+        ) : (
+          item.title
+        )}
+      </p>
+      <p className={BODY}>{when}</p>
       {error && <p role="alert" className="mt-1 text-xs text-alert">{error}</p>}
     </Shell>
   );

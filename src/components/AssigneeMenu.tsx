@@ -32,15 +32,46 @@ export function Avatar({ name, src, size = "sm" }: { name: string | null; src?: 
   );
 }
 
-/** Flera avatarer som överlappar lite. Vit ring runt varje gör att de syns mot alla bakgrunder. */
-export function AvatarStack({ people, size = "sm" }: { people: { name: string | null; src?: string | null }[]; size?: "sm" | "md" }) {
+/**
+ * Flera avatarer som överlappar lite. Vit ring runt varje gör att de syns mot alla bakgrunder.
+ * Med `tooltip` visas namnet (eller `label`) när man hovrar; `max` döljer resten bakom "+N".
+ */
+export function AvatarStack({
+  people,
+  size = "sm",
+  tooltip = false,
+  max,
+}: {
+  people: { name: string | null; src?: string | null; label?: string }[];
+  size?: "sm" | "md";
+  tooltip?: boolean;
+  max?: number;
+}) {
+  const shown = max && people.length > max ? people.slice(0, max) : people;
+  const rest = people.length - shown.length;
+  const tip = (text: string) =>
+    tooltip && (
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100"
+      >
+        {text}
+      </span>
+    );
   return (
     <span className="inline-flex items-center">
-      {people.map((p, i) => (
-        <span key={i} className="-ml-1.5 rounded-full ring-2 ring-surface first:ml-0">
+      {shown.map((p, i) => (
+        <span key={i} className="group relative -ml-1.5 rounded-full ring-2 ring-surface first:ml-0">
           <Avatar name={p.name} src={p.src} size={size} />
+          {tip(p.label ?? p.name ?? "")}
         </span>
       ))}
+      {rest > 0 && (
+        <span className={`group relative -ml-1.5 grid place-items-center rounded-full bg-subtle font-medium text-ink-2 ring-2 ring-surface ${size === "sm" ? "size-5 text-[10px]" : "size-7 text-xs"}`}>
+          +{rest}
+          {tip(people.slice(shown.length).map((p) => p.name).join(", "))}
+        </span>
+      )}
     </span>
   );
 }

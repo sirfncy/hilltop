@@ -7,7 +7,7 @@ import { REACTION_EMOJIS, type Reaction } from "@/lib/types";
 import { useClickOutside } from "./TaskBits";
 
 /** Reaktioner under en kommentar: de som finns som små piller, plus en knapp för att lägga till. */
-export function Reactions({ comment, onChange }: { comment: { id: string; reactions: Reaction[] }; onChange: (r: Reaction[]) => void }) {
+export function Reactions({ comment, onChange, className = "mt-2" }: { comment: { id: string; reactions: Reaction[] }; onChange: (r: Reaction[]) => void; className?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useClickOutside(root, open, () => setOpen(false));
@@ -28,7 +28,7 @@ export function Reactions({ comment, onChange }: { comment: { id: string; reacti
   };
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+    <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
       {comment.reactions.map((r) => (
         <button
           key={r.emoji}

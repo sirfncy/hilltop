@@ -26,7 +26,7 @@ export function Sidebar({
   demo: boolean;
   /** Bara under lokal utveckling: konton att växla mellan. */
   devAccounts?: Profile[] | null;
-  /** Antal olästa i Inbox, visas som märke vid menyvalet. */
+  /** Antal olästa i Inbox. Visas som en röd prick (utan siffra) vid menyvalet när det är fler än noll. */
   inboxUnread?: number;
   /** Stjärnmarkerade projekt – visas under Projekt */
   starred?: { id: string; name: string }[];
@@ -86,9 +86,8 @@ export function Sidebar({
           </LinkSpinner>
           {t(locale, item.label)}
           {item.href === "/inbox" && inboxUnread > 0 && (
-            <span className="ml-auto grid h-4 min-w-4 place-items-center rounded-full bg-alert px-1 text-[11px] font-semibold leading-none tabular-nums text-white">
-              {inboxUnread > 99 ? "99+" : inboxUnread}
-              <span className="sr-only"> {t(locale, "olästa")}</span>
+            <span className="ml-auto size-2 rounded-full bg-alert">
+              <span className="sr-only">{t(locale, "olästa")}</span>
             </span>
           )}
         </Link>
