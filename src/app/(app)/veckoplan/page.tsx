@@ -8,6 +8,7 @@ import { getCalendarEvents } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { getMyAbsence } from "@/lib/data/absence";
+import { getAwayPeople } from "@/lib/data/birthday";
 import { WeekView } from "./WeekView";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getLocale } from "@/lib/locale";
@@ -32,12 +33,13 @@ async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> })
   const v = (await searchParams).v;
   const m = v?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   const weekStart = startOfWeek(m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : today);
-  const [ownTasks, events, projects, people, absence] = await Promise.all([
+  const [ownTasks, events, projects, people, absence, away] = await Promise.all([
     getWeekTasks(weekStart),
     getCalendarEvents(new Date(dayRangeUtc(toISODate(weekStart), tz).from), new Date(dayRangeUtc(toISODate(addDays(weekStart, 4)), tz).to)),
     getProjects(),
     getPeople(),
     getMyAbsence(weekStart),
+    isSupabaseConfigured ? getAwayPeople(toISODate(weekStart), toISODate(addDays(weekStart, 4))) : Promise.resolve([{ id: "d1", name: "Sara Lind", start: toISODate(addDays(weekStart, 1)), end: toISODate(addDays(weekStart, 2)) }, { id: "d2", name: "Omar Khan", start: toISODate(addDays(weekStart, 2)), end: toISODate(addDays(weekStart, 2)) }]),
   ]);
 
   return (
@@ -47,6 +49,7 @@ async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> })
       nextWeek={toISODate(addDays(weekStart, 7))}
       isCurrentWeek={toISODate(weekStart) === toISODate(startOfWeek(today))}
       absences={absence.week}
+      away={away}
       title={`Vecka ${isoWeekNumber(weekStart)}`}
       days={DAY_NAMES.map((name, i) => {
         const date = addDays(weekStart, i);

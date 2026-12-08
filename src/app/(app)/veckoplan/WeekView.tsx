@@ -62,6 +62,7 @@ export function WeekView({
   nextWeek,
   isCurrentWeek,
   absences,
+  away,
   locale,
 }: {
   eyebrow: string;
@@ -76,6 +77,7 @@ export function WeekView({
   nextWeek: string;
   isCurrentWeek: boolean;
   absences: Absence[];
+  away: { id: string; name: string; start: string; end: string }[];
   locale: Locale;
 }) {
   const tz = useTimeZone();
@@ -138,6 +140,7 @@ export function WeekView({
   );
   const untimed = tasks.filter((t) => t.scheduled_date && !t.start_at);
   const absenceOn = (iso: string) => absences.filter((a) => a.start_date <= iso && a.end_date >= iso);
+  const awayOn = (iso: string) => away.filter((a) => a.start <= iso && a.end >= iso).map((a) => a.name);
   const showTopRow = untimed.length > 0 || days.some((d) => absenceOn(d.iso).length > 0);
 
   return (
@@ -216,6 +219,7 @@ export function WeekView({
                 >
                   <div className="text-[11px] uppercase tracking-wider text-muted">{d.name}</div>
                   <div className={`text-base ${isToday ? "font-semibold text-primary" : "font-medium"}`}>{d.dayOfMonth}</div>
+                  <AwayNote names={awayOn(d.iso)} locale={locale} />
                 </div>
               );
             })}
@@ -276,6 +280,18 @@ export function WeekView({
       </div>
 
       {draft && <NewTaskDialog key={`${draft.date}-${draft.start}-${draft.todo?.id ?? ""}`} draft={draft} days={days} projects={projects} demo={demo} locale={locale} onClose={() => setDraft(null)} />}
+    </div>
+  );
+}
+
+/** Diskret rad under datumet: vilka kollegor som är lediga den dagen. */
+function AwayNote({ names, locale }: { names: string[]; locale: Locale }) {
+  if (names.length === 0) return null;
+  const first = (n: string) => n.split(" ")[0];
+  const label = names.length <= 2 ? names.map(first).join(", ") : `${first(names[0])} +${names.length - 1}`;
+  return (
+    <div className="mt-0.5 truncate text-[11px] text-muted" title={`${t(locale, "Lediga")}: ${names.join(", ")}`}>
+      {label} {t(locale, names.length === 1 ? "ledig" : "lediga")}
     </div>
   );
 }

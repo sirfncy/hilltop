@@ -9,6 +9,10 @@ export const LOCALES: { key: Locale; label: string }[] = [
  * Lägg till fler rader här för att översätta fler delar av appen.
  */
 const en: Record<string, string> = {
+  // Veckoplan: kollegor som är lediga
+  Lediga: "Away",
+  ledig: "away",
+  lediga: "away",
   // Sprint
   "Konfigurera sprint": "Configure sprint",
   Slutdatum: "End date",

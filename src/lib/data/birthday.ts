@@ -66,3 +66,13 @@ export async function getTeamAway(fromISO: string, toISO: string): Promise<AwayC
   }
   return clusters;
 }
+
+/** Kollegor som är lediga under en vecka – en rad per person, till veckoplanen. */
+export async function getAwayPeople(fromISO: string, toISO: string): Promise<{ id: string; name: string; start: string; end: string }[]> {
+  const clusters = await getTeamAway(fromISO, toISO);
+  const seen = new Set<string>();
+  return clusters
+    .flatMap((c) => c.people)
+    .filter((p) => (seen.has(`${p.id}-${p.start}`) ? false : (seen.add(`${p.id}-${p.start}`), true)))
+    .map((p) => ({ id: p.id, name: p.name, start: p.start, end: p.end }));
+}
