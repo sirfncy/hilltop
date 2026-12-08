@@ -187,7 +187,7 @@ function WeekStats({
           {diff > 0 && <dd className="mt-1 text-xs text-primary">Det som är över går till flex</dd>}
           <dd className="mt-auto pt-3" aria-hidden>
             <div className="h-2 overflow-hidden rounded-full bg-subtle">
-              <div className="h-full bg-primary/60" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
+              <div className="h-full bg-primary" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
             </div>
           </dd>
         </div>
