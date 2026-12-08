@@ -28,7 +28,7 @@ export function ProjectMembers({ projectId, members, others, meId, canManage = t
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
         {members.length === 0 && <li className="px-5 py-3 text-sm text-muted">Inga medlemmar.</li>}
         {members.map((m) => (
-          <li key={m.id} className="group flex items-center gap-3 px-5 py-2.5">
+          <li key={m.id} className="flex items-center gap-3 px-5 py-2.5">
             <Avatar name={m.full_name ?? m.email} src={m.avatar_url} size="md" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">
@@ -37,12 +37,12 @@ export function ProjectMembers({ projectId, members, others, meId, canManage = t
               </span>
               {m.full_name && <span className="block truncate text-xs text-muted">{m.email}</span>}
             </span>
-            {m.user_type === "kund" && <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">Kund</span>}
+            <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{m.user_type === "kund" ? "Kund" : "Anställd"}</span>
             {canManage && m.user_type !== "kund" && <button
               type="button"
               aria-label={`Ta bort ${m.full_name ?? m.email} från projektet`}
               onClick={() => run(() => removeProjectMember(projectId, m.id))}
-              className="rounded-md p-1.5 text-muted opacity-0 hover:bg-subtle hover:text-alert focus:opacity-100 group-hover:opacity-100"
+              className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-alert"
             >
               <X size={15} />
             </button>}

@@ -52,7 +52,8 @@ export function Sidebar({
 
   const admin = adminNav.filter((i) => canSee(i, profile.role));
   const renderItem = (item: NavItem) => {
-    const active = pathname === item.href || pathname.startsWith(item.href + "/");
+    // På ett enskilt projekt är det projektet som är markerat, inte "Projekt"
+    const active = item.href === "/projekt" && pathname.startsWith("/projekt/") ? false : pathname === item.href || pathname.startsWith(item.href + "/");
     const Icon = item.icon;
 
     // Sidor som inte är byggda än: nedtonade och inte klickbara

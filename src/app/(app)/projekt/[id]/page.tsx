@@ -1,4 +1,3 @@
-import { LinkDot } from "@/components/Spinner";
 import { KanbanBoard } from "../../braden/KanbanBoard";
 import { getTaskRef } from "@/lib/data/projectExtras";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -122,7 +121,6 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             }`}
           >
             {t.label} {t.count != null && <span className="text-xs text-muted">{t.count}</span>}
-            <LinkDot />
           </Link>
         ))}
       </nav>}
