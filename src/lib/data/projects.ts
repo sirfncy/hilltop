@@ -23,11 +23,12 @@ export async function getProjects({ includePaused = false }: { includePaused?: b
       status: p.status,
       task_count: p.task_count,
       open_count: p.open_count,
+      members: DEMO_PEOPLE.map((x) => ({ name: x.full_name, avatar_url: null })),
     }));
   }
 
   const supabase = await createClient();
-  let query = supabase.from("projects").select("id, name, code, status, icon_url, tasks(status)").order("name", { ascending: true });
+  let query = supabase.from("projects").select("id, name, code, status, icon_url, tasks(status), project_members(profiles(full_name, email, avatar_url, active))").order("name", { ascending: true });
   if (!includePaused) query = query.neq("status", "pausat");
   const { data, error } = await query;
 
@@ -35,10 +36,17 @@ export async function getProjects({ includePaused = false }: { includePaused?: b
     console.error("getProjects:", error.message);
     return [];
   }
-  return data.map(({ tasks, ...p }) => {
+  return data.map(({ tasks, project_members, ...p }) => {
     const list = (tasks ?? []) as { status: Task["status"] }[];
+    type M = { profiles: { full_name: string | null; email: string | null; avatar_url: string | null; active: boolean } | null };
+    const members = ((project_members ?? []) as unknown as M[])
+      .map((m) => m.profiles)
+      .filter((x): x is NonNullable<M["profiles"]> => Boolean(x) && x!.active)
+      .map((x) => ({ name: x.full_name ?? x.email, avatar_url: x.avatar_url }))
+      .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "sv"));
     return {
       ...(p as Omit<ProjectSummary, "task_count" | "open_count">),
+      members,
       task_count: list.length,
       open_count: list.filter((t) => t.status !== "done").length,
     };

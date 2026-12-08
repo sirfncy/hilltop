@@ -32,6 +32,8 @@ export type ProjectSummary = {
   open_count: number;
   /** Rund projektikon (bild) */
   icon_url?: string | null;
+  /** Projektets medlemmar (bara i projektlistan) */
+  members?: { name: string | null; avatar_url: string | null }[];
   /** false = tid på projektet faktureras aldrig */
   billable?: boolean;
 };

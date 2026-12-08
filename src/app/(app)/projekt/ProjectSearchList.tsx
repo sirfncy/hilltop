@@ -4,6 +4,7 @@ import { LinkSpinner } from "@/components/Spinner";
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Pause, Search } from "lucide-react";
+import { AvatarStack } from "@/components/AssigneeMenu";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import type { ProjectSummary } from "@/lib/types";
 
@@ -40,7 +41,7 @@ export function ProjectSearchList({ projects, showIcons = true }: { projects: Pr
               <span className="w-16 shrink-0 text-xs font-medium tracking-wide text-muted">{p.code ?? "–"}</span>
               <span className={`min-w-0 flex-1 truncate font-medium ${paused ? "text-muted" : ""}`}>{p.name}</span>
               {paused && <PausedBadge />}
-              <span className="shrink-0 text-xs text-muted">{p.open_count} öppna</span>
+              {p.members && p.members.length > 0 && <MemberAvatars members={p.members} />}
               <LinkSpinner><ChevronRight size={16} className="text-line-strong" /></LinkSpinner>
             </Link>
           </li>
@@ -57,6 +58,20 @@ export function PausedBadge() {
     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sun-700/30 bg-sun-100 px-2 py-0.5 text-[11px] font-medium text-sun-900">
       <Pause size={10} aria-hidden />
       Pausat
+    </span>
+  );
+}
+
+const MAX_AVATARS = 5;
+
+/** Projektets medlemmar som överlappande avatarer (högst fem, sedan +N). */
+function MemberAvatars({ members }: { members: NonNullable<ProjectSummary["members"]> }) {
+  const shown = members.slice(0, MAX_AVATARS);
+  const more = members.length - shown.length;
+  return (
+    <span className="flex shrink-0 items-center gap-1.5" title={members.map((m) => m.name).filter(Boolean).join(", ")}>
+      <AvatarStack people={shown.map((m) => ({ name: m.name, src: m.avatar_url }))} size="md" />
+      {more > 0 && <span className="text-xs text-muted">+{more}</span>}
     </span>
   );
 }
