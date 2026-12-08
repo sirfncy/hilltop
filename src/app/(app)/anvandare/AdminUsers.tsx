@@ -1,5 +1,6 @@
 "use client";
 
+import { Segmented } from "@/components/Segmented";
 import { useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { AvatarUpload } from "@/components/AvatarUpload";
@@ -38,11 +39,10 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
       (!q || [u.full_name, u.email, u.company].some((v) => v?.toLowerCase().includes(q))),
   );
   const removed = users.filter((u) => !u.active);
-  const count = (t: "anstalld" | "kund") => users.filter((u) => u.active && u.user_type === t).length;
   const filters = [
-    { key: "alla", label: "Alla", n: users.filter((u) => u.active).length },
-    { key: "anstalld", label: "Anställda", n: count("anstalld") },
-    { key: "kund", label: "Kunder", n: count("kund") },
+    { key: "alla", label: "Alla" },
+    { key: "anstalld", label: "Anställda" },
+    { key: "kund", label: "Kunder" },
   ] as const;
 
   return (
@@ -61,20 +61,12 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
             className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
           />
         </label>
-        <div role="radiogroup" aria-label="Typ av användare" className="flex gap-1 rounded-lg bg-subtle p-0.5">
-          {filters.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              role="radio"
-              aria-checked={type === f.key}
-              onClick={() => setType(f.key)}
-              className={`rounded-md px-3 py-1 text-sm transition-colors ${type === f.key ? "bg-surface font-medium text-ink shadow-sm" : "text-muted hover:text-ink"}`}
-            >
-              {f.label} <span className="text-xs text-muted">{f.n}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Typ av användare"
+          value={type}
+          onChange={setType}
+          options={filters.map((f) => ({ value: f.key, label: f.label }))}
+        />
       </div>
 
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>

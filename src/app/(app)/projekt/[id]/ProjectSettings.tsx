@@ -1,5 +1,6 @@
 "use client";
 
+import { Segmented } from "@/components/Segmented";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useState, useTransition } from "react";
 import { FolderOpen, Plus, Settings, Trash2, X } from "lucide-react";
@@ -75,7 +76,7 @@ function SettingsPanel({
       )}
 
       <Field label="Status" hint={project.status === "pausat" ? "Pausade projekt syns bara under Projekt." : undefined}>
-        <Segmented
+        <Choice
           label="Status"
           value={project.status === "pausat" ? "pausat" : "aktivt"}
           options={[
@@ -87,7 +88,7 @@ function SettingsPanel({
       </Field>
 
       <Field label="Arbetssätt" hint={project.work_mode === "continuous" ? "Inga sprintar – allt som inte är klart ligger på brädet." : "Ärenden planeras i sprintar."}>
-        <Segmented
+        <Choice
           label="Arbetssätt"
           value={project.work_mode}
           options={[
@@ -150,35 +151,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: [T, string][];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-subtle p-0.5">
-      {options.map(([key, text]) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          aria-checked={value === key}
-          onClick={() => value !== key && onChange(key)}
-          className={`rounded-md px-3 py-1 text-sm transition-colors ${
-            value === key ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-2 hover:text-ink"
-          }`}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+  return <Segmented label={label} value={value} onChange={onChange} options={options.map(([key, text]) => ({ value: key, label: text }))} />;
 }
 
 /** Google Drive-mapp: allt i mappen (och undermappar) visas under Dokument. */

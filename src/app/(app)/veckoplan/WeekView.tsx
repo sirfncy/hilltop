@@ -1,5 +1,6 @@
 "use client";
 
+import { Segmented } from "@/components/Segmented";
 import { LinkSpinner } from "@/components/Spinner";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -492,20 +493,17 @@ function NewTaskDialog({
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-subtle p-1" role="tablist" aria-label={t(locale, "Lägg in ärende")}>
-          {(["new", "existing"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => chooseMode(m)}
-              className={`rounded-md py-1.5 text-sm ${mode === m ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-2 hover:text-ink"}`}
-            >
-              {t(locale, m === "new" ? "Nytt" : "Befintligt")}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t(locale, "Lägg in ärende")}
+          fill
+          className="mt-5"
+          value={mode}
+          onChange={chooseMode}
+          options={[
+            { value: "new", label: t(locale, "Nytt") },
+            { value: "existing", label: t(locale, "Befintligt") },
+          ]}
+        />
 
         {mode === "new" ? (
           <>

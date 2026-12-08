@@ -1,5 +1,6 @@
 "use client";
 
+import { Segmented } from "@/components/Segmented";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { CalendarDays, Columns3, Download, ExternalLink, Layers, ListTree, Plus, Table2, Undo2 } from "lucide-react";
 import { AssigneeMenu } from "@/components/AssigneeMenu";
@@ -296,14 +297,17 @@ export function KanbanBoard({
         <div className="ml-2">
           <PersonFilter people={people} assigned={assigned} value={personFilter} onChange={setPersonFilter} />
         </div>
-        <div role="group" aria-label="Vy" className="ml-auto inline-flex rounded-md border border-line bg-surface p-0.5">
-          <ViewButton active={view === "board"} label="Kanban" onClick={() => chooseView("board")}>
-            <Columns3 size={15} />
-          </ViewButton>
-          <ViewButton active={view === "table"} label="Tabell" onClick={() => chooseView("table")}>
-            <Table2 size={15} />
-          </ViewButton>
-        </div>
+        <Segmented
+          label="Vy"
+          size="sm"
+          className="ml-auto"
+          value={view}
+          onChange={chooseView}
+          options={[
+            { value: "board", label: "Kanban", icon: <Columns3 size={15} />, iconOnly: true },
+            { value: "table", label: "Tabell", icon: <Table2 size={15} />, iconOnly: true },
+          ]}
+        />
       </div>
 
       {view === "table" && (
@@ -573,21 +577,6 @@ function StatusDot({ status }: { status: BoardColumn["task_status"] }) {
 
 function DropLine() {
   return <div className="my-0.5 h-0.5 rounded-full bg-primary" aria-hidden />;
-}
-
-function ViewButton({ active, label, onClick, children }: { active: boolean; label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={`grid size-7 place-items-center rounded ${active ? "bg-subtle text-ink" : "text-muted hover:text-ink"}`}
-    >
-      {children}
-    </button>
-  );
 }
 
 /** Brädet som tabell: samma rader som i Mitt arbete och projektets ärenden. */

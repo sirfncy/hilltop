@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, Users } from "lucide-react";
 import { LinkSpinner } from "@/components/Spinner";
+import { Segmented } from "@/components/Segmented";
 import { FilterMenu } from "@/components/FilterMenu";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -34,7 +35,6 @@ export function StatsToolbar({ locale, view, anchor, prev, next, person, people,
   };
   const exportParams = new URLSearchParams({ vy: view, d: anchor });
   if (person) exportParams.set("person", person);
-  const seg = (active: boolean) => `rounded px-2.5 py-1 text-sm ${active ? "bg-subtle text-ink" : "text-muted hover:text-ink"}`;
   const prevLabel = t(locale, view === "vecka" ? "Förra veckan" : "Förra månaden");
   const nextLabel = t(locale, view === "vecka" ? "Nästa vecka" : "Nästa månad");
 
@@ -55,14 +55,16 @@ export function StatsToolbar({ locale, view, anchor, prev, next, person, people,
           <ChevronRight size={16} />
         </LinkSpinner>
       </Link>
-      <div role="group" aria-label={t(locale, "Period")} className="ml-1 inline-flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5">
-        <Link href={href({ vy: "vecka", d: anchor })} aria-current={view === "vecka" ? "page" : undefined} className={seg(view === "vecka")}>
-          <LinkSpinner size={13}>{t(locale, "Vecka")}</LinkSpinner>
-        </Link>
-        <Link href={href({ vy: "manad", d: anchor })} aria-current={view === "manad" ? "page" : undefined} className={seg(view === "manad")}>
-          <LinkSpinner size={13}>{t(locale, "Månad")}</LinkSpinner>
-        </Link>
-      </div>
+      <Segmented
+        label={t(locale, "Period")}
+        size="sm"
+        className="ml-1"
+        value={view}
+        options={[
+          { value: "vecka", label: t(locale, "Vecka"), href: href({ vy: "vecka", d: anchor }) },
+          { value: "manad", label: t(locale, "Månad"), href: href({ vy: "manad", d: anchor }) },
+        ]}
+      />
       <FilterMenu
         label={t(locale, "Medarbetare")}
         icon={<Users size={14} className="shrink-0" />}
