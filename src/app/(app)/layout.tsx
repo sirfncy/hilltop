@@ -45,7 +45,7 @@ async function SidebarWithProfile() {
     const projects = await getProjects({ includePaused: true });
     return (
       <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
-        <CustomerSidebar profile={profile} demo={!isSupabaseConfigured} projects={projects} locale={await getLocale()} />
+        <CustomerSidebar profile={profile} demo={!isSupabaseConfigured} projects={projects} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
       </TimeZoneProvider>
     );
   }

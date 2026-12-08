@@ -35,9 +35,9 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Kunder får bara se projekt (och sina egna inställningar) – alla andra sidor skickas till projektlistan
+  // Kunder får bara se projekt, sin Inbox (bara sådant som rör dem) och sina egna inställningar – alla andra sidor skickas till projektlistan
   const path = request.nextUrl.pathname;
-  const customerAllowed = ["/projekt", "/installningar", "/api", "/oauth", "/_next"].some((p) => path === p || path.startsWith(p + "/"));
+  const customerAllowed = ["/projekt", "/inbox", "/installningar", "/api", "/oauth", "/_next"].some((p) => path === p || path.startsWith(p + "/"));
   if (data?.claims && !isPublic && !customerAllowed) {
     const { data: profile } = await supabase.from("profiles").select("user_type").eq("id", data.claims.sub).maybeSingle();
     if (profile?.user_type === "kund") {

@@ -280,6 +280,9 @@ select {
 @keyframes slide-in-right { from { transform: translateX(100%); } }
 @keyframes slide-out-right { to { transform: translateX(100%); } }
 @keyframes fade-out { to { opacity: 0; } }
+/* Tomt Inbox: ikonen svävar lugnt och en ring sprider sig bakom */
+@keyframes float-soft { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes ring-out { 0% { transform: scale(1); opacity: 0.45; } 100% { transform: scale(1.7); opacity: 0; } }
 
 .fade-in { animation: fade-in 150ms ease-out; }
 /* Mittcentrerade dialoger (inte slideovers) */
