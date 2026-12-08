@@ -1,4 +1,4 @@
-import { LinkDot, LinkSpinner } from "@/components/Spinner";
+import { LinkDot } from "@/components/Spinner";
 import { KanbanBoard } from "../../braden/KanbanBoard";
 import { getTaskRef } from "@/lib/data/projectExtras";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -9,7 +9,6 @@ import { ListSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { getMyRole, getPeople } from "@/lib/data/people";
 import { getBoardView, getProject, isProjectStarred } from "@/lib/data/projects";
@@ -34,12 +33,6 @@ export const metadata = { title: "Projekt · Hilltop" };
 export default function Page({ params, searchParams }: PageProps<"/projekt/[id]">) {
   return (
     <div className="page">
-      <Link href="/projekt" className="mb-4 inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
-        <LinkSpinner size={14}>
-          <ArrowLeft size={14} />
-        </LinkSpinner>
-        Alla projekt
-      </Link>
       <Suspense fallback={<ListSkeleton header={false} />}>
         <ProjectView params={params} searchParams={searchParams} />
       </Suspense>
@@ -96,7 +89,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
           <div className="flex items-center gap-3">
             {!isCustomer && (canEdit && me ? <ProjectIconUpload projectId={project.id} userId={me.id} name={project.name} src={project.icon_url} /> : <ProjectIcon name={project.name} src={project.icon_url} size="lg" />)}
             <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
-            {!isCustomer && <StarButton projectId={project.id} starred={starred} />}
+            {!isCustomer && <StarButton projectId={project.id} name={project.name} starred={starred} />}
           </div>
           {project.work_mode === "continuous" && <p className="mt-1 text-xs text-muted">Löpande arbete</p>}
         </div>

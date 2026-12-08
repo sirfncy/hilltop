@@ -15,7 +15,7 @@ export function ProjectName({ projectId, name, canEdit }: { projectId: string; n
 
   const heading = "font-display text-[28px] font-medium leading-tight tracking-tight";
 
-  if (!canEdit) return <h1 className={`mt-1.5 ${heading}`}>{name}</h1>;
+  if (!canEdit) return <h1 className={heading}>{name}</h1>;
 
   const save = () => {
     setEditing(false);
@@ -36,7 +36,7 @@ export function ProjectName({ projectId, name, canEdit }: { projectId: string; n
   };
 
   return (
-    <div className="mt-1.5">
+    <div>
       {editing ? (
         <input
           autoFocus
@@ -63,7 +63,7 @@ export function ProjectName({ projectId, name, canEdit }: { projectId: string; n
             className="group -mx-2 inline-flex items-center gap-2 rounded-md px-2 text-left hover:bg-subtle"
           >
             {shown}
-            <Pencil size={16} className="text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+            <Pencil size={16} className="hidden text-muted group-hover:block group-focus-visible:block" />
             <span className="sr-only">– byt namn</span>
           </button>
         </h1>

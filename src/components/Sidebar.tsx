@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { reconcileStarOverrides, useStarOverrides } from "@/lib/starStore";
 import { ChevronsUpDown, LogOut, Menu, Settings, Star, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
@@ -18,7 +19,7 @@ export function Sidebar({
   demo,
   devAccounts,
   inboxUnread = 0,
-  starred = [],
+  starred: serverStarred = [],
   locale = "sv",
 }: {
   profile: Profile;
@@ -39,6 +40,15 @@ export function Sidebar({
     setLastPath(pathname);
     setMobileOpen(false);
   }
+
+  // Stjärnor gäller direkt i menyn: lokala markeringar slås ihop med serverns lista tills servern hunnit ikapp
+  const overrides = useStarOverrides();
+  useEffect(() => reconcileStarOverrides(new Set(serverStarred.map((p) => p.id))), [serverStarred]);
+  const starred = useMemo(() => {
+    const list = serverStarred.filter((p) => overrides.get(p.id)?.starred !== false);
+    for (const [id, o] of overrides) if (o.starred && !list.some((p) => p.id === id)) list.push({ id, name: o.name });
+    return list.sort((a, b) => a.name.localeCompare(b.name, "sv"));
+  }, [serverStarred, overrides]);
 
   const admin = adminNav.filter((i) => canSee(i, profile.role));
   const renderItem = (item: NavItem) => {
@@ -95,7 +105,7 @@ export function Sidebar({
                       open ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
                     }`}
                   >
-                    <Star size={12} className="shrink-0 fill-primary text-primary" aria-hidden />
+                    <Star size={12} className={`shrink-0 ${open ? "text-primary" : "text-muted"}`} aria-hidden />
                     <span className="min-w-0 truncate">{p.name}</span>
                   </Link>
                 </li>
