@@ -301,9 +301,9 @@ function Shell({
 }) {
   return (
     <div className="@container flex items-center gap-1.5">
-      <div className="group/card flex min-w-0 flex-1 flex-col gap-4 rounded-xl border border-line bg-surface px-5 py-5 transition-[transform,box-shadow,border-color] duration-700 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center">
+      <div className="group/card flex min-w-0 flex-1 flex-col gap-4 rounded-xl border border-line bg-surface px-5 py-5 transition-[transform,box-shadow,border-color] duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center">
         <div className="flex min-w-0 flex-1 items-start gap-4 @3xl:items-center">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-xl transition-transform duration-700 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${tone}`}>
+        <span className={`grid size-12 shrink-0 place-items-center rounded-xl transition-transform duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${tone}`}>
           <Icon size={22} strokeWidth={1.8} />
         </span>
         <div className="min-w-0 flex-1">
