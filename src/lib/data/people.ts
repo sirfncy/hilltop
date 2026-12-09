@@ -6,6 +6,8 @@ export const DEMO_PEOPLE: Person[] = [
   { id: "demo-anna", full_name: "Anna Berg", email: "anna@example.com" },
   { id: "demo-erik", full_name: "Erik Lund", email: "erik@example.com" },
   { id: "demo-sara", full_name: "Sara Holm", email: "sara@example.com" },
+  { id: "demo-omar", full_name: "Omar Khan", email: "omar@example.com" },
+  { id: "demo-maja", full_name: "Maja Ek", email: "maja@example.com" },
 ];
 
 /** Alla aktiva användare – för att välja vem en task är tilldelad. */

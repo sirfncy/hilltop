@@ -14,9 +14,9 @@ export async function getMyWork(userId: string): Promise<{ cards: MyWorkCard[]; 
   if (!isSupabaseConfigured) {
     // Demoläge: ärenden från demobrädet, några markerade som "senare"
     const view = await getBoardView(null);
-    const mine = view.cards.filter((c) => c.status !== "done").slice(0, 6);
-    const names: Record<string, string> = { internt: "Internt", webb: "Ny webbplats – Kund AB" };
-    return { cards: mine.map((c, i) => ({ ...c, project_name: names[c.project_id] ?? "—", on_board: i % 3 !== 2 })), epics: [] };
+    const mine = view.cards.filter((c) => c.status !== "done" && c.assignee_name === "Anna Berg");
+    const names: Record<string, string> = { internt: "Internt", webb: "Ny webbplats – Kund AB", app: "Mobilapp – Fjällstugan", bank: "Intranät – Nordbanken", brand: "Varumärkesuppdatering – Lindgrens" };
+    return { cards: mine.map((c, i) => ({ ...c, project_name: names[c.project_id] ?? "—", on_board: i % 3 !== 2 })), epics: view.epics };
   }
 
   const supabase = await createClient();

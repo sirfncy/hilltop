@@ -216,7 +216,7 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
 // Exempeldata (demoläge)
 // ---------------------------------------------------------------------
 function demoView(weeks: AllocationWeek[], projects: AllocationView["projects"], capacity: number): AllocationView {
-  const [anna, erik, sara] = DEMO_PEOPLE.map((p) => p.id);
+  const [anna, erik, sara, omar, maja] = DEMO_PEOPLE.map((p) => p.id);
   const w = weeks.map((x) => x.start);
   const cells: AllocationView["cells"] = {};
   let n = 0;
@@ -236,5 +236,20 @@ function demoView(weeks: AllocationWeek[], projects: AllocationView["projects"],
   put(sara, 0, "internt", 6, 30);
   put(sara, 1, "internt", 0, 36);
   put(sara, 2, "webb", 0, 12);
+  put(anna, 1, "brand", 12, 0);
+  put(anna, 2, "brand", 0, 8);
+  put(erik, 0, "app", 14, 0);
+  put(erik, 2, "app", 20, 0);
+  put(erik, 3, "bank", 0, 10);
+  put(sara, 0, "bank", 0, 6);
+  put(sara, 3, "bank", 16, 24);
+  put(omar, 0, "app", 10, 0);
+  put(omar, 0, "bank", 8, 10);
+  put(omar, 1, "bank", 8, 20);
+  put(omar, 2, "webb", 0, 16);
+  put(maja, 0, "bank", 0, 20);
+  put(maja, 1, "brand", 0, 12);
+  put(maja, 1, "app", 0, 6);
+  put(maja, 3, "app", 0, 24);
   return { weeks, people: DEMO_PEOPLE.map((p) => ({ ...p, capacity })), projects, tasks: [], cells };
 }

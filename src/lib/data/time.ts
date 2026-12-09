@@ -67,20 +67,20 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
 }
 
 function demo(weekStart: Date): TimeEntry[] {
-  const e = (i: number, day: number, hours: number, description: string, web = false): TimeEntry => ({
+  const e = (i: number, day: number, hours: number, description: string, web = false, app = false): TimeEntry => ({
     id: String(i),
     date: toISODate(addDays(weekStart, day)),
     hours,
-    description: web ? "Startsidans bildformat" : description,
-    project_id: web ? "demo-web" : "demo-int",
-    task_id: null,
+    description: app ? description : web ? "Startsidans bildformat" : description,
+    project_id: app ? "demo-app" : web ? "demo-web" : "demo-int",
+    task_id: app ? "demo-a2" : null,
     subproject_id: null,
-    billable: web,
-    project_name: web ? "Ny webbplats – Kund AB" : "Internt",
-    project_code: web ? "WEB" : "INT",
-    task_key: null,
-    task_title: null,
-    auto: !web,
+    billable: web || app,
+    project_name: app ? "Mobilapp – Fjällstugan" : web ? "Ny webbplats – Kund AB" : "Internt",
+    project_code: app ? "APP" : web ? "WEB" : "INT",
+    task_key: app ? "APP-2" : null,
+    task_title: app ? "Bokningskalender" : null,
+    auto: !web && !app,
     locked: false,
   });
   return [
@@ -89,7 +89,10 @@ function demo(weekStart: Date): TimeEntry[] {
     e(4, 0, 4.5, "", true),
     e(3, 1, 1, "Prepp fakturering"),
     e(5, 1, 6.5, "", true),
-    e(6, 2, 8, "", true),
+    e(6, 2, 4, "", true),
+    e(7, 2, 4, "Kalendervy och dagsval", false, true),
+    e(8, 3, 2, "Daily och planering"),
+    e(9, 3, 6, "Månadsvy, felsökning av tidszoner", false, true),
   ];
 }
 
@@ -109,6 +112,17 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   if (!isSupabaseConfigured) {
     return [
       { id: "demo-int", name: "Internt", code: "INT", billable: false, subprojects: [], tasks: [] },
+      {
+        id: "demo-app",
+        name: "Mobilapp – Fjällstugan",
+        code: "APP",
+        billable: true,
+        subprojects: [],
+        tasks: [
+          { id: "demo-a2", key: "APP-2", title: "Bokningskalender", done: false },
+          { id: "demo-a4", key: "APP-4", title: "Betalning med Swish", done: false },
+        ],
+      },
       {
         id: "demo-web",
         name: "Ny webbplats – Kund AB",
@@ -284,6 +298,7 @@ export async function getMyWeekAllocation(weekStart: Date, entries: TimeEntry[])
   if (!isSupabaseConfigured) {
     return [
       { project_id: "demo-web", name: "Ny webbplats – Kund AB", code: "WEB", allocated: 24, logged: logged.get("demo-web") ?? 0 },
+      { project_id: "demo-app", name: "Mobilapp – Fjällstugan", code: "APP", allocated: 10, logged: logged.get("demo-app") ?? 0 },
       { project_id: "demo-int", name: "Internt", code: "INT", allocated: 4, logged: logged.get("demo-int") ?? 0 },
     ];
   }
