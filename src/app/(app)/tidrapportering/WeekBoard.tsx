@@ -70,7 +70,7 @@ export function WeekBoard({
                   <Plus size={14} />
                   {tr("Lägg till")}
                 </span>
-                <span className={`w-16 shrink-0 text-right tabular-nums ${d.total ? "font-medium text-ink" : "text-muted"}`}>
+                <span className={`w-20 shrink-0 text-right text-lg tabular-nums ${d.total ? "font-medium text-ink" : "text-muted"}`}>
                   {fmtHours(d.total)}
                 </span>
               </button>
