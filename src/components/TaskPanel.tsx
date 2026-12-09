@@ -3,16 +3,13 @@
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowDownUp, Check, ChevronDown, Clock, CornerLeftUp, FileText, KanbanSquare, Paperclip, Pencil, X } from "lucide-react";
-import { addComment, getTaskDetail, getTimeEntryFormData, notifyMentions, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
-import { TimeEntryPanel, type PanelStart } from "@/app/(app)/tidrapportering/TimeEntryPanel";
-import type { ProjectWithTasks } from "@/lib/data/time";
-import type { WorkType } from "@/lib/types";
+import { addComment, getTaskDetail, notifyMentions, quickLogTime, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { EpicColor } from "@/lib/epicColors";
 import { type BoardCard, type Comment, type Epic, type Person, type StatusColumn, type TaskDetail, type TaskRef } from "@/lib/types";
 import { AssigneeMenu, Avatar, AvatarStack } from "./AssigneeMenu";
-import { HoursField } from "./HoursField";
+import { HoursField, isQuarter, parseHours } from "./HoursField";
 import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
@@ -80,19 +77,33 @@ export function TaskPanel({
   const [adding, setAdding] = useState<AddKind | null>(null);
   const [newestFirst, setNewestFirst] = useState(false);
   const scrollToNew = useRef(false);
-  const [timeForm, setTimeForm] = useState<{ projects: ProjectWithTasks[]; workTypes: WorkType[]; date: string } | null>(null);
-  const [timePanel, setTimePanel] = useState<PanelStart | null>(null);
-  const [loadingTimeForm, setLoadingTimeForm] = useState(false);
+  // Snabbregistrering av tid direkt på kortet (ersätter stapeln med ett fält + spara)
+  const [quickEntry, setQuickEntry] = useState(false);
+  const [quickHours, setQuickHours] = useState("");
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const [loggedHours, setLoggedHours] = useState(0);
+  const quickInput = useRef<HTMLInputElement>(null);
 
-  const openTimePanel = async () => {
-    setLoadingTimeForm(true);
-    try {
-      const data = timeForm ?? (await getTimeEntryFormData());
-      if (!timeForm) setTimeForm(data);
-      setTimePanel({ date: data.date, projectId: card.project_id ?? undefined, taskId: card.id });
-    } finally {
-      setLoadingTimeForm(false);
+  useEffect(() => {
+    if (quickEntry) {
+      quickInput.current?.focus();
+      quickInput.current?.select();
     }
+  }, [quickEntry]);
+
+  const saveQuickTime = async () => {
+    const hours = parseHours(quickHours);
+    if (hours == null || hours <= 0) return setQuickError(tr("Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30."));
+    if (!isQuarter(hours)) return setQuickError(tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …"));
+    setQuickError(null);
+    setQuickSaving(true);
+    const res = await quickLogTime(card.id, hours);
+    setQuickSaving(false);
+    if (res.error) return setQuickError(res.error);
+    setLoggedHours((h) => h + hours);
+    setQuickEntry(false);
+    setQuickHours("");
   };
 
   // Gäller fortfarande samma ärende när svaret kommer? (annars hamnar fel ärendes detaljer i panelen)
@@ -270,34 +281,77 @@ export function TaskPanel({
               />
             </dd>
 
-            <dt className="flex items-center gap-1 text-muted">
-              {tr("Tid registrerad")}
-              <button
-                type="button"
-                onClick={openTimePanel}
-                disabled={loadingTimeForm}
-                aria-label={tr("Registrera tid")}
-                title={tr("Registrera tid")}
-                className="rounded-md p-0.5 text-muted hover:bg-subtle hover:text-ink disabled:opacity-50"
-              >
-                <Clock size={14} />
-              </button>
-            </dt>
+            <dt className="text-muted">{tr("Tid registrerad")}</dt>
             <dd className="px-1.5 py-1">
-              <span className={card.estimate_hours != null && card.time_spent > card.estimate_hours ? "font-medium text-alert" : ""}>
-                {formatHours(card.time_spent)}
-              </span>
-              {card.estimate_hours != null && card.estimate_hours > 0 && (
-                <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
-              )}
-              {card.estimate_hours != null && card.estimate_hours > 0 && (
-                <span className="mt-1.5 block h-1 w-40 overflow-hidden rounded-full bg-subtle" aria-hidden>
-                  <span
-                    className={`block h-full rounded-full ${card.time_spent > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
-                    style={{ width: `${Math.min(100, (card.time_spent / card.estimate_hours) * 100)}%` }}
+              {quickEntry ? (
+                <form
+                  className="flex items-center gap-1.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    saveQuickTime();
+                  }}
+                >
+                  <HoursField
+                    value={quickHours}
+                    onChange={(t) => {
+                      setQuickHours(t);
+                      setQuickError(null);
+                    }}
+                    inputRef={quickInput}
+                    requireQuarters
+                    placeholder={tr("t.ex. 1,5 eller 1:15")}
+                    className="w-28"
                   />
-                </span>
+                  <button
+                    type="submit"
+                    disabled={quickSaving}
+                    className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                  >
+                    {quickSaving ? tr("Sparar…") : tr("Spara")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickEntry(false);
+                      setQuickHours("");
+                      setQuickError(null);
+                    }}
+                    aria-label={tr("Avbryt")}
+                    className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
+                  >
+                    <X size={14} />
+                  </button>
+                </form>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <div>
+                    <span className={card.estimate_hours != null && card.time_spent + loggedHours > card.estimate_hours ? "font-medium text-alert" : ""}>
+                      {formatHours(card.time_spent + loggedHours)}
+                    </span>
+                    {card.estimate_hours != null && card.estimate_hours > 0 && (
+                      <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
+                    )}
+                    {card.estimate_hours != null && card.estimate_hours > 0 && (
+                      <span className="mt-1.5 block h-1 w-40 overflow-hidden rounded-full bg-subtle" aria-hidden>
+                        <span
+                          className={`block h-full rounded-full ${card.time_spent + loggedHours > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
+                          style={{ width: `${Math.min(100, ((card.time_spent + loggedHours) / card.estimate_hours) * 100)}%` }}
+                        />
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setQuickEntry(true)}
+                    aria-label={tr("Registrera tid")}
+                    title={tr("Registrera tid")}
+                    className="shrink-0 rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
+                  >
+                    <Clock size={14} />
+                  </button>
+                </div>
               )}
+              {quickError && <p className="mt-1 text-xs text-alert">{quickError}</p>}
             </dd>
 
           </dl>
@@ -466,16 +520,6 @@ export function TaskPanel({
         )}
       </Slideover>
       {image && <Lightbox src={image.src} name={image.name} onClose={() => setImage(null)} />}
-      {timePanel && timeForm && (
-        <TimeEntryPanel
-          projects={timeForm.projects}
-          suggestions={[]}
-          workTypes={timeForm.workTypes}
-          defaultWorkTypeId={null}
-          start={timePanel}
-          onClose={() => setTimePanel(null)}
-        />
-      )}
     </>
   );
 }

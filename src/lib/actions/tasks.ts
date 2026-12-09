@@ -10,8 +10,10 @@ import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDe
 import { sendEmailsSoon } from "@/lib/email/notifications";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
-import { getProjectsWithTasks, getWorkTypes, type ProjectWithTasks } from "@/lib/data/time";
-import type { WorkType } from "@/lib/types";
+import { getWorkTypes } from "@/lib/data/time";
+import { getCurrentProfile } from "@/lib/auth";
+import { WORK_ROLE_DEFAULT_TYPE } from "@/lib/workTypes";
+import type { WorkRole } from "@/lib/types";
 
 type Result = { error?: string };
 
@@ -104,10 +106,48 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
  * All info om en task, med kommentarer och bilagor. null i demoläge eller om den inte finns.
  * markSeen: markera samtidigt att du har sett ärendet (ett anrop i stället för två).
  */
-/** Data som behövs för att öppna "Registrera tid"-panelen från ett ärendekort. */
-export async function getTimeEntryFormData(): Promise<{ projects: ProjectWithTasks[]; workTypes: WorkType[]; date: string }> {
-  const [projects, workTypes, tz] = await Promise.all([getProjectsWithTasks(), getWorkTypes(), getTimeZone()]);
-  return { projects, workTypes, date: todayInTz(tz) };
+/**
+ * Snabbregistrerar tid direkt på ärendekortet: idag, på ärendets projekt, med din förvalda
+ * arbetstyp. Går bara för projekt utan delprojekt (annars vet vi inte vilket tiden gäller –
+ * då får man gå till Tidrapportering i stället).
+ */
+export async function quickLogTime(taskId: string, hours: number): Promise<Result> {
+  const tr = await getT();
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return { error: tr("Tiden ska vara mellan 0 och 24 timmar.") };
+  if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-6) return { error: tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – tid sparas inte.") };
+
+  const { supabase, user } = await requireUser();
+  const [{ data: task }, profile] = await Promise.all([
+    supabase.from("tasks").select("project_id, projects(billable)").eq("id", taskId).maybeSingle(),
+    getCurrentProfile(),
+  ]);
+  if (!task?.project_id) return { error: tr("Hittade inte ärendets projekt.") };
+
+  const { data: subs } = await supabase.from("subprojects").select("id").eq("project_id", task.project_id).eq("active", true).limit(1);
+  if (subs?.length) return { error: tr("Projektet har delprojekt – registrera tiden på Tidrapportering i stället.") };
+
+  const workTypes = await getWorkTypes();
+  const workRole = profile?.work_role as WorkRole | null | undefined;
+  const workTypeId = workRole && WORK_ROLE_DEFAULT_TYPE[workRole] ? (workTypes.find((w) => w.key === WORK_ROLE_DEFAULT_TYPE[workRole])?.id ?? null) : null;
+  const billable = (task.projects as { billable?: boolean } | null)?.billable !== false;
+
+  const { error } = await supabase.from("time_entries").insert({
+    user_id: user.id,
+    date: todayInTz(await getTimeZone()),
+    project_id: task.project_id,
+    task_id: taskId,
+    work_type_id: workTypeId,
+    hours: Math.round(hours * 4) / 4,
+    billable,
+  });
+  if (error) {
+    console.error("quickLogTime:", error.message);
+    return { error: tr("Tiden kunde inte sparas.") };
+  }
+  revalidatePath("/tidrapportering");
+  refresh();
+  return {};
 }
 
 export async function getTaskDetail(taskId: string, { markSeen = false }: { markSeen?: boolean } = {}): Promise<TaskDetail | null> {
