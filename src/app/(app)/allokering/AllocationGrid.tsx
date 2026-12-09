@@ -143,9 +143,9 @@ function Cell({
       }`}
     >
       {total > 0 ? (
-        <span>
+        <span className="text-lg font-medium tabular-nums">
           {num(total)}
-          <span className="ml-0.5 text-xs opacity-60">h</span>
+          <span className="ml-0.5 text-sm font-normal opacity-60">h</span>
         </span>
       ) : (
         <span aria-hidden>–</span>
