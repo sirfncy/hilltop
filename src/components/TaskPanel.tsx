@@ -300,9 +300,9 @@ export function TaskPanel({
                       }}
                       inputRef={quickInput}
                       requireQuarters
-                      placeholder={tr("t.ex. 1,5 eller 1:15")}
+                      placeholder=""
                       emptyUnitLabel={tr("h")}
-                      className="h-7 w-24 !py-0"
+                      className="h-7 w-12 !py-0"
                     />
                     <button
                       type="submit"
