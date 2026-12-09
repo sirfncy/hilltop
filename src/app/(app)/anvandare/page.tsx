@@ -1,4 +1,3 @@
-import { LinkDot } from "@/components/Spinner";
 import { Suspense } from "react";
 import { UsersSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
@@ -64,7 +63,6 @@ async function Users({ searchParams }: Pick<PageProps<"/anvandare">, "searchPara
             }`}
           >
             {t.label}
-            <LinkDot />
             <span className="rounded-full bg-subtle px-1.5 text-xs font-normal text-muted">{t.count}</span>
           </Link>
         ))}

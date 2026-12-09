@@ -18,10 +18,3 @@ export function LinkSpinner({ children, size = 16 }: { children?: React.ReactNod
   const tr = useT();
   return pending ? <Loader2 size={size} className="animate-spin text-primary" data-page-loading role="status" aria-label={tr("Laddar")} /> : <>{children}</>;
 }
-
-/** Snurra som visas bredvid en länktext (när det inte finns någon ikon att byta ut). */
-export function LinkDot() {
-  const { pending } = useLinkStatus();
-  const tr = useT();
-  return pending ? <Loader2 size={13} className="animate-spin text-primary" data-page-loading role="status" aria-label={tr("Laddar")} /> : null;
-}

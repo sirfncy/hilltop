@@ -1,4 +1,3 @@
-import { LinkDot } from "@/components/Spinner";
 import { Suspense } from "react";
 import { SettingsSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
@@ -76,7 +75,6 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
             }`}
           >
             {tr(locale, t.label)}
-            <LinkDot />
           </Link>
         ))}
       </nav>
