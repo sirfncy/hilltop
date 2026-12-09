@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getBoardView } from "./projects";
 import type { Task } from "@/lib/types";
 
 export type ReleaseStatus = "unreleased" | "released" | "archived";
@@ -60,7 +61,10 @@ function sortReleases(a: Release, b: Release) {
 
 /** Alla ärenden i projektet (inte deluppgifter), med release_id. Demoläge: []. */
 export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOption[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured) {
+    const { cards } = await getBoardView(projectId);
+    return cards.map((c, i) => ({ id: c.id, key: c.key, title: c.title, status: c.status, release_id: demoReleaseOf(projectId, i) }));
+  }
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("tasks")
@@ -86,7 +90,16 @@ export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOpt
  * Skicka in `tasks` från getReleaseTasks om du redan hämtat dem, så görs bara en fråga till.
  */
 export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[]): Promise<Release[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured) {
+    const list = tasks ?? (await getReleaseTasks(projectId));
+    const defs = DEMO_RELEASES[projectId] ?? [];
+    return defs
+      .map((d) => {
+        const included = list.filter((t) => t.release_id === d.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status }));
+        return { ...d, project_id: projectId, notes: null, created_at: "2026-11-01T09:00:00Z", tasks: included, total: included.length, done: included.filter((t) => t.status === "done").length };
+      })
+      .sort(sortReleases);
+  }
   const supabase = await createClient();
   const [{ data, error }, list] = await Promise.all([
     supabase
@@ -112,3 +125,18 @@ export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[]
     })
     .sort(sortReleases);
 }
+
+// Exempeldata (demoläge): vilka ärenden (efter plats på brädet) som hör till vilken release
+type DemoRelease = Pick<Release, "id" | "name" | "description" | "start_date" | "release_date" | "status" | "released_at">;
+const DEMO_RELEASES: Record<string, DemoRelease[]> = {
+  webb: [
+    { id: "webb-r1", name: "Lansering 1.0", description: "Ny startsida, navigation och serverbyte.", start_date: "2026-11-16", release_date: "2026-12-14", status: "unreleased", released_at: null },
+    { id: "webb-r0", name: "Beta för kunden", description: "Första testversionen för granskning.", start_date: "2026-11-02", release_date: "2026-11-13", status: "released", released_at: "2026-11-13T15:00:00Z" },
+  ],
+  app: [{ id: "app-r1", name: "Version 0.9 – testflight", description: "Bokning och betalning för testgrupp.", start_date: "2026-12-01", release_date: "2026-12-20", status: "unreleased", released_at: null }],
+};
+const DEMO_RELEASE_TASKS: Record<string, Record<number, string>> = {
+  webb: { 0: "webb-r1", 2: "webb-r1", 3: "webb-r1", 4: "webb-r1", 5: "webb-r1", 6: "webb-r0", 7: "webb-r0" },
+  app: { 1: "app-r1", 3: "app-r1" },
+};
+const demoReleaseOf = (projectId: string, index: number) => DEMO_RELEASE_TASKS[projectId]?.[index] ?? null;
