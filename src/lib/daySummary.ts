@@ -78,7 +78,7 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
         { id: "demo-t12", project_id: "demo-web", key: "WEB-12", title: "Ny startsida" },
         { id: "demo-t14", project_id: "demo-web", key: "WEB-14", title: "Bildformat i hero" },
       ],
-      newTasks: [{ project_id: "demo-web", project_label: "WEB · Ny webbplats – Kund AB", title: "Workshop: vision till strategi" }],
+      newTasks: [{ project_id: "demo-web", project_label: "WEB · Kund AB", title: "Workshop: vision till strategi" }],
     };
   }
   if (!(await daySummaryEnabled())) return { error: "Koppla Claude under Inställningar → Integrationer." };

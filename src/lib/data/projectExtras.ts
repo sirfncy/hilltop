@@ -88,7 +88,15 @@ export async function getTaskRef(id: string): Promise<(import("@/lib/types").Tas
 
 /** Projektets subprojekt (för fakturering och tidrapportering). */
 export async function getSubprojects(projectId: string): Promise<Subproject[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured) {
+    // Demoläge: Kund AB har två delprojekt
+    return projectId === "webb"
+      ? [
+          { id: "demo-sub-1", project_id: "webb", name: "Ny webbplats", active: true },
+          { id: "demo-sub-2", project_id: "webb", name: "Retainer", active: true },
+        ]
+      : [];
+  }
   const supabase = await createClient();
   const { data, error } = await supabase.from("subprojects").select("id, project_id, name, active").eq("project_id", projectId).order("name");
   if (error) console.error("getSubprojects:", error.message);

@@ -74,9 +74,9 @@ function demo(weekStart: Date): TimeEntry[] {
     description: app ? description : web ? "Startsidans bildformat" : description,
     project_id: app ? "demo-app" : web ? "demo-web" : "demo-int",
     task_id: app ? "demo-a2" : null,
-    subproject_id: null,
+    subproject_id: web ? "demo-sub-1" : null,
     billable: web || app,
-    project_name: app ? "Mobilapp – Fjällstugan" : web ? "Ny webbplats – Kund AB" : "Internt",
+    project_name: app ? "Fjällstugan" : web ? "Kund AB" : "Internt",
     project_code: app ? "APP" : web ? "WEB" : "INT",
     task_key: app ? "APP-2" : null,
     task_title: app ? "Bokningskalender" : null,
@@ -114,7 +114,7 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
       { id: "demo-int", name: "Internt", code: "INT", billable: false, subprojects: [], tasks: [] },
       {
         id: "demo-app",
-        name: "Mobilapp – Fjällstugan",
+        name: "Fjällstugan",
         code: "APP",
         billable: true,
         subprojects: [],
@@ -125,11 +125,11 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
       },
       {
         id: "demo-web",
-        name: "Ny webbplats – Kund AB",
+        name: "Kund AB",
         code: "WEB",
         billable: true,
         subprojects: [
-          { id: "demo-sub-1", name: "Bolån" },
+          { id: "demo-sub-1", name: "Ny webbplats" },
           { id: "demo-sub-2", name: "Retainer" },
         ],
         tasks: [
@@ -329,8 +329,8 @@ export async function getMyWeekAllocation(weekStart: Date, entries: TimeEntry[])
 
   if (!isSupabaseConfigured) {
     return [
-      { project_id: "demo-web", name: "Ny webbplats – Kund AB", code: "WEB", allocated: 24, logged: logged.get("demo-web") ?? 0 },
-      { project_id: "demo-app", name: "Mobilapp – Fjällstugan", code: "APP", allocated: 10, logged: logged.get("demo-app") ?? 0 },
+      { project_id: "demo-web", name: "Kund AB", code: "WEB", allocated: 24, logged: logged.get("demo-web") ?? 0 },
+      { project_id: "demo-app", name: "Fjällstugan", code: "APP", allocated: 10, logged: logged.get("demo-app") ?? 0 },
       { project_id: "demo-int", name: "Internt", code: "INT", allocated: 4, logged: logged.get("demo-int") ?? 0 },
     ];
   }

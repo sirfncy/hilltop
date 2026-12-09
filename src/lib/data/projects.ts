@@ -322,7 +322,7 @@ const DEMO_PROJECTS = [
     t("Byta kontorsrouter", 3, { assignee_name: "Erik Lund", estimate_hours: 1, spent: 1.5, epic: "Drift" }),
     t("Skapa fakturor november", 3, { assignee_name: "Sara Holm", estimate_hours: 3, spent: 2.5, epic: "Drift" }),
   ], { mode: "continuous", rate: null, epics: [["Företagskultur", "violet"], ["Drift", "blue"], ["Försäljning", "green"]] }),
-  demoProject("webb", "Ny webbplats – Kund AB", "WEB", [
+  demoProject("webb", "Kund AB", "WEB", [
     t("Förbered kundgenomgång", 0, { due_date: "2026-12-11", assignee_name: "Omar Khan", priority: "high", estimate_hours: 2, sprint: true }),
     t("Formulär för offertförfrågan", 0, { assignee_name: "Erik Lund", estimate_hours: 6, epic: "Konvertering", sprint: true }),
     t("Startsida – wireframes", 1, { assignee_name: "Anna Berg", estimate_hours: 8, spent: 5, subs: [2, 4], comments: 3, priority: "high", epic: "Design", sprint: true }),
@@ -334,7 +334,7 @@ const DEMO_PROJECTS = [
     t("Tillgänglighetsgranskning", 0, { estimate_hours: 6, priority: "low", epic: "Design" }),
     t("Cookiebanner enligt GDPR", 0, { estimate_hours: 3, priority: "low", epic: "Utveckling" }),
   ], { epics: [["Design", "violet"], ["Utveckling", "blue"], ["Innehåll", "orange"], ["Konvertering", "green"]] }),
-  demoProject("app", "Mobilapp – Fjällstugan", "APP", [
+  demoProject("app", "Fjällstugan", "APP", [
     t("Onboarding-flöde i Figma", 3, { assignee_name: "Anna Berg", estimate_hours: 12, spent: 11, comments: 4, epic: "Design", sprint: true }),
     t("Bokningskalender", 1, { assignee_name: "Erik Lund", estimate_hours: 20, spent: 9, subs: [2, 5], priority: "high", epic: "Utveckling", sprint: true }),
     t("Pushnotiser vid bokning", 0, { assignee_name: "Erik Lund", estimate_hours: 8, epic: "Utveckling", sprint: true }),
@@ -342,20 +342,20 @@ const DEMO_PROJECTS = [
     t("Texter till apphandlarna", 0, { assignee_name: "Maja Ek", estimate_hours: 3, due_date: "2026-12-18", epic: "Innehåll", sprint: true }),
     t("Användartester med 5 gäster", 0, { estimate_hours: 6, epic: "Design" }),
   ], { epics: [["Design", "violet"], ["Utveckling", "blue"], ["Innehåll", "orange"]] }),
-  demoProject("bank", "Intranät – Nordbanken", "NOR", [
+  demoProject("bank", "Nordbanken", "NOR", [
     t("Sökfunktion över dokument", 1, { assignee_name: "Sara Holm", estimate_hours: 16, spent: 7, subs: [1, 3], epic: "Sök" }),
     t("Behörighetsmodell", 2, { assignee_name: "Omar Khan", estimate_hours: 8, spent: 7.5, comments: 5, priority: "high", epic: "Säkerhet" }),
     t("Migrera gamla nyheter", 0, { assignee_name: "Maja Ek", estimate_hours: 14, epic: "Innehåll" }),
     t("Penetrationstest – åtgärdslista", 0, { assignee_name: "Erik Lund", estimate_hours: 6, due_date: "2026-12-16", priority: "high", epic: "Säkerhet" }),
     t("Startsida för chefer", 3, { assignee_name: "Anna Berg", estimate_hours: 9, spent: 10, epic: "Innehåll" }),
   ], { epics: [["Sök", "blue"], ["Säkerhet", "red"], ["Innehåll", "orange"]] }),
-  demoProject("brand", "Varumärkesuppdatering – Lindgrens", "LIN", [
+  demoProject("brand", "Lindgrens", "LIN", [
     t("Logotypförslag, runda 2", 1, { assignee_name: "Anna Berg", estimate_hours: 10, spent: 6, comments: 3, priority: "high" }),
     t("Färgpalett och typsnitt", 3, { assignee_name: "Anna Berg", estimate_hours: 6, spent: 6 }),
     t("Grafisk profil – PDF", 0, { assignee_name: "Maja Ek", estimate_hours: 8 }),
     t("Mallar för sociala medier", 0, { estimate_hours: 5, priority: "low" }),
   ], { epics: [] }),
-  demoProject("arkiv", "Gammal kampanjsajt – Sommar 25", "SOM", [
+  demoProject("arkiv", "Strandhotellet", "STR", [
     t("Arkivera bilder", 3, { assignee_name: "Maja Ek", estimate_hours: 2, spent: 2 }),
     t("Stänga ner domänen", 0, { estimate_hours: 1 }),
   ], { status: "pausat", mode: "continuous", rate: null }),

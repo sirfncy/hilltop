@@ -41,10 +41,11 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     for (const r of rows.values()) {
       [r.planned, r.worked] = (demo[r.id] ?? [0, 0]).map((v) => v * factor) as [number, number];
       r.amount = r.id === "internt" ? 0 : r.worked * 1100;
-      if (r.worked > 0) {
+      // Demoläge: bara Kund AB har delprojekt
+      if (r.id === "webb" && r.worked > 0) {
         r.subs = [
-          { id: `${r.id}-a`, name: "Design", worked: Math.round(r.worked * 0.6 * 100) / 100 },
-          { id: `${r.id}-b`, name: "Utveckling", worked: Math.round(r.worked * 0.4 * 100) / 100 },
+          { id: "demo-sub-1", name: "Ny webbplats", worked: Math.round(r.worked * 0.7 * 100) / 100 },
+          { id: "demo-sub-2", name: "Retainer", worked: Math.round(r.worked * 0.3 * 100) / 100 },
         ];
       }
     }

@@ -85,9 +85,9 @@ const demoNote = (id: string, daysAgo: number, project: [string, string] | null,
 };
 
 const DEMO_AUTHORS: Record<string, string> = { anna: "Anna Berg", erik: "Erik Lund", omar: "Omar Khan", maja: "Maja Ek" };
-const WEB: [string, string] = ["webb", "Ny webbplats – Kund AB"];
-const APP: [string, string] = ["app", "Mobilapp – Fjällstugan"];
-const BANK: [string, string] = ["bank", "Intranät – Nordbanken"];
+const WEB: [string, string] = ["webb", "Kund AB"];
+const APP: [string, string] = ["app", "Fjällstugan"];
+const BANK: [string, string] = ["bank", "Nordbanken"];
 
 const DEMO_NOTES: Note[] = [
   demoNote("1", 0, WEB, true, "anna", "Kundgenomgång inför fredag\nVisa wireframes för startsidan först, sedan navigationen.\n- Fråga om bildmaterialet är klart\n- Bekräfta lanseringsdatum\n- Ta upp offertformuläret (WEB-2)"),
