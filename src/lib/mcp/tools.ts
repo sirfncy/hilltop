@@ -132,12 +132,18 @@ async function describe(ctx: McpContext, rows: TaskRow[]) {
 
 type Resolved<T> = { found: T } | { error: ToolResult };
 
-/** Hittar ett ärende från nyckel (HIL-12), id eller del av titeln. */
-async function resolveTask(ctx: McpContext, input: string): Promise<Resolved<TaskRow>> {
+/**
+ * Hittar ett ärende från nyckel (HIL-12), id eller del av titeln.
+ * `anyProject`: hoppar över medlemskontrollen (canSeeTask) – används av report_time,
+ * där man precis som i appen får rapportera egen tid på vilket projekt som helst.
+ */
+async function resolveTask(ctx: McpContext, input: string, opts: { anyProject?: boolean } = {}): Promise<Resolved<TaskRow>> {
+  const allowed = (t: TaskRow) => opts.anyProject || canSeeTask(ctx, t);
+
   if (UUID.test(input)) {
     const { data } = await ctx.db.from("tasks").select(TASK_COLUMNS).eq("id", input).maybeSingle();
     const t = data as TaskRow | null;
-    if (t && canSeeTask(ctx, t)) return { found: t };
+    if (t && allowed(t)) return { found: t };
     return { error: fail(`Hittar inget ärende med id ${input}.`) };
   }
 
@@ -156,12 +162,18 @@ async function resolveTask(ctx: McpContext, input: string): Promise<Resolved<Tas
         .eq("number", Number(key[2]))
         .maybeSingle();
       const t = data as TaskRow | null;
-      if (t && canSeeTask(ctx, t)) return { found: t };
+      if (t && allowed(t)) return { found: t };
     }
-    return { error: fail(`Hittar inget ärende med nyckeln ${input.toUpperCase()} som du har tillgång till.`) };
+    return {
+      error: fail(
+        opts.anyProject
+          ? `Hittar inget ärende med nyckeln ${input.toUpperCase()}.`
+          : `Hittar inget ärende med nyckeln ${input.toUpperCase()} som du har tillgång till.`,
+      ),
+    };
   }
 
-  const { data } = await visibleTasks(ctx)
+  const { data } = await (opts.anyProject ? ctx.db.from("tasks").select(TASK_COLUMNS).eq("is_event", false) : visibleTasks(ctx))
     .ilike("title", likeText(input))
     .order("updated_at", { ascending: false })
     .limit(10);
@@ -330,7 +342,7 @@ export const TOOLS: Tool[] = [
       const date = str(args.date) ?? (await todayFor(ctx));
       if (!isValidDate(date)) return fail("Datumet ska vara på formen YYYY-MM-DD.");
 
-      const res = await resolveTask(ctx, taskInput);
+      const res = await resolveTask(ctx, taskInput, { anyProject: true });
       if ("error" in res) return res.error;
       const task = res.found;
 
