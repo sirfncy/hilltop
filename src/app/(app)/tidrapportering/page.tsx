@@ -183,7 +183,7 @@ function WeekStats({
       <dl className="grid grid-cols-3 gap-3">
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Registrerat")}</dt>
-          <dd className="mt-0.5 text-xl font-medium tabular-nums">
+          <dd className="mt-1 text-3xl font-medium tabular-nums">
             {fmtHours(total).replace("–", "0 h")}
             <span className="text-sm font-normal text-muted">
               {" "}
@@ -196,12 +196,12 @@ function WeekStats({
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Debiterbart")}</dt>
-          <dd className="mt-0.5 text-xl font-medium tabular-nums">{worked ? `${pct} %` : "–"}</dd>
+          <dd className="mt-1 text-3xl font-medium tabular-nums">{worked ? `${pct} %` : "–"}</dd>
           <dd className="text-xs text-muted">{worked ? tr("{a} av {b}", { a: fmtHours(billable).replace("–", "0 h"), b: fmtHours(worked) }) : tr("Ingen tid än")}</dd>
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Flexsaldo")}</dt>
-          <dd className={`mt-0.5 text-xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-primary" : ""}`}>
+          <dd className={`mt-1 text-3xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-primary" : ""}`}>
             {flex ? signed(flex.balance) : "–"}
           </dd>
           {!flex?.since && <dd className="text-xs text-muted">{tr("Räknas när du har registrerat tid")}</dd>}
