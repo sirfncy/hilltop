@@ -184,12 +184,44 @@ export type PendingTime = {
   needs_hours: boolean;
 };
 
+/** Demoläge: två förslag att godkänna – ett klart ärende och ett möte. */
+function demoPending(today: string): PendingTime[] {
+  const base = { description: null, needs_hours: false };
+  return [
+    {
+      ...base,
+      id: "demo-pending-1",
+      date: today,
+      hours: 6,
+      origin: "done",
+      project_id: "demo-app",
+      task_id: "demo-a2",
+      task_key: "APP-2",
+      task_title: "Bokningskalender",
+      estimate_hours: 6,
+    },
+    {
+      ...base,
+      id: "demo-pending-2",
+      date: today,
+      hours: 1,
+      description: "Avstämning med Kund AB",
+      origin: "meeting",
+      project_id: "demo-web",
+      task_id: null,
+      task_key: null,
+      task_title: null,
+      estimate_hours: null,
+    },
+  ];
+}
+
 /**
  * Tidsförslag som väntar på ditt godkännande.
  * Med `sync` hämtas först nya kalendermöten in (långsamt – ett anrop till Google); utan går det snabbt.
  */
 export async function getPendingTime(sync = true): Promise<PendingTime[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured) return demoPending(todayInTz(await getTimeZone()));
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return [];
