@@ -9,6 +9,7 @@ export const tasks: Record<string, string> = {
   "Estimat": "Estimate",
   "t.ex. 1,5 eller 1:15": "e.g. 1.5 or 1:15",
   "Tid registrerad": "Time logged",
+  "Registrera tid": "Log time",
   "av": "of",
   "Kommentarer": "Comments",
   "Senaste först": "Newest first",

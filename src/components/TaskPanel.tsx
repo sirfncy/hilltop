@@ -2,8 +2,11 @@
 
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDownUp, Check, ChevronDown, CornerLeftUp, FileText, KanbanSquare, Paperclip, Pencil, X } from "lucide-react";
-import { addComment, getTaskDetail, notifyMentions, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
+import { ArrowDownUp, Check, ChevronDown, Clock, CornerLeftUp, FileText, KanbanSquare, Paperclip, Pencil, X } from "lucide-react";
+import { addComment, getTaskDetail, getTimeEntryFormData, notifyMentions, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
+import { TimeEntryPanel, type PanelStart } from "@/app/(app)/tidrapportering/TimeEntryPanel";
+import type { ProjectWithTasks } from "@/lib/data/time";
+import type { WorkType } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { EpicColor } from "@/lib/epicColors";
@@ -77,6 +80,20 @@ export function TaskPanel({
   const [adding, setAdding] = useState<AddKind | null>(null);
   const [newestFirst, setNewestFirst] = useState(false);
   const scrollToNew = useRef(false);
+  const [timeForm, setTimeForm] = useState<{ projects: ProjectWithTasks[]; workTypes: WorkType[]; date: string } | null>(null);
+  const [timePanel, setTimePanel] = useState<PanelStart | null>(null);
+  const [loadingTimeForm, setLoadingTimeForm] = useState(false);
+
+  const openTimePanel = async () => {
+    setLoadingTimeForm(true);
+    try {
+      const data = timeForm ?? (await getTimeEntryFormData());
+      if (!timeForm) setTimeForm(data);
+      setTimePanel({ date: data.date, projectId: card.project_id ?? undefined, taskId: card.id });
+    } finally {
+      setLoadingTimeForm(false);
+    }
+  };
 
   // Gäller fortfarande samma ärende när svaret kommer? (annars hamnar fel ärendes detaljer i panelen)
   const currentId = useRef(card.id);
@@ -253,7 +270,19 @@ export function TaskPanel({
               />
             </dd>
 
-            <dt className="text-muted">{tr("Tid registrerad")}</dt>
+            <dt className="flex items-center gap-1 text-muted">
+              {tr("Tid registrerad")}
+              <button
+                type="button"
+                onClick={openTimePanel}
+                disabled={loadingTimeForm}
+                aria-label={tr("Registrera tid")}
+                title={tr("Registrera tid")}
+                className="rounded-md p-0.5 text-muted hover:bg-subtle hover:text-ink disabled:opacity-50"
+              >
+                <Clock size={14} />
+              </button>
+            </dt>
             <dd className="px-1.5 py-1">
               <span className={card.estimate_hours != null && card.time_spent > card.estimate_hours ? "font-medium text-alert" : ""}>
                 {formatHours(card.time_spent)}
@@ -437,6 +466,16 @@ export function TaskPanel({
         )}
       </Slideover>
       {image && <Lightbox src={image.src} name={image.name} onClose={() => setImage(null)} />}
+      {timePanel && timeForm && (
+        <TimeEntryPanel
+          projects={timeForm.projects}
+          suggestions={[]}
+          workTypes={timeForm.workTypes}
+          defaultWorkTypeId={null}
+          start={timePanel}
+          onClose={() => setTimePanel(null)}
+        />
+      )}
     </>
   );
 }

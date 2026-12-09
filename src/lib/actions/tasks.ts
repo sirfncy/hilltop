@@ -10,6 +10,8 @@ import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDe
 import { sendEmailsSoon } from "@/lib/email/notifications";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
+import { getProjectsWithTasks, getWorkTypes, type ProjectWithTasks } from "@/lib/data/time";
+import type { WorkType } from "@/lib/types";
 
 type Result = { error?: string };
 
@@ -102,6 +104,12 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
  * All info om en task, med kommentarer och bilagor. null i demoläge eller om den inte finns.
  * markSeen: markera samtidigt att du har sett ärendet (ett anrop i stället för två).
  */
+/** Data som behövs för att öppna "Registrera tid"-panelen från ett ärendekort. */
+export async function getTimeEntryFormData(): Promise<{ projects: ProjectWithTasks[]; workTypes: WorkType[]; date: string }> {
+  const [projects, workTypes, tz] = await Promise.all([getProjectsWithTasks(), getWorkTypes(), getTimeZone()]);
+  return { projects, workTypes, date: todayInTz(tz) };
+}
+
 export async function getTaskDetail(taskId: string, { markSeen = false }: { markSeen?: boolean } = {}): Promise<TaskDetail | null> {
   if (!isSupabaseConfigured) return null;
   const { supabase, user } = await requireUser();
