@@ -184,7 +184,7 @@ function WeekStats({
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Registrerat")}</dt>
           <dd className="mt-1 text-3xl font-medium tabular-nums">
-            {fmtHours(total).replace("–", "0 h")}
+            {big(fmtHours(total).replace("–", "0 h"))}
             <span className="text-sm font-normal text-muted">
               {" "}
               {tr("av {n}", { n: fmtHours(target) })}
@@ -196,18 +196,30 @@ function WeekStats({
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Debiterbart")}</dt>
-          <dd className="mt-1 text-3xl font-medium tabular-nums">{worked ? `${pct} %` : "–"}</dd>
+          <dd className="mt-1 text-3xl font-medium tabular-nums">{worked ? big(`${pct} %`) : "–"}</dd>
           <dd className="text-xs text-muted">{worked ? tr("{a} av {b}", { a: fmtHours(billable).replace("–", "0 h"), b: fmtHours(worked) }) : tr("Ingen tid än")}</dd>
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Flexsaldo")}</dt>
           <dd className={`mt-1 text-3xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-primary" : ""}`}>
-            {flex ? signed(flex.balance) : "–"}
+            {flex ? big(signed(flex.balance)) : "–"}
           </dd>
           {!flex?.since && <dd className="text-xs text-muted">{tr("Räknas när du har registrerat tid")}</dd>}
         </div>
       </dl>
 
     </section>
+  );
+}
+
+/** Stor siffra med mindre enhet: "32 h" → 32 + liten "h". */
+function big(text: string) {
+  const m = text.match(/^(.*?)\s?(h|%)$/);
+  if (!m) return text;
+  return (
+    <>
+      {m[1]}
+      <span className="ml-1 text-lg font-normal">{m[2]}</span>
+    </>
   );
 }
