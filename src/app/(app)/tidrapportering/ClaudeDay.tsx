@@ -7,6 +7,7 @@ import { useTimeZone } from "@/components/TimeZoneProvider";
 import { createSuggestedTask, getDaySummary } from "@/lib/actions/daySummary";
 import type { DaySummaryResult, SummaryNewTask } from "@/lib/daySummary";
 import type { ProjectWithTasks, TimeSuggestion } from "@/lib/data/time";
+import type { WorkType } from "@/lib/types";
 import { clockInTz, shiftISODate } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
 import { TimeEntryPanel, type PanelStart } from "./TimeEntryPanel";
@@ -21,11 +22,15 @@ export function ClaudeDay({
   todayISO,
   projects,
   suggestions,
+  workTypes,
+  defaultWorkTypeId,
   locale,
 }: {
   todayISO: string;
   projects: ProjectWithTasks[];
   suggestions: TimeSuggestion[];
+  workTypes: WorkType[];
+  defaultWorkTypeId: string | null;
   locale: Locale;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,6 +71,8 @@ export function ClaudeDay({
           key={`${panel.date}-${panel.taskId ?? ""}`}
           projects={projects}
           suggestions={suggestions}
+          workTypes={workTypes}
+          defaultWorkTypeId={defaultWorkTypeId}
           start={panel}
           onClose={closePanel}
         />

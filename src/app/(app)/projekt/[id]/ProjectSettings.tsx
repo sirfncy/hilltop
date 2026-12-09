@@ -249,8 +249,8 @@ function Subprojects({ projectId, items, run }: { projectId: string; items: Subp
   const [adding, setAdding] = useState(false);
   return (
     <div>
-      <p className="text-sm font-medium">{tr("Subprojekt")}</p>
-      <p className="mt-0.5 text-xs text-muted">{tr("För fakturering och tidrapportering. Finns det subprojekt väljer man ett när man registrerar tid.")}</p>
+      <p className="text-sm font-medium">{tr("Projekt")}</p>
+      <p className="mt-0.5 text-xs text-muted">{tr("För fakturering och tidrapportering. Finns det projekt väljer man ett när man registrerar tid.")}</p>
       {items.length > 0 && (
         <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
           {items.map((sp) => (
@@ -306,7 +306,7 @@ function Subprojects({ projectId, items, run }: { projectId: string; items: Subp
               }
             }}
             placeholder={tr("Namn, t.ex. Retainer")}
-            aria-label={tr("Namn på nytt subprojekt")}
+            aria-label={tr("Namn på nytt projekt")}
             className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm outline-none focus:border-primary"
           />
           <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover">
@@ -320,7 +320,7 @@ function Subprojects({ projectId, items, run }: { projectId: string; items: Subp
           className="mt-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
         >
           <Plus size={13} />
-          {tr("Lägg till subprojekt")}
+          {tr("Lägg till projekt")}
         </button>
       )}
     </div>

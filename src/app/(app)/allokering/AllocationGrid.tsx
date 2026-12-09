@@ -22,24 +22,10 @@ export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmi
   const [blocking, setBlocking] = useState<{ personId: string; week: string } | null>(null);
 
   const itemsFor = (personId: string, week: string) => view.cells[personId]?.[week] ?? [];
-  const ownId = view.people[0]?.id ?? "";
 
   return (
     <div className="page">
-      <PageHeader
-        title={tr("Allokering")}
-        actions={
-          view.people.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setBlocking({ personId: isAdmin ? "" : ownId, week: view.weeks[0].start })}
-              className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover"
-            >
-              <Plus size={14} aria-hidden /> {tr("Blockera tid")}
-            </button>
-          )
-        }
-      />
+      <PageHeader title={tr("Allokering & Prognosering")} />
       {view.people.length === 0 ? (
         <p className="text-sm text-muted">{isAdmin ? tr("Inga aktiva personer.") : tr("Ingen allokering att visa.")}</p>
       ) : (
@@ -266,7 +252,7 @@ function CellPopover({
 
       {blockRows.length > 0 && (
         <div className="mt-4">
-          <div className="text-xs font-medium text-ink-2">{tr("Blockerat")}</div>
+          <div className="text-xs font-medium text-ink-2">{tr("Allokerat")}</div>
           <ul className="mt-1">
             {blockRows.map((b) => (
               <li key={b.id} className="flex items-center gap-2 border-t border-line py-1.5 first:border-t-0">
@@ -283,7 +269,7 @@ function CellPopover({
                   type="button"
                   disabled={pending}
                   onClick={() => run(() => deleteBlock(b.id))}
-                  aria-label={tr("Ta bort blockad för {name}", { name: nameOf(b.projectId) })}
+                  aria-label={tr("Ta bort allokering för {name}", { name: nameOf(b.projectId) })}
                   className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
                 >
                   <Trash2 size={14} />
@@ -303,7 +289,7 @@ function CellPopover({
         onClick={onBlock}
         className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-subtle"
       >
-        <Plus size={14} aria-hidden /> {tr("Blockera tid")}
+        <Plus size={14} aria-hidden /> {tr("Allokera tid")}
       </button>
     </div>
   );
@@ -393,7 +379,7 @@ function SprintRow({
   );
 }
 
-/** Blockera tid: projekt, kommentar, timmar per vecka och en eller flera veckor. */
+/** Allokera tid: projekt, kommentar, timmar per vecka och en eller flera veckor. */
 function BlockDialog({
   view,
   isAdmin,
@@ -446,9 +432,9 @@ function BlockDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={tr("Blockera tid")} tabIndex={-1} className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-lg">
+      <div ref={box} role="dialog" aria-modal="true" aria-label={tr("Allokera tid")} tabIndex={-1} className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-lg">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-medium text-ink">{tr("Blockera tid")}</h2>
+          <h2 className="font-display text-lg font-medium text-ink">{tr("Allokera tid")}</h2>
           <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={16} />
           </button>
@@ -466,7 +452,7 @@ function BlockDialog({
             />
           )}
           <SearchSelect
-            label={tr("Projekt")}
+            label={tr("Kund")}
             placeholder={tr("Välj projekt…")}
             options={view.projects.map((p) => ({ value: p.id, label: p.name }))}
             value={projectId}
@@ -561,7 +547,7 @@ function BlockDialog({
               disabled={pending}
               className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
             >
-              {pending ? tr("Sparar…") : tr("Blockera")}
+              {pending ? tr("Sparar…") : tr("Allokera")}
             </button>
           </div>
         </div>
@@ -584,7 +570,7 @@ function BlockInput({ value, disabled, onSave }: { value: number; disabled: bool
   return (
     <input
       inputMode="decimal"
-      aria-label={tr("Blockade timmar")}
+      aria-label={tr("Allokerade timmar")}
       value={text}
       placeholder="0"
       disabled={disabled}

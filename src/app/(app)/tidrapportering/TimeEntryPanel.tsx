@@ -7,6 +7,7 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { HoursField, hoursText, isQuarter, parseHours } from "@/components/HoursField";
 import { createTimeEntry, deleteTimeEntry, updateTimeEntry } from "@/lib/actions/planner";
 import type { ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
+import type { WorkType } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
@@ -24,11 +25,16 @@ export type PanelStart = {
 export function TimeEntryPanel({
   projects,
   suggestions,
+  workTypes,
+  defaultWorkTypeId,
   start,
   onClose: onCloseProp,
 }: {
   projects: ProjectWithTasks[];
   suggestions: TimeSuggestion[];
+  workTypes: WorkType[];
+  /** Förvald arbetstyp utifrån din arbetsroll */
+  defaultWorkTypeId: string | null;
   start: PanelStart;
   onClose: () => void;
 }) {
@@ -42,7 +48,7 @@ export function TimeEntryPanel({
   const [subprojectId, setSubprojectId] = useState(editing?.subproject_id ?? "");
   const [time, setTime] = useState(editing ? hoursText(editing.hours) : "");
   const [comment, setComment] = useState(editing?.auto ? "" : (editing?.description ?? ""));
-  const [billable, setBillable] = useState(editing?.billable ?? true);
+  const [workTypeId, setWorkTypeId] = useState(editing?.work_type_id ?? defaultWorkTypeId ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -74,10 +80,11 @@ export function TimeEntryPanel({
 
   const save = () => {
     if (!projectId) return setError(tr("Välj ett projekt."));
-    if (subprojects.length && !subprojectId) return setError(tr("Välj vilket subprojekt tiden gäller."));
+    if (subprojects.length && !subprojectId) return setError(tr("Välj vilket projekt tiden gäller."));
     if (hours == null) return setError(tr("Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30."));
     if (!quarterOk) return setError(tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …"));
-    const input = { date, projectId, taskId: taskId || null, subprojectId: subprojectId || null, hours, comment, billable };
+    if (!taskId && !comment.trim()) return setError(tr("Fyll i antingen ärende eller kommentar."));
+    const input = { date, projectId, taskId: taskId || null, subprojectId: subprojectId || null, hours, comment, workTypeId: workTypeId || null };
     startTransition(async () => {
       const res = editing ? await updateTimeEntry(editing.id, input) : await createTimeEntry(input);
       if (res.error) return setError(res.error);
@@ -156,7 +163,7 @@ export function TimeEntryPanel({
         </label>
 
         <label className="block">
-          <span className="block text-xs text-ink-2">{tr("Projekt")}</span>
+          <span className="block text-xs text-ink-2">{tr("Kund")}</span>
           <select
             required
             value={projectId}
@@ -181,7 +188,7 @@ export function TimeEntryPanel({
 
         {subprojects.length > 0 && (
           <fieldset>
-            <legend className="text-xs text-ink-2">{tr("Subprojekt")}</legend>
+            <legend className="text-xs text-ink-2">{tr("Projekt")}</legend>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {subprojects.map((sp) => (
                 <label
@@ -207,13 +214,16 @@ export function TimeEntryPanel({
 
         <div>
           <span className="block text-xs text-ink-2">
-            {tr("Ärende")} <span className="text-muted">{tr("(valfritt)")}</span>
+            {tr("Ärende")} <span className="text-muted">{tr("(krävs om kommentar saknas)")}</span>
           </span>
           <SearchSelect
             key={projectId}
             label={tr("Ärende")}
             value={taskId}
-            onChange={setTaskId}
+            onChange={(v) => {
+              setTaskId(v);
+              setError(null);
+            }}
             disabled={!projectId || tasks.length === 0}
             placeholder={projectId ? (tasks.length ? tr("Sök ärende…") : tr("Projektet har inga ärenden")) : tr("Välj projekt först")}
             emptyLabel={tr("Inget särskilt ärende")}
@@ -232,30 +242,32 @@ export function TimeEntryPanel({
           </span>
         </label>
 
-        {project?.billable && (
-          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-line px-3 py-2.5">
-            <span>
-              <span className="block text-sm font-medium">{tr("Debiterbar")}</span>
-              <span className="block text-xs text-muted">{billable ? tr("Tiden faktureras kunden") : tr("Tiden faktureras inte")}</span>
-            </span>
-            <input type="checkbox" role="switch" checked={billable} onChange={(e) => setBillable(e.target.checked)} className="peer sr-only" />
-            <span
-              aria-hidden
-              className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-surface after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-focus"
-            />
-          </label>
-        )}
-        {project && !project.billable && <p className="text-xs text-muted">{tr("{name} är inte debiterbart – tiden faktureras inte.", { name: project.name })}</p>}
+        <label className="block">
+          <span className="block text-xs text-ink-2">{tr("Arbetstyp")}</span>
+          <select
+            value={workTypeId}
+            onChange={(e) => setWorkTypeId(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary"
+          >
+            <option value="">{tr("Ingen särskild")}</option>
+            {workTypes.map((w) => (
+              <option key={w.id} value={w.id}>{tr(w.name)}</option>
+            ))}
+          </select>
+        </label>
 
         <label className="block">
           <span className="block text-xs text-ink-2">
-            {tr("Kommentar")} <span className="text-muted">{tr("(valfritt)")}</span>
+            {tr("Kommentar")} <span className="text-muted">{tr("(krävs om ärende saknas)")}</span>
           </span>
           <textarea
             name="comment"
             rows={3}
             value={comment}
-            onChange={(e) => setComment(e.target.value)}
+            onChange={(e) => {
+              setComment(e.target.value);
+              setError(null);
+            }}
             placeholder={editing?.auto ? (editing.description ?? tr("Vad gjorde du?")) : tr("Vad gjorde du?")}
             className="mt-1 w-full resize-none rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
           />

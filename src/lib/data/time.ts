@@ -4,8 +4,9 @@ import { addDays, toISODate } from "@/lib/week";
 import { getRecentMeetings } from "@/lib/google";
 import { getHalfDayBeforeHoliday } from "@/lib/settings";
 import { isHolidayEve, isWorkday } from "@/lib/holidays";
-import { dateInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
+import { clockInTz, dateInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
+import type { WorkType } from "@/lib/types";
 
 export type TimeEntry = {
   id: string;
@@ -20,9 +21,33 @@ export type TimeEntry = {
   project_code: string | null;
   task_key: string | null;
   task_title: string | null;
+  work_type_id: string | null;
+  work_type_name: string | null;
   auto: boolean; // skapad från Veckoplan
   locked: boolean;
 };
+
+const DEMO_WORK_TYPES: WorkType[] = [
+  { id: "wt-projektledning", key: "projektledning", name: "Projektledning" },
+  { id: "wt-backend", key: "backend", name: "Backend" },
+  { id: "wt-frontend", key: "frontend", name: "Frontend" },
+  { id: "wt-design", key: "design", name: "Design" },
+  { id: "wt-internmote", key: "internmote", name: "Internmöte" },
+  { id: "wt-kundmote", key: "kundmote", name: "Kundmöte" },
+  { id: "wt-mentorskap", key: "mentorskap", name: "Mentorskap" },
+];
+
+/** Arbetstyperna att välja mellan när man registrerar tid. */
+export async function getWorkTypes(): Promise<WorkType[]> {
+  if (!isSupabaseConfigured) return DEMO_WORK_TYPES;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("work_types").select("id, key, name").order("position");
+  if (error) {
+    console.error("getWorkTypes:", error.message);
+    return [];
+  }
+  return data;
+}
 
 /** Den inloggades tidrapporter för en vecka (mån–sön). */
 export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
@@ -31,8 +56,8 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
   const { data: auth } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from("time_entries")
-    // "*" så att sidan fungerar även innan subproject_id finns
-    .select("*, projects(name, code), tasks(number, title)")
+    // "*" så att sidan fungerar även innan subproject_id/work_type_id finns
+    .select("*, projects(name, code), tasks(number, title), work_types(name)")
     .eq("user_id", auth.user?.id ?? "")
     .eq("status", "approved")
     .gte("date", toISODate(weekStart))
@@ -47,6 +72,7 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
   return data.map((e) => {
     const p = e.projects as unknown as { name: string; code: string | null } | null;
     const t = e.tasks as unknown as { number: number | null; title: string } | null;
+    const wt = e.work_types as unknown as { name: string } | null;
     return {
       id: e.id,
       date: e.date,
@@ -60,6 +86,8 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
       project_code: p?.code ?? null,
       task_key: t && p?.code && t.number ? `${p.code}-${t.number}` : null,
       task_title: t?.title ?? null,
+      work_type_id: (e as { work_type_id?: string | null }).work_type_id ?? null,
+      work_type_name: wt?.name ?? null,
       auto: Boolean(e.source_key) && !e.source_key?.startsWith("done:"), // "done:" = från ett klart ärende, visas som vanlig tid
       locked: e.locked,
     };
@@ -80,6 +108,8 @@ function demo(weekStart: Date): TimeEntry[] {
     project_code: app ? "APP" : web ? "WEB" : "INT",
     task_key: app ? "APP-2" : null,
     task_title: app ? "Bokningskalender" : null,
+    work_type_id: app ? "wt-frontend" : web ? "wt-design" : "wt-internmote",
+    work_type_name: app ? "Frontend" : web ? "Design" : "Internmöte",
     auto: !web && !app,
     locked: false,
   });
@@ -279,15 +309,27 @@ async function importMeetings(supabase: Awaited<ReturnType<typeof createClient>>
 
 export type FlexBalance = { balance: number; since: string | null };
 
+/** Arbetsdagen anses börja kl 08:00 (samma klockslag som morgonpåminnelsen i TimeReminder). */
+const WORKDAY_START = "08:00";
+
+/** Minuter mellan två "HH:MM"-klockslag (kan bli negativt om `now` är tidigare än `from`). */
+function minutesSince(from: string, nowHHMM: string) {
+  const [fh, fm] = from.split(":").map(Number);
+  const [nh, nm] = nowHHMM.split(":").map(Number);
+  return nh * 60 + nm - (fh * 60 + fm);
+}
+
 /**
- * Ditt flexsaldo (timmar tillgodo, negativt = minus).
- * Databasen räknar fram till och med igår. Dagens registrerade tid läggs till här:
- * det som är över dagens arbetstid går till flex direkt, men dagen räknas inte som minus förrän den är slut.
+ * Ditt flexsaldo (timmar tillgodo, negativt = minus) – i realtid.
+ * Databasen räknar fram till och med igår. Dagens mål räknas proportionellt mot klockan
+ * (arbetsdagen börjar kl 08:00): har du registrerat mindre än den tid som hunnit gå syns
+ * minuset direkt, i stället för att vänta till dagen är slut.
  */
 export async function getMyFlex(dailyHours: number): Promise<FlexBalance | null> {
   if (!isSupabaseConfigured) return { balance: 6.5, since: "2026-11-30" };
   const supabase = await createClient();
-  const today = todayInTz(await getTimeZone());
+  const tz = await getTimeZone();
+  const today = todayInTz(tz);
   const { data: auth } = await supabase.auth.getUser();
   const [{ data, error }, { data: todayRows }, { data: awayRows }] = await Promise.all([
     supabase.rpc("my_flex"),
@@ -307,10 +349,12 @@ export async function getMyFlex(dailyHours: number): Promise<FlexBalance | null>
   const row = (Array.isArray(data) ? data[0] : data) as { balance: number | string; since: string | null } | undefined;
   const logged = (todayRows ?? []).reduce((sum, e) => sum + Number(e.hours), 0);
   const halfEve = await getHalfDayBeforeHoliday();
-  const required = !isWorkday(today) ? 0 : halfEve && isHolidayEve(today) ? dailyHours / 2 : dailyHours;
-  const away = required ? Math.min(required, (awayRows ?? []).reduce((sum, a) => sum + (a.hours_per_day == null ? required : Number(a.hours_per_day)), 0)) : 0;
-  const todayExtra = Math.max(0, logged + away - required);
-  const since = row?.since ?? (logged > 0 ? today : null);
+  const dayTarget = !isWorkday(today) ? 0 : halfEve && isHolidayEve(today) ? dailyHours / 2 : dailyHours;
+  const elapsedHours = Math.max(0, minutesSince(WORKDAY_START, clockInTz(new Date(), tz))) / 60;
+  const required = Math.min(dayTarget, elapsedHours);
+  const away = required ? Math.min(required, (awayRows ?? []).reduce((sum, a) => sum + (a.hours_per_day == null ? dayTarget : Number(a.hours_per_day)), 0)) : 0;
+  const todayExtra = logged + away - required;
+  const since = row?.since ?? (todayExtra !== 0 ? today : null);
   return { balance: Number(row?.balance ?? 0) + todayExtra, since };
 }
 

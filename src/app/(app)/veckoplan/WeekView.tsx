@@ -541,7 +541,7 @@ function NewTaskDialog({
         </label>
 
         <label className="mt-4 block">
-          <span className="block text-xs text-ink-2">{t(locale, "Projekt")}</span>
+          <span className="block text-xs text-ink-2">{t(locale, "Kund")}</span>
           <select name="project" defaultValue="" className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary">
             <option value="">{t(locale, "Inget projekt")}</option>
             {projects.map((p) => (

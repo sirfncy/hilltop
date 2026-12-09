@@ -183,7 +183,7 @@ export function Sidebar({
         <ProfileMenu profile={profile} demo={demo} locale={locale} />
         {devAccounts && (
           <span className="pr-2">
-            <DevAccountSwitcher accounts={devAccounts} currentId={profile.id} />
+            <DevAccountSwitcher accounts={devAccounts} currentId={profile.id} demo={demo} />
           </span>
         )}
       </div>

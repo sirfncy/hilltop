@@ -13,7 +13,7 @@ import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/compon
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
 import { AiBadge, PriorityIcon, useClickOutside } from "@/components/TaskBits";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
-import { formatHours } from "@/lib/format";
+import { formatHours, taskNumber } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Sprint, TaskRef } from "@/lib/types";
 import { SprintControl } from "./SprintControl";
 import { SprintPrepPanel } from "./SprintPrepPanel";
@@ -547,7 +547,7 @@ function Card({
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
           {card.key && (
-            <span className="rounded bg-primary-soft px-1.5 py-0.5 font-medium text-primary">{card.key}</span>
+            <span className="rounded bg-primary-soft px-1.5 py-0.5 font-medium text-primary">{taskNumber(card.key)}</span>
           )}
           {card.ai_generated && <AiBadge />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
@@ -649,7 +649,7 @@ function BoardTable({
           <li><TaskColumnsHeader /></li>
           {rows.map((c) => (
             <li key={c.id} className="last:rounded-b-xl">
-              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} />
+              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} shortKey />
             </li>
           ))}
         </TaskList>

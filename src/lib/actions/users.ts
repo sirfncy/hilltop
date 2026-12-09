@@ -9,6 +9,8 @@ import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { postmarkConfigured } from "@/lib/email/postmark";
 import { sendWelcomeEmail } from "@/lib/email/welcome";
 import type { NotificationType } from "@/lib/actions/notifications";
+import type { WorkRole } from "@/lib/types";
+import { WORK_ROLES } from "@/lib/workTypes";
 
 type Result = { error?: string };
 const DEMO = { error: "Demoläge – inget sparas." };
@@ -86,8 +88,30 @@ export async function setUserRole(userId: string, role: "admin" | "medarbetare")
   return {};
 }
 
+/** Admin: byter en anställds arbetsroll (styr vilken arbetstyp som är förvald vid tidrapportering). */
+export async function setWorkRole(userId: string, workRole: WorkRole): Promise<Result> {
+  const tr = await getT();
+  if (!WORK_ROLES.includes(workRole)) return { error: tr("Okänd arbetsroll.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
+  const { supabase, isAdmin } = await me();
+  if (!isAdmin) return { error: tr("Bara admin kan ändra arbetsroller.") };
+  const { error } = await supabase.from("profiles").update({ work_role: workRole }).eq("id", userId);
+  if (error) return { error: tr("Arbetsrollen kunde inte sparas.") };
+  refresh();
+  return {};
+}
+
 /** Admin: bjuder in en ny användare via e-post (får en länk för att välja lösenord). Namn, e-post och företag krävs. */
-export async function inviteUser(input: { email: string; fullName: string; company: string; userType?: "anstalld" | "kund"; role?: "admin" | "medarbetare"; projectId?: string }): Promise<Result> {
+export async function inviteUser(input: {
+  email: string;
+  fullName: string;
+  company: string;
+  userType?: "anstalld" | "kund";
+  role?: "admin" | "medarbetare";
+  projectId?: string;
+  /** Krävs för anställda – styr vilken arbetstyp som är förvald vid tidrapportering */
+  workRole?: WorkRole;
+}): Promise<Result> {
   const tr = await getT();
   const clean = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim().slice(0, 120);
@@ -97,6 +121,7 @@ export async function inviteUser(input: { email: string; fullName: string; compa
   if (!company) return { error: tr("Skriv vilket företag personen tillhör.") };
   const isCustomer = input.userType === "kund";
   if (isCustomer && !input.projectId) return { error: tr("Välj vilket projekt kunden ska tillhöra.") };
+  if (!isCustomer && !WORK_ROLES.includes(input.workRole as WorkRole)) return { error: tr("Välj personens arbetsroll.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase: db, isAdmin } = await me();
   if (!isAdmin) return { error: tr("Bara admin kan bjuda in.") };
@@ -128,7 +153,10 @@ export async function inviteUser(input: { email: string; fullName: string; compa
   if (invited.user) {
     // En kund är aldrig admin och tillhör exakt ett projekt
     const role = isCustomer ? "medarbetare" : input.role === "admin" ? "admin" : "medarbetare";
-    const { error: profileError } = await admin.from("profiles").update({ full_name: fullName, company, role, user_type: input.userType === "kund" ? "kund" : "anstalld" }).eq("id", invited.user.id);
+    const { error: profileError } = await admin
+      .from("profiles")
+      .update({ full_name: fullName, company, role, user_type: input.userType === "kund" ? "kund" : "anstalld", work_role: isCustomer ? null : input.workRole })
+      .eq("id", invited.user.id);
     if (profileError) console.error("inviteUser profile:", profileError.message);
     if (isCustomer) {
       const { error: memberError } = await admin.from("project_members").insert({ project_id: input.projectId!, user_id: invited.user.id });

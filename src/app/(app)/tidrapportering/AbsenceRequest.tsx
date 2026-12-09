@@ -243,7 +243,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
           </label>
 
           {endChosen && (
-            <Notice tone="info" title={booked > 0 ? tr("{n} bokas", { n: dayText(booked, tr) }) : tr("Inga arbetsdagar bokas")}>
+            <Notice tone="info" title={booked > 0 ? tr("{n} valda", { n: dayText(booked, tr) }) : tr("Inga arbetsdagar valda")}>
               {booked > 0
                 ? redDays > 0
                   ? tr("Helger och röda dagar ({n}) räknas inte.", { n: redDays })

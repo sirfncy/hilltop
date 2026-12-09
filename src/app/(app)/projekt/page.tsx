@@ -7,7 +7,7 @@ import { getProjects } from "@/lib/data/projects";
 import { NewProject } from "./NewProject";
 import { ProjectSearchList } from "./ProjectSearchList";
 
-export const metadata = { title: "Projekt · Hilltop" };
+export const metadata = { title: "Kunder · Hilltop" };
 
 export default function Page() {
   return (
@@ -25,11 +25,11 @@ async function ProjectList() {
 
   return (
     <>
-      <PageHeader title={tr("Projekt")} actions={canCreate && <NewProject />} />
+      <PageHeader title={tr("Kunder")} actions={canCreate && <NewProject />} />
 
       {projects.length === 0 ? (
         <div className="max-w-xl rounded-xl border border-line bg-surface p-8 text-ink-2">
-          {tr("Inga projekt än.")}{canCreate && ` ${tr("Skapa det första med knappen ovan.")}`}
+          {tr("Inga kunder än.")}{canCreate && ` ${tr("Skapa det första med knappen ovan.")}`}
         </div>
       ) : (
         <ProjectSearchList projects={projects} showIcons={profile?.user_type !== "kund"} />

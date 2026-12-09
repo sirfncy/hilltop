@@ -308,8 +308,8 @@ export type TimeEntryInput = {
   subprojectId?: string | null;
   hours: number;
   comment: string;
-  /** Ignoreras om projektet inte är debiterbart */
-  billable: boolean;
+  /** Vilken sorts arbete tiden gäller, t.ex. backend eller kundmöte */
+  workTypeId: string | null;
 };
 
 function checkTimeInput(input: TimeEntryInput): string | null {
@@ -317,10 +317,11 @@ function checkTimeInput(input: TimeEntryInput): string | null {
   if (!input.projectId) return "Välj ett projekt.";
   if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return "Tiden ska vara mellan 0 och 24 timmar.";
   if (Math.abs(input.hours * 4 - Math.round(input.hours * 4)) > 1e-6) return "Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …";
+  if (!input.taskId && !input.comment.trim()) return "Fyll i antingen ärende eller kommentar.";
   return null;
 }
 
-/** Kollar ärendet och räknar ut om tiden blir debiterbar (aldrig på ej debiterbara projekt). */
+/** Kollar ärendet och räknar ut om tiden blir debiterbar (styrs av projektets inställning). */
 async function timeRow(supabase: Awaited<ReturnType<typeof createClient>>, input: TimeEntryInput) {
   const tr = await getT();
   const [{ data: project }, task, { data: subs }] = await Promise.all([
@@ -340,10 +341,11 @@ async function timeRow(supabase: Awaited<ReturnType<typeof createClient>>, input
       date: input.date,
       project_id: input.projectId,
       task_id: input.taskId,
+      work_type_id: input.workTypeId,
       ...(subIds.length > 0 && { subproject_id: input.subprojectId }),
       hours: Math.round(input.hours * 4) / 4,
       description: input.comment.trim() || null,
-      billable: projectBillable && input.billable,
+      billable: projectBillable,
     },
   };
 }

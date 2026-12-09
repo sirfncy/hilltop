@@ -6,6 +6,8 @@ import { useState, useTransition } from "react";
 import { UserPlus, X } from "lucide-react";
 import { inviteUser } from "@/lib/actions/users";
 import { Notice } from "@/components/Notice";
+import { WORK_ROLE_LABEL, WORK_ROLES } from "@/lib/workTypes";
+import type { WorkRole } from "@/lib/types";
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
@@ -36,6 +38,7 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
   const [company, setCompany] = useState("");
   const [userType, setUserType] = useState<"anstalld" | "kund">("anstalld");
   const [role, setRole] = useState<"medarbetare" | "admin">("medarbetare");
+  const [workRole, setWorkRole] = useState<WorkRole>("backend");
   const [projectId, setProjectId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
@@ -56,7 +59,15 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const res = await inviteUser({ email, fullName: name, company, userType, role, projectId: userType === "kund" ? projectId : undefined });
+          const res = await inviteUser({
+            email,
+            fullName: name,
+            company,
+            userType,
+            role,
+            projectId: userType === "kund" ? projectId : undefined,
+            workRole: userType === "anstalld" ? workRole : undefined,
+          });
           if (res.error) return setError(res.error);
           setError(null);
           setSent(email.trim());
@@ -65,6 +76,7 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
           setCompany("");
           setUserType("anstalld");
           setRole("medarbetare");
+          setWorkRole("backend");
           setProjectId("");
         });
       }}
@@ -108,8 +120,9 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
           </div>
         </fieldset>
         {userType === "kund" ? (
+          <>
           <label className="block text-xs text-ink-2">
-            {tr("Projekt")}
+            {tr("Kund")}
             <select required value={projectId} onChange={(e) => setProjectId(e.target.value)} className={field}>
               <option value="">{tr("Välj projekt")}</option>
               {projects.map((p) => (
@@ -118,14 +131,18 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
             </select>
             <span className="mt-1 block text-muted">{tr("Kunden ser bara det här projektet och kan inte flyttas till ett annat.")}</span>
           </label>
+          <p className="rounded-lg bg-subtle px-3 py-2 text-xs text-ink-2">
+            {tr("Kund kan {desc}", { desc: tr("se och arbeta med bara det här projektet – inget annat i Hilltop.") })}
+          </p>
+          </>
         ) : (
         <fieldset>
           <legend className="text-xs text-ink-2">{tr("Roll")}</legend>
-          <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
+          <div role="radiogroup" className="mt-1 grid gap-2">
             {(
               [
-                { value: "medarbetare", label: tr("Användare") },
-                { value: "admin", label: tr("Admin") },
+                { value: "medarbetare", label: tr("Användare"), desc: tr("registrera tid, se och arbeta med de projekt de är med i – men inte hantera användare, inställningar eller fakturering.") },
+                { value: "admin", label: tr("Admin"), desc: tr("göra allt: hantera användare, projekt, inställningar och fakturering.") },
               ] as const
             ).map((o) => (
               <button
@@ -134,13 +151,25 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
                 role="radio"
                 aria-checked={role === o.value}
                 onClick={() => setRole(o.value)}
-                className={`rounded-lg border px-3 py-2 text-left text-sm ${role === o.value ? "border-primary bg-primary-soft font-medium" : "border-line hover:border-line-strong"}`}
+                className={`rounded-lg border px-3 py-2 text-left text-sm ${role === o.value ? "border-primary bg-primary-soft" : "border-line hover:border-line-strong"}`}
               >
-                {o.label}
+                <span className="block font-medium">{o.label}</span>
+                <span className="mt-0.5 block text-xs font-normal text-muted">{tr("Kan {desc}", { desc: o.desc })}</span>
               </button>
             ))}
           </div>
         </fieldset>
+        )}
+        {userType === "anstalld" && (
+          <label className="block text-xs text-ink-2">
+            {tr("Arbetsroll")}
+            <select required value={workRole} onChange={(e) => setWorkRole(e.target.value as typeof workRole)} className={field}>
+              {WORK_ROLES.map((r) => (
+                <option key={r} value={r}>{tr(WORK_ROLE_LABEL[r])}</option>
+              ))}
+            </select>
+            <span className="mt-1 block text-muted">{tr("Styr vilken arbetstyp som är förvald när personen registrerar tid.")}</span>
+          </label>
         )}
         {!canInvite && <p className="text-xs text-muted">{tr("Inbjudningar kräver SUPABASE_SECRET_KEY i .env.local.")}</p>}
         {error && (

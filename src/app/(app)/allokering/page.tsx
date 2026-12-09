@@ -8,7 +8,7 @@ import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
 import { getLocale } from "@/lib/locale";
 
-export const metadata = { title: "Allokering · Hilltop" };
+export const metadata = { title: "Allokering & Prognosering · Hilltop" };
 
 export default function Page() {
   return (

@@ -166,7 +166,7 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
 
               <div className="mx-8 grid gap-3 border-t border-line py-5 sm:grid-cols-2">
                 {!customer && <label className="block">
-                  <span className="mb-1 block text-xs text-ink-2">{t(locale, "Projekt")}</span>
+                  <span className="mb-1 block text-xs text-ink-2">{t(locale, "Kund")}</span>
                   <select
                     value={projectId}
                     onChange={(e) => {
@@ -175,7 +175,7 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
                     }}
                     className={FIELD}
                   >
-                    <option value="">{t(locale, "Inget projekt")}</option>
+                    <option value="">{t(locale, "Ingen kund")}</option>
                     {options?.projects.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}

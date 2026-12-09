@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, Check } from "lucide-react";
 import { switchAccount } from "@/lib/actions/dev";
+import { setDemoPersona } from "@/lib/actions/demoPersona";
 import type { Profile } from "@/lib/types";
 import { Avatar } from "./AssigneeMenu";
 import { useT } from "./LocaleProvider";
@@ -15,13 +16,19 @@ const ROLE: Record<Profile["role"], string> = {
   ekonomi: "Ekonomi",
 };
 
-/** Byt konto med ett klick. Visas bara under lokal utveckling. */
+/**
+ * Byt konto med ett klick. I demoläge (ingen Supabase): byt mellan de tre demorollerna
+ * (admin, anställd, kund) – sparas i en cookie, ingen inloggning. Annars (lokal utveckling
+ * med riktig databas): logga in som ett annat konto utan lösenord.
+ */
 export function DevAccountSwitcher({
   accounts,
   currentId,
+  demo = false,
 }: {
   accounts: Profile[];
   currentId: string;
+  demo?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,10 +44,10 @@ export function DevAccountSwitcher({
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
 
-  const run = (action: () => Promise<{ error?: string }>) =>
+  const run = (id: string) =>
     startTransition(async () => {
       setError(null);
-      const res = await action();
+      const res = await (demo ? setDemoPersona(id) : switchAccount(id));
       if (res.error) return setError(res.error);
       setOpen(false);
       router.refresh();
@@ -52,8 +59,8 @@ export function DevAccountSwitcher({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        title={tr("Byt konto (endast under utveckling)")}
-        aria-label={tr("Byt konto")}
+        title={demo ? tr("Byt roll (demo)") : tr("Byt konto (endast under utveckling)")}
+        aria-label={demo ? tr("Byt roll") : tr("Byt konto")}
         className="rounded p-0.5 text-muted hover:text-ink"
       >
         <ArrowLeftRight size={16} />
@@ -62,8 +69,8 @@ export function DevAccountSwitcher({
       {open && (
         <div className="absolute bottom-full left-0 z-30 mb-2 w-64 rounded-lg border border-line bg-surface p-1 shadow-lg">
           <p className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
-            {tr("Byt konto")}
-            <span className="rounded bg-sun-100 px-1 py-px text-[10px] normal-case tracking-normal text-sun-900">{tr("Utveckling")}</span>
+            {demo ? tr("Byt roll") : tr("Byt konto")}
+            <span className="rounded bg-sun-100 px-1 py-px text-[10px] normal-case tracking-normal text-sun-900">{demo ? tr("Demo") : tr("Utveckling")}</span>
           </p>
           <ul>
             {accounts.map((a) => (
@@ -71,13 +78,13 @@ export function DevAccountSwitcher({
                 <button
                   type="button"
                   disabled={pending || a.id === currentId}
-                  onClick={() => run(() => switchAccount(a.id))}
+                  onClick={() => run(a.id)}
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-subtle disabled:cursor-default disabled:hover:bg-transparent"
                 >
                   <Avatar name={a.full_name ?? a.email} size="md" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">{a.full_name ?? a.email}</span>
-                    <span className="block text-xs text-muted">{tr(ROLE[a.role])}</span>
+                    <span className="block text-xs text-muted">{a.user_type === "kund" ? tr("Kund") : tr(ROLE[a.role])}</span>
                   </span>
                   {a.id === currentId && <Check size={14} className="text-primary" />}
                 </button>

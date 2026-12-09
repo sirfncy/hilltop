@@ -8,8 +8,11 @@ import {
   getPendingTime,
   getProjectsWithTasks,
   getWeekTime,
+  getWorkTypes,
   type FlexBalance,
 } from "@/lib/data/time";
+import { WORK_ROLE_DEFAULT_TYPE } from "@/lib/workTypes";
+import type { WorkRole } from "@/lib/types";
 import { PendingTime } from "./PendingTime";
 import { getHalfDayBeforeHoliday, getVacationMonth, getWeeklyHours } from "@/lib/settings";
 import { TimeSettings } from "./TimeSettings";
@@ -49,22 +52,24 @@ export default function Page({ searchParams }: PageProps<"/tidrapportering">) {
 
 async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "searchParams">) {
   await connection();
-  const { vecka } = await searchParams;
+  const { vecka, ar } = await searchParams;
   const today = todayDateInTz(await getTimeZone()); // användarens lokala datum
   const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : today;
   const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? today : picked);
   const todayISO = toISODate(today);
+  const currentYear = Number(todayISO.slice(0, 4));
+  const year = typeof ar === "string" && /^\d{4}$/.test(ar) ? Math.min(currentYear, Number(ar)) : currentYear;
   // Allt hämtas samtidigt. Bara förslagen (kommentarer) beror på veckans tid, och flex på arbetstiden –
   // de väntar på sitt eget underlag i stället för på hela den första omgången.
   const weeklyHoursP = getWeeklyHours();
   const entriesP = getWeekTime(weekStart);
-  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale, vacationMonth, halfEve] = await Promise.all([
+  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale, vacationMonth, halfEve, workTypes] = await Promise.all([
     entriesP,
     projectsOnce(),
     weeklyHoursP,
     getPendingTime(false), // utan kalenderimport – den sker i <PendingSection> så att dagbyte inte väntar på Google
     getCurrentProfile(),
-    getMyAbsence(weekStart),
+    getMyAbsence(weekStart, year),
     getAbsenceToDecide(),
     daySummaryEnabled(),
     getMyVacation(),
@@ -73,9 +78,15 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     getLocale(),
     getVacationMonth(),
     getHalfDayBeforeHoliday(),
+    getWorkTypes(),
   ]);
   // Föreslå inte ett ärende som redan väntar under "Att godkänna" samma dag
   const suggestions = commented.filter((s) => !pending.some((p) => p.task_id === s.task_id && p.date === s.date));
+  // Förvald arbetstyp utifrån din arbetsroll (t.ex. Backend → backend)
+  const defaultWorkTypeId =
+    profile?.work_role && WORK_ROLE_DEFAULT_TYPE[profile.work_role as WorkRole]
+      ? (workTypes.find((w) => w.key === WORK_ROLE_DEFAULT_TYPE[profile.work_role as WorkRole])?.id ?? null)
+      : null;
   const dailyHours = weeklyHours / 5;
   const vp = vacationPeriod(todayISO, vacationMonth);
   const period = vacation ? { start: vacation.periodStart, end: vacation.periodEnd } : vp;
@@ -125,7 +136,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
           <>
             {claudeOn && (
               <span className="mr-2">
-                <ClaudeDay todayISO={todayISO} projects={projects} suggestions={suggestions} locale={locale} />
+                <ClaudeDay todayISO={todayISO} projects={projects} suggestions={suggestions} workTypes={workTypes} defaultWorkTypeId={defaultWorkTypeId} locale={locale} />
               </span>
             )}
             <WeekNav prev={toISODate(addDays(weekStart, -7))} next={toISODate(addDays(weekStart, 7))} isCurrentWeek={isCurrentWeek} />
@@ -144,9 +155,27 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
         <PendingSection />
       </Suspense>
 
-      <WeekBoard days={days} todayISO={todayISO} dailyHours={dailyHours} projects={projects} suggestions={suggestions} />
+      <WeekBoard
+        days={days}
+        todayISO={todayISO}
+        dailyHours={dailyHours}
+        projects={projects}
+        suggestions={suggestions}
+        workTypes={workTypes}
+        defaultWorkTypeId={defaultWorkTypeId}
+      />
 
-      <AbsenceList mine={absence.year} toDecide={toDecide} vacation={vacation} period={period} todayISO={todayISO} dailyHours={dailyHours} />
+      <AbsenceList
+        vacationItems={absence.vacation}
+        yearItems={absence.year}
+        toDecide={toDecide}
+        vacation={vacation}
+        vacationPeriod={period}
+        year={year}
+        currentYear={currentYear}
+        todayISO={todayISO}
+        dailyHours={dailyHours}
+      />
       </div>
     </div>
   );

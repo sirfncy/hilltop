@@ -24,7 +24,7 @@ export function PendingTime({ items, projects }: { items: Pending[]; projects: P
   return (
     <section className="mb-8 rounded-xl border border-primary-200 bg-primary-soft/40 p-4">
       <h2 className="flex items-center gap-2 text-sm font-medium">
-        {tr("Att godkänna")} <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-on-primary">{shown.length}</span>
+        {tr("Föreslagen tidsrapportering")} <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-on-primary">{shown.length}</span>
       </h2>
       <p className="mt-0.5 text-xs text-muted">{tr("Förslag från klara ärenden och möten. Justera tiden och godkänn – inget räknas innan dess.")}</p>
       <ul className="mt-3 space-y-2">
@@ -74,7 +74,7 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
         {needsProject && (
           <div className="w-48 shrink-0">
             <SearchSelect
-              label={tr("Projekt")}
+              label={tr("Kund")}
               options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code ?? undefined }))}
               value={projectId}
               onChange={(v) => {
@@ -104,7 +104,7 @@ function Row({ item, projects, onDone }: { item: Pending; projects: ProjectWithT
           disabled={pending}
           className="rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
-          {tr("Godkänn")}
+          {tr("Spara")}
         </button>
         <button
           type="button"

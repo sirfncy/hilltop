@@ -152,28 +152,28 @@ export async function setProjectDriveFolder(projectId: string, input: string): P
 export async function createSubproject(projectId: string, name: string): Promise<{ error?: string }> {
   const tr = await getT();
   const clean = name.trim();
-  if (!clean) return { error: tr("Ge subprojektet ett namn.") };
+  if (!clean) return { error: tr("Ge projektet ett namn.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
-  if (!admin) return { error: tr("Bara admin kan skapa subprojekt.") };
+  if (!admin) return { error: tr("Bara admin kan skapa projekt.") };
   const { error } = await admin.supabase.from("subprojects").insert({ project_id: projectId, name: clean });
-  if (error) return { error: error.code === "23505" ? tr("Det finns redan ett subprojekt med det namnet.") : tr("Subprojektet kunde inte skapas.") };
+  if (error) return { error: error.code === "23505" ? tr("Det finns redan ett projekt med det namnet.") : tr("Projektet kunde inte skapas.") };
   refreshProject(projectId);
   return {};
 }
 
 export async function updateSubproject(projectId: string, id: string, change: { name?: string; active?: boolean }): Promise<{ error?: string }> {
   const tr = await getT();
-  if (change.name !== undefined && !change.name.trim()) return { error: tr("Subprojektet måste ha ett namn.") };
+  if (change.name !== undefined && !change.name.trim()) return { error: tr("Projektet måste ha ett namn.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
-  if (!admin) return { error: tr("Bara admin kan ändra subprojekt.") };
+  if (!admin) return { error: tr("Bara admin kan ändra projekt.") };
   const { error } = await admin.supabase
     .from("subprojects")
     .update({ ...change, ...(change.name !== undefined && { name: change.name.trim() }) })
     .eq("id", id)
     .eq("project_id", projectId);
-  if (error) return { error: error.code === "23505" ? tr("Det finns redan ett subprojekt med det namnet.") : tr("Subprojektet kunde inte sparas.") };
+  if (error) return { error: error.code === "23505" ? tr("Det finns redan ett projekt med det namnet.") : tr("Projektet kunde inte sparas.") };
   refreshProject(projectId);
   return {};
 }
@@ -183,9 +183,9 @@ export async function deleteSubproject(projectId: string, id: string): Promise<{
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
-  if (!admin) return { error: tr("Bara admin kan ta bort subprojekt.") };
+  if (!admin) return { error: tr("Bara admin kan ta bort projekt.") };
   const { error } = await admin.supabase.from("subprojects").delete().eq("id", id).eq("project_id", projectId);
-  if (error) return { error: tr("Subprojektet kunde inte tas bort.") };
+  if (error) return { error: tr("Projektet kunde inte tas bort.") };
   refreshProject(projectId);
   return {};
 }

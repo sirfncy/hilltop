@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Baby, CalendarOff, Check, HeartPulse, Palmtree, Thermometer, X, type LucideIcon } from "lucide-react";
+import { Baby, CalendarOff, Check, ChevronLeft, ChevronRight, HeartPulse, Palmtree, Thermometer, X, type LucideIcon } from "lucide-react";
 import { cancelAbsence, decideAbsence } from "@/lib/actions/absence";
 import { isWorkday } from "@/lib/holidays";
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, longDate, type Absence, type AbsenceKind, type VacationBalance } from "@/lib/absence";
@@ -37,27 +38,41 @@ function weekdaysInPeriod(a: Absence, from: string, to: string, dailyHours: numb
 
 const SUMMARY_KINDS: AbsenceKind[] = ["sjuk", "vab", "foraldraledighet", "ledighet"];
 
-/** Min frånvaro i semesterperioden (semester kvar, sjukdagar m.m.) och – för admin/ekonomi – andras som väntar på beslut. */
+/**
+ * Min frånvaro – för admin/ekonomi: andras som väntar på beslut, sedan två egna sektioner:
+ * semester (följer semesterperioden) och övrig frånvaro (sjuk, VAB m.m., följer kalenderåret – valbart).
+ */
 export function AbsenceList({
-  mine,
+  vacationItems,
+  yearItems,
   toDecide,
   vacation,
-  period,
+  vacationPeriod,
+  year,
+  currentYear,
   todayISO,
   dailyHours,
 }: {
-  mine: Absence[];
+  /** Semester inom nuvarande semesterperiod */
+  vacationItems: Absence[];
+  /** Sjuk, VAB, föräldraledighet och ledighet inom det valda kalenderåret */
+  yearItems: Absence[];
   toDecide: Absence[] | null;
   vacation: VacationBalance | null;
-  /** Semesterperioden som korten gäller för */
-  period: { start: string; end: string };
+  /** Semesterperioden som semesterkortet gäller för */
+  vacationPeriod: { start: string; end: string };
+  /** Valt kalenderår för den andra sektionen */
+  year: number;
+  currentYear: number;
   todayISO: string;
   dailyHours: number;
 }) {
   const tr = useT();
   const locale = useLocale();
-  const counted = mine.filter((a) => a.status === "approved");
-  const perKind = SUMMARY_KINDS.map((k) => ({ kind: k, days: counted.filter((a) => a.kind === k).reduce((s, a) => s + weekdaysInPeriod(a, period.start, period.end, dailyHours), 0) }));
+  const calStart = `${year}-01-01`;
+  const calEnd = `${year}-12-31`;
+  const counted = yearItems.filter((a) => a.status === "approved");
+  const perKind = SUMMARY_KINDS.map((k) => ({ kind: k, days: counted.filter((a) => a.kind === k).reduce((s, a) => s + weekdaysInPeriod(a, calStart, calEnd, dailyHours), 0) }));
   return (
     <div className="mt-10 grid gap-8">
       {toDecide && toDecide.length > 0 && (
@@ -67,11 +82,12 @@ export function AbsenceList({
           ))}
         </Section>
       )}
-      <section aria-label={tr("Min frånvaro {from} – {to}", { from: longDate(period.start, locale), to: longDate(period.end, locale) })}>
+
+      <section aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
         <h2 className="mb-3 flex flex-wrap items-baseline gap-x-2 text-xs font-medium uppercase tracking-wider text-muted">
           {tr("Semesterperiod")}
           <span className="font-normal normal-case tracking-normal">
-            {longDate(period.start, locale)} – {longDate(period.end, locale)}
+            {longDate(vacationPeriod.start, locale)} – {longDate(vacationPeriod.end, locale)}
           </span>
         </h2>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -85,6 +101,44 @@ export function AbsenceList({
               {vacation && <span className="text-sm font-normal text-muted"> {tr("av {n}", { n: String(vacation.total).replace(".", ",") })}</span>}
             </dd>
           </div>
+        </dl>
+        {vacationItems.length > 0 && (
+          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+            {vacationItems.map((a) => (
+              <MineRow key={a.id} item={a} todayISO={todayISO} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-label={tr("Frånvaro {year}", { year })}>
+        <h2 className="mb-3 flex flex-wrap items-center gap-x-2 text-xs font-medium uppercase tracking-wider text-muted">
+          <span className="normal-case tracking-normal font-medium not-italic">{tr("Frånvaro")}</span>
+          <span className="flex items-center gap-1 normal-case tracking-normal">
+            <Link
+              href={`?ar=${year - 1}`}
+              scroll={false}
+              aria-label={tr("Föregående år")}
+              title={tr("Föregående år")}
+              className="rounded p-0.5 text-ink-2 hover:bg-subtle hover:text-ink"
+            >
+              <ChevronLeft size={14} />
+            </Link>
+            <span className="tabular-nums text-ink-2">{year}</span>
+            {year < currentYear && (
+              <Link
+                href={`?ar=${year + 1}`}
+                scroll={false}
+                aria-label={tr("Nästa år")}
+                title={tr("Nästa år")}
+                className="rounded p-0.5 text-ink-2 hover:bg-subtle hover:text-ink"
+              >
+                <ChevronRight size={14} />
+              </Link>
+            )}
+          </span>
+        </h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {perKind.map((p) => (
             <div key={p.kind} className="rounded-xl border border-line bg-surface px-4 py-3">
               <dt className="flex items-start gap-1.5 text-xs text-muted">
@@ -95,12 +149,14 @@ export function AbsenceList({
             </div>
           ))}
         </dl>
-        {mine.length > 0 && (
+        {yearItems.length > 0 ? (
           <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-            {mine.map((a) => (
+            {yearItems.map((a) => (
               <MineRow key={a.id} item={a} todayISO={todayISO} />
             ))}
           </ul>
+        ) : (
+          <p className="mt-3 text-sm text-muted">{tr("Ingen frånvaro {year}.", { year })}</p>
         )}
       </section>
     </div>

@@ -9,6 +9,7 @@ import { t, type Locale } from "@/lib/i18n";
 import { ProfileMenu } from "./Sidebar";
 import { SearchMenu } from "./SearchMenu";
 import { CreateMenu } from "./CreateMenu";
+import { DevAccountSwitcher } from "./DevAccountSwitcher";
 
 /** Flikarna inne i ett projekt – för kunder ligger de i sidomenyn i stället för överst på sidan. */
 const PROJECT_TABS: { key: string; label: string; icon: LucideIcon }[] = [
@@ -34,12 +35,15 @@ export function CustomerSidebar({
   profile,
   demo,
   projects,
+  devAccounts,
   inboxUnread = 0,
   locale = "sv",
 }: {
   profile: Profile;
   demo: boolean;
   projects: ProjectSummary[];
+  /** I demoläge: de tre demorollerna att växla mellan. */
+  devAccounts?: Profile[] | null;
   inboxUnread?: number;
   locale?: Locale;
 }) {
@@ -155,6 +159,11 @@ export function CustomerSidebar({
 
         <div className="flex items-center gap-1 border-t border-ink/10 px-2 py-2">
           <ProfileMenu profile={profile} demo={demo} locale={locale} />
+          {devAccounts && (
+            <span className="pr-2">
+              <DevAccountSwitcher accounts={devAccounts} currentId={profile.id} demo={demo} />
+            </span>
+          )}
         </div>
       </aside>
     </>

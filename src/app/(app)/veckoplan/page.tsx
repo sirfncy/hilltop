@@ -39,7 +39,7 @@ async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> })
     getCalendarEvents(new Date(dayRangeUtc(toISODate(weekStart), tz).from), new Date(dayRangeUtc(toISODate(addDays(weekStart, 4)), tz).to)),
     getProjects(),
     getPeople(),
-    getMyAbsence(weekStart),
+    getMyAbsence(weekStart, Number(toISODate(today).slice(0, 4))),
     isSupabaseConfigured ? getAwayPeople(toISODate(weekStart), toISODate(addDays(weekStart, 4))) : Promise.resolve([{ id: "d1", name: "Sara Lind", start: toISODate(addDays(weekStart, 1)), end: toISODate(addDays(weekStart, 2)) }, { id: "d2", name: "Omar Khan", start: toISODate(addDays(weekStart, 2)), end: toISODate(addDays(weekStart, 2)) }]),
   ]);
 

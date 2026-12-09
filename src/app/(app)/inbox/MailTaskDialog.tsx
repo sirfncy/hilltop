@@ -92,7 +92,7 @@ export function MailTaskDialog({
         </label>
 
         <label className="mt-4 block">
-          <span className="block text-xs text-ink-2">{t(locale, "Projekt")}</span>
+          <span className="block text-xs text-ink-2">{t(locale, "Kund")}</span>
           <select name="project" required={!plan} defaultValue="" className={field}>
             <option value="" disabled={!plan}>
               {plan ? t(locale, "Inget projekt") : t(locale, "Välj projekt…")}

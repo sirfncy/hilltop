@@ -1,5 +1,8 @@
 export type AppRole = "admin" | "projektledare" | "medarbetare" | "ekonomi";
 
+/** Anställdas yrkesroll – styr vilken arbetstyp som är förvald vid tidrapportering. */
+export type WorkRole = "designer" | "backend" | "frontend" | "projektledare";
+
 export type Profile = {
   id: string;
   full_name: string | null;
@@ -10,7 +13,10 @@ export type Profile = {
   avatar_url?: string | null;
   /** IANA-tidszon, t.ex. Europe/Stockholm eller Asia/Karachi */
   time_zone?: string | null;
+  work_role?: WorkRole | null;
 };
+
+export type WorkType = { id: string; key: string; name: string };
 
 export type Task = {
   id: string;

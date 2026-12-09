@@ -15,6 +15,7 @@ import { getTimeZone } from "@/lib/timezone-server";
 import { TimeZoneProvider } from "@/components/TimeZoneProvider";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { devSwitcherEnabled } from "@/lib/dev/admin";
+import { DEMO_CUSTOMER_PROJECT_ID, DEMO_PERSONAS } from "@/lib/dev/demoPersona";
 import type { Profile } from "@/lib/types";
 
 /**
@@ -43,11 +44,13 @@ async function SidebarWithProfile() {
   if (!profile) redirect("/login");
   if (profile.user_type === "kund") {
     // Kunden får en egen, avskalad meny: bara sina projekt och projektets flikar
-    const projects = await getProjects({ includePaused: true });
+    let projects = await getProjects({ includePaused: true });
+    // I demoläge har demokunden bara sitt eget projekt, precis som en riktig kund
+    if (!isSupabaseConfigured) projects = projects.filter((p) => p.id === DEMO_CUSTOMER_PROJECT_ID);
     return (
       <LocaleProvider locale={await getLocale()}>
       <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
-        <CustomerSidebar profile={profile} demo={!isSupabaseConfigured} projects={projects} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
+        <CustomerSidebar profile={profile} demo={!isSupabaseConfigured} projects={projects} devAccounts={await getDevAccounts()} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
       </TimeZoneProvider>
       </LocaleProvider>
     );
@@ -71,8 +74,9 @@ async function WithTimeZone({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Konton för kontoväxlaren – bara under lokal utveckling. */
-async function getDevAccounts() {
+/** Konton för kontoväxlaren: i demoläge de tre demorollerna, annars (bara lokal utveckling) riktiga konton. */
+async function getDevAccounts(): Promise<Profile[] | null> {
+  if (!isSupabaseConfigured) return DEMO_PERSONAS;
   if (!devSwitcherEnabled) return null;
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select("id, full_name, email, role").order("role").order("full_name");

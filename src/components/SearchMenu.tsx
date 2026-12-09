@@ -30,7 +30,7 @@ type Group = SearchCategory | "page";
 /** Ordningen kategorierna visas i. */
 const GROUPS: { key: Group; label: string; icon: LucideIcon }[] = [
   { key: "page", label: "Sidor", icon: FolderKanban },
-  { key: "project", label: "Projekt", icon: FolderKanban },
+  { key: "project", label: "Kunder", icon: FolderKanban },
   { key: "task", label: "Ärenden", icon: SquareCheck },
   { key: "meeting", label: "Möten", icon: CalendarDays },
   { key: "epic", label: "Epics", icon: Layers },

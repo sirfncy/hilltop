@@ -70,7 +70,7 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs text-muted">
-              <th scope="col" className="px-5 py-3 font-medium">{t(locale, "Projekt")}</th>
+              <th scope="col" className="px-5 py-3 font-medium">{t(locale, "Kund")}</th>
               <th scope="col" className="px-5 py-3 text-right font-medium">{t(locale, "Planerat")}</th>
               <th scope="col" className="px-5 py-3 text-right font-medium">{t(locale, "Arbetstimmar")}</th>
               <th scope="col" className="px-5 py-3 text-right font-medium">{t(locale, "Intäkt")}</th>

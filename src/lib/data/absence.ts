@@ -32,29 +32,37 @@ const map = (r: Row): Absence => ({
   person: (r.profiles as { full_name: string | null; email: string | null } | null)?.full_name ?? (r.profiles as { email: string | null } | null)?.email ?? null,
 });
 
-/** Min frånvaro: det som berör veckan (ej nekat), och allt i semesterperioden och framåt. */
-export async function getMyAbsence(weekStart: Date): Promise<{ week: Absence[]; year: Absence[] }> {
-  if (!isSupabaseConfigured) return demo(weekStart);
+/**
+ * Min frånvaro: det som berör veckan (ej nekat), semester i nuvarande semesterperiod,
+ * och övrig frånvaro (sjuk, VAB, föräldraledighet, ledighet) i ett valt kalenderår.
+ */
+export async function getMyAbsence(weekStart: Date, calendarYear: number): Promise<{ week: Absence[]; vacation: Absence[]; year: Absence[] }> {
+  if (!isSupabaseConfigured) return demo(weekStart, calendarYear);
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return { week: [], year: [] };
+  if (!auth.user) return { week: [], vacation: [], year: [] };
   const weekEnd = toISODate(addDays(weekStart, 6));
-  const yearStart = vacationPeriod(todayInTz(await getTimeZone()), await getVacationMonth()).start; // nuvarande semesterperiod, i din tidszon
+  const period = vacationPeriod(todayInTz(await getTimeZone()), await getVacationMonth()); // nuvarande semesterperiod, i din tidszon
+  const calStart = `${calendarYear}-01-01`;
+  const calEnd = `${calendarYear}-12-31`;
+  const lowerBound = [period.start, calStart, toISODate(weekStart)].sort()[0];
   const { data, error } = await supabase
     .from("absence_requests")
     .select("id, kind, start_date, end_date, hours_per_day, note, status")
     .eq("user_id", auth.user.id)
-    .gte("end_date", [yearStart, toISODate(weekStart)].sort()[0])
+    .gte("end_date", lowerBound)
+    .lte("start_date", [period.end, calEnd].sort().reverse()[0])
     .order("start_date", { ascending: false })
-    .limit(100);
+    .limit(200);
   if (error) {
     console.error("getMyAbsence:", error.message);
-    return { week: [], year: [] };
+    return { week: [], vacation: [], year: [] };
   }
   const all = (data as Row[]).map(map);
   return {
     week: all.filter((a) => a.status !== "rejected" && a.start_date <= weekEnd && a.end_date >= toISODate(weekStart)),
-    year: all.filter((a) => a.end_date >= yearStart),
+    vacation: all.filter((a) => a.kind === "semester" && a.end_date >= period.start && a.start_date <= period.end),
+    year: all.filter((a) => a.kind !== "semester" && a.end_date >= calStart && a.start_date <= calEnd),
   };
 }
 
@@ -96,7 +104,7 @@ export async function getAbsenceToDecide(): Promise<Absence[] | null> {
   return (data as Row[]).map(map);
 }
 
-function demo(weekStart: Date) {
+function demo(weekStart: Date, calendarYear: number) {
   const vab: Absence = {
     id: "demo-vab",
     kind: "vab",
@@ -124,5 +132,6 @@ function demo(weekStart: Date) {
     note: null,
     status: "approved",
   };
-  return { week: [vab], year: [semester, vab, sjuk] };
+  const thisYear = Number(toISODate(weekStart).slice(0, 4)) === calendarYear;
+  return { week: [vab], vacation: [semester], year: thisYear ? [vab, sjuk] : [] };
 }

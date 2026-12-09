@@ -437,7 +437,7 @@ export function StatsSkeleton() {
 export function ProjectsSkeleton() {
   return (
     <Status>
-      <Head title="Projekt" actions={<Btn w="w-[118px]" h="h-8" />} />
+      <Head title="Kunder" actions={<Btn w="w-[118px]" h="h-8" />} />
       <div className="mb-4 h-[38px] rounded-lg border border-line bg-surface" />
       <ul className={`divide-y divide-line ${CARD}`}>
         {Array.from({ length: 6 }, (_, i) => (

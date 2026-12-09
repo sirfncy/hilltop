@@ -1,18 +1,12 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getDemoPersona } from "@/lib/dev/demoPersona";
 import type { Profile } from "@/lib/types";
 
-const demoProfile: Profile = {
-  id: "demo",
-  full_name: "Demoanvändare",
-  email: "demo@example.com",
-  role: "admin",
-};
-
-/** Inloggad användares profil (med roll). I demoläge: en admin. */
+/** Inloggad användares profil (med roll). I demoläge: den valda demorollen (se kontoväxlaren). */
 export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
-  if (!isSupabaseConfigured) return demoProfile;
+  if (!isSupabaseConfigured) return getDemoPersona();
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return null;

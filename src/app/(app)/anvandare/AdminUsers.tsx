@@ -7,11 +7,13 @@ import { useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { Avatar } from "@/components/AssigneeMenu";
-import { deleteUser, revokeInvite, setUserActive, setUserRole } from "@/lib/actions/users";
+import { deleteUser, revokeInvite, setUserActive, setUserRole, setWorkRole } from "@/lib/actions/users";
 import type { AdminUser } from "@/lib/settings";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, formatInTz } from "@/lib/timezone";
+import { WORK_ROLE_LABEL, WORK_ROLES } from "@/lib/workTypes";
+import type { WorkRole } from "@/lib/types";
 
 function useRun() {
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +91,19 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
               {u.last_sign_in_at ? tr("Senast inloggad {date}", { date: lastSeen(u.last_sign_in_at, tz, locale) }) : tr("Har inte loggat in")}
             </span>
             <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? tr("Kund") : tr("Anställd")}</span>
+            {u.user_type !== "kund" && (
+              <select
+                value={WORK_ROLES.includes(u.work_role as WorkRole) ? u.work_role! : ""}
+                onChange={(e) => run(() => setWorkRole(u.id, e.target.value as WorkRole))}
+                aria-label={tr("Arbetsroll för {name}", { name: u.full_name ?? u.email ?? "" })}
+                className="rounded-md border border-line bg-surface py-1 pl-2 text-sm"
+              >
+                <option value="" disabled>{tr("Arbetsroll")}</option>
+                {WORK_ROLES.map((r) => (
+                  <option key={r} value={r}>{tr(WORK_ROLE_LABEL[r])}</option>
+                ))}
+              </select>
+            )}
             <select
               value={u.role === "admin" ? "admin" : "medarbetare"}
               disabled={u.id === meId}
