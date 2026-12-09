@@ -283,73 +283,75 @@ export function TaskPanel({
 
             <dt className="text-muted">{tr("Tid registrerad")}</dt>
             <dd className="px-1.5 py-1">
-              {quickEntry ? (
-                <form
-                  className="flex items-center gap-1.5"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    saveQuickTime();
-                  }}
-                >
-                  <HoursField
-                    value={quickHours}
-                    onChange={(t) => {
-                      setQuickHours(t);
-                      setQuickError(null);
+              <div className="flex h-7 items-center gap-2">
+                {quickEntry ? (
+                  <form
+                    className="flex items-center gap-1.5"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      saveQuickTime();
                     }}
-                    inputRef={quickInput}
-                    requireQuarters
-                    placeholder={tr("t.ex. 1,5 eller 1:15")}
-                    className="w-28"
-                  />
-                  <button
-                    type="submit"
-                    disabled={quickSaving}
-                    className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
                   >
-                    {quickSaving ? tr("Sparar…") : tr("Spara")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickEntry(false);
-                      setQuickHours("");
-                      setQuickError(null);
-                    }}
-                    aria-label={tr("Avbryt")}
-                    className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
-                  >
-                    <X size={14} />
-                  </button>
-                </form>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <div>
+                    <HoursField
+                      value={quickHours}
+                      onChange={(t) => {
+                        setQuickHours(t);
+                        setQuickError(null);
+                      }}
+                      inputRef={quickInput}
+                      requireQuarters
+                      placeholder={tr("t.ex. 1,5 eller 1:15")}
+                      emptyUnitLabel={tr("h")}
+                      className="h-7 w-24 !py-0"
+                    />
+                    <button
+                      type="submit"
+                      disabled={quickSaving}
+                      className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                    >
+                      {quickSaving ? tr("Sparar…") : tr("Spara")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickEntry(false);
+                        setQuickHours("");
+                        setQuickError(null);
+                      }}
+                      aria-label={tr("Avbryt")}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+                    >
+                      <X size={14} />
+                    </button>
+                  </form>
+                ) : (
+                  <>
                     <span className={card.estimate_hours != null && card.time_spent + loggedHours > card.estimate_hours ? "font-medium text-alert" : ""}>
                       {formatHours(card.time_spent + loggedHours)}
                     </span>
                     {card.estimate_hours != null && card.estimate_hours > 0 && (
                       <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
                     )}
-                    {card.estimate_hours != null && card.estimate_hours > 0 && (
-                      <span className="mt-1.5 block h-1 w-40 overflow-hidden rounded-full bg-subtle" aria-hidden>
-                        <span
-                          className={`block h-full rounded-full ${card.time_spent + loggedHours > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
-                          style={{ width: `${Math.min(100, ((card.time_spent + loggedHours) / card.estimate_hours) * 100)}%` }}
-                        />
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setQuickEntry(true)}
-                    aria-label={tr("Registrera tid")}
-                    title={tr("Registrera tid")}
-                    className="shrink-0 rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
-                  >
-                    <Clock size={14} />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setQuickEntry(true)}
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
+                    >
+                      <Clock size={13} />
+                      {tr("Registrera")}
+                    </button>
+                  </>
+                )}
+              </div>
+              {card.estimate_hours != null && card.estimate_hours > 0 && (
+                <span className="mt-1.5 block h-1 w-40 overflow-hidden rounded-full bg-subtle" aria-hidden>
+                  {!quickEntry && (
+                    <span
+                      className={`block h-full rounded-full ${card.time_spent + loggedHours > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
+                      style={{ width: `${Math.min(100, ((card.time_spent + loggedHours) / card.estimate_hours) * 100)}%` }}
+                    />
+                  )}
+                </span>
               )}
               {quickError && <p className="mt-1 text-xs text-alert">{quickError}</p>}
             </dd>

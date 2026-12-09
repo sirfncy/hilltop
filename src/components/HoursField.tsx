@@ -35,6 +35,7 @@ export function HoursField({
   inputRef,
   id,
   className = "w-40",
+  emptyUnitLabel,
 }: {
   value?: string;
   onChange?: (text: string) => void;
@@ -47,6 +48,8 @@ export function HoursField({
   inputRef?: React.Ref<HTMLInputElement>;
   id?: string;
   className?: string;
+  /** Text bredvid fältet innan något är skrivet. Standard: "timmar" */
+  emptyUnitLabel?: string;
 }) {
   const tr = useT();
   const [own, setOwn] = useState(initial == null ? "" : hoursText(initial));
@@ -84,7 +87,7 @@ export function HoursField({
       />
       <span className={`text-sm ${bad ? "text-alert" : "text-muted"}`}>
         {hours == null || hours <= 0
-          ? tr("timmar")
+          ? (emptyUnitLabel ?? tr("timmar"))
           : bad
             ? tr("Bara hela kvartar")
             : tr("= {h} h {m} min", { h: Math.floor(hours), m: Math.round((hours % 1) * 60) })}
