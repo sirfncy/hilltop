@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   FolderKanban,
+  Building2,
   Layers,
   ListTodo,
   Package,
@@ -30,7 +31,7 @@ type Group = SearchCategory | "page";
 /** Ordningen kategorierna visas i. */
 const GROUPS: { key: Group; label: string; icon: LucideIcon }[] = [
   { key: "page", label: "Sidor", icon: FolderKanban },
-  { key: "project", label: "Kunder", icon: FolderKanban },
+  { key: "project", label: "Kunder", icon: Building2 },
   { key: "task", label: "Ärenden", icon: SquareCheck },
   { key: "meeting", label: "Möten", icon: CalendarDays },
   { key: "epic", label: "Epics", icon: Layers },

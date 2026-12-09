@@ -130,8 +130,8 @@ function Cell({
     >
       {total > 0 ? (
         <span className="text-lg font-medium tabular-nums">
-          {num(total)}
-          <span className="ml-0.5 text-sm font-normal opacity-60">h</span>
+          {Math.round(ratio * 100)}
+          <span className="ml-0.5 text-sm font-normal opacity-60">%</span>
         </span>
       ) : (
         <span aria-hidden>–</span>

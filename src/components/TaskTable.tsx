@@ -10,7 +10,6 @@ import { AiBadge, PriorityMenu, useClickOutside } from "@/components/TaskBits";
 import { TASK_STATUS } from "@/components/TaskChip";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { getProjectColumns, type TaskPatch } from "@/lib/actions/tasks";
-import { taskNumber } from "@/lib/format";
 import type { EpicColor } from "@/lib/epicColors";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, Epic, Person, StatusColumn } from "@/lib/types";
@@ -222,7 +221,7 @@ export function TaskRow({
   onOpen,
   onContextMenu,
   showProject = false,
-  shortKey = false,
+  hideKey = false,
   lead,
   trail,
   drag,
@@ -234,8 +233,8 @@ export function TaskRow({
   onContextMenu?: (e: React.MouseEvent) => void;
   /** Visa projektets namn bredvid titeln (när listan blandar projekt) */
   showProject?: boolean;
-  /** Visa bara ärendenumret, utan kundens projektkod (på brädet, där kunden redan är given) */
-  shortKey?: boolean;
+  /** Dölj ärendenyckeln (på brädet, där den bara upprepar kundens projektkod) */
+  hideKey?: boolean;
   lead?: React.ReactNode;
   trail?: React.ReactNode;
   drag?: { draggable: boolean; dragging: boolean; onDragStart: () => void; onDragEnd: () => void };
@@ -273,7 +272,7 @@ export function TaskRow({
     >
       {lead}
       <span className={TASK_COL.key}>
-        {t.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{shortKey ? taskNumber(t.key) : t.key}</span>}
+        {t.key && !hideKey && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
       </span>
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <span className={`truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
