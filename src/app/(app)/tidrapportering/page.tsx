@@ -193,23 +193,11 @@ function WeekStats({
           </dd>
           {diff < 0 && <dd className="text-xs text-muted">{tr("{n} kvar", { n: fmtHours(-diff) })}</dd>}
           {diff > 0 && <dd className="mt-1 text-xs text-primary">{tr("Det som är över går till flex")}</dd>}
-          <dd className="mt-auto pt-3" aria-hidden>
-            <div className="h-2 overflow-hidden rounded-full bg-subtle">
-              <div className="h-full bg-primary" style={{ width: `${target ? Math.min(100, (total / target) * 100) : total ? 100 : 0}%` }} />
-            </div>
-          </dd>
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Debiterbart")}</dt>
           <dd className="mt-0.5 text-xl font-medium tabular-nums">{worked ? `${pct} %` : "–"}</dd>
           <dd className="text-xs text-muted">{worked ? tr("{a} av {b}", { a: fmtHours(billable).replace("–", "0 h"), b: fmtHours(worked) }) : tr("Ingen tid än")}</dd>
-          {worked > 0 && (
-            <dd className="mt-auto pt-3" aria-hidden>
-              <div className="h-2 overflow-hidden rounded-full bg-subtle">
-                <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
-              </div>
-            </dd>
-          )}
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Flexsaldo")}</dt>
