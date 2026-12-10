@@ -168,7 +168,6 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
                 <option key={r} value={r}>{tr(WORK_ROLE_LABEL[r])}</option>
               ))}
             </select>
-            <span className="mt-1 block text-muted">{tr("Styr vilken arbetstyp som är förvald när personen registrerar tid.")}</span>
           </label>
         )}
         {!canInvite && <p className="text-xs text-muted">{tr("Inbjudningar kräver SUPABASE_SECRET_KEY i .env.local.")}</p>}

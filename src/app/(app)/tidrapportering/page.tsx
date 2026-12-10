@@ -13,7 +13,6 @@ import {
 } from "@/lib/data/time";
 import { WORK_ROLE_DEFAULT_TYPE } from "@/lib/workTypes";
 import type { WorkRole } from "@/lib/types";
-import { PendingTime } from "./PendingTime";
 import { getHalfDayBeforeHoliday, getVacationMonth, getWeeklyHours } from "@/lib/settings";
 import { TimeSettings } from "./TimeSettings";
 import { getCurrentProfile } from "@/lib/auth";
@@ -41,6 +40,8 @@ const DAY_NAMES = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"
 const projectsOnce = cache(getProjectsWithTasks);
 
 const signed = (h: number) => `${h > 0 ? "+" : h < 0 ? "−" : ""}${fmtHours(Math.abs(h)).replace("–", "0 h")}`;
+// Flexsaldo visas bara i heltimmar
+const signedWhole = (h: number) => `${h > 0 ? "+" : h < 0 ? "−" : ""}${Math.round(Math.abs(h))} h`;
 
 export default function Page({ searchParams }: PageProps<"/tidrapportering">) {
   return (
@@ -67,7 +68,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     entriesP,
     projectsOnce(),
     weeklyHoursP,
-    getPendingTime(false), // utan kalenderimport – den sker i <PendingSection> så att dagbyte inte väntar på Google
+    getPendingTime(true),
     getCurrentProfile(),
     getMyAbsence(weekStart, year),
     getAbsenceToDecide(),
@@ -151,16 +152,13 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
       <div>
       <WeekStats total={weekTotal} worked={workedTotal} target={target} billable={billableHours} flex={flex} locale={locale} />
 
-      <Suspense fallback={null}>
-        <PendingSection />
-      </Suspense>
-
       <WeekBoard
         days={days}
         todayISO={todayISO}
         dailyHours={dailyHours}
         projects={projects}
         suggestions={suggestions}
+        pending={pending}
         workTypes={workTypes}
         defaultWorkTypeId={defaultWorkTypeId}
       />
@@ -179,12 +177,6 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
       </div>
     </div>
   );
-}
-
-/** "Att godkänna". Hämtar först in nya kalendermöten, vilket tar en stund – därför visas det när det är klart. */
-async function PendingSection() {
-  const [items, projects] = await Promise.all([getPendingTime(true), projectsOnce()]);
-  return <PendingTime items={items} projects={projects} />;
 }
 
 function WeekStats({
@@ -220,18 +212,18 @@ function WeekStats({
             </span>
             {diff > 0 && <span className="text-sm font-normal text-primary"> ({tr("{n} över", { n: signed(diff) })})</span>}
           </dd>
-          {diff < 0 && <dd className="text-xs text-muted">{tr("{n} kvar", { n: fmtHours(-diff) })}</dd>}
+          {diff < 0 && <dd className="text-xs text-muted">{tr("({n} kvar)", { n: fmtHours(-diff) })}</dd>}
           {diff > 0 && <dd className="mt-1 text-xs text-primary">{tr("Det som är över går till flex")}</dd>}
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Debiterbart")}</dt>
           <dd className="mt-1 text-3xl font-medium tabular-nums">{worked ? big(`${pct} %`) : "–"}</dd>
-          <dd className="text-xs text-muted">{worked ? tr("{a} av {b}", { a: fmtHours(billable).replace("–", "0 h"), b: fmtHours(worked) }) : tr("Ingen tid än")}</dd>
+          {worked > 0 && <dd className="text-xs text-muted">{tr("({a} av {b})", { a: fmtHours(billable).replace("–", "0 h"), b: fmtHours(worked) })}</dd>}
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Flexsaldo")}</dt>
           <dd className={`mt-1 text-3xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-primary" : ""}`}>
-            {flex ? big(signed(flex.balance)) : "–"}
+            {flex ? big(signedWhole(flex.balance)) : "–"}
           </dd>
           {!flex?.since && <dd className="text-xs text-muted">{tr("Räknas när du har registrerat tid")}</dd>}
         </div>

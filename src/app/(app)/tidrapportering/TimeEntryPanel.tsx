@@ -4,6 +4,7 @@ import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { MessageSquare, Plus, Trash2, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
+import { CustomerSelect } from "./CustomerSelect";
 import { HoursField, hoursText, isQuarter, parseHours } from "@/components/HoursField";
 import { createTimeEntry, deleteTimeEntry, updateTimeEntry } from "@/lib/actions/planner";
 import type { ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
@@ -42,10 +43,13 @@ export function TimeEntryPanel({
   const locale = useLocale();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const editing = start.entry;
-  const [date, setDate] = useState(start.date);
-  const [projectId, setProjectId] = useState(editing?.project_id ?? start.projectId ?? "");
+  const [date] = useState(start.date);
+  const singleProject = projects.length === 1 ? projects[0] : null;
+  const [projectId, setProjectId] = useState(editing?.project_id ?? start.projectId ?? singleProject?.id ?? "");
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
-  const [subprojectId, setSubprojectId] = useState(editing?.subproject_id ?? "");
+  const [subprojectId, setSubprojectId] = useState(
+    editing?.subproject_id ?? (singleProject?.subprojects.length === 1 ? singleProject.subprojects[0].id : ""),
+  );
   const [time, setTime] = useState(editing ? hoursText(editing.hours) : "");
   const [comment, setComment] = useState(editing?.auto ? "" : (editing?.description ?? ""));
   const [workTypeId, setWorkTypeId] = useState(editing?.work_type_id ?? defaultWorkTypeId ?? "");
@@ -65,9 +69,9 @@ export function TimeEntryPanel({
   const weekday = new Date(`${date}T12:00`).toLocaleDateString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long" });
 
   useEffect(() => {
-    // Är projektet redan valt (t.ex. från ett förslag) börjar du direkt på tiden
-    (start.projectId || editing ? hoursInput.current : panel.current?.querySelector<HTMLSelectElement>("select"))?.focus();
-  }, [start.projectId, editing]);
+    // Tiden är första fältet – börja direkt där
+    hoursInput.current?.focus();
+  }, []);
 
   /** Väljer projekt + ärende med ett klick (från förslag). */
   const pick = (p: string, t: string) => {
@@ -124,6 +128,13 @@ export function TimeEntryPanel({
       <fieldset disabled={locked} className="flex-1 space-y-5 px-6 py-5">
         {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden är fakturerad och låst. Prata med ekonomi om något behöver ändras.")}</p>}
 
+        <label className="block">
+          <span className="block text-xs text-ink-2">{tr("Tid")}</span>
+          <span className="mt-1 block">
+            <HoursField value={time} onChange={setTime} inputRef={hoursInput} required requireQuarters />
+          </span>
+        </label>
+
         {daySuggestions.length > 0 && (
           <div>
             <span className="block text-xs text-ink-2">{tr("Du kommenterade de här ärendena – har du jobbat med dem?")}</span>
@@ -150,43 +161,26 @@ export function TimeEntryPanel({
           </div>
         )}
 
-        <label className="block">
-          <span className="block text-xs text-ink-2">{tr("Dag")}</span>
-          <input
-            name="date"
-            type="date"
-            required
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
-          />
-        </label>
+        {!singleProject && (
+          <div>
+            <span className="block text-xs text-ink-2">{tr("Kund")}</span>
+            <span className="mt-1 block">
+              <CustomerSelect
+                projects={projects}
+                projectId={projectId}
+                subprojectId={subprojectId}
+                onChange={(p, s) => {
+                  if (p !== projectId) setTaskId("");
+                  setProjectId(p);
+                  setSubprojectId(s);
+                  setError(null);
+                }}
+              />
+            </span>
+          </div>
+        )}
 
-        <label className="block">
-          <span className="block text-xs text-ink-2">{tr("Kund")}</span>
-          <select
-            required
-            value={projectId}
-            onChange={(e) => {
-              setProjectId(e.target.value);
-              setTaskId("");
-              setSubprojectId("");
-            }}
-            className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary"
-          >
-            <option value="" disabled>
-              {tr("Välj projekt…")}
-            </option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.code ? `${p.code} · ` : ""}
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {subprojects.length > 0 && (
+        {singleProject && subprojects.length > 1 && (
           <fieldset>
             <legend className="text-xs text-ink-2">{tr("Projekt")}</legend>
             <div className="mt-1 flex flex-wrap gap-1.5">
@@ -234,13 +228,6 @@ export function TimeEntryPanel({
             }))}
           />
         </div>
-
-        <label className="block">
-          <span className="block text-xs text-ink-2">{tr("Tid")}</span>
-          <span className="mt-1 block">
-            <HoursField value={time} onChange={setTime} inputRef={hoursInput} required requireQuarters />
-          </span>
-        </label>
 
         <label className="block">
           <span className="block text-xs text-ink-2">{tr("Arbetstyp")}</span>

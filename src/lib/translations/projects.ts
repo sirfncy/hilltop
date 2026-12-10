@@ -41,7 +41,6 @@ export const projects: Record<string, string> = {
   "Arbetsrollen kunde inte sparas.": "The work role couldn't be saved.",
   "Okänd arbetsroll.": "Unknown work role.",
   "Välj personens arbetsroll.": "Choose the person's work role.",
-  "Styr vilken arbetstyp som är förvald när personen registrerar tid.": "Controls which work type is preselected when the person logs time.",
   "Bara admin kan ändra subprojekt.": "Only admins can change subprojects.",
   "Bara du": "Only you",
   "Bara jag": "Only me",
