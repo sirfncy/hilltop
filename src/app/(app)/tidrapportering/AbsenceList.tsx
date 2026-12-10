@@ -86,25 +86,6 @@ export function AbsenceList({
       )}
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
-        <section aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
-          <h2 className="mb-3 flex h-7 flex-wrap items-center gap-x-2 font-medium">
-            {tr("Semesterperiod")}
-            <span className="font-normal text-muted">
-              {longDate(vacationPeriod.start, locale)} – {longDate(vacationPeriod.end, locale)}
-            </span>
-          </h2>
-          <div className="flex h-full min-h-32 flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-5 text-center">
-            <dt className="flex items-center gap-1.5 text-sm text-muted">
-              <Palmtree size={16} className="shrink-0" aria-hidden />
-              {tr("Semester kvar")}
-            </dt>
-            <dd className={`mt-1 text-4xl font-medium tabular-nums ${vacation && vacation.remaining <= 0 ? "text-alert" : ""}`}>
-              {vacation ? String(Math.round(Math.max(vacation.remaining, 0) * 10) / 10).replace(".", ",") : "–"}
-              {vacation && <span className="text-base font-normal text-muted"> {tr("av {n}", { n: String(vacation.total).replace(".", ",") })}</span>}
-            </dd>
-          </div>
-        </section>
-
         <section aria-label={tr("Frånvaro {year}", { year })}>
           <h2 className="mb-3 flex h-7 flex-wrap items-center gap-x-2 font-medium">
             {tr("Frånvaro")}
@@ -133,23 +114,42 @@ export function AbsenceList({
             ))}
           </dl>
         </section>
+
+        <section aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
+          <h2 className="mb-3 flex h-7 flex-wrap items-center gap-x-2 font-medium">
+            {tr("Semesterperiod")}
+            <span className="font-normal text-muted">
+              {longDate(vacationPeriod.start, locale)} – {longDate(vacationPeriod.end, locale)}
+            </span>
+          </h2>
+          <div className="flex h-full min-h-32 flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-5 text-center">
+            <dt className="flex items-center gap-1.5 text-sm text-muted">
+              <Palmtree size={16} className="shrink-0" aria-hidden />
+              {tr("Semester kvar")}
+            </dt>
+            <dd className={`mt-1 text-4xl font-medium tabular-nums ${vacation && vacation.remaining <= 0 ? "text-alert" : ""}`}>
+              {vacation ? String(Math.round(Math.max(vacation.remaining, 0) * 10) / 10).replace(".", ",") : "–"}
+              {vacation && <span className="text-base font-normal text-muted"> {tr("av {n}", { n: String(vacation.total).replace(".", ",") })}</span>}
+            </dd>
+          </div>
+        </section>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        {vacationItems.length > 0 && (
-          <section aria-label={tr("Ansökningar, semester")}>
+        {yearItems.length > 0 && (
+          <section aria-label={tr("Ansökningar, frånvaro {year}", { year })}>
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-              {vacationItems.map((a) => (
+              {yearItems.map((a) => (
                 <MineRow key={a.id} item={a} todayISO={todayISO} />
               ))}
             </ul>
           </section>
         )}
 
-        {yearItems.length > 0 && (
-          <section aria-label={tr("Ansökningar, frånvaro {year}", { year })}>
+        {vacationItems.length > 0 && (
+          <section aria-label={tr("Ansökningar, semester")}>
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-              {yearItems.map((a) => (
+              {vacationItems.map((a) => (
                 <MineRow key={a.id} item={a} todayISO={todayISO} />
               ))}
             </ul>
