@@ -135,7 +135,7 @@ export function AbsenceList({
         </section>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {vacationItems.length > 0 && (
           <section aria-label={tr("Ansökningar, semester")}>
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
