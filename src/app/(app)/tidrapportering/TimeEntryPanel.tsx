@@ -69,8 +69,9 @@ export function TimeEntryPanel({
   const weekday = new Date(`${date}T12:00`).toLocaleDateString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long" });
 
   useEffect(() => {
-    // Tiden är första fältet – börja direkt där
-    hoursInput.current?.focus();
+    // Är kunden redan vald (enda projektet, eller från ett förslag) börjar du direkt på tiden
+    if (projectId) hoursInput.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Väljer projekt + ärende med ett klick (från förslag). */
@@ -127,13 +128,6 @@ export function TimeEntryPanel({
     >
       <fieldset disabled={locked} className="flex-1 space-y-5 px-6 py-5">
         {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden är fakturerad och låst. Prata med ekonomi om något behöver ändras.")}</p>}
-
-        <label className="block">
-          <span className="block text-xs text-ink-2">{tr("Tid")}</span>
-          <span className="mt-1 block">
-            <HoursField value={time} onChange={setTime} inputRef={hoursInput} required requireQuarters />
-          </span>
-        </label>
 
         {daySuggestions.length > 0 && (
           <div>
@@ -205,6 +199,13 @@ export function TimeEntryPanel({
             </div>
           </fieldset>
         )}
+
+        <label className="block">
+          <span className="block text-xs text-ink-2">{tr("Tid")}</span>
+          <span className="mt-1 block">
+            <HoursField value={time} onChange={setTime} inputRef={hoursInput} required requireQuarters />
+          </span>
+        </label>
 
         <div>
           <span className="block text-xs text-ink-2">
