@@ -105,21 +105,19 @@ async function Profile({ locale }: { locale: Locale }) {
 }
 
 async function Notifications({ locale }: { locale: Locale }) {
-  const [reminder, dailyHours, prefs, emailPrefs, claude, profile, inboxOff] = await Promise.all([
+  const [reminder, dailyHours, prefs, emailPrefs, profile, inboxOff] = await Promise.all([
     getReminderSettings(),
     getDailyHours(),
     getNotifyPrefs(),
     getEmailPrefs(),
-    getClaudeConnection(),
     getCurrentProfile(),
     getOff(),
   ]);
-  const claudeConnected = claude.tokens.length > 0;
   return (
     <section>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Notiser i Hilltop")}</h2>
       <div className="mb-10 mt-3">
-        <NotifySettings prefs={prefs} locale={locale} claudeConnected={claudeConnected} isAdmin={profile?.role === "admin"} />
+        <NotifySettings prefs={prefs} locale={locale} isAdmin={profile?.role === "admin"} />
       </div>
       <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Visa i Inbox")}</h2>
       <div className="mb-10 mt-3">

@@ -11,7 +11,6 @@ const TYPES: { key: NotificationType; label: string; hint: string }[] = [
   { key: "mention", label: "Nämnd med @", hint: "I kommentarer och beskrivningar" },
   { key: "comment", label: "Ny kommentar", hint: "På ärenden du är tilldelad, skapat eller kommenterat" },
   { key: "deadline", label: "Deadline idag", hint: "På morgonen den dag ett av dina ärenden ska vara klart" },
-  { key: "ai_task", label: "Ärenden från Claude", hint: "När Claude skapat ett ärende från mejl" },
   { key: "time_approval", label: "Tid att godkänna", hint: "När det finns tidsförslag som väntar på dig" },
   { key: "absence_decided", label: "Beslut om ledighet", hint: "När din ansökan godkänns eller nekas" },
   { key: "absence_request", label: "Ansökningar om ledighet", hint: "Admin: när någon ansöker om ledighet eller anmäler sjukdom" },
@@ -22,12 +21,10 @@ const TYPES: { key: NotificationType; label: string; hint: string }[] = [
 export function NotifySettings({
   prefs: initial,
   locale = "sv",
-  claudeConnected,
   isAdmin,
 }: {
   prefs: Record<string, boolean>;
   locale?: Locale;
-  claudeConnected: boolean;
   isAdmin: boolean;
 }) {
   const [prefs, setPrefs] = useState(initial);
@@ -51,11 +48,7 @@ export function NotifySettings({
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {TYPES.map((t) => {
           const missing =
-            t.key === "ai_task" && !claudeConnected
-              ? "Kräver koppling till Claude"
-              : t.key.startsWith("absence_") && t.key !== "absence_decided" && !isAdmin
-                ? "Bara för admin"
-                : null;
+            t.key.startsWith("absence_") && t.key !== "absence_decided" && !isAdmin ? "Bara för admin" : null;
           const disabled = missing !== null;
           const on = !disabled && (prefs[t.key] ?? true);
           return (

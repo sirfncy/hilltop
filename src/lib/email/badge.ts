@@ -12,7 +12,6 @@ export type EmailIcon =
   | "comment"
   | "mention"
   | "deadline"
-  | "ai-task"
   | "time-approval"
   | "absence-request"
   | "absence-decided"

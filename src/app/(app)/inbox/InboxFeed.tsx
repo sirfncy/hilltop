@@ -5,7 +5,7 @@ import { MailTaskDialog } from "./MailTaskDialog";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, Sparkles, SquareCheckBig, X } from "lucide-react";
+import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
@@ -26,7 +26,6 @@ const TONE = {
   task: "bg-leaf-100 text-leaf-900",
   info: "bg-primary-soft text-primary",
   orange: "bg-epic-orange-bg text-epic-orange-fg",
-  purple: "bg-epic-purple-bg text-epic-purple-fg",
   yellow: "bg-epic-yellow-bg text-epic-yellow-fg",
   teal: "bg-epic-teal-bg text-epic-teal-fg",
   pink: "bg-epic-pink-bg text-epic-pink-fg",
@@ -41,7 +40,6 @@ const NOTI_ICON: Record<NotificationType, typeof Bell> = {
   mention: AtSign,
   comment: MessageSquare,
   deadline: CalendarClock,
-  ai_task: Sparkles,
   time_approval: Clock,
   absence_request: Palmtree,
   absence_decided: Palmtree,
@@ -52,7 +50,6 @@ const NOTI_TONE: Record<NotificationType, string> = {
   mention: TONE.info,
   comment: TONE.info,
   deadline: TONE.orange,
-  ai_task: TONE.purple,
   time_approval: TONE.yellow,
   absence_request: TONE.blue,
   absence_decided: TONE.green,

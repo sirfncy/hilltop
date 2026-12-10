@@ -336,7 +336,7 @@ async function getInboxUncached(): Promise<InboxData> {
   const notisWithTasks = await withTasks(myNotis).catch(() => myNotis);
   const notisWithComments = await withComments(notisWithTasks, auth.data.user?.id ?? null).catch(() => notisWithTasks);
   const items: InboxItem[] = [
-    ...notisWithComments.filter((n) => n.type !== "ai_task").map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
+    ...notisWithComments.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
     ...rem,
     ...bdays,
     ...awayItems,

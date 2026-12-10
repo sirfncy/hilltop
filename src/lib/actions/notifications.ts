@@ -11,7 +11,6 @@ export type NotificationType =
   | "mention"
   | "comment"
   | "deadline"
-  | "ai_task"
   | "time_approval"
   | "absence_request"
   | "absence_decided"
