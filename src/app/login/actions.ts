@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/config";
 import { safeNext } from "@/lib/mcp/oauth";
 import { getT } from "@/lib/locale";
+import { GOOGLE_SCOPES } from "@/lib/google";
 
 export async function signIn(_: unknown, formData: FormData) {
   const supabase = await createClient();
@@ -28,9 +29,16 @@ export async function signInWithGoogle(_: unknown, formData?: FormData): Promise
   const next = safeNext(formData?.get("next"));
   if (next) (await cookies()).set("login_next", next, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 600 });
   const supabase = await createClient();
+  // Samma inloggning ger också kalender och mejl – en anställd kopplar aldrig Google separat.
+  // access_type=offline ger en refresh-token (sparas i /auth/callback) så första inloggningen räcker.
+  const scopes = GOOGLE_SCOPES.filter((s) => s.startsWith("https://")).join(" ");
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${origin}/auth/callback`, queryParams: { prompt: "select_account" } },
+    options: {
+      redirectTo: `${origin}/auth/callback`,
+      scopes,
+      queryParams: { prompt: "select_account", access_type: "offline" },
+    },
   });
   if (error || !data.url) {
     console.error("signInWithGoogle:", error?.message);

@@ -2,11 +2,10 @@ import { Suspense } from "react";
 import { SettingsSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
-import { getGoogleAccessToken, getGoogleConnection, getGoogleScopes, GOOGLE_SCOPES, googleConfigured } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
-import { Integrations as IntegrationList, type GoogleStatus } from "./Integrations";
+import { Integrations as IntegrationList } from "./Integrations";
 import { NotifySettings } from "./NotifySettings";
 import { EmailSettings } from "./EmailSettings";
 import { InboxSettings } from "./InboxSettings";
@@ -141,20 +140,11 @@ async function Notifications({ locale }: { locale: Locale }) {
 async function Integrations({ google, locale }: { google?: string; locale: Locale }) {
   const found = google ? MESSAGES[google] : undefined;
   const message = found ? { ...found, text: tr(locale, found.text) } : null;
-  const [connection, claude] = await Promise.all([getGoogleConnection(), getClaudeConnection()]);
-
-  // Saknar kopplingen någon av rättigheterna vi ber om nu? Då behöver man koppla om.
-  let googleStatus: GoogleStatus = !isSupabaseConfigured || !googleConfigured ? "unavailable" : connection ? "connected" : "disconnected";
-  if (connection && googleConfigured) {
-    const token = await getGoogleAccessToken();
-    const scopes = token ? await getGoogleScopes(token) : [];
-    if (GOOGLE_SCOPES.some((s) => s.startsWith("https://") && !scopes.includes(s))) googleStatus = "reconnect";
-  }
+  const claude = await getClaudeConnection();
 
   return (
     <IntegrationList
       message={message}
-      google={googleStatus}
       claude={{ status: claude.status, connected: claude.tokens.length > 0 }}
       locale={locale}
     />

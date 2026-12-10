@@ -3,11 +3,17 @@ import { cookies } from "next/headers";
 import { safeNext } from "@/lib/mcp/oauth";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
+import { encryptSecret } from "@/lib/crypto";
+import { GOOGLE_SCOPES } from "@/lib/google";
 
 /**
  * Hit kommer man tillbaka från Google. Bara inbjudna får komma in:
  * ett konto som skapades nyss via Google utan inbjudan tas bort igen.
  * (Stäng också av "Allow new users to sign up" i Supabase, så stoppas det redan där.)
+ *
+ * Inloggningen bad samtidigt om kalender och mejl (se login/actions.ts), så sessionen kan
+ * innehålla Googles egen refresh-token (provider_refresh_token) – bara första gången någon
+ * godkänner. Den sparar vi direkt här, så ingen separat "koppla Google" behövs i Inställningar.
  */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
@@ -25,6 +31,18 @@ export async function GET(request: NextRequest) {
     await supabase.auth.signOut();
     if (serviceConfigured) await createServiceClient().auth.admin.deleteUser(user.id);
     return fail("inte_inbjuden");
+  }
+
+  const refreshToken = data.session?.provider_refresh_token;
+  if (refreshToken) {
+    const { error: connError } = await supabase.from("google_connections").upsert({
+      user_id: user.id,
+      google_email: user.email ?? null,
+      refresh_token: encryptSecret(refreshToken),
+      scopes: GOOGLE_SCOPES.join(" "),
+      connected_at: new Date().toISOString(),
+    });
+    if (connError) console.error("auth/callback google_connections:", connError.message);
   }
 
   const jar = await cookies();

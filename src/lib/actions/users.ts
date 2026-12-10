@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured, supabaseUrl } from "@/lib/supabase/config";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { postmarkConfigured } from "@/lib/email/postmark";
-import { sendWelcomeEmail } from "@/lib/email/welcome";
+import { sendCustomerWelcomeEmail, sendEmployeeWelcomeEmail } from "@/lib/email/welcome";
 import type { NotificationType } from "@/lib/actions/notifications";
 import type { WorkRole } from "@/lib/types";
 import { WORK_ROLES } from "@/lib/workTypes";
@@ -169,8 +169,13 @@ export async function inviteUser(input: {
     }
   }
   if (ownMail && invited.user) {
-    const passwordUrl = isCustomer ? `${origin}/auth/valj-losenord?token_hash=${encodeURIComponent(tokenHash!)}&type=invite` : undefined;
-    const sent = await sendWelcomeEmail({ to: clean, fullName, origin, passwordUrl });
+    const sent = isCustomer
+      ? await sendCustomerWelcomeEmail({
+          to: clean,
+          fullName,
+          passwordUrl: `${origin}/auth/valj-losenord?token_hash=${encodeURIComponent(tokenHash!)}&type=invite`,
+        })
+      : await sendEmployeeWelcomeEmail({ to: clean, fullName, origin });
     if (!sent) {
       if (isCustomer) {
         // Utan mejl når kunden aldrig sin länk – dra tillbaka inbjudan så den kan skickas om

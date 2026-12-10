@@ -1,28 +1,28 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { CalendarDays, Check, Copy, Sparkles } from "lucide-react";
+import { Check, Copy, Sparkles } from "lucide-react";
 import { deleteAllApiTokens } from "@/lib/actions/apiTokens";
 import type { ClaudeConnectionStatus } from "@/lib/mcp/tokens";
-import { disconnectGoogle } from "./actions";
 import { Notice } from "@/components/Notice";
 import { t, type Locale } from "@/lib/i18n";
 import { useT } from "@/components/LocaleProvider";
 
 type Msg = { text: string; ok?: boolean } | null;
-export type GoogleStatus = "unavailable" | "disconnected" | "connected" | "reconnect";
 
 const NOT_SET_UP = "Inte uppsatt än – nycklar saknas i .env.local";
 
-/** Integrationer: ikon, namn och koppla-knapp. Under varje: reglage för det som går att slå av och på. */
+/**
+ * Integrationer: ikon, namn och koppla-knapp. Under varje: reglage för det som går att slå av och på.
+ * Google kopplas automatiskt vid inloggning (se login/actions.ts och auth/callback) och visas inte
+ * som ett eget fält – det finns inget att koppla eller koppla från här.
+ */
 export function Integrations({
   message,
-  google,
   claude,
   locale,
 }: {
   message: Msg;
-  google: GoogleStatus;
   claude: { status: ClaudeConnectionStatus; connected: boolean };
   locale: Locale;
 }) {
@@ -31,8 +31,6 @@ export function Integrations({
       {message && (
         <Notice tone={message.ok ? "success" : "warning"}>{message.text}</Notice>
       )}
-
-      <Card icon={<CalendarDays size={18} />} name="Google" action={<GoogleAction status={google} />} />
 
       <ClaudeCard status={claude.status} connected={claude.connected} locale={locale} />
     </div>
@@ -100,31 +98,6 @@ function Disconnect({ action, onDone }: { action: () => Promise<{ error?: string
       >
         {pending ? tr("Kopplar från…") : tr("Koppla från")}
       </button>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Google
-// ---------------------------------------------------------------------------
-
-function GoogleAction({ status }: { status: GoogleStatus }) {
-  const tr = useT();
-  if (status === "unavailable") return <Unavailable />;
-  if (status === "disconnected")
-    return (
-      <a href="/api/google/connect" className={primary}>
-        {tr("Koppla")}
-      </a>
-    );
-  return (
-    <>
-      {status === "reconnect" && (
-        <a href="/api/google/connect" title={tr("Godkänn de nya rättigheterna hos Google")} className={primary}>
-          {tr("Koppla om")}
-        </a>
-      )}
-      <Disconnect action={disconnectGoogle} />
     </>
   );
 }
