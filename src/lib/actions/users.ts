@@ -173,6 +173,7 @@ export async function inviteUser(input: {
       ? await sendCustomerWelcomeEmail({
           to: clean,
           fullName,
+          origin,
           passwordUrl: `${origin}/auth/valj-losenord?token_hash=${encodeURIComponent(tokenHash!)}&type=invite`,
         })
       : await sendEmployeeWelcomeEmail({ to: clean, fullName, origin });

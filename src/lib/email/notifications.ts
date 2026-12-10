@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { postmarkConfigured, sendMail } from "./postmark";
+import { emailBadge, type EmailIcon } from "./badge";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -16,6 +17,18 @@ const SUBJECT: Record<string, string> = {
   absence_cancelled: "Ledighet borttagen",
 };
 
+const ICON: Record<string, EmailIcon> = {
+  assigned: "assigned",
+  comment: "comment",
+  mention: "mention",
+  deadline: "deadline",
+  ai_task: "ai-task",
+  time_approval: "time-approval",
+  absence_request: "absence-request",
+  absence_decided: "absence-decided",
+  absence_cancelled: "absence-cancelled",
+};
+
 type Row = {
   id: string;
   user_id: string;
@@ -27,8 +40,12 @@ type Row = {
   actor: { full_name: string | null; email: string | null } | null;
 };
 
+function appOrigin(): string {
+  return (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+}
+
 function linkFor(n: Row): string {
-  const base = (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  const base = appOrigin();
   if (n.type === "time_approval" || n.type.startsWith("absence_")) return `${base}/tidrapportering`;
   if (n.task_id) return `${base}/braden?${n.project_id ? `projekt=${n.project_id}&` : ""}arende=${n.task_id}`;
   return `${base}/inbox`;
@@ -51,6 +68,7 @@ function render(n: Row) {
 <div style="max-width:520px;margin:0 auto">
 <p style="margin:0 0 16px;font-size:20px;font-weight:700;letter-spacing:-0.01em;color:${C.primary}">Hilltop</p>
 <div style="background:#ffffff;border:1px solid ${C.line};border-radius:12px;padding:28px">
+${emailBadge(ICON[n.type] ?? "comment")}
 <p style="margin:0 0 6px;font-size:14px;color:${C.ink2}">${esc(headline)}</p>
 <p style="margin:0 0 ${by ? "8px" : "24px"};font-size:20px;line-height:1.3;font-weight:600;color:${C.ink}">${esc(what)}</p>
 ${by ? `<p style="margin:0 0 24px;font-size:14px;color:${C.ink2}">${esc(by)}</p>` : ""}

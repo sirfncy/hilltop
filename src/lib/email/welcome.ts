@@ -1,17 +1,19 @@
 import { sendMail } from "./postmark";
+import { emailBadge, type EmailIcon } from "./badge";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // Färger från designtokens i globals.css. Mejl kan inte använda CSS-variabler.
 const C = { primary: "#385b76", line: "#dfe9ec", ink: "#0a0a0a", ink2: "#4f4f4f", muted: "#7a7a7a" };
 
-function layout(input: { first: string; intro: string; url: string; button: string; after?: string }): { html: string; text: string } {
-  const { first, intro, url, button, after } = input;
+function layout(input: { icon: EmailIcon; first: string; intro: string; url: string; button: string; after?: string }): { html: string; text: string } {
+  const { icon, first, intro, url, button, after } = input;
   const html = `<!doctype html><html lang="sv"><body style="margin:0;padding:0;background:#ffffff">
 <div style="background:#ffffff;padding:32px 16px;font-family:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
 <div style="max-width:520px;margin:0 auto">
 <p style="margin:0 0 16px;font-size:20px;font-weight:700;letter-spacing:-0.01em;color:${C.primary}">Hilltop</p>
 <div style="background:#ffffff;border:1px solid ${C.line};border-radius:12px;padding:28px">
+${emailBadge(icon)}
 <p style="margin:0 0 12px;font-size:20px;line-height:1.3;font-weight:600;color:${C.ink}">Välkommen, ${esc(first)}!</p>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:${C.ink2}">${esc(intro)}</p>
 <a href="${esc(url)}" style="display:inline-block;background:${C.primary};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">${button}</a>
@@ -30,6 +32,7 @@ ${after ? `<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:${C.mu
 export async function sendEmployeeWelcomeEmail(input: { to: string; fullName: string; origin: string }): Promise<boolean> {
   const first = input.fullName.split(" ")[0] || input.fullName;
   const { html, text } = layout({
+    icon: "welcome",
     first,
     intro: "Du har blivit inbjuden till Hilltop. Logga in med Google – använd samma e-postadress som den här inbjudan skickades till. Du behöver inget lösenord.",
     url: `${input.origin}/login`,
@@ -43,9 +46,10 @@ export async function sendEmployeeWelcomeEmail(input: { to: string; fullName: st
  * Välkomstmejl till en kund: en engångslänk för att välja lösenord. Därefter loggar
  * man in med e-post och lösenord (aldrig Google).
  */
-export async function sendCustomerWelcomeEmail(input: { to: string; fullName: string; passwordUrl: string }): Promise<boolean> {
+export async function sendCustomerWelcomeEmail(input: { to: string; fullName: string; origin: string; passwordUrl: string }): Promise<boolean> {
   const first = input.fullName.split(" ")[0] || input.fullName;
   const { html, text } = layout({
+    icon: "welcome",
     first,
     intro: "Du har blivit inbjuden till Hilltop, där du kan följa projektet. Börja med att välja ett lösenord.",
     url: input.passwordUrl,
