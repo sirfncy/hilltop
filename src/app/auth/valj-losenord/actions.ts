@@ -28,5 +28,5 @@ export async function setPassword(_: unknown, formData: FormData): Promise<{ err
           : tr("Lösenordet kunde inte sparas. Försök igen."),
     };
   }
-  redirect("/veckoplan");
+  redirect("/inbox");
 }

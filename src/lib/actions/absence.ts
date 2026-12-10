@@ -57,15 +57,14 @@ export async function requestAbsence(input: {
 }
 
 /**
- * Ta bort en egen ansökan – väntande, eller godkänd som inte är över än.
- * Semesterdagarna kommer tillbaka och admin får en notis.
+ * Ta bort en egen väntande ansökan. Godkänd frånvaro är beslutad och går inte att ta bort.
  */
 export async function cancelAbsence(id: string): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("absence_requests").delete().eq("id", id).select("id");
-  if (error || !data?.length) return { error: tr("Den kunde inte tas bort – frånvaro som redan har varit går inte att ta bort.") };
+  if (error || !data?.length) return { error: tr("Den kunde inte tas bort – bara väntande ansökningar går att ta bort.") };
   revalidatePath("/tidrapportering");
   return {};
 }

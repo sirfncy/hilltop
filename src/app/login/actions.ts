@@ -15,7 +15,7 @@ export async function signIn(_: unknown, formData: FormData) {
     password: String(formData.get("password")),
   });
   if (error) return { error: (await getT())("Fel e-post eller lösenord.") };
-  redirect(safeNext(formData.get("next")) ?? "/veckoplan");
+  redirect(safeNext(formData.get("next")) ?? "/inbox");
 }
 
 /** Skickar vidare till Google. Tillbaka landar man i /auth/callback, som kollar inbjudan. */

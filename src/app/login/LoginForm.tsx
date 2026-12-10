@@ -76,7 +76,7 @@ export function DemoLoginNotice() {
   return (
     <p className="text-muted">
       {t(locale, "Supabase är inte kopplat än – appen körs i demoläge.")}{" "}
-      <Link href="/veckoplan" className="text-primary underline">{t(locale, "Gå till appen")}</Link>
+      <Link href="/inbox" className="text-primary underline">{t(locale, "Gå till appen")}</Link>
     </p>
   );
 }

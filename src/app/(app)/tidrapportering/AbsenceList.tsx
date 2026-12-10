@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Baby, CalendarOff, Check, ChevronLeft, ChevronRight, HeartPulse, Palmtree, Thermometer, X, type LucideIcon } from "lucide-react";
+import { Baby, CalendarOff, Check, HeartPulse, Palmtree, Thermometer, X, type LucideIcon } from "lucide-react";
 import { cancelAbsence, decideAbsence } from "@/lib/actions/absence";
 import { isWorkday } from "@/lib/holidays";
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, longDate, type Absence, type AbsenceKind, type VacationBalance } from "@/lib/absence";
@@ -69,10 +69,12 @@ export function AbsenceList({
 }) {
   const tr = useT();
   const locale = useLocale();
+  const router = useRouter();
   const calStart = `${year}-01-01`;
   const calEnd = `${year}-12-31`;
   const counted = yearItems.filter((a) => a.status === "approved");
   const perKind = SUMMARY_KINDS.map((k) => ({ kind: k, days: counted.filter((a) => a.kind === k).reduce((s, a) => s + weekdaysInPeriod(a, calStart, calEnd, dailyHours), 0) }));
+  const years = Array.from({ length: 6 }, (_, i) => currentYear - i);
   return (
     <div className="mt-10 grid gap-8">
       {toDecide && toDecide.length > 0 && (
@@ -83,82 +85,81 @@ export function AbsenceList({
         </Section>
       )}
 
-      <section aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
-        <h2 className="mb-3 flex flex-wrap items-baseline gap-x-2 text-xs font-medium uppercase tracking-wider text-muted">
-          {tr("Semesterperiod")}
-          <span className="font-normal normal-case tracking-normal">
-            {longDate(vacationPeriod.start, locale)} – {longDate(vacationPeriod.end, locale)}
-          </span>
-        </h2>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <div className="col-span-2 rounded-xl border border-line bg-surface px-4 py-3 sm:col-span-1">
-            <dt className="flex items-center gap-1.5 text-xs text-muted">
-              <Palmtree size={14} className="shrink-0" aria-hidden />
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
+        <section aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
+          <h2 className="mb-3 flex flex-wrap items-baseline gap-x-2 font-medium">
+            {tr("Semesterperiod")}
+            <span className="font-normal text-muted">
+              {longDate(vacationPeriod.start, locale)} – {longDate(vacationPeriod.end, locale)}
+            </span>
+          </h2>
+          <div className="flex h-full min-h-32 flex-col justify-center rounded-xl border border-line bg-surface px-6 py-5">
+            <dt className="flex items-center gap-1.5 text-sm text-muted">
+              <Palmtree size={16} className="shrink-0" aria-hidden />
               {tr("Semester kvar")}
             </dt>
-            <dd className={`mt-0.5 text-xl font-medium tabular-nums ${vacation && vacation.remaining <= 0 ? "text-alert" : ""}`}>
+            <dd className={`mt-1 text-4xl font-medium tabular-nums ${vacation && vacation.remaining <= 0 ? "text-alert" : ""}`}>
               {vacation ? String(Math.round(Math.max(vacation.remaining, 0) * 10) / 10).replace(".", ",") : "–"}
-              {vacation && <span className="text-sm font-normal text-muted"> {tr("av {n}", { n: String(vacation.total).replace(".", ",") })}</span>}
+              {vacation && <span className="text-base font-normal text-muted"> {tr("av {n}", { n: String(vacation.total).replace(".", ",") })}</span>}
             </dd>
           </div>
-        </dl>
-        {vacationItems.length > 0 && (
-          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-            {vacationItems.map((a) => (
-              <MineRow key={a.id} item={a} todayISO={todayISO} />
-            ))}
-          </ul>
-        )}
-      </section>
+        </section>
 
-      <section aria-label={tr("Frånvaro {year}", { year })}>
-        <h2 className="mb-3 flex flex-wrap items-center gap-x-2 text-xs font-medium uppercase tracking-wider text-muted">
-          <span className="normal-case tracking-normal font-medium not-italic">{tr("Frånvaro")}</span>
-          <span className="flex items-center gap-1 normal-case tracking-normal">
-            <Link
-              href={`?ar=${year - 1}`}
-              scroll={false}
-              aria-label={tr("Föregående år")}
-              title={tr("Föregående år")}
-              className="rounded p-0.5 text-ink-2 hover:bg-subtle hover:text-ink"
+        <section aria-label={tr("Frånvaro {year}", { year })}>
+          <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium">
+            {tr("Frånvaro")}
+            <select
+              value={year}
+              onChange={(e) => router.push(`?ar=${e.target.value}`, { scroll: false })}
+              aria-label={tr("Välj år")}
+              className="rounded-lg border border-line bg-surface px-2 py-1 text-sm font-normal outline-none focus:border-primary"
             >
-              <ChevronLeft size={14} />
-            </Link>
-            <span className="tabular-nums text-ink-2">{year}</span>
-            {year < currentYear && (
-              <Link
-                href={`?ar=${year + 1}`}
-                scroll={false}
-                aria-label={tr("Nästa år")}
-                title={tr("Nästa år")}
-                className="rounded p-0.5 text-ink-2 hover:bg-subtle hover:text-ink"
-              >
-                <ChevronRight size={14} />
-              </Link>
-            )}
-          </span>
-        </h2>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {perKind.map((p) => (
-            <div key={p.kind} className="rounded-xl border border-line bg-surface px-4 py-3">
-              <dt className="flex items-start gap-1.5 text-xs text-muted">
-                <Icon kind={p.kind} />
-                <span className="min-w-0 hyphens-manual">{tr(ABSENCE_LABEL[p.kind])}</span>
-              </dt>
-              <dd className="mt-0.5 text-xl font-medium tabular-nums">{p.days ? days(p.days, locale) : <span className="text-muted">–</span>}</dd>
-            </div>
-          ))}
-        </dl>
-        {yearItems.length > 0 ? (
-          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-            {yearItems.map((a) => (
-              <MineRow key={a.id} item={a} todayISO={todayISO} />
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </h2>
+          <dl className="grid h-full grid-cols-2 gap-3">
+            {perKind.map((p) => (
+              <div key={p.kind} className="rounded-xl border border-line bg-surface px-4 py-3">
+                <dt className="flex items-start gap-1.5 text-xs text-muted">
+                  <Icon kind={p.kind} />
+                  <span className="min-w-0 hyphens-manual">{tr(ABSENCE_LABEL[p.kind])}</span>
+                </dt>
+                <dd className="mt-0.5 text-xl font-medium tabular-nums">{p.days ? days(p.days, locale) : <span className="text-muted">–</span>}</dd>
+              </div>
             ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-muted">{tr("Ingen frånvaro {year}.", { year })}</p>
-        )}
-      </section>
+          </dl>
+        </section>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section aria-label={tr("Ansökningar, semester")}>
+          {vacationItems.length > 0 ? (
+            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+              {vacationItems.map((a) => (
+                <MineRow key={a.id} item={a} todayISO={todayISO} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">{tr("Ingen semester ansökt.")}</p>
+          )}
+        </section>
+
+        <section aria-label={tr("Ansökningar, frånvaro {year}", { year })}>
+          {yearItems.length > 0 ? (
+            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+              {yearItems.map((a) => (
+                <MineRow key={a.id} item={a} todayISO={todayISO} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">{tr("Ingen frånvaro {year}.", { year })}</p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -197,7 +198,7 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
   const [pending, startTransition] = useTransition();
   if (gone) return null;
   const past = item.end_date < todayISO;
-  const canRemove = item.status === "pending" || (item.status === "approved" && !past);
+  const canRemove = item.status === "pending";
   const remove = () =>
     startTransition(async () => {
       const res = await cancelAbsence(item.id);

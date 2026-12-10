@@ -48,5 +48,5 @@ export async function GET(request: NextRequest) {
   const jar = await cookies();
   const next = safeNext(jar.get("login_next")?.value);
   jar.delete("login_next");
-  return NextResponse.redirect(`${origin}${next ?? "/veckoplan"}`);
+  return NextResponse.redirect(`${origin}${next ?? "/inbox"}`);
 }
