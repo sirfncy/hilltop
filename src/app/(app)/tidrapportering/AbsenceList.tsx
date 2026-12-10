@@ -87,13 +87,13 @@ export function AbsenceList({
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
         <section aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
-          <h2 className="mb-3 flex flex-wrap items-baseline gap-x-2 font-medium">
+          <h2 className="mb-3 flex h-7 flex-wrap items-center gap-x-2 font-medium">
             {tr("Semesterperiod")}
             <span className="font-normal text-muted">
               {longDate(vacationPeriod.start, locale)} – {longDate(vacationPeriod.end, locale)}
             </span>
           </h2>
-          <div className="flex h-full min-h-32 flex-col justify-center rounded-xl border border-line bg-surface px-6 py-5">
+          <div className="flex h-full min-h-32 flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-5 text-center">
             <dt className="flex items-center gap-1.5 text-sm text-muted">
               <Palmtree size={16} className="shrink-0" aria-hidden />
               {tr("Semester kvar")}
@@ -106,13 +106,13 @@ export function AbsenceList({
         </section>
 
         <section aria-label={tr("Frånvaro {year}", { year })}>
-          <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium">
+          <h2 className="mb-3 flex h-7 flex-wrap items-center gap-x-2 font-medium">
             {tr("Frånvaro")}
             <select
               value={year}
               onChange={(e) => router.push(`?ar=${e.target.value}`, { scroll: false })}
               aria-label={tr("Välj år")}
-              className="rounded-lg border border-line bg-surface px-2 py-1 text-sm font-normal outline-none focus:border-primary"
+              className="h-7 rounded-lg border border-line bg-surface px-2 text-sm font-normal outline-none focus:border-primary"
             >
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -136,29 +136,25 @@ export function AbsenceList({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section aria-label={tr("Ansökningar, semester")}>
-          {vacationItems.length > 0 ? (
+        {vacationItems.length > 0 && (
+          <section aria-label={tr("Ansökningar, semester")}>
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
               {vacationItems.map((a) => (
                 <MineRow key={a.id} item={a} todayISO={todayISO} />
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted">{tr("Ingen semester ansökt.")}</p>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section aria-label={tr("Ansökningar, frånvaro {year}", { year })}>
-          {yearItems.length > 0 ? (
+        {yearItems.length > 0 && (
+          <section aria-label={tr("Ansökningar, frånvaro {year}", { year })}>
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
               {yearItems.map((a) => (
                 <MineRow key={a.id} item={a} todayISO={todayISO} />
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted">{tr("Ingen frånvaro {year}.", { year })}</p>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </div>
   );
@@ -181,10 +177,10 @@ function Section({ title, count, children }: { title: string; count?: number; ch
   );
 }
 
-function Kind({ item }: { item: Absence }) {
+function Kind({ item, compact }: { item: Absence; compact?: boolean }) {
   const tr = useT();
   return (
-    <span className="w-32 shrink-0">
+    <span className={compact ? "shrink-0" : "w-32 shrink-0"}>
       <span className={`inline-block rounded px-1.5 py-px text-[11px] font-medium ${ABSENCE_STYLE[item.kind]}`}>{tr(ABSENCE_LABEL[item.kind])}</span>
     </span>
   );
@@ -206,13 +202,13 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
       else setGone(true);
     });
   return (
-    <li className={`flex cursor-default flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 ${pending ? "opacity-60" : ""} ${past ? "text-muted" : ""}`}>
-      <Kind item={item} />
-      <span className="text-sm">{absenceRange(item, locale)}</span>
-      <span className="text-sm text-muted">{absenceAmount(item, locale)}</span>
-      <span className="flex-1" />
+    <li className={`flex cursor-default items-center gap-x-2 gap-y-1 px-4 py-2.5 ${pending ? "opacity-60" : ""} ${past ? "text-muted" : ""}`}>
+      <Kind item={item} compact />
+      <span className="min-w-0 truncate text-sm">{absenceRange(item, locale)}</span>
+      {item.hours_per_day != null && <span className="shrink-0 text-sm text-muted">{absenceAmount(item, locale)}</span>}
+      <span className="min-w-0 flex-1" />
       {item.kind !== "sjuk" && (
-        <span className={`rounded px-1.5 py-px text-[11px] font-medium ${STATUS_STYLE[item.status]}`}>{tr(ABSENCE_STATUS_LABEL[item.status])}</span>
+        <span className={`shrink-0 rounded px-1.5 py-px text-[11px] font-medium ${STATUS_STYLE[item.status]}`}>{tr(ABSENCE_STATUS_LABEL[item.status])}</span>
       )}
       {canRemove && (
         <button
@@ -221,7 +217,7 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
           disabled={pending}
           aria-label={tr("Ta bort")}
           title={tr("Ta bort")}
-          className="rounded-md p-1 text-muted hover:bg-subtle hover:text-alert disabled:cursor-not-allowed"
+          className="shrink-0 rounded-md p-1 text-muted hover:bg-subtle hover:text-alert disabled:cursor-not-allowed"
         >
           <X size={16} />
         </button>

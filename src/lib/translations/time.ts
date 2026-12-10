@@ -231,8 +231,6 @@ export const time: Record<string, string> = {
   "Min frånvaro {from} – {to}": "My absence {from} – {to}",
   "Semester {from} – {to}": "Vacation {from} – {to}",
   "Frånvaro {year}": "Absence {year}",
-  "Ingen frånvaro {year}.": "No absence in {year}.",
-  "Ingen semester ansökt.": "No vacation requested.",
   "Ansökningar, semester": "Requests, vacation",
   "Ansökningar, frånvaro {year}": "Requests, absence {year}",
   "Välj år": "Choose year",
