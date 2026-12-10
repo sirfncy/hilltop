@@ -119,40 +119,58 @@ export function CustomerSidebar({
                 )}
               </Link>
             </li>
-            {projects.map((p) => {
-              const open = p.id === activeProjectId;
-              return (
-                <li key={p.id} className="py-px">
-                  <Link
-                    href={`/projekt/${p.id}`}
-                    className={itemClass(false)}
-                  >
-                    <FolderKanban size={18} strokeWidth={1.8} className={open ? "text-primary" : "text-muted"} />
-                    <span className={`min-w-0 flex-1 truncate ${open ? "font-medium text-ink" : ""}`}>{p.name}</span>
-                  </Link>
-                  {open && (
-                    <ul className="ml-[22px] mt-1 border-l border-line pl-2">
-                      {PROJECT_TABS.map((tab) => {
-                        const active = tab.key === activeTab;
-                        const Icon = tab.icon;
-                        return (
-                          <li key={tab.key} className="py-px">
-                            <Link
-                              href={tab.key === "bradet" ? `/projekt/${p.id}` : `/projekt/${p.id}?flik=${tab.key}`}
-                              aria-current={active ? "page" : undefined}
-                              className={itemClass(active)}
-                            >
-                              <Icon size={16} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
-                              {t(locale, tab.label)}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
+            {projects.length === 1
+              ? PROJECT_TABS.map((tab) => {
+                  const p = projects[0];
+                  const active = tab.key === activeTab;
+                  const Icon = tab.icon;
+                  return (
+                    <li key={tab.key} className="py-px">
+                      <Link
+                        href={tab.key === "bradet" ? `/projekt/${p.id}` : `/projekt/${p.id}?flik=${tab.key}`}
+                        aria-current={active ? "page" : undefined}
+                        className={itemClass(active)}
+                      >
+                        <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
+                        {t(locale, tab.label)}
+                      </Link>
+                    </li>
+                  );
+                })
+              : projects.map((p) => {
+                  const open = p.id === activeProjectId;
+                  return (
+                    <li key={p.id} className="py-px">
+                      <Link
+                        href={`/projekt/${p.id}`}
+                        className={itemClass(false)}
+                      >
+                        <FolderKanban size={18} strokeWidth={1.8} className={open ? "text-primary" : "text-muted"} />
+                        <span className={`min-w-0 flex-1 truncate ${open ? "font-medium text-ink" : ""}`}>{p.name}</span>
+                      </Link>
+                      {open && (
+                        <ul className="ml-[22px] mt-1 border-l border-line pl-2">
+                          {PROJECT_TABS.map((tab) => {
+                            const active = tab.key === activeTab;
+                            const Icon = tab.icon;
+                            return (
+                              <li key={tab.key} className="py-px">
+                                <Link
+                                  href={tab.key === "bradet" ? `/projekt/${p.id}` : `/projekt/${p.id}?flik=${tab.key}`}
+                                  aria-current={active ? "page" : undefined}
+                                  className={itemClass(active)}
+                                >
+                                  <Icon size={16} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
+                                  {t(locale, tab.label)}
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
           </ul>
           {projects.length === 0 && <p className="px-3 py-2 text-sm text-muted">{t(locale, "Inga projekt än.")}</p>}
         </nav>
