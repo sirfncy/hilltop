@@ -173,6 +173,7 @@ export async function inviteUser(input: {
       ? await sendCustomerWelcomeEmail({
           to: clean,
           fullName,
+          origin,
           passwordUrl: `${origin}/auth/valj-losenord?token_hash=${encodeURIComponent(tokenHash!)}&type=invite`,
         })
       : await sendEmployeeWelcomeEmail({ to: clean, fullName, origin });
@@ -252,6 +253,10 @@ export async function revokeInvite(userId: string): Promise<Result> {
     console.error("revokeInvite:", error.message);
     return { error: tr("Inbjudan kunde inte dras tillbaka.") };
   }
+  // Personen har aldrig loggat in, så det finns ingen historik att spara – profilraden kan
+  // tas bort helt i stället för att anonymiseras (annars dyker den upp som "användare").
+  const { error: profileError } = await admin.from("profiles").delete().eq("id", userId);
+  if (profileError) console.error("revokeInvite profile:", profileError.message);
   refresh();
   return {};
 }
@@ -277,8 +282,14 @@ export async function deleteUser(userId: string): Promise<Result> {
   }
 
   // 1. Spärra inloggningen direkt, så inget hinner hända om något längre ned misslyckas.
-  const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
-  if (banError) return { error: tr("Användaren kunde inte tas bort.") };
+  // Inloggningen kan redan saknas (t.ex. en tidigare borttagning som bara kom halvvägs) – då
+  // finns inget att spärra, och profilen ska ändå städas bort nedan.
+  const { data: authUser } = await admin.auth.admin.getUserById(userId);
+  const hasAuthUser = Boolean(authUser?.user);
+  if (hasAuthUser) {
+    const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: "876000h" });
+    if (banError) return { error: tr("Användaren kunde inte tas bort.") };
+  }
 
   // 2. Anonymisera profilen (raden behålls så att historiken har något att peka på).
   const { error: anonError } = await admin
@@ -318,10 +329,12 @@ export async function deleteUser(userId: string): Promise<Result> {
   if (files?.length) await admin.storage.from("avatars").remove(files.map((f) => `${userId}/${f.name}`));
 
   // 4. Ta bort inloggningen i Supabase.
-  const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
-  if (deleteError) {
-    console.error("deleteUser auth:", deleteError.message);
-    return { error: tr("Profilen är anonymiserad och inloggningen spärrad, men kontot kunde inte raderas helt.") };
+  if (hasAuthUser) {
+    const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
+    if (deleteError) {
+      console.error("deleteUser auth:", deleteError.message);
+      return { error: tr("Profilen är anonymiserad och inloggningen spärrad, men kontot kunde inte raderas helt.") };
+    }
   }
   refresh();
   return {};
