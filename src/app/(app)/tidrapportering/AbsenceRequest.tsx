@@ -14,9 +14,11 @@ const KINDS: { value: AbsenceKind; hint: string }[] = [
   { value: "semester", hint: "Betald semester" },
   { value: "foraldraledighet", hint: "Föräldraledigt" },
   { value: "ledighet", hint: "Tjänstledigt m.m." },
-  { value: "vab", hint: "Vård av sjukt barn" },
+  { value: "vab", hint: "Vård av sjukt barn – behöver inte godkännas" },
   { value: "sjuk", hint: "Sjukanmälan – behöver inte godkännas" },
 ];
+
+const selfApproved = (kind: AbsenceKind) => kind === "sjuk" || kind === "vab";
 
 type Tr = (text: string, vars?: Record<string, string | number>) => string;
 const dayText = (n: number, tr: Tr) => tr(n === 1 ? "{n} dag" : "{n} dagar", { n: String(Math.round(n * 10) / 10).replace(".", ",") });
@@ -110,9 +112,13 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
 
     {sent ? (
       <div className="flex flex-1 flex-col items-start gap-3 px-6 py-8">
-        <p className="font-medium">{kind === "sjuk" ? tr("Sjukanmälan är registrerad") : tr("Ansökan är skickad")}</p>
+        <p className="font-medium">{selfApproved(kind) ? tr("Anmälan är registrerad") : tr("Ansökan är skickad")}</p>
         <p className="text-sm text-ink-2">
-          {kind === "sjuk" ? tr("Krya på dig! Admin har fått en notis.") : tr("Admin får en notis och godkänner eller nekar. Du ser hur det går under ”Min frånvaro”.")}
+          {kind === "sjuk"
+            ? tr("Krya på dig! Admin har fått en notis.")
+            : kind === "vab"
+              ? tr("Admin har fått en notis.")
+              : tr("Admin får en notis och godkänner eller nekar. Du ser hur det går under ”Min frånvaro”.")}
         </p>
         <button type="button" onClick={onClose} className="mt-2 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover">
           {tr("Klar")}
@@ -275,7 +281,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
             disabled={pending}
             className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
-            {pending ? tr("Skickar…") : kind === "sjuk" ? tr("Anmäl sjuk") : tr("Skicka ansökan")}
+            {pending ? tr("Skickar…") : kind === "sjuk" ? tr("Anmäl sjuk") : kind === "vab" ? tr("Anmäl VAB") : tr("Skicka ansökan")}
           </button>
         </div>
       </form>

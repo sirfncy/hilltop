@@ -48,7 +48,7 @@ export const time: Record<string, string> = {
   "Ange timmar per dag, t.ex. 4.": "Enter hours per day, e.g. 4.",
   "Ange timmar i kvartar, t.ex. 2,5 eller 4.": "Enter hours in quarters, e.g. 2.5 or 4.",
   "Ansökan kunde inte skickas.": "The request couldn't be sent.",
-  "Den kunde inte tas bort – bara väntande ansökningar går att ta bort.": "It couldn't be removed – only pending requests can be removed.",
+  "Den kunde inte tas bort – bara väntande, sjuk- och VAB-anmälningar går att ta bort.": "It couldn't be removed – only pending, sick and childcare (VAB) reports can be removed.",
   "Beslutet kunde inte sparas.": "The decision couldn't be saved.",
   "Bara admin och ekonomi kan besluta om ledighet – eller så är den redan beslutad.": "Only admin and finance can decide on leave – or it has already been decided.",
   // Mötesrum
@@ -104,7 +104,8 @@ export const time: Record<string, string> = {
   "Tiden kunde inte tas bort.": "The time couldn't be removed.",
   "Tiden är låst (fakturerad) och kan inte tas bort.": "The time is locked (invoiced) and can't be removed.",
   "Fyll i tiden (mellan 0 och 24 timmar).": "Fill in the time (between 0 and 24 hours).",
-  "Välj ett projekt innan du godkänner.": "Choose a project before you approve.",
+  "Välj en kund innan du godkänner.": "Choose a customer before you approve.",
+  "Fyll i hur många timmar.": "Fill in how many hours.",
   "Tiden kunde inte godkännas.": "The time couldn't be approved.",
   "Förslaget kunde inte tas bort.": "The suggestion couldn't be removed.",
   // Veckodagar
@@ -151,8 +152,6 @@ export const time: Record<string, string> = {
   "Välj kund…": "Choose a customer…",
   "Ändra {hours} {title}": "Edit {hours} {title}",
   "Från Veckoplan": "From Week plan",
-  "Inte debiterbar": "Not billable",
-  "Ej deb.": "Non-bill.",
   Låst: "Locked",
   "du kommenterade": "you commented",
   // Föreslagen tidsrapportering
@@ -200,14 +199,15 @@ export const time: Record<string, string> = {
   "Betald semester": "Paid vacation",
   Föräldraledigt: "Parental leave",
   "Tjänstledigt m.m.": "Leave of absence etc.",
-  "Vård av sjukt barn": "Caring for a sick child",
+  "Vård av sjukt barn – behöver inte godkännas": "Caring for a sick child – no approval needed",
   "Sjukanmälan – behöver inte godkännas": "Sick report – no approval needed",
   "{n} dag": "{n} day",
   "{n} dagar": "{n} days",
   "Skriv hur många timmar per dag, t.ex. 4.": "Write how many hours per day, e.g. 4.",
-  "Sjukanmälan är registrerad": "Your sick report is registered",
+  "Anmälan är registrerad": "Your report is registered",
   "Ansökan är skickad": "The request has been sent",
   "Krya på dig! Admin har fått en notis.": "Get well soon! Admin has been notified.",
+  "Admin har fått en notis.": "Admin has been notified.",
   "Admin får en notis och godkänner eller nekar. Du ser hur det går under ”Min frånvaro”.":
     "Admin gets a notification and approves or denies. You can follow it under “My absence”.",
   "Inga dagar kvar": "No days left",
@@ -224,6 +224,7 @@ export const time: Record<string, string> = {
   "Perioden tar {asked} i semesterperioden men du har {left} kvar. {unpaid} blir obetald ledighet.":
     "The period takes {asked} of the vacation period but you have {left} left. {unpaid} will be unpaid leave.",
   "Anmäl sjuk": "Report sick",
+  "Anmäl VAB": "Report VAB",
   "Skicka ansökan": "Send request",
   "hela dagar": "full days",
   "{n} h/dag": "{n} h/day",

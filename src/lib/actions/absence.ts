@@ -18,8 +18,9 @@ async function requireUser() {
 }
 
 /**
- * Ansök om semester, ledighet, föräldraledighet eller VAB – eller anmäl att du är sjuk
- * (sjuk godkänns direkt). hoursPerDay = null betyder hela dagar. Admin får en notis.
+ * Ansök om semester, ledighet eller föräldraledighet – eller anmäl att du är sjuk eller har VAB
+ * (sjuk och VAB godkänns direkt, utan att vänta på admin). hoursPerDay = null betyder hela dagar.
+ * Admin får en notis om ansökningar som väntar på beslut.
  */
 export async function requestAbsence(input: {
   kind: AbsenceKind;
@@ -46,7 +47,7 @@ export async function requestAbsence(input: {
     end_date: input.endDate,
     hours_per_day: input.hoursPerDay,
     note: input.note.trim().slice(0, 500) || null,
-    status: input.kind === "sjuk" ? "approved" : "pending",
+    status: input.kind === "sjuk" || input.kind === "vab" ? "approved" : "pending",
   });
   if (error) {
     console.error("requestAbsence:", error.message);
@@ -57,14 +58,15 @@ export async function requestAbsence(input: {
 }
 
 /**
- * Ta bort en egen väntande ansökan. Godkänd frånvaro är beslutad och går inte att ta bort.
+ * Ta bort en egen väntande ansökan, eller en sjuk-/VAB-anmälan (självgodkänd, ingen admin har
+ * beslutat om den). Frånvaro som en admin har godkänt eller nekat går inte att ta bort.
  */
 export async function cancelAbsence(id: string): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("absence_requests").delete().eq("id", id).select("id");
-  if (error || !data?.length) return { error: tr("Den kunde inte tas bort – bara väntande ansökningar går att ta bort.") };
+  if (error || !data?.length) return { error: tr("Den kunde inte tas bort – bara väntande, sjuk- och VAB-anmälningar går att ta bort.") };
   revalidatePath("/tidrapportering");
   return {};
 }

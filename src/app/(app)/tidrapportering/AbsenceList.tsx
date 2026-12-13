@@ -87,7 +87,7 @@ export function AbsenceList({
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
         <section aria-label={tr("Frånvaro {year}", { year })}>
-          <h2 className="mb-3 flex h-7 flex-wrap items-center gap-x-2 font-medium">
+          <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium lg:h-7">
             {tr("Frånvaro")}
             <select
               value={year}
@@ -116,7 +116,7 @@ export function AbsenceList({
         </section>
 
         <section aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
-          <h2 className="mb-3 flex h-7 flex-wrap items-center gap-x-2 font-medium">
+          <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium lg:h-7">
             {tr("Semesterperiod")}
             <span className="font-normal text-muted">
               {longDate(vacationPeriod.start, locale)} – {longDate(vacationPeriod.end, locale)}
@@ -194,7 +194,8 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
   const [pending, startTransition] = useTransition();
   if (gone) return null;
   const past = item.end_date < todayISO;
-  const canRemove = item.status === "pending";
+  const selfApproved = item.kind === "sjuk" || item.kind === "vab";
+  const canRemove = item.status === "pending" || (selfApproved && !past);
   const remove = () =>
     startTransition(async () => {
       const res = await cancelAbsence(item.id);
@@ -207,7 +208,7 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
       <span className="min-w-0 truncate text-sm">{absenceRange(item, locale)}</span>
       {item.hours_per_day != null && <span className="shrink-0 text-sm text-muted">{absenceAmount(item, locale)}</span>}
       <span className="min-w-0 flex-1" />
-      {item.kind !== "sjuk" && (
+      {!selfApproved && (
         <span className={`shrink-0 rounded px-1.5 py-px text-[11px] font-medium ${STATUS_STYLE[item.status]}`}>{tr(ABSENCE_STATUS_LABEL[item.status])}</span>
       )}
       {canRemove && (

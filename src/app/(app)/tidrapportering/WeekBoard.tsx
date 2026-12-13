@@ -5,9 +5,10 @@ import { CalendarCheck, CalendarClock, CheckCircle2, Lock, MessageSquare, Plus, 
 import type { PendingTime as Pending, ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
+import { cancelAbsence } from "@/lib/actions/absence";
 import { TimeEntryPanel, type PanelStart } from "./TimeEntryPanel";
 import { fmtHours } from "@/lib/format";
-import { approveTime, dismissTime } from "@/lib/actions/planner";
+import { approveTime, createTimeEntry, dismissTime } from "@/lib/actions/planner";
 import { SearchSelect } from "@/components/SearchSelect";
 import { useT } from "@/components/LocaleProvider";
 
@@ -56,10 +57,13 @@ export function WeekBoard({
   const close = useCallback(() => setPanel(null), []);
   const [selectedISO, setSelectedISO] = useState(() => days.find((d) => d.iso === todayISO)?.iso ?? days[0]?.iso);
   const [hiddenPending, setHiddenPending] = useState<Set<string>>(new Set());
+  const [hiddenSuggestions, setHiddenSuggestions] = useState<Set<string>>(new Set());
   const d = days.find((x) => x.iso === selectedISO) ?? days[0];
-  const daySuggestions = suggestions.filter((s) => s.date === d.iso);
+  const daySuggestions = suggestions.filter((s) => s.date === d.iso && !hiddenSuggestions.has(`${s.date}:${s.task_id}`));
   const dayPending = pending.filter((p) => p.date === d.iso && !hiddenPending.has(p.id));
   const hidePending = useCallback((id: string) => setHiddenPending((h) => new Set(h).add(id)), []);
+  const hideSuggestion = useCallback((date: string, taskId: string) => setHiddenSuggestions((h) => new Set(h).add(`${date}:${taskId}`)), []);
+  const hasRegisteredAbove = Boolean(d.holiday) || d.eveHours > 0 || d.away.length > 0;
 
   return (
     <>
@@ -111,30 +115,22 @@ export function WeekBoard({
             <div className="mb-3 rounded-lg border border-primary-200 bg-primary-soft/40 p-2.5">
               <h3 className="flex items-center gap-2 px-0.5 text-xs font-medium text-ink-2">
                 {tr("Föreslagen tidsrapportering")}
-                <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-on-primary">{dayPending.length + daySuggestions.length}</span>
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium text-on-primary">
+                  {dayPending.length + daySuggestions.length}
+                </span>
               </h3>
               <ul className="mt-2 space-y-1.5">
                 {dayPending.map((p) => (
-                  <PendingRow key={p.id} item={p} projects={projects} onDone={() => hidePending(p.id)} />
+                  <SuggestionRow key={p.id} row={{ kind: "pending", item: p }} projects={projects} workTypeId={defaultWorkTypeId} onDone={() => hidePending(p.id)} />
                 ))}
                 {daySuggestions.map((s) => (
-                  <li key={s.task_id}>
-                    <button
-                      type="button"
-                      onClick={() => setPanel({ date: s.date, projectId: s.project_id, taskId: s.task_id })}
-                      className="flex w-full items-center gap-2 rounded-md border border-dashed border-line-strong bg-surface px-2 py-1.5 text-left text-sm text-ink-2 hover:border-primary hover:text-ink"
-                    >
-                      <MessageSquare size={13} className="shrink-0 text-muted" aria-hidden />
-                      {s.task_key && <span className="shrink-0 text-[11px] font-medium">{s.task_key}</span>}
-                      <span className="min-w-0 flex-1 truncate">
-                        {s.task_title} <span className="text-muted">· {tr("du kommenterade")}</span>
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-primary">
-                        <Plus size={13} />
-                        {tr("Lägg till tid")}
-                      </span>
-                    </button>
-                  </li>
+                  <SuggestionRow
+                    key={`${s.date}:${s.task_id}`}
+                    row={{ kind: "comment", item: s }}
+                    projects={projects}
+                    workTypeId={defaultWorkTypeId}
+                    onDone={() => hideSuggestion(s.date, s.task_id)}
+                  />
                 ))}
               </ul>
             </div>
@@ -154,16 +150,10 @@ export function WeekBoard({
               </li>
             )}
             {d.away.map((a) => (
-              <li key={a.id} className="flex items-center gap-2 px-2 py-1 text-sm">
-                <span className={`rounded px-1.5 py-px text-[11px] font-medium ${ABSENCE_STYLE[a.kind]}`}>{tr(ABSENCE_LABEL[a.kind])}</span>
-                <span className="min-w-0 flex-1 truncate text-ink-2">
-                  {a.status !== "approved" && <span className="text-muted">{tr(ABSENCE_STATUS_LABEL[a.status])}</span>}
-                </span>
-                <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(Math.min(a.hours_per_day ?? dailyHours, dailyHours))}</span>
-              </li>
+              <AwayRow key={a.id} item={a} todayISO={todayISO} dailyHours={dailyHours} />
             ))}
             {d.list.map((e, i) => (
-              <li key={e.id} className={i > 0 ? "border-t border-line" : ""}>
+              <li key={e.id} className={i > 0 || hasRegisteredAbove ? "border-t border-line" : ""}>
                 <button
                   type="button"
                   onClick={() => setPanel({ date: e.date, entry: e })}
@@ -179,11 +169,6 @@ export function WeekBoard({
                     {!e.auto && e.description && <span className="text-muted"> · {e.description}</span>}
                   </span>
                   {e.work_type_name && <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] text-muted">{tr(e.work_type_name)}</span>}
-                  {!e.billable && e.project_id && (
-                    <span className="shrink-0 text-[11px] text-muted" title={tr("Inte debiterbar")}>
-                      {tr("Ej deb.")}
-                    </span>
-                  )}
                   {e.locked && <Lock size={12} className="shrink-0 text-muted" aria-label={tr("Låst")} />}
                   <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(e.hours)}</span>
                 </button>
@@ -210,37 +195,115 @@ export function WeekBoard({
 
 const toText = (h: number) => (h ? String(h).replace(".", ",") : "");
 
-/** En rad i "Föreslagen tidsrapportering": justera tiden och godkänn, direkt i dagen. */
-function PendingRow({ item, projects, onDone }: { item: Pending; projects: ProjectWithTasks[]; onDone: () => void }) {
+/** En frånvarorad i dagens lista. Sjuk och VAB är alltid självgodkända och går att ta bort direkt härifrån. */
+function AwayRow({ item, todayISO, dailyHours }: { item: Absence; todayISO: string; dailyHours: number }) {
   const tr = useT();
-  const [hours, setHours] = useState(toText(item.hours));
-  const [projectId, setProjectId] = useState(item.project_id ?? "");
+  const [gone, setGone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const meeting = item.origin === "meeting";
-  // Projekt måste väljas om förslaget saknar ett (möten), annars är det redan satt
-  const needsProject = !item.project_id;
-
-  const approve = () =>
+  if (gone) return null;
+  const past = item.end_date < todayISO;
+  const selfApproved = item.kind === "sjuk" || item.kind === "vab";
+  const canRemove = item.status === "pending" || (selfApproved && !past);
+  const remove = () =>
     startTransition(async () => {
-      if (needsProject && !projectId) return setError(tr("Välj ett projekt innan du godkänner."));
+      const res = await cancelAbsence(item.id);
+      if (res.error) setError(res.error);
+      else setGone(true);
+    });
+  return (
+    <li className={`flex items-center gap-2 px-2 py-1 text-sm ${pending ? "opacity-60" : ""}`}>
+      <span className={`rounded px-1.5 py-px text-[11px] font-medium ${ABSENCE_STYLE[item.kind]}`}>{tr(ABSENCE_LABEL[item.kind])}</span>
+      <span className="min-w-0 flex-1 truncate text-ink-2">
+        {item.status !== "approved" && <span className="text-muted">{tr(ABSENCE_STATUS_LABEL[item.status])}</span>}
+      </span>
+      <span className="shrink-0 tabular-nums text-muted">{fmtHours(Math.min(item.hours_per_day ?? dailyHours, dailyHours))}</span>
+      {canRemove && (
+        <button
+          type="button"
+          onClick={remove}
+          disabled={pending}
+          aria-label={tr("Ta bort")}
+          title={tr("Ta bort")}
+          className="shrink-0 rounded-md p-1 text-muted hover:bg-subtle hover:text-alert disabled:cursor-not-allowed"
+        >
+          <X size={14} />
+        </button>
+      )}
+      {error && <p role="alert" className="w-full text-xs text-alert">{error}</p>}
+    </li>
+  );
+}
+
+function projectLabel(projects: ProjectWithTasks[], projectId: string | null) {
+  if (!projectId) return null;
+  return projects.find((p) => p.id === projectId)?.name ?? null;
+}
+
+type SuggestionData = { kind: "pending"; item: Pending } | { kind: "comment"; item: TimeSuggestion };
+
+/**
+ * En rad i "Föreslagen tidsrapportering": klara ärenden, kalendermöten och ärenden du kommenterat
+ * ser likadana ut (ikon, kund, ärendenamn, estimat, registrera tid och spara, kryss).
+ */
+function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionData; projects: ProjectWithTasks[]; workTypeId: string | null; onDone: () => void }) {
+  const tr = useT();
+  const isPending = row.kind === "pending";
+  const p = isPending ? row.item : null;
+  const s = !isPending ? row.item : null;
+  const meeting = isPending && p!.origin === "meeting";
+  const Icon = isPending ? (meeting ? CalendarClock : CheckCircle2) : MessageSquare;
+  const iconTone = isPending && !meeting ? "text-leaf-700" : "text-muted";
+
+  const taskKey = isPending ? p!.task_key : s!.task_key;
+  const title = isPending ? (p!.task_title ?? p!.description ?? tr("Tid")) : s!.task_title;
+  const action = isPending ? null : tr("du kommenterade");
+  const estimateHours = isPending ? p!.estimate_hours : null;
+  const projectId = isPending ? p!.project_id : s!.project_id;
+  const needsProject = isPending && !p!.project_id;
+  const kund = !needsProject ? projectLabel(projects, projectId) : null;
+  const autoFocusHours = isPending && p!.needs_hours;
+  const needsHoursNote = isPending && p!.needs_hours;
+
+  const [hours, setHours] = useState(isPending ? toText(p!.hours) : "");
+  const [chosenProjectId, setChosenProjectId] = useState(projectId ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const save = () =>
+    startTransition(async () => {
+      if (needsProject && !chosenProjectId) return setError(tr("Välj en kund innan du godkänner."));
       const value = Number(hours.replace(",", ".").replace(/h$/, "").trim());
-      const res = await approveTime(item.id, { hours: value, ...(needsProject && { projectId }) });
+      if (!value) return setError(tr("Fyll i hur många timmar."));
+      const res = isPending
+        ? await approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }) })
+        : await createTimeEntry({ date: s!.date, projectId: s!.project_id, taskId: s!.task_id, hours: value, comment: "", workTypeId });
       if (res.error) return setError(res.error);
+      onDone();
+    });
+
+  const dismiss = () =>
+    startTransition(async () => {
+      if (isPending) {
+        const res = await dismissTime(p!.id);
+        if (res.error) return setError(res.error);
+      }
       onDone();
     });
 
   return (
     <li className={`rounded-lg border border-line bg-surface px-2.5 py-2 ${pending ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        {meeting ? <CalendarClock size={14} className="shrink-0 text-muted" /> : <CheckCircle2 size={14} className="shrink-0 text-leaf-700" />}
+        <Icon size={14} className={`shrink-0 ${iconTone}`} aria-hidden />
+        {kund && <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] text-ink-2">{kund}</span>}
+        {taskKey && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{taskKey}</span>}
         <span className="min-w-0 flex-1 truncate text-sm">
-          {item.task_key && <span className="mr-1.5 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{item.task_key}</span>}
-          {item.task_title ?? item.description ?? tr("Tid")}
+          {title}
+          {action && <span className="text-muted"> · {action}</span>}
         </span>
-        {item.estimate_hours != null && (
+        {estimateHours != null && (
           <span className="shrink-0 text-xs text-muted" title={tr("Ursprungligt estimat på ärendet")}>
-            {tr("Estimat {n} h", { n: toText(item.estimate_hours) })}
+            {tr("Estimat {n} h", { n: toText(estimateHours) })}
           </span>
         )}
         {needsProject && (
@@ -248,22 +311,22 @@ function PendingRow({ item, projects, onDone }: { item: Pending; projects: Proje
             <SearchSelect
               label={tr("Kund")}
               options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code ?? undefined }))}
-              value={projectId}
+              value={chosenProjectId}
               onChange={(v) => {
-                setProjectId(v);
+                setChosenProjectId(v);
                 setError(null);
               }}
-              placeholder={tr("Välj projekt")}
+              placeholder={tr("Välj kund…")}
             />
           </div>
         )}
         <label className="flex items-baseline gap-1 rounded-md border border-line px-2 py-1 focus-within:border-primary">
           <input
             value={hours}
-            autoFocus={item.needs_hours}
+            autoFocus={autoFocusHours}
             inputMode="decimal"
             onChange={(e) => setHours(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && approve()}
+            onKeyDown={(e) => e.key === "Enter" && save()}
             placeholder="0"
             aria-label={tr("Timmar")}
             className="field-sizing-content min-w-[2ch] max-w-14 bg-transparent text-right text-sm tabular-nums outline-none"
@@ -272,7 +335,7 @@ function PendingRow({ item, projects, onDone }: { item: Pending; projects: Proje
         </label>
         <button
           type="button"
-          onClick={approve}
+          onClick={save}
           disabled={pending}
           className="rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
@@ -282,19 +345,14 @@ function PendingRow({ item, projects, onDone }: { item: Pending; projects: Proje
           type="button"
           aria-label={tr("Ta bort förslaget")}
           title={tr("Ta bort förslaget")}
-          onClick={() =>
-            startTransition(async () => {
-              const res = await dismissTime(item.id);
-              if (res.error) setError(res.error);
-              else onDone();
-            })
-          }
-          className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
+          onClick={dismiss}
+          disabled={pending}
+          className="shrink-0 rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
         >
           <X size={14} />
         </button>
       </div>
-      {item.needs_hours && !error && <p className="mt-1.5 text-xs text-muted">{tr("Ärendet saknade estimat – fyll i hur lång tid det tog.")}</p>}
+      {needsHoursNote && !error && <p className="mt-1.5 text-xs text-muted">{tr("Ärendet saknade estimat – fyll i hur lång tid det tog.")}</p>}
       {error && <p role="alert" className="mt-1.5 text-xs text-alert">{error}</p>}
     </li>
   );
