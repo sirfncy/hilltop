@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { LifeBuoy, MessageSquare, Plus } from "lucide-react";
+import { Inbox, LifeBuoy, MessageSquare, Plus } from "lucide-react";
 import { TaskPanel } from "@/components/TaskPanel";
 import { SupportForm } from "@/components/SupportForm";
-import { StarPicker, Stars, SupportTypeChip } from "@/components/SupportBits";
+import { SupportTypeChip } from "@/components/SupportBits";
+import { Avatar } from "@/components/AssigneeMenu";
 import { Notice } from "@/components/Notice";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
-import { rateSupportTicket } from "@/lib/actions/support";
 import { customerStatus } from "@/lib/support";
 import { formatInTz } from "@/lib/timezone";
 import { dateLocale } from "@/lib/i18n";
@@ -48,22 +48,27 @@ export function CustomerSupport({
 
   return (
     <>
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-xl">
-          <h2 className="font-display text-xl font-medium tracking-tight">{tr("Support")}</h2>
-          <p className="mt-1 text-sm text-ink-2">
-            {tr("Något som inte fungerar, en fråga eller en liten ändring? Skicka ett ärende så får du mejl när vi har tagit emot det, börjat och löst det.")}
-          </p>
+      {/* Överst: vad supporten är och knappen, centrerat i en box med en livboj som svävar och snurrar långsamt */}
+      <section className="mb-10 rounded-2xl border border-line bg-surface px-6 py-10 text-center sm:py-12">
+        <div className="relative mx-auto mb-5 grid size-16 place-items-center motion-safe:animate-[float-soft_4s_ease-in-out_infinite]">
+          <span className="absolute inset-0 rounded-full bg-primary-soft motion-safe:animate-[ring-out_2.8s_ease-out_infinite]" aria-hidden />
+          <span className="relative grid size-16 place-items-center rounded-full bg-primary-soft text-primary">
+            <LifeBuoy size={30} strokeWidth={1.6} className="motion-safe:animate-[spin_12s_linear_infinite]" aria-hidden />
+          </span>
         </div>
+        <h2 className="font-display text-2xl font-medium tracking-tight">{tr("Support")}</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-2">
+          {tr("Något som inte fungerar, en fråga eller en liten ändring? Skicka ett ärende så får du mejl när vi har tagit emot det, börjat och löst det.")}
+        </p>
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover"
+          className="mt-6 inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-on-primary hover:bg-primary-hover"
         >
           <Plus size={16} aria-hidden />
           {tr("Nytt supportärende")}
         </button>
-      </header>
+      </section>
 
       {error && (
         <Notice tone="error" className="mb-6">
@@ -73,17 +78,17 @@ export function CustomerSupport({
 
       {tickets.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line-strong px-6 py-16 text-center">
-          <LifeBuoy size={28} className="mx-auto mb-3 text-muted" aria-hidden />
+          <Inbox size={28} className="mx-auto mb-3 text-muted" aria-hidden />
           <p className="font-medium">{tr("Inga ärenden än")}</p>
           <p className="mt-1 text-sm text-muted">{tr("När du skickar ett ärende ser du det här, med status och svar från oss.")}</p>
         </div>
       ) : (
         <div className="space-y-10">
           {open.length > 0 && (
-            <TicketList title={tr("Pågående")} tickets={open} meId={meId} onOpen={setOpenId} />
+            <TicketList title={tr("Pågående")} tickets={open} onOpen={setOpenId} />
           )}
           {resolved.length > 0 && (
-            <TicketList title={tr("Lösta")} tickets={resolved} meId={meId} onOpen={setOpenId} />
+            <TicketList title={tr("Lösta")} tickets={resolved} onOpen={setOpenId} />
           )}
         </div>
       )}
@@ -96,91 +101,72 @@ export function CustomerSupport({
   );
 }
 
-function TicketList({ title, tickets, meId, onOpen }: { title: string; tickets: SupportTicket[]; meId: string | null; onOpen: (id: string) => void }) {
+function TicketList({ title, tickets, onOpen }: { title: string; tickets: SupportTicket[]; onOpen: (id: string) => void }) {
   return (
     <section>
-      <h3 className="mb-3 text-sm font-medium text-ink-2">
-        {title} <span className="text-xs text-muted">{tickets.length}</span>
+      <h3 className="mb-3 flex items-center gap-2 px-1 text-sm font-medium text-ink-2">
+        {title}
+        <span className="rounded-full bg-subtle px-1.5 py-px text-[11px] font-medium tabular-nums text-muted">{tickets.length}</span>
       </h3>
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {tickets.map((t) => (
-          <Row key={t.id} ticket={t} meId={meId} onOpen={() => onOpen(t.id)} />
+          <Row key={t.id} ticket={t} onOpen={() => onOpen(t.id)} />
         ))}
       </ul>
     </section>
   );
 }
 
-function Row({ ticket: t, meId, onOpen }: { ticket: SupportTicket; meId: string | null; onOpen: () => void }) {
+function Row({ ticket: t, onOpen }: { ticket: SupportTicket; onOpen: () => void }) {
   const tr = useT();
   const tz = useTimeZone();
   const locale = useLocale();
-  const [rating, setRating] = useState(t.support.csat ?? 0);
-  const [rated, setRated] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const when = (iso: string, withTime = false) =>
     formatInTz(iso, tz, withTime ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" }, dateLocale(locale));
   const status = customerStatus(t.status);
   const tone =
     t.status === "done" ? "bg-sla-ok-bg text-sla-ok-fg" : t.status === "in_progress" ? "bg-primary-soft text-primary" : "bg-subtle text-ink-2";
-  const canRate = t.status === "done" && t.support.csat == null && !rated && (!t.support.reporter_id || t.support.reporter_id === meId);
+  const waiting = t.status !== "done" && t.status !== "in_progress" && !t.support.started_at && t.support.sla_due_at;
 
   return (
-    <li className="relative px-4 py-3.5 transition-colors hover:bg-subtle">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <button type="button" onClick={onOpen} className="block w-full truncate text-left text-sm font-medium after:absolute after:inset-0">
-            {t.key && <span className="mr-2 font-normal text-muted">{t.key}</span>}
-            {t.title}
-          </button>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-            <SupportTypeChip type={t.support.type} className="text-xs" />
-            <span aria-hidden>·</span>
-            <span>{tr("Skickat {date}", { date: when(t.created_at) })}</span>
-            {t.support.reporter_name && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{t.support.reporter_name}</span>
-              </>
-            )}
-            {t.status !== "done" && t.status !== "in_progress" && !t.support.started_at && t.support.sla_due_at && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{tr("Påbörjas senast {date}", { date: when(t.support.sla_due_at, true) })}</span>
-              </>
-            )}
-            {t.comment_count ? (
-              <span className="inline-flex items-center gap-1">
-                <MessageSquare size={11} aria-hidden />
-                {t.comment_count}
-              </span>
-            ) : null}
-          </p>
-        </div>
-        <span className="relative z-10 flex shrink-0 items-center gap-3">
-          {t.status === "done" && (t.support.csat != null || rated) && <Stars value={rating} size={12} />}
-          <span className={`rounded px-2 py-0.5 text-xs font-medium ${tone}`}>{tr(status)}</span>
-        </span>
+    <li className="relative flex items-center gap-3.5 px-5 py-4 transition-colors hover:bg-subtle">
+      {/* Den som skickade in ärendet */}
+      <span title={t.support.reporter_name ?? undefined}>
+        <Avatar name={t.support.reporter_name} src={t.support.reporter_avatar} size="md" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onOpen}
+          className={`block w-full truncate text-left text-sm font-medium after:absolute after:inset-0 ${t.status === "done" ? "text-muted line-through decoration-muted" : ""}`}
+        >
+          {t.title}
+        </button>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+          {t.support.reporter_name && <span className="text-ink-2">{t.support.reporter_name}</span>}
+          {t.support.reporter_name && <span aria-hidden>·</span>}
+          {t.key && <span className="tabular-nums">{t.key}</span>}
+          {t.key && <span aria-hidden>·</span>}
+          <SupportTypeChip type={t.support.type} className="text-xs" />
+          <span aria-hidden>·</span>
+          <span>{tr("Skickat {date}", { date: when(t.created_at) })}</span>
+          {waiting && (
+            <>
+              <span aria-hidden>·</span>
+              <span>{tr("Påbörjas senast {date}", { date: when(t.support.sla_due_at!, true) })}</span>
+            </>
+          )}
+        </p>
       </div>
-      {canRate && (
-        <div className="relative z-10 mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-subtle px-3 py-2">
-          <span className="text-sm text-ink-2">{tr("Hur nöjd är du med hjälpen?")}</span>
-          <StarPicker
-            value={rating}
-            onChange={async (n) => {
-              setRating(n);
-              const res = await rateSupportTicket(t.id, n);
-              if (res.error) setErr(res.error);
-              else {
-                setErr(null);
-                setRated(true);
-              }
-            }}
-          />
-          {err && <span className="text-xs text-sla-late-fg">{err}</span>}
-        </div>
-      )}
-      {rated && <p className="relative z-10 mt-2 text-xs text-muted">{tr("Tack för ditt betyg!")}</p>}
+      <span className="relative z-10 flex shrink-0 items-center gap-3">
+        {t.comment_count ? (
+          <span className="inline-flex items-center gap-1 text-xs text-muted" title={tr("Kommentarer")}>
+            <MessageSquare size={13} aria-hidden />
+            {t.comment_count}
+          </span>
+        ) : null}
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>{tr(status)}</span>
+      </span>
     </li>
   );
 }

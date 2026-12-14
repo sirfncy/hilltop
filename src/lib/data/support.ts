@@ -24,7 +24,7 @@ export type SupportDashboard = {
 };
 
 const ASSIGNEE = "profiles!tasks_assignee_id_fkey(full_name)";
-const REPORTER = "reporter:profiles!tasks_created_by_fkey(full_name, email, user_type)";
+const REPORTER = "reporter:profiles!tasks_created_by_fkey(full_name, email, avatar_url, user_type)";
 /** Lösta ärenden så här långt bakåt räknas in i statistiken */
 const HISTORY_DAYS = 90;
 

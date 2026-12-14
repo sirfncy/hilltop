@@ -26,7 +26,7 @@ import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
 import { AiBadge, Lightbox, MentionText, MentionTextarea, PRIORITY_LABEL, PriorityIcon, PriorityMenu, findMentions } from "./TaskBits";
-import { SlaBadge, Stars, SupportMark, SupportTypeMenu } from "./SupportBits";
+import { SlaBadge, SupportMark, SupportTypeMenu } from "./SupportBits";
 import { setSupportType } from "@/lib/actions/support";
 import { customerStatus } from "@/lib/support";
 import { Reactions } from "./Reactions";
@@ -789,7 +789,7 @@ export function TaskPanel({
 }
 
 /** Ett fält i högerspalten: luftig etikett ovanför värdet i stället för ett tätt tabellrutnät. */
-/** Supportdelen av ett ärende: typ, måltid, vem som rapporterade och kundens betyg. */
+/** Supportdelen av ett ärende: typ, svarstid och vem som rapporterade. */
 function SupportFields({
   support,
   status,
@@ -823,9 +823,8 @@ function SupportFields({
       {support.reporter_name && (
         <Field label={tr("Rapporterad av")}>
           <span className="inline-flex items-center gap-2">
-            <Avatar name={support.reporter_name} size="sm" />
+            <Avatar name={support.reporter_name} src={support.reporter_avatar} size="sm" />
             {support.reporter_name}
-            {support.reporter_is_customer && <span className="text-xs text-muted">{tr("kund")}</span>}
           </span>
         </Field>
       )}
@@ -851,14 +850,6 @@ function SupportFields({
             </div>
           )}
         </dl>
-      )}
-      {support.csat != null && (
-        <Field label={tr("Kundens betyg")}>
-          <span className="inline-flex items-center gap-1.5">
-            <Stars value={support.csat} />
-            {support.csat_comment && <span className="text-xs text-ink-2">”{support.csat_comment}”</span>}
-          </span>
-        </Field>
       )}
     </section>
   );

@@ -103,8 +103,6 @@ type SupportRow = {
   first_response_at?: string | null;
   started_at?: string | null;
   resolved_at?: string | null;
-  csat?: number | null;
-  csat_comment?: string | null;
   created_by?: string | null;
   reporter?: unknown;
 };
@@ -113,7 +111,7 @@ type SupportRow = {
 export function supportInfoFromRow(row: object): SupportInfo | null {
   const t = row as SupportRow;
   if (!t.is_support) return null;
-  const reporter = t.reporter as { full_name: string | null; email: string | null; user_type?: string | null } | null | undefined;
+  const reporter = t.reporter as { full_name: string | null; email: string | null; avatar_url?: string | null; user_type?: string | null } | null | undefined;
   return {
     type: (SUPPORT_TYPES.some((x) => x.key === t.support_type) ? t.support_type : "ovrigt") as SupportType,
     sla_due_at: t.sla_due_at ?? null,
@@ -123,8 +121,7 @@ export function supportInfoFromRow(row: object): SupportInfo | null {
     reporter_id: t.created_by ?? null,
     reporter_name: reporter ? (reporter.full_name ?? reporter.email) : null,
     reporter_is_customer: reporter?.user_type === "kund",
+    reporter_avatar: reporter?.avatar_url ?? null,
     url: t.support_url ?? null,
-    csat: t.csat ?? null,
-    csat_comment: t.csat_comment ?? null,
   };
 }

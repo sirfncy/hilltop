@@ -284,7 +284,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
   const { data: task } = await supabase
     .from("tasks")
     .select(
-      "id, number, title, description, status, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, sprint_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, is_support, support_type, support_url, sla_due_at, first_response_at, started_at, resolved_at, csat, csat_comment, created_by, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email), reporter:profiles!tasks_created_by_fkey(full_name, email, user_type)",
+      "id, number, title, description, status, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, sprint_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, is_support, support_type, support_url, sla_due_at, first_response_at, started_at, resolved_at, created_by, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email), reporter:profiles!tasks_created_by_fkey(full_name, email, avatar_url, user_type)",
     )
     .eq("id", taskId)
     .maybeSingle();

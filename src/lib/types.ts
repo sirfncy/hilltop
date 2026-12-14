@@ -142,11 +142,9 @@ export type SupportInfo = {
   reporter_id: string | null;
   reporter_name: string | null;
   reporter_is_customer: boolean;
+  reporter_avatar: string | null;
   /** Länk till sidan där felet syns */
   url: string | null;
-  /** Kundens betyg 1–5 när ärendet är löst */
-  csat: number | null;
-  csat_comment: string | null;
 };
 
 export type Sprint = {

@@ -37,8 +37,6 @@ export const support: Record<string, string> = {
   "Tid kvar att påbörja ärendet": "Time left to start the ticket",
   "Typ: {label}. Byt": "Type: {label}. Change",
   "Välj typ": "Choose type",
-  "{n} av 5": "{n} of 5",
-  Betyg: "Rating",
   // Ärendepanelen
   "Tid kvar": "Time left",
   "Påbörja senast": "Start by",
@@ -46,7 +44,6 @@ export const support: Record<string, string> = {
   kund: "customer",
   "Var det händer": "Where it happens",
   Påbörjat: "Started",
-  "Kundens betyg": "Customer rating",
   // Formuläret
   "Hur kan vi hjälpa till?": "How can we help?",
   "Nytt supportärende": "New support ticket",
@@ -76,8 +73,6 @@ export const support: Record<string, string> = {
   "Bara admin och projektledare kan ändra supportschemat.": "Only admins and project managers can change the support schedule.",
   "Ange svarstiden i hela timmar, 1–1440.": "Enter the target in whole hours, 1–1440.",
   "Bara admin kan ändra supportinställningarna.": "Only admins can change the support settings.",
-  "Välj ett betyg.": "Choose a rating.",
-  "Betyget kunde inte sparas.": "The rating couldn't be saved.",
   // Dashboarden
   "{name} har supporten den här veckan": "{name} is on support this week",
   "Ingen har supporten den här veckan": "No one is on support this week",
@@ -91,8 +86,6 @@ export const support: Record<string, string> = {
   "Median, 30 dagar": "Median, 30 days",
   Lösningstid: "Resolution time",
   Kundnöjdhet: "Customer satisfaction",
-  "{n} betyg, 30 dagar": "{n} ratings, 30 days",
-  "Inga betyg än": "No ratings yet",
   Visa: "Show",
   "I fokus": "In focus",
   Mina: "Mine",
@@ -129,8 +122,6 @@ export const support: Record<string, string> = {
   Pågående: "Ongoing",
   "Skickat {date}": "Sent {date}",
   "Påbörjas senast {date}": "Started by {date}",
-  "Hur nöjd är du med hjälpen?": "How happy are you with the help?",
-  "Tack för ditt betyg!": "Thanks for your rating!",
   // Inställningar och diagram
   "Ansvarig per vecka": "Responsible per week",
   Ansvarig: "Responsible",

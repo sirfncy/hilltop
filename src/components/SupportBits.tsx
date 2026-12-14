@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Clock, LifeBuoy, Star } from "lucide-react";
+import { Check, ChevronDown, Clock, LifeBuoy } from "lucide-react";
 import { SUPPORT_TYPES, shortDuration, slaState, supportType } from "@/lib/support";
 import type { SupportInfo, SupportType, Task } from "@/lib/types";
 import { useT } from "./LocaleProvider";
@@ -129,43 +129,6 @@ export function SupportTypeMenu({ value, onChange, disabled = false }: { value: 
           })}
         </ul>
       )}
-    </div>
-  );
-}
-
-/** Betyg 1–5 som stjärnor (bara visning). */
-export function Stars({ value, size = 14 }: { value: number; size?: number }) {
-  const tr = useT();
-  return (
-    <span role="img" aria-label={tr("{n} av 5", { n: value })} className="inline-flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <Star key={i} size={size} aria-hidden className={i <= value ? "fill-sun-700 text-sun-700" : "text-line-strong"} />
-      ))}
-    </span>
-  );
-}
-
-/** Välj betyg 1–5. */
-export function StarPicker({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  const tr = useT();
-  const [hover, setHover] = useState(0);
-  const shown = hover || value;
-  return (
-    <div role="radiogroup" aria-label={tr("Betyg")} className="inline-flex items-center gap-1" onMouseLeave={() => setHover(0)}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <button
-          key={i}
-          type="button"
-          role="radio"
-          aria-checked={value === i}
-          aria-label={tr("{n} av 5", { n: i })}
-          onMouseEnter={() => setHover(i)}
-          onClick={() => onChange(i)}
-          className="rounded p-0.5 transition-transform hover:scale-110"
-        >
-          <Star size={22} aria-hidden className={i <= shown ? "fill-sun-700 text-sun-700" : "text-line-strong"} />
-        </button>
-      ))}
     </div>
   );
 }

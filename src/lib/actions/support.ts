@@ -126,15 +126,3 @@ export async function updateSupportSettings(patch: { sla_hours?: Record<Priority
   revalidatePath("/support");
   return {};
 }
-
-/** Kundens betyg (1–5) på ett löst ärende, med valfri kommentar. */
-export async function rateSupportTicket(taskId: string, score: number, comment = ""): Promise<Result> {
-  const tr = await getT();
-  if (!Number.isInteger(score) || score < 1 || score > 5) return { error: tr("Välj ett betyg.") };
-  if (!isSupabaseConfigured) return {};
-  const { supabase } = await requireUser();
-  const { error } = await supabase.rpc("rate_support_task", { p_task: taskId, p_score: score, p_comment: comment });
-  if (error) return { error: tr("Betyget kunde inte sparas.") };
-  refresh();
-  return {};
-}
