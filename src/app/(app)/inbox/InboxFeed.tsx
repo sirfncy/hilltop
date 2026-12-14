@@ -2,7 +2,7 @@
 
 import { LinkSpinner } from "@/components/Spinner";
 import { MailTaskDialog } from "./MailTaskDialog";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
@@ -290,6 +290,8 @@ function Shell({
   meta,
   action,
   dismiss,
+  unread = false,
+  onSeen,
 }: {
   icon: typeof Bell;
   /** Färg på ikonrutan */
@@ -300,10 +302,30 @@ function Shell({
   action?: React.ReactNode;
   /** Kryss utanför kortet, vertikalt centrerat */
   dismiss?: React.ReactNode;
+  /** Röd prick uppe till vänster tills kortet är sett */
+  unread?: boolean;
+  /** Anropas när man hovrat en stund över kortet – det räknas som sett */
+  onSeen?: () => void;
 }) {
+  // En kort fördröjning, så att kort man bara drar musen förbi inte räknas som sedda
+  const seenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startSeen = () => {
+    if (!unread || !onSeen) return;
+    seenTimer.current = setTimeout(onSeen, 400);
+  };
+  const cancelSeen = () => {
+    if (seenTimer.current) clearTimeout(seenTimer.current);
+    seenTimer.current = null;
+  };
+  useEffect(() => cancelSeen, []);
   return (
     <div className="@container flex items-center gap-1.5">
-      <div className="group/card flex min-w-0 flex-1 flex-col gap-4 rounded-xl border border-line bg-surface px-5 py-5 transition-[transform,box-shadow,border-color] duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center">
+      <div
+        onMouseEnter={startSeen}
+        onMouseLeave={cancelSeen}
+        className="group/card relative flex min-w-0 flex-1 flex-col gap-4 rounded-xl border border-line bg-surface px-5 py-5 transition-[transform,box-shadow,border-color] duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center"
+      >
+        {unread && <span aria-hidden className="absolute -left-1 -top-1 size-3 rounded-full bg-alert ring-2 ring-surface" />}
         <div className="flex min-w-0 flex-1 items-start gap-4 @3xl:items-center">
         <span className={`grid size-12 shrink-0 place-items-center rounded-xl transition-transform duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${tone}`}>
           <Icon size={22} strokeWidth={1.8} />
@@ -471,6 +493,8 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
     <Shell
       icon={rejectedForMe ? CalendarX : NOTI_ICON[n.type]}
       tone={tone}
+      unread={!read}
+      onSeen={markRead}
       meta={(size) => <Meta name={n.actor_name} avatar={n.actor_avatar} time={clock(at, tz)} size={size} />}
       action={
         pendingRequest ? (
