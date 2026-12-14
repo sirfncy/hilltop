@@ -69,9 +69,11 @@ export function sprintRanges(sprints: SprintRow[], today: Date) {
     activeEnd.set(s.project_id, to);
     ranges.set(s.id, { from, to });
   }
+  const thisMonday = startOfWeek(today);
   for (const s of sprints.filter((s) => s.status === "planned")) {
     const end = activeEnd.get(s.project_id);
-    const from = end ? addDays(end, 1) : nextMonday;
+    // En aktiv sprint som redan borde ha tagit slut pågår ändå – nästa sprint börjar tidigast nästa måndag
+    const from = end && addDays(end, 1) >= thisMonday ? addDays(end, 1) : nextMonday;
     ranges.set(s.id, { from, to: addDays(from, SPRINT_DAYS - 1) });
   }
   return ranges;
@@ -175,12 +177,21 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
       const range = ranges.get(t.sprint_id);
       const hours = Number(t.estimate_hours);
       if (!range || !(hours > 0)) continue;
-      // Ärendets tid delas lika på sprintens veckor (2 veckor = 50/50)
-      const days = weekdaysPerWeek(range.from, range.to);
+      // Det som är kvar att göra kan bara göras från och med den här veckan: veckor som redan passerat räknas bort,
+      // och en sprint som borde ha tagit slut lägger allt på den här veckan
+      const thisMonday = startOfWeek(today);
+      if (range.to < thisMonday) {
+        const wk = toISODate(thisMonday);
+        if (weekSet.has(wk)) addSprint(cells, t.assignee_id, wk, t.project_id, hours);
+        continue;
+      }
+      const from = range.from < thisMonday ? thisMonday : range.from;
+      // Ärendets tid delas lika på sprintens återstående veckor (2 veckor = 50/50)
+      const days = weekdaysPerWeek(from, range.to);
       const weeksInSprint = [...days.keys()];
       if (weeksInSprint.length === 0) {
         // Sprinten tar slut en helg – lägg allt i den veckan
-        const wk = toISODate(startOfWeek(range.from));
+        const wk = toISODate(startOfWeek(from));
         if (weekSet.has(wk)) addSprint(cells, t.assignee_id, wk, t.project_id, hours);
         continue;
       }

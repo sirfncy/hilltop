@@ -17,7 +17,7 @@ export default function NotFound() {
           {t(locale, "Länken kan vara fel, eller så har sidan tagits bort eller flyttats.")}
         </p>
         <Link
-          href="/veckoplan"
+          href="/"
           className="mt-6 inline-flex rounded-md bg-primary px-3 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover"
         >
           {t(locale, "Till startsidan")}

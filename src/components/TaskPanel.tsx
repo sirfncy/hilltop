@@ -93,6 +93,19 @@ export function TaskPanel({
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   // Kundens vy av sitt supportärende: läsa, kommentera och rätta text – inte planera
   const customerView = !supportEditable && !!card.support;
+  // Måltid och tidsstämplar tas från kortet: det läses om efter varje ändring (prio, status),
+  // medan detaljerna bara läses när panelen öppnas och annars skulle visa gammal svarstid.
+  const supportInfo = detail?.support
+    ? card.support
+      ? {
+          ...detail.support,
+          sla_due_at: card.support.sla_due_at,
+          first_response_at: card.support.first_response_at,
+          started_at: card.support.started_at,
+          resolved_at: card.support.resolved_at,
+        }
+      : detail.support
+    : card.support;
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [image, setImage] = useState<{ src: string; name: string } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -282,9 +295,12 @@ export function TaskPanel({
                 <div className="min-w-0 flex-1">
                   <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
                 </div>
-                <div className="mt-0.5">
-                  <AddMenu figmaUrl={detail?.figma_url ?? null} canSubtask={!detail?.parent} onPick={setAdding} />
-                </div>
+                {/* Kunden kan inte lägga till länkar, deluppgifter m.m. på sitt supportärende (databasen sparar dem inte) */}
+                {!customerView && (
+                  <div className="mt-0.5">
+                    <AddMenu figmaUrl={detail?.figma_url ?? null} canSubtask={!detail?.parent} onPick={setAdding} />
+                  </div>
+                )}
               </div>
               {detail && (
                 <TaskLinks
@@ -292,6 +308,7 @@ export function TaskPanel({
                   taskId={card.id}
                   figmaUrl={detail.figma_url}
                   documents={detail.documents}
+                  readOnly={customerView}
                   adding={adding === "figma" || adding === "doc" ? adding : null}
                   onAddingChange={() => setAdding(null)}
                   onFigmaChange={async (figma_url) => {
@@ -484,9 +501,9 @@ export function TaskPanel({
               </button>
             )}
 
-            {(detail?.support ?? card.support) && (
+            {supportInfo && (
               <SupportFields
-                support={(detail?.support ?? card.support)!}
+                support={supportInfo}
                 status={card.status}
                 createdAt={detail?.created_at ?? card.created_at}
                 editable={supportEditable}

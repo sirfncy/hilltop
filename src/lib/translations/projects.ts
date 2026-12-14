@@ -155,6 +155,7 @@ export const projects: Record<string, string> = {
   "Koppla ditt Google-konto för att se filerna här.": "Connect your Google account to see the files here.",
   "Kunde inte kopiera. Försök igen.": "Couldn't copy. Try again.",
   "Kunden kunde inte kopplas till projektet, inbjudan drogs tillbaka.": "The client couldn't be linked to the project, so the invitation was revoked.",
+  "Inbjudan kunde inte sparas och drogs tillbaka. Försök igen.": "The invitation couldn't be saved and was revoked. Please try again.",
   "Kunden ser bara det här projektet och kan inte flyttas till ett annat.": "The client only sees this project and can't be moved to another one.",
   "Kunder": "Clients",
   "Kunder kan inte ändra projektets medlemmar.": "Clients can't change the project's members.",

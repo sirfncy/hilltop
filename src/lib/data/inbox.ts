@@ -200,10 +200,10 @@ function demo(now: Date, todayISO: string, tr: Tr): InboxData {
   });
   const task = (id: string, title: string, description: string, status: NonNullable<AppNotification["task_status"]> = "in_progress") => ({
     task_id: id,
-    project_id: "p1",
+    project_id: "webb",
     task_title: title,
     task_description: description,
-    task_key: `HT-${id.replace(/\D/g, "")}`,
+    task_key: `WEB-${id.replace(/\D/g, "")}`,
     task_status: status,
   });
   const r = (emoji: string, count: number, mine = false, names: string[] = []) => ({ emoji, count, mine, names });
@@ -212,7 +212,7 @@ function demo(now: Date, todayISO: string, tr: Tr): InboxData {
     google: true,
     off: [],
     seen: [],
-    projects: [{ id: "p1", name: "Hilltop", code: "HT" }],
+    projects: [{ id: "webb", name: "Kund AB", code: "WEB" }],
     people: [],
     me: null,
     items: [

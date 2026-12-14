@@ -98,11 +98,12 @@ export async function updateRelease(
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("releases").update(change).eq("id", id);
+  const { data, error } = await supabase.from("releases").update(change).eq("id", id).select("id");
   if (error) {
     console.error("updateRelease:", error.message);
     return { error: nameTaken(error) ? tr("Det finns redan en release med det namnet.") : tr("Releasen kunde inte sparas.") };
   }
+  if (!data?.length) return { error: tr("Releasen kunde inte sparas.") };
   refresh();
   return {};
 }
@@ -122,9 +123,9 @@ export async function setTaskRelease(taskId: string, releaseId: string | null): 
     if (task.project_id !== release.project_id) return { error: tr("Ärendet hör till ett annat projekt.") };
   }
 
-  const { error } = await supabase.from("tasks").update({ release_id: releaseId }).eq("id", taskId);
-  if (error) {
-    console.error("setTaskRelease:", error.message);
+  const { data, error } = await supabase.from("tasks").update({ release_id: releaseId }).eq("id", taskId).select("id");
+  if (error || !data?.length) {
+    if (error) console.error("setTaskRelease:", error.message);
     return { error: releaseId ? tr("Ärendet kunde inte läggas till.") : tr("Ärendet kunde inte tas bort från releasen.") };
   }
   refresh();
@@ -141,9 +142,9 @@ export async function deleteRelease(id: string): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
-  const { error } = await supabase.from("releases").delete().eq("id", id);
-  if (error) {
-    console.error("deleteRelease:", error.message);
+  const { data, error } = await supabase.from("releases").delete().eq("id", id).select("id");
+  if (error || !data?.length) {
+    if (error) console.error("deleteRelease:", error.message);
     return { error: tr("Releasen kunde inte tas bort.") };
   }
   refresh();

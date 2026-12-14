@@ -136,7 +136,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
 
       <div className={me?.user_type === "kund" ? "pt-2" : undefined}>
         {tab === "bradet" && board && (
-          <div className="flex h-[calc(100dvh-14rem)] min-h-[30rem] flex-col">
+          <div className="flex h-[calc(100dvh-17.5rem)] min-h-[30rem] flex-col">
             {board.columns.length === 0 ? (
               <p className="max-w-xl rounded-xl border border-line bg-surface p-8 text-ink-2">{tr("Det finns inget bräde än.")}</p>
             ) : (

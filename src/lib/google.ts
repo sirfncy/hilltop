@@ -171,10 +171,10 @@ export async function getCalendarEvents(from: Date, to: Date): Promise<Task[]> {
 
   return items
     .filter((e) => e.status !== "cancelled" && !e.attendees?.some((a) => a.self && a.responseStatus === "declined"))
-    .map((e): Task => {
+    .flatMap((e): Task[] => {
       const allDay = !e.start?.dateTime;
       const startISO = e.start?.dateTime ?? e.start?.date ?? "";
-      return {
+      const base: Task = {
         id: `gcal-${e.id}`,
         title: e.summary || "(Ingen titel)",
         status: done.has(e.id) ? "done" : "todo",
@@ -184,7 +184,21 @@ export async function getCalendarEvents(from: Date, to: Date): Promise<Task[]> {
         end_at: allDay ? null : (e.end?.dateTime ?? null),
         is_event: true,
       };
+      // Heldag över flera dagar (t.ex. en konferens mån–ons) visas varje dag. Google anger slutdagen exklusive.
+      if (!allDay || !e.start?.date || !e.end?.date) return [base];
+      return allDayDates(e.start.date, e.end.date).map((date, i) =>
+        i === 0 ? base : { ...base, id: `gcal-${e.id}@${date}`, scheduled_date: date },
+      );
     });
+}
+
+/** Alla datum från start till (men inte med) slut, YYYY-MM-DD. Högst 60 dagar. */
+function allDayDates(start: string, endExclusive: string) {
+  const dates: string[] = [];
+  for (let d = Date.parse(`${start}T00:00:00Z`), end = Date.parse(`${endExclusive}T00:00:00Z`); d < end && dates.length < 60; d += 86_400_000) {
+    dates.push(new Date(d).toISOString().slice(0, 10));
+  }
+  return dates.length ? dates : [start];
 }
 
 /** YYYY-MM-DD i användarens tidszon för en tidpunkt. */

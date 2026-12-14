@@ -10,6 +10,7 @@ import { TimeEntryPanel, type PanelStart } from "./TimeEntryPanel";
 import { fmtHours } from "@/lib/format";
 import { approveTime, createTimeEntry, dismissTime } from "@/lib/actions/planner";
 import { SearchSelect } from "@/components/SearchSelect";
+import { isQuarter, parseHours } from "@/components/HoursField";
 import { useT } from "@/components/LocaleProvider";
 
 export type WeekDay = {
@@ -277,8 +278,10 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
   const save = () =>
     startTransition(async () => {
       if (needsProject && !chosenProjectId) return setError(tr("Välj en kund innan du godkänner."));
-      const value = Number(hours.replace(",", ".").replace(/h$/, "").trim());
-      if (!value) return setError(tr("Fyll i hur många timmar."));
+      // Samma tolkning som i tidspanelen: "1,5", "1:30", "90m" – och alltid hela kvartar
+      const value = parseHours(hours);
+      if (!value || value <= 0) return setError(tr("Fyll i hur många timmar."));
+      if (!isQuarter(value)) return setError(tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …"));
       if (subprojects.length > 1 && !chosenSub) return setError(tr("Välj vilket projekt tiden gäller."));
       const res = isPending
         ? await approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }), subprojectId: chosenSub || null })

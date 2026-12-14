@@ -43,8 +43,12 @@ const DAY_NAMES = ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"
 const projectsOnce = cache(getProjectsWithTasks);
 
 const signed = (h: number) => `${h > 0 ? "+" : h < 0 ? "−" : ""}${fmtHours(Math.abs(h)).replace("–", "0 h")}`;
-// Flexsaldo visas bara i heltimmar
-const signedWhole = (h: number) => `${h > 0 ? "+" : h < 0 ? "−" : ""}${Math.round(Math.abs(h))} h`;
+// Flexsaldo visas bara i heltimmar – avrunda först, så att t.ex. −0,4 h blir "0 h" och inte "−0 h"
+const wholeHours = (h: number) => Math.round(h) || 0;
+const signedWhole = (h: number) => {
+  const r = wholeHours(h);
+  return `${r > 0 ? "+" : r < 0 ? "−" : ""}${Math.abs(r)} h`;
+};
 
 export default function Page({ searchParams }: PageProps<"/tidrapportering">) {
   return (
@@ -109,7 +113,12 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
     const away = weekend || holiday ? [] : absence.week.filter((a) => a.start_date <= iso && a.end_date >= iso);
     // Ledig halvdag innan röd dag: halva dagen fylls i automatiskt
     const eveHours = halfEve && !weekend && isHolidayEve(iso) ? dailyHours / 2 : 0;
-    const awayHours = Math.min(dailyHours - eveHours, away.reduce((s, a) => s + (a.hours_per_day ?? dailyHours), 0));
+    // Bara godkänd frånvaro sänker dagens mål – samma regel som flexsaldot, så "över/under" stämmer med flexen.
+    // Ansökningar som väntar visas ändå på dagen.
+    const awayHours = Math.min(
+      dailyHours - eveHours,
+      away.filter((a) => a.status === "approved").reduce((s, a) => s + (a.hours_per_day ?? dailyHours), 0),
+    );
     return {
       name: t(locale, name),
       label: date.toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" }),
@@ -232,7 +241,7 @@ function WeekStats({
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Flexsaldo")}</dt>
-          <dd className={`mt-1 text-3xl font-medium tabular-nums ${flex && flex.balance < 0 ? "text-sun-900" : flex && flex.balance > 0 ? "text-primary" : ""}`}>
+          <dd className={`mt-1 text-3xl font-medium tabular-nums ${flex && wholeHours(flex.balance) < 0 ? "text-sun-900" : flex && wholeHours(flex.balance) > 0 ? "text-primary" : ""}`}>
             {flex ? big(signedWhole(flex.balance)) : "–"}
           </dd>
           {!flex?.since && <dd className="text-xs text-muted">{tr("Räknas när du har registrerat tid")}</dd>}

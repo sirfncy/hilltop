@@ -111,7 +111,8 @@ export function WeekView({
         t.source === "calendar" && t.id.startsWith("gcal-")
           ? {
               kind: "event",
-              eventId: t.id.slice(5),
+              // Heldag över flera dagar har "@datum" efter händelsens id
+              eventId: t.id.slice(5).split("@")[0],
               title: t.title,
               date: t.scheduled_date ?? todayISO,
               start_at: t.start_at,

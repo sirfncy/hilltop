@@ -287,7 +287,7 @@ export function ProjectTasks({
       </div>
 
       {panel && (
-        <TaskPanel {...panel} people={people} epics={epics} meId={meId} canLogTime={canManageSprint} onCreateEpic={(name, color) => addEpic(projectId, name, color)} />
+        <TaskPanel {...panel} people={people} epics={epics} meId={meId} canLogTime={canManageSprint} supportEditable={canManageSprint} onCreateEpic={(name, color) => addEpic(projectId, name, color)} />
       )}
     </>
   );

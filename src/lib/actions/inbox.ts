@@ -213,8 +213,8 @@ export async function setInboxTodoDone(id: string, done: boolean): Promise<Resul
   if (!TODO_ID.test(id)) return { error: tr("Ogiltig post.") };
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
-  const { error } = await supabase.from("inbox_todos").update({ done }).eq("id", id);
-  return error ? { error: tr("Kunde inte spara.") } : {};
+  const { data, error } = await supabase.from("inbox_todos").update({ done }).eq("id", id).select("id");
+  return error || !data?.length ? { error: tr("Kunde inte spara.") } : {};
 }
 
 export async function deleteInboxTodo(id: string): Promise<Result> {
@@ -222,8 +222,8 @@ export async function deleteInboxTodo(id: string): Promise<Result> {
   if (!TODO_ID.test(id)) return { error: tr("Ogiltig post.") };
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
-  const { error } = await supabase.from("inbox_todos").delete().eq("id", id);
-  return error ? { error: tr("Kunde inte ta bort.") } : {};
+  const { data, error } = await supabase.from("inbox_todos").delete().eq("id", id).select("id");
+  return error || !data?.length ? { error: tr("Kunde inte ta bort.") } : {};
 }
 
 /** Planerar en sak: gör den till ett ärende i ett projekt (i projektets inkorg) och tar bort den från listan. */

@@ -130,6 +130,21 @@ export async function setPlannerDone(
   if (done && entry.hours && alreadyApproved) {
     // Inget att göra – tiden finns redan, med projekt
   } else if (done && entry.hours) {
+    // Projekt med delprojekt: ett enda väljs automatiskt, flera = tiden väntar på att du väljer (som vid godkännande).
+    // Debiterbart följer projektet, precis som när tid läggs in för hand.
+    let subprojectId: string | null = null;
+    let subChoiceNeeded = false;
+    let billable = true;
+    if (entry.project_id) {
+      const [{ data: subs }, { data: project }] = await Promise.all([
+        supabase.from("subprojects").select("id").eq("project_id", entry.project_id).eq("active", true),
+        supabase.from("projects").select("billable").eq("id", entry.project_id).maybeSingle(),
+      ]);
+      const subIds = (subs ?? []).map((sp) => sp.id as string);
+      if (subIds.length === 1) subprojectId = subIds[0];
+      subChoiceNeeded = subIds.length > 1;
+      billable = (project as { billable?: boolean } | null)?.billable !== false;
+    }
     const { error } = await supabase.from("time_entries").upsert(
       {
         user_id: user.id,
@@ -139,8 +154,10 @@ export async function setPlannerDone(
         description: entry.description,
         task_id: entry.task_id,
         project_id: entry.project_id,
-        // Tid måste alltid ha ett projekt: utan projekt (t.ex. möten) väntar den på ditt godkännande
-        status: entry.project_id ? "approved" : "pending",
+        subproject_id: subprojectId,
+        billable,
+        // Tid måste alltid ha ett projekt (och delprojekt, om projektet har flera): annars väntar den på ditt godkännande
+        status: entry.project_id && !subChoiceNeeded ? "approved" : "pending",
       },
       { onConflict: "user_id,source_key" },
     );
@@ -430,6 +447,8 @@ export async function approveTime(
 ): Promise<Result> {
   const tr = await getT();
   if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return { error: tr("Fyll i tiden (mellan 0 och 24 timmar).") };
+  // Hela kvartar – annars avrundades t.ex. 1,1 h tyst till 1 h och 0,1 h till 0 h (som databasen nekar)
+  if (Math.abs(input.hours * 4 - Math.round(input.hours * 4)) > 1e-9) return { error: tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …") };
   if (!isSupabaseConfigured) return { error: tr(DEMO) };
   const { supabase, user } = await requireUser();
   // Varje tidspost måste höra till ett projekt innan den godkänns

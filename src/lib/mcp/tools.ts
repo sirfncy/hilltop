@@ -350,21 +350,33 @@ export const TOOLS: Tool[] = [
 
       if (!task.project_id) return fail("Ärendet saknar projekt. Tid måste alltid rapporteras på ett projekt.");
       const note = str(args.note)?.slice(0, 2000) ?? null;
+      // Som i appen: delprojekt (ett väljs automatiskt, flera = väntar på ditt val) och debiterbart från projektet
+      const [{ data: subs }, { data: project }] = await Promise.all([
+        ctx.db.from("subprojects").select("id").eq("project_id", task.project_id).eq("active", true),
+        ctx.db.from("projects").select("billable").eq("id", task.project_id).maybeSingle(),
+      ]);
+      const subIds = (subs ?? []).map((sp) => sp.id as string);
+      const needsSub = subIds.length > 1;
       const { error } = await ctx.db.from("time_entries").insert({
         user_id: ctx.userId,
         task_id: task.id,
         project_id: task.project_id,
+        subproject_id: subIds.length === 1 ? subIds[0] : null,
+        billable: (project as { billable?: boolean } | null)?.billable !== false,
         date,
         hours,
         description: note,
-        status: "approved",
+        status: needsSub ? "pending" : "approved",
       });
       if (error) return fail("Tiden kunde inte sparas.");
 
       const [info] = await describe(ctx, [task]);
       const { data: day } = await ctx.db.from("time_entries").select("hours").eq("user_id", ctx.userId).eq("date", date).eq("status", "approved");
       const dayTotal = (day ?? []).reduce((s, e) => s + Number(e.hours), 0);
-      return ok(`Rapporterade ${hours} h på ${info.key} ”${task.title}” den ${date}. Totalt den dagen: ${dayTotal} h.`);
+      // Titeln visas bara om du får se ärendet – tid får rapporteras på vilket projekt som helst, men det ska inte avslöja andras ärenden
+      const label = canSeeTask(ctx, task) ? `${info.key} ”${task.title}”` : info.key;
+      if (needsSub) return ok(`Sparade ${hours} h på ${label} den ${date}. Projektet har flera delprojekt – välj vilket i Tidrapportering i Hilltop så godkänns tiden.`);
+      return ok(`Rapporterade ${hours} h på ${label} den ${date}. Totalt den dagen: ${dayTotal} h.`);
     },
   },
 
@@ -483,6 +495,9 @@ export const TOOLS: Tool[] = [
       const res = await resolveTask(ctx, taskInput);
       if ("error" in res) return res.error;
       const task = res.found;
+      // Claude-kopplingen går förbi databasens kundspärr (service-nyckeln), så samma regel som i appen gäller här:
+      // status på supportärenden sköter teamet.
+      if (ctx.isCustomer && task.is_support) return fail("Status på supportärenden sköter teamet. Du kan följa och kommentera ärendet i Hilltop.");
 
       const lower = statusInput.toLowerCase();
       const alias = STATUS_ALIASES[lower];

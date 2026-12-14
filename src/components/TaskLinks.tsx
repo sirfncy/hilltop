@@ -60,6 +60,7 @@ export function TaskLinks({
   onDocumentsChange,
   adding,
   onAddingChange,
+  readOnly = false,
 }: {
   taskId: string;
   figmaUrl: string | null;
@@ -69,6 +70,8 @@ export function TaskLinks({
   /** Vilken länk som läggs till just nu (styrs av plus-menyn) */
   adding: "figma" | "doc" | null;
   onAddingChange: (v: null) => void;
+  /** Bara visa länkarna (t.ex. kundens vy av ett supportärende) */
+  readOnly?: boolean;
 }) {
   const tr = useT();
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +88,7 @@ export function TaskLinks({
               title={tr("Öppna i Figma")}
               hint={figmaName(figmaUrl)}
               url={figmaUrl}
-              onRemove={() => onFigmaChange(null)}
+              onRemove={readOnly ? undefined : () => onFigmaChange(null)}
             />
           )}
           {documents.map((d) => {
@@ -96,7 +99,7 @@ export function TaskLinks({
                 icon={<Icon size={15} className="shrink-0 text-muted" />}
                 title={d.title}
                 url={d.url}
-                onRemove={async () => {
+                onRemove={readOnly ? undefined : async () => {
                   onDocumentsChange(documents.filter((x) => x.id !== d.id));
                   const res = await deleteTaskDocument(d.id);
                   if (res.error) {
@@ -110,7 +113,7 @@ export function TaskLinks({
         </ul>
       )}
 
-      {adding && (
+      {adding && !readOnly && (
         <LinkInput
           kind={adding}
           onCancel={() => onAddingChange(null)}
@@ -144,7 +147,7 @@ function MenuItem({ icon, label, onClick }: { icon: React.ReactNode; label: stri
   );
 }
 
-function LinkRow({ icon, title, hint, url, onRemove }: { icon: React.ReactNode; title: string; hint?: string; url: string; onRemove: () => void }) {
+function LinkRow({ icon, title, hint, url, onRemove }: { icon: React.ReactNode; title: string; hint?: string; url: string; onRemove?: () => void }) {
   const tr = useT();
   return (
     <li className="group flex items-center gap-1">
@@ -159,14 +162,16 @@ function LinkRow({ icon, title, hint, url, onRemove }: { icon: React.ReactNode; 
         {hint && <span className="min-w-0 truncate text-xs text-muted">{hint}</span>}
         <ArrowUpRight size={13} className="ml-auto shrink-0 text-muted" />
       </a>
-      <button
-        type="button"
-        aria-label={tr("Ta bort länken {title}", { title })}
-        onClick={onRemove}
-        className="rounded p-1 text-muted opacity-0 hover:text-alert focus:opacity-100 group-hover:opacity-100"
-      >
-        <X size={14} />
-      </button>
+      {onRemove && (
+        <button
+          type="button"
+          aria-label={tr("Ta bort länken {title}", { title })}
+          onClick={onRemove}
+          className="rounded p-1 text-muted opacity-0 hover:text-alert focus:opacity-100 group-hover:opacity-100"
+        >
+          <X size={14} />
+        </button>
+      )}
     </li>
   );
 }

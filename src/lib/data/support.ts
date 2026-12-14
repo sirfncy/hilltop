@@ -49,16 +49,20 @@ async function toTickets(rows: Row[]): Promise<SupportTicket[]> {
   if (!rows.length) return [];
   const supabase = await createClient();
   const ids = rows.map((r) => r.id);
-  const [{ data: totals }, { data: commentRows }] = await Promise.all([
+  const [{ data: totals }, { data: commentRows }, { data: labelRows }] = await Promise.all([
     supabase.rpc("task_time_totals", { task_ids: ids }),
     supabase.from("task_comments").select("task_id").in("task_id", ids),
+    // Hela teamet hanterar support – även den som inte är med i kundens projekt ska se kundens namn och nyckel
+    supabase.rpc("support_project_labels"),
   ]);
+  const labels = new Map(((labelRows ?? []) as { id: string; name: string; code: string | null }[]).map((p) => [p.id, p]));
   const time = new Map(((totals ?? []) as { task_id: string; hours: number | string }[]).map((r) => [r.task_id, Number(r.hours)]));
   const comments = new Map<string, number>();
   for (const c of commentRows ?? []) comments.set(c.task_id, (comments.get(c.task_id) ?? 0) + 1);
 
   return rows.map((t) => {
-    const project = t.projects as { name: string; code: string | null } | null;
+    const project =
+      (t.projects as { name: string; code: string | null } | null) ?? (t.project_id ? (labels.get(t.project_id as string) ?? null) : null);
     const reads = (t.task_reads as { user_id: string; seen_at: string }[] | null) ?? [];
     return {
       id: t.id,

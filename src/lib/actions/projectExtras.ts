@@ -39,8 +39,9 @@ export async function updatePlannedSprint(sprintId: string, change: { name?: str
   if (change.name !== undefined && !change.name.trim()) return { error: tr("Sprinten måste ha ett namn.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
-  const { error } = await supabase.from("sprints").update(change).eq("id", sprintId).eq("status", "planned");
-  return error ? { error: tr("Sprinten kunde inte sparas.") } : {};
+  const { data, error } = await supabase.from("sprints").update(change).eq("id", sprintId).eq("status", "planned").select("id");
+  // Inga rader = databasen nekade (t.ex. inte behörig) – säg det i stället för att låtsas att det sparades
+  return error || !data?.length ? { error: tr("Sprinten kunde inte sparas.") } : {};
 }
 
 /** Tar bort en planerad sprint. Ärendena i den går tillbaka till backloggen. */
@@ -139,8 +140,8 @@ export async function deleteProjectDocument(projectId: string, id: string): Prom
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
-  const { error } = await supabase.from("project_documents").delete().eq("id", id);
-  if (error) return { error: tr("Dokumentet kunde inte tas bort.") };
+  const { data, error } = await supabase.from("project_documents").delete().eq("id", id).select("id");
+  if (error || !data?.length) return { error: tr("Dokumentet kunde inte tas bort.") };
   refresh(projectId);
   return {};
 }

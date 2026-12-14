@@ -311,23 +311,44 @@ function TimeButton() {
     return () => clearInterval(id);
   }, [running]);
 
-  const fetchOptions = useCallback(async () => {
-    if (options) return options;
-    const o = await getQuickTimeOptions();
-    setOptions(o);
-    return o;
-  }, [options]);
+  // Projekt, ärenden och förslag hämtas i förväg i bakgrunden, så att panelen öppnas direkt vid klick.
+  // Varje gång panelen öppnas uppdateras de tyst (nya ärenden, nytt datum efter midnatt).
+  const optionsRef = useRef<QuickTimeOptions | null>(null);
+  const inflight = useRef<Promise<QuickTimeOptions> | null>(null);
+  const refreshOptions = useCallback(() => {
+    inflight.current ??= getQuickTimeOptions()
+      .then((o) => {
+        optionsRef.current = o;
+        setOptions(o);
+        return o;
+      })
+      .finally(() => {
+        inflight.current = null;
+      });
+    return inflight.current;
+  }, []);
+
+  useEffect(() => {
+    // Lite efter start, så att sidans eget innehåll hinner först
+    const id = setTimeout(() => void refreshOptions().catch(() => {}), 1500);
+    return () => clearTimeout(id);
+  }, [refreshOptions]);
 
   const openPanel = useCallback(async () => {
     setMenuOpen(false);
+    if (optionsRef.current) {
+      setPanelOpen(true);
+      void refreshOptions().catch(() => {});
+      return;
+    }
     setLoading(true);
     try {
-      await fetchOptions();
+      await refreshOptions();
       setPanelOpen(true);
     } finally {
       setLoading(false);
     }
-  }, [fetchOptions]);
+  }, [refreshOptions]);
 
   // T öppnar dagens tidsregistrering
   useEffect(() => {
@@ -369,7 +390,7 @@ function TimeButton() {
             type="button"
             onClick={() => {
               setMenuOpen((o) => !o);
-              void fetchOptions().catch(() => {});
+              if (!optionsRef.current) void refreshOptions().catch(() => {});
             }}
             aria-expanded={menuOpen}
             aria-haspopup="dialog"

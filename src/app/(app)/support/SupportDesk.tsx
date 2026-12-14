@@ -192,8 +192,6 @@ export function SupportDesk({
         )}
       </section>
       </div>
-      {/* Luft nertill så den flytande knappraden inte täcker det sista på sidan */}
-      <div className="h-6" aria-hidden />
 
       {isAdmin && settingsOpen && (
         <SupportSettingsPanel
@@ -671,17 +669,24 @@ function SlaSettings({
     { key: "low", label: tr("Låg") },
   ];
 
+  // Senast skickade svarstider: två snabba ändringar i rad får inte skriva över varandra
+  const latest = useRef(settings.sla_hours);
+
   function save(key: Priority) {
     const value = Number(hours[key]);
-    if (value === settings.sla_hours[key]) return;
-    const next = { ...settings, sla_hours: { ...settings.sla_hours, [key]: value } };
+    const before = latest.current[key];
+    if (value === before) return;
+    const sla = { ...latest.current, [key]: value };
+    latest.current = sla;
     start(async () => {
-      const res = await updateSupportSettings(next);
+      // Bara svarstiderna skickas – inte reservpersonen, som kan ha ändrats under tiden
+      const res = await updateSupportSettings({ sla_hours: sla });
       if (res.error) {
+        latest.current = { ...latest.current, [key]: before };
         setMsg({ ok: false, text: res.error });
-        setHours((h) => ({ ...h, [key]: String(settings.sla_hours[key]) }));
+        setHours((h) => ({ ...h, [key]: String(before) }));
       } else {
-        onSettings(next);
+        onSettings({ ...settings, sla_hours: latest.current });
         setMsg({ ok: true, text: tr("Sparat") });
       }
     });

@@ -155,7 +155,12 @@ export async function inviteUser(input: {
       .from("profiles")
       .update({ full_name: fullName, company, role, user_type: input.userType === "kund" ? "kund" : "anstalld", work_role: isCustomer ? null : input.workRole })
       .eq("id", invited.user.id);
-    if (profileError) console.error("inviteUser profile:", profileError.message);
+    if (profileError) {
+      console.error("inviteUser profile:", profileError.message);
+      // Utan uppdaterad profil skulle kontot bli en vanlig anställd (standardvärdet) – dra tillbaka inbjudan
+      await admin.auth.admin.deleteUser(invited.user.id);
+      return { error: tr("Inbjudan kunde inte sparas och drogs tillbaka. Försök igen.") };
+    }
     if (isCustomer) {
       const { error: memberError } = await admin.from("project_members").insert({ project_id: input.projectId!, user_id: invited.user.id });
       if (memberError) {
