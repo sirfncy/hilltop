@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PiggyBank } from "lucide-react";
 
 type Props = {
   row: { name: string; code: string | null };
@@ -22,13 +23,14 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
     <>
       <tr className="border-b border-line last:border-0">
         <td className="px-5 py-3">
+          <div className="flex items-center gap-2">
           {expandable ? (
             <button
               type="button"
               onClick={() => setOpen((o) => !o)}
               aria-expanded={open}
               aria-label={open ? hideLabel : showLabel}
-              className="-ml-1 inline-flex items-center gap-1.5 rounded px-1 text-left hover:text-primary"
+              className="-ml-1 inline-flex items-center gap-1.5 rounded px-1 text-left leading-6 hover:text-primary"
             >
               <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}>
                 <path d="M4 2.5 8 6l-4 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -36,10 +38,22 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
               {row.name}
             </button>
           ) : (
-            <span className="pl-[18px]">{row.name}</span>
+            <span className="pl-[18px] leading-6">{row.name}</span>
           )}
-          {row.code && <span className="ml-2 text-xs text-muted">{row.code}</span>}
-          {budget && <span className={`ml-2 text-xs ${budget.overBudget ? "text-alert" : "text-muted"}`}>{budget.label}</span>}
+          {row.code && <span className="text-xs text-muted">{row.code}</span>}
+          {budget && (
+            <span tabIndex={0} className={`group relative inline-flex outline-none ${budget.overBudget ? "text-alert" : "text-muted"}`}>
+              <PiggyBank size={15} aria-hidden />
+              <span className="sr-only">{budget.label}</span>
+              <span
+                aria-hidden
+                className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-surface opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+              >
+                {budget.label}
+              </span>
+            </span>
+          )}
+          </div>
         </td>
         <td className="px-5 py-3 text-right tabular-nums text-ink-2">{planned}</td>
         <td className="px-5 py-3 text-right tabular-nums">{worked}</td>
