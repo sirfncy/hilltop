@@ -3,7 +3,6 @@
 import { useCallback, useState, useTransition } from "react";
 import { CalendarCheck, CalendarClock, CheckCircle2, Lock, MessageSquare, Plus, X } from "lucide-react";
 import type { PendingTime as Pending, ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
-import { isNonBillable } from "@/lib/billing";
 import type { WorkType } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
 import { cancelAbsence } from "@/lib/actions/absence";
@@ -65,7 +64,6 @@ export function WeekBoard({
   const hidePending = useCallback((id: string) => setHiddenPending((h) => new Set(h).add(id)), []);
   const hideSuggestion = useCallback((date: string, taskId: string) => setHiddenSuggestions((h) => new Set(h).add(`${date}:${taskId}`)), []);
   const hasRegisteredAbove = Boolean(d.holiday) || d.eveHours > 0 || d.away.length > 0;
-  const projectById = new Map(projects.map((p) => [p.id, p]));
 
   return (
     <>
@@ -171,9 +169,6 @@ export function WeekBoard({
                     {!e.auto && e.description && <span className="text-muted"> · {e.description}</span>}
                   </span>
                   {e.work_type_name && <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] text-muted">{tr(e.work_type_name)}</span>}
-                  {e.project_id && isNonBillable(projectById.get(e.project_id), e.subproject_id) && (
-                    <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] text-muted">{tr("Ej deb.")}</span>
-                  )}
                   {e.locked && <Lock size={12} className="shrink-0 text-muted" aria-label={tr("Låst")} />}
                   <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(e.hours)}</span>
                 </button>
