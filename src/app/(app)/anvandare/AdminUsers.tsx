@@ -86,7 +86,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
               <span className="block truncate text-xs text-muted">{sub(u)}</span>
             </span>
             <span className="hidden shrink-0 text-xs text-muted sm:block">
-              {u.last_sign_in_at ? tr("Senast inloggad {date}", { date: lastSeen(u.last_sign_in_at, tz, locale) }) : tr("Har inte loggat in")}
+              {u.last_sign_in_at ? tr("Senast aktiv {date}", { date: lastSeen(u.last_sign_in_at, tz, locale) }) : tr("Har inte loggat in")}
             </span>
             <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? tr("Kund") : tr("Anställd")}</span>
             <select

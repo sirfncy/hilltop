@@ -170,7 +170,7 @@ function WorkRow({ i }: { i: number }) {
       <Skeleton className="hidden h-3.5 w-20 shrink-0 2xl:block" />
       <Skeleton className="h-5 w-24 shrink-0 rounded-full" />
       <div className="flex w-14 shrink-0">
-        <Skeleton className="size-5 rounded-full" />
+        <Skeleton className="size-7 rounded-full" />
       </div>
     </li>
   );
@@ -306,7 +306,7 @@ export function AllocationSkeleton() {
           {[0, 1, 2, 3].map((r) => (
             <div key={r} className="flex h-[57px] items-center border-b border-line last:border-b-0">
               <div className="flex w-44 shrink-0 items-center gap-2.5 px-4">
-                <Skeleton className="size-6 shrink-0 rounded-full" />
+                <Skeleton className="size-7 shrink-0 rounded-full" />
                 <Skeleton className={`h-3.5 ${["w-20", "w-24", "w-16", "w-20"][r]}`} />
               </div>
               {Array.from({ length: 8 }, (_, i) => (
@@ -449,11 +449,6 @@ export function ProjectsSkeleton() {
             <div className="min-w-0 flex-1">
               <Skeleton className={`h-4 ${["w-48", "w-64", "w-40", "w-56", "w-44", "w-52"][i]} max-w-full`} />
             </div>
-            <div className="hidden items-center -space-x-1.5 sm:flex">
-              {Array.from({ length: 1 + (i % 3) }, (_, j) => (
-                <Skeleton key={j} className="size-5 rounded-full ring-2 ring-surface" />
-              ))}
-            </div>
             <span className="w-4 shrink-0" aria-hidden />
           </li>
         ))}
@@ -503,7 +498,7 @@ function BoardBody() {
                     <div className="mt-2 flex items-center gap-2">
                       <Skeleton className="h-4 w-11" />
                       <Skeleton className="h-3 w-6" />
-                      <Skeleton className="ml-auto size-5 rounded-full" />
+                      <Skeleton className="ml-auto size-7 rounded-full" />
                     </div>
                   </div>
                 ))}
@@ -541,7 +536,7 @@ function TaskListBody() {
   );
 }
 
-/** Epics, Releaser, Dokument och Användare: några rader med titel och beskrivning */
+/** Epics, Releaser och Dokument: några rader med ikonruta, titel och beskrivning */
 function RowsBody() {
   return (
     <ul className={`divide-y divide-line ${CARD}`}>
@@ -553,6 +548,24 @@ function RowsBody() {
             <Skeleton className="h-3 w-1/4" />
           </div>
           <Skeleton className="hidden h-5 w-16 rounded-full sm:block" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Användare (projektmedlemmar): rund avatar, namn/e-post och en roll-etikett, som ProjectMembers */
+function MembersBody() {
+  return (
+    <ul className={`divide-y divide-line ${CARD}`}>
+      {Array.from({ length: 4 }, (_, i) => (
+        <li key={i} className="flex items-center gap-3 px-5 py-2.5">
+          <Skeleton className="size-7 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Skeleton className={`h-3.5 ${["w-32", "w-40", "w-28", "w-36"][i]}`} />
+            <Skeleton className="h-3 w-48 max-w-full" />
+          </div>
+          <Skeleton className="h-5 w-16 rounded-full" />
         </li>
       ))}
     </ul>
@@ -587,7 +600,7 @@ export function ProjectSkeleton({ tab = "bradet" }: { tab?: string }) {
           </span>
         ))}
       </nav>
-      {active === "bradet" ? <BoardBody /> : active === "backlog" || active === "avslutade" ? <TaskListBody /> : <RowsBody />}
+      {active === "bradet" ? <BoardBody /> : active === "backlog" || active === "avslutade" ? <TaskListBody /> : active === "anvandare" ? <MembersBody /> : <RowsBody />}
     </Status>
   );
 }
@@ -689,7 +702,7 @@ export function PanelSkeleton() {
     <ol className="space-y-3" role="status" aria-label={tr("Laddar")}>
       {[0, 1].map((i) => (
         <li key={i} className="flex gap-3 rounded-xl border border-line p-3.5">
-          <Skeleton className="size-5 shrink-0 rounded-full" />
+          <Skeleton className="size-7 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
               <Skeleton className="h-3.5 w-24" />

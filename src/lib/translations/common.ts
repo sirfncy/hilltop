@@ -67,7 +67,6 @@ export const common: Record<string, string> = {
   "Välj färg nedan": "Pick a colour below",
   "Alltid mörkt": "Always dark",
   "Följer din dator eller telefon": "Follows your computer or phone",
-  "Används när systemet är ljust. När det är mörkt blir sajten mörk.": "Used when your system is light. When it's dark, the site turns dark.",
   Blå: "Blue",
   Grön: "Green",
   Gul: "Yellow",

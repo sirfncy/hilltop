@@ -235,7 +235,7 @@ export const projects: Record<string, string> = {
   "Rollen kunde inte sparas.": "The role couldn't be saved.",
   "SUPABASE_SECRET_KEY saknas i .env.local – den behövs för inbjudningar.": "SUPABASE_SECRET_KEY is missing in .env.local – it's needed for invitations.",
   "SUPABASE_SECRET_KEY saknas i .env.local.": "SUPABASE_SECRET_KEY is missing in .env.local.",
-  "Senast inloggad {date}": "Last logged in {date}",
+  "Senast aktiv {date}": "Last active {date}",
   "Skapa det första med knappen ovan.": "Create the first one with the button above.",
   "Skapa kund": "Create customer",
   "Skapa projekt": "Create project",

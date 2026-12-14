@@ -191,7 +191,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
   const clearable = visible.filter((i) => i.kind === "notification");
 
   return (
-    <div className="page">
+    <div className="page flex h-full min-h-full flex-col">
       <PageHeader
         title={t(locale, "Inbox")}
         actions={
@@ -221,7 +221,9 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
       {data.mailProblem && !off.has("mail") && <MailProblemNotice problem={data.mailProblem} locale={locale} />}
 
       {groups.length === 0 ? (
-        <CaughtUp locale={locale} />
+        <div className="flex flex-1 items-center justify-center">
+          <CaughtUp locale={locale} />
+        </div>
       ) : (
         <div className="space-y-8">
           {groups.map(([day, items]) => (

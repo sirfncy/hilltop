@@ -41,7 +41,6 @@ export function DesignSettings() {
       {prefs.mode !== "dark" && (
         <>
           <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Färg")}</h2>
-          {prefs.mode === "auto" && <p className="mt-1 text-xs text-muted">{tr("Används när systemet är ljust. När det är mörkt blir sajten mörk.")}</p>}
           <div role="radiogroup" aria-label={tr("Färg")} className="mt-3 grid grid-cols-3 gap-3">
             {ACCENTS.map((a) => {
               const on = prefs.accent === a.key;
