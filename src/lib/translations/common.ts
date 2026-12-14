@@ -242,4 +242,6 @@ export const common: Record<string, string> = {
   Klockor: "Timers",
   // Allokering
   "Timmar för {name}": "Hours for {name}",
+  "Välj en kund.": "Choose a customer.",
+  "Okänd kund": "Unknown customer",
 };

@@ -172,7 +172,7 @@ function CellPopover({
 
   useFocusTrap(ref, undefined, "container"); // fokus in i rutan, och tillbaka till cellen när den stängs
   const total = items.reduce((s, i) => s + i.sprint + i.block, 0);
-  const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? tr("Okänt projekt");
+  const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? tr("Okänd kund");
   const rows = items.filter((i) => i.sprint > 0 || i.sprintAdjusted || i.blocks.length > 0);
 
   /**
@@ -246,12 +246,9 @@ function CellPopover({
       style={style}
       className="fixed z-40 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-lg"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="font-medium text-ink">{person.full_name ?? person.email}</div>
-          <div className="text-xs text-muted">
-            {tr("Vecka {n} · {a} av {b} h", { n: week.number, a: num(total), b: num(person.capacity) })}
-          </div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="text-sm text-ink-2">
+          {tr("Vecka {n} · {a} av {b} h", { n: week.number, a: num(total), b: num(person.capacity) })}
         </div>
         <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
           <X size={16} />
@@ -368,7 +365,7 @@ function BlockDialog({
   function submit() {
     const h = Number(hours.replace(",", "."));
     if (!personId) return setError(tr("Välj person."));
-    if (!projectId) return setError(tr("Välj ett projekt."));
+    if (!projectId) return setError(tr("Välj en kund."));
     if (!(h > 0)) return setError(tr("Ange timmar per vecka."));
     if (chosen.length === 0) return setError(tr("Slutveckan kan inte vara före startveckan."));
     setError(null);
@@ -405,7 +402,7 @@ function BlockDialog({
           )}
           <SearchSelect
             label={tr("Kund")}
-            placeholder={tr("Välj projekt…")}
+            placeholder={tr("Välj kund…")}
             options={view.projects.map((p) => ({ value: p.id, label: p.name }))}
             value={projectId}
             onChange={(v) => {
