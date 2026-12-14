@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Building2, Flag, Settings, Tag, X } from "lucide-react";
+import { Briefcase, Flag, Settings, Tag, X } from "lucide-react";
 import { TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { StatusCell } from "@/components/TaskTable";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
@@ -118,6 +118,7 @@ export function SupportDesk({
           <h2 id="support-list-title" className="sr-only">
             {tr("Ärenden")}
           </h2>
+          <TaskSearch value={query} onChange={setQuery} />
           <Segmented<View>
             label={tr("Visa")}
             value={view}
@@ -129,10 +130,9 @@ export function SupportDesk({
               { value: "resolved", label: tr("Lösta"), count: lists.resolved.length },
             ]}
           />
-          <TaskSearch value={query} onChange={setQuery} />
           <FilterMenu
             label={tr("Kund")}
-            icon={<Building2 size={14} className="shrink-0" />}
+            icon={<Briefcase size={14} className="shrink-0" />}
             allLabel={tr("Alla kunder")}
             emptyLabel={tr("Kund")}
             options={customers}
@@ -171,7 +171,7 @@ export function SupportDesk({
               <span>{tr("Ärende")}</span>
               <span className="hidden lg:block">{tr("Kund")}</span>
               <span className="hidden 2xl:block">{tr("Typ")}</span>
-              <span>{tr("Status")}</span>
+              <span className="hidden md:block">{tr("Status")}</span>
               <span>{view === "open" ? tr("Tid kvar") : tr("Tid")}</span>
               <span />
             </div>
@@ -214,7 +214,7 @@ export function SupportDesk({
 }
 
 /** Kolumnerna i ärendelistan: prio, ärende, kund, typ, status, tid kvar, ansvarig */
-const ROW = "grid grid-cols-[16px_minmax(0,1fr)_104px_112px_28px] items-center gap-4 px-4 lg:grid-cols-[16px_minmax(0,1fr)_120px_104px_112px_28px] 2xl:grid-cols-[16px_minmax(0,1fr)_120px_120px_104px_112px_28px]";
+const ROW = "grid grid-cols-[16px_minmax(0,1fr)_112px_28px] items-center gap-4 px-4 md:grid-cols-[16px_minmax(0,1fr)_104px_112px_28px] lg:grid-cols-[16px_minmax(0,1fr)_120px_104px_112px_28px] 2xl:grid-cols-[16px_minmax(0,1fr)_120px_120px_104px_112px_28px]";
 
 /** Temats färg i olika styrkor – fast ordning per typ (färgen följer typen, aldrig storleken). */
 const shade = (pct: number) => `color-mix(in oklab, var(--color-primary) ${pct}%, var(--color-surface))`;
@@ -391,7 +391,7 @@ function TicketRow({
       <span className="hidden 2xl:block">
         <SupportTypeChip type={t.support.type} />
       </span>
-      <span className="relative z-10 focus-within:z-30">
+      <span className="relative z-10 hidden focus-within:z-30 md:block">
         <StatusCell card={t} onMove={onMove} />
       </span>
       <span>
