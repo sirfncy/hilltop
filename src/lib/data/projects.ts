@@ -2,6 +2,8 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { DEMO_PEOPLE } from "./people";
+import { supportInfoFromRow } from "@/lib/support";
+import { demoSupportCards } from "./supportDemo";
 import type { BoardCard, BoardColumn, BoardView, Epic, Project, ProjectSummary, ProjectTask, Sprint, Task } from "@/lib/types";
 
 const ASSIGNEE = "profiles!tasks_assignee_id_fkey(full_name)";
@@ -254,6 +256,7 @@ export async function getBoardView(
     subtasks: subsByTask.get(t.id) ?? { total: 0, done: 0, hours: 0 },
     created_at: t.created_at,
     comment_count: commentsByTask.get(t.id) ?? 0,
+    support: supportInfoFromRow(t),
   }));
 
   return { columns: sorted, cards, epics, activeSprint, plannedSprint, sprintCount: projectId ? sprints.filter((sp) => sp.project_id === projectId).length : 0 };
@@ -407,6 +410,10 @@ function demoBoardView(projectId: string | null): BoardView {
       };
     }),
   );
+  // Öppna supportärenden ligger på brädet precis som i riktiga projekt
+  for (const p of projects) {
+    for (const s of demoSupportCards(p.id)) if (s.status !== "done") cards.unshift({ ...s, sprint_id: p.mode === "sprint" ? DEMO_SPRINT.id : null });
+  }
   const single = projectId ? projects[0] : null;
   const hasSprint = Boolean(single && single.mode === "sprint" && single.tasks.some((x) => x.sprint));
   return {

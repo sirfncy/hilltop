@@ -13,6 +13,7 @@ import { getTimeZone } from "@/lib/timezone-server";
 import { getWorkTypes } from "@/lib/data/time";
 import { getCurrentProfile } from "@/lib/auth";
 import { WORK_ROLE_DEFAULT_TYPE } from "@/lib/workTypes";
+import { supportInfoFromRow } from "@/lib/support";
 import type { WorkRole } from "@/lib/types";
 
 type Result = { error?: string };
@@ -283,7 +284,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
   const { data: task } = await supabase
     .from("tasks")
     .select(
-      "id, number, title, description, status, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, sprint_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email)",
+      "id, number, title, description, status, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, sprint_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, is_support, support_type, support_url, sla_due_at, first_response_at, started_at, resolved_at, csat, csat_comment, created_by, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email), reporter:profiles!tasks_created_by_fkey(full_name, email, user_type)",
     )
     .eq("id", taskId)
     .maybeSingle();
@@ -396,6 +397,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     active_timer: timerRow ? { status: timerRow.status as "running" | "paused", started_at: timerRow.started_at, accumulated_seconds: timerRow.accumulated_seconds } : null,
     reads,
     columns,
+    support: supportInfoFromRow(task),
     comments: (comments ?? []).map(
       (c): Comment => ({
         id: c.id,

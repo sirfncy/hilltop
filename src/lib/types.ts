@@ -123,6 +123,30 @@ export type BoardCard = {
   /** När ärendet skapades (ISO) och antal kommentarer – visas i tabellvyn */
   created_at?: string;
   comment_count?: number;
+  /** Supportärende från en kund (null/saknas = vanligt ärende) */
+  support?: SupportInfo | null;
+};
+
+/** Vad ett supportärende gäller – kunden väljer, supporten kan ändra. */
+export type SupportType = "bugg" | "fraga" | "andring" | "incident" | "atkomst" | "ovrigt";
+
+/** Supportdelen av ett ärende: typ, måltid (SLA) och tidsstämplar för statistiken. */
+export type SupportInfo = {
+  type: SupportType;
+  /** När ärendet senast ska vara löst (ISO) */
+  sla_due_at: string | null;
+  first_response_at: string | null;
+  started_at: string | null;
+  resolved_at: string | null;
+  /** Den som rapporterade (kund eller anställd) */
+  reporter_id: string | null;
+  reporter_name: string | null;
+  reporter_is_customer: boolean;
+  /** Länk till sidan där felet syns */
+  url: string | null;
+  /** Kundens betyg 1–5 när ärendet är löst */
+  csat: number | null;
+  csat_comment: string | null;
 };
 
 export type Sprint = {
@@ -234,6 +258,8 @@ export type TaskDetail = {
   columns: StatusColumn[];
   /** Din löpande klocka på det här ärendet, om du har startat en (null = ingen) */
   active_timer: TaskTimerState | null;
+  /** Supportinfo om ärendet är ett supportärende */
+  support: SupportInfo | null;
 };
 
 /** Status för en löpande klocka: hur mycket tid som är sparad sen innan, och om den tickar just nu. */

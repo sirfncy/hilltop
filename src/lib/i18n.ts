@@ -2,6 +2,7 @@ import { common } from "./translations/common";
 import { projects } from "./translations/projects";
 import { tasks } from "./translations/tasks";
 import { time } from "./translations/time";
+import { support } from "./translations/support";
 
 export type Locale = "sv" | "en";
 export const LOCALES: { key: Locale; label: string }[] = [
@@ -325,7 +326,7 @@ const core: Record<string, string> = {
 };
 
 // Alla engelska texter: grundlistan ovan plus listorna per område i src/lib/translations/
-const en: Record<string, string> = { ...common, ...projects, ...tasks, ...time, ...core };
+const en: Record<string, string> = { ...common, ...projects, ...tasks, ...time, ...support, ...core };
 
 /**
  * Översätter en svensk text. Variabler skrivs som {namn} i texten:

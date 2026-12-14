@@ -11,6 +11,11 @@ const SUBJECT: Record<string, string> = {
   mention: "Du blev nämnd",
   deadline: "Deadline idag",
   task_updated: "Ärendet uppdaterades",
+  support_new: "Nytt supportärende",
+  support_received: "Vi har tagit emot ditt ärende",
+  support_started: "Vi har börjat på ditt ärende",
+  support_resolved: "Ditt ärende är löst",
+  support_sla: "Supportärende över tid",
   time_approval: "Tid att godkänna",
   absence_request: "Ny ansökan om ledighet",
   absence_decided: "Beslut om din ledighet",
@@ -23,6 +28,11 @@ const ICON: Record<string, EmailIcon> = {
   mention: "mention",
   deadline: "deadline",
   task_updated: "assigned",
+  support_new: "support-new",
+  support_received: "support-received",
+  support_started: "support-started",
+  support_resolved: "support-resolved",
+  support_sla: "support-sla",
   time_approval: "time-approval",
   absence_request: "absence-request",
   absence_decided: "absence-decided",
@@ -44,8 +54,25 @@ function appOrigin(): string {
   return (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
 }
 
+/** Extra rad i mejlen om supportärenden – kunden ska veta vad som händer härnäst. */
+const SUPPORT_NOTE: Record<string, string> = {
+  support_received: "Tack! Vi tittar på det och hör av oss. Du får ett nytt mejl när vi har börjat och när det är löst.",
+  support_started: "Vi jobbar med ärendet nu. Du får ett mejl när det är löst – vill du lägga till något kan du skriva en kommentar i ärendet.",
+  support_resolved: "Stämmer det inte? Skriv en kommentar i ärendet så tittar vi på det igen. Berätta gärna hur nöjd du är med hjälpen.",
+  support_sla: "Måltiden för ärendet har passerat. Ta det härnäst eller be någon i teamet om hjälp.",
+};
+const SUPPORT_BUTTON: Record<string, string> = {
+  support_received: "Följ ärendet",
+  support_started: "Följ ärendet",
+  support_resolved: "Se ärendet och betygsätt",
+};
+
 function linkFor(n: Row): string {
   const base = appOrigin();
+  // Kundens mejl leder till supportfliken i projektet, med ärendet öppet
+  if ((n.type === "support_received" || n.type === "support_started" || n.type === "support_resolved") && n.project_id && n.task_id) {
+    return `${base}/projekt/${n.project_id}?flik=support&arende=${n.task_id}`;
+  }
   if (n.type === "time_approval" || n.type.startsWith("absence_")) return `${base}/tidrapportering`;
   if (n.task_id) return `${base}/braden?${n.project_id ? `projekt=${n.project_id}&` : ""}arende=${n.task_id}`;
   return `${base}/inbox`;
@@ -62,7 +89,12 @@ function render(n: Row) {
     : n.title;
   const url = linkFor(n);
   const what = n.body ?? "";
-  const by = n.type === "assigned" && who ? `Tilldelat av ${who}` : "";
+  const by =
+    n.type === "assigned" && who ? `Tilldelat av ${who}`
+    : n.type === "support_new" && who ? `Från ${who}`
+    : "";
+  const note = SUPPORT_NOTE[n.type] ?? "";
+  const button = SUPPORT_BUTTON[n.type] ?? "Öppna i Hilltop";
   const html = `<!doctype html><html lang="sv"><body style="margin:0;padding:0;background:#ffffff">
 <div style="background:#ffffff;padding:32px 16px;font-family:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
 <div style="max-width:520px;margin:0 auto">
@@ -70,12 +102,13 @@ function render(n: Row) {
 <div style="background:#ffffff;border:1px solid ${C.line};border-radius:12px;padding:28px">
 ${emailBadge(ICON[n.type] ?? "comment")}
 <p style="margin:0 0 6px;font-size:14px;color:${C.ink2}">${esc(headline)}</p>
-<p style="margin:0 0 ${by ? "8px" : "24px"};font-size:20px;line-height:1.3;font-weight:600;color:${C.ink}">${esc(what)}</p>
-${by ? `<p style="margin:0 0 24px;font-size:14px;color:${C.ink2}">${esc(by)}</p>` : ""}
-<a href="${esc(url)}" style="display:inline-block;background:${C.primary};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">Öppna i Hilltop</a>
+<p style="margin:0 0 ${by || note ? "8px" : "24px"};font-size:20px;line-height:1.3;font-weight:600;color:${C.ink}">${esc(what)}</p>
+${by ? `<p style="margin:0 0 ${note ? "12px" : "24px"};font-size:14px;color:${C.ink2}">${esc(by)}</p>` : ""}
+${note ? `<p style="margin:0 0 24px;font-size:15px;line-height:1.5;color:${C.ink2}">${esc(note)}</p>` : ""}
+<a href="${esc(url)}" style="display:inline-block;background:${C.primary};color:#ffffff;padding:11px 18px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">${esc(button)}</a>
 </div>
 </div></div></body></html>`;
-  const text = `${headline}\n${what}${by ? `\n${by}` : ""}\n\n${url}`;
+  const text = `${headline}\n${what}${by ? `\n${by}` : ""}${note ? `\n\n${note}` : ""}\n\n${url}`;
   return { subject: `${SUBJECT[n.type] ?? "Notis"}${what ? `: ${what}` : ""}`.slice(0, 150), html, text };
 }
 

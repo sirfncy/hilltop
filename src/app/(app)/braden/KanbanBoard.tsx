@@ -12,6 +12,7 @@ import { TaskPanel } from "@/components/TaskPanel";
 import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/components/TaskTable";
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
 import { AiBadge, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
+import { SlaBadge, SupportMark, SupportTypeChip } from "@/components/SupportBits";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Priority, Sprint, TaskRef } from "@/lib/types";
@@ -483,6 +484,7 @@ export function KanbanBoard({
           epics={epics}
           meId={meId}
           canLogTime={canLogTime}
+          supportEditable={canManageSprint}
           onCreateEpic={(name, color) => addEpic(panel.card.project_id, name, color)}
         />
       )}
@@ -551,9 +553,15 @@ function Card({
       }}
       onDragEnd={onDragEnd}
       className={`cursor-pointer rounded-lg border border-line bg-surface px-3 py-2.5 shadow-card transition-opacity hover:border-line-strong ${
-        dragging ? "opacity-40" : ""
-      }`}
+        card.support ? "border-l-[3px] border-l-support" : ""
+      } ${dragging ? "opacity-40" : ""}`}
     >
+      {card.support && (
+        <div className="mb-1.5 flex items-center gap-2">
+          <SupportMark withLabel />
+          <SupportTypeChip type={card.support.type} className="text-[11px]" />
+        </div>
+      )}
       <p className={`text-sm leading-snug ${done ? "text-muted line-through" : ""}`}>
         {card.priority !== "medium" && card.priority !== "low" && (
           <span className="mr-1.5 inline-block align-[-2px]">
@@ -564,6 +572,7 @@ function Card({
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
           {card.ai_generated && <AiBadge />}
+          {card.support && !done && <SlaBadge support={card.support} status={card.status} createdAt={card.created_at} />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
           {card.estimate_hours != null && <span>{card.estimate_hours} {t(locale, "h")}</span>}
           {card.subtasks.total > 0 && (

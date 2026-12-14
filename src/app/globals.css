@@ -55,6 +55,18 @@
   --color-epic-pink-bg: #f9ebf2;   --color-epic-pink-fg: #8e3f66;   --color-epic-pink-dot: #d983ad;
   --color-epic-purple-bg: #efebf8; --color-epic-purple-fg: #5b4691; --color-epic-purple-dot: #9a85d1;
 
+  /* Support: supportärenden märks med en varm accent (följer mörkt läge via epic-orange) */
+  --color-support: var(--color-epic-orange-dot);
+  --color-support-soft: var(--color-epic-orange-bg);
+  --color-support-ink: var(--color-epic-orange-fg);
+  /* Måltid (SLA): över tid / snart över tid / inom tid */
+  --color-sla-late-bg: var(--color-epic-red-bg);
+  --color-sla-late-fg: var(--color-epic-red-fg);
+  --color-sla-risk-bg: var(--color-sun-100);
+  --color-sla-risk-fg: var(--color-sun-900);
+  --color-sla-ok-bg: var(--color-leaf-100);
+  --color-sla-ok-fg: var(--color-leaf-900);
+
   /* Inaktiva knappar – alltid neutralt grå, oavsett färgtema */
   --color-disabled: #e3e3e3;
   --color-disabled-ink: #9a9a9a;
@@ -157,6 +169,7 @@ html[data-accent="yellow"] {
     --color-epic-red-bg: #352222;    --color-epic-red-fg: #ec9a9a;
     --color-epic-pink-bg: #33232c;   --color-epic-pink-fg: #e3a6c4;
     --color-epic-purple-bg: #29253a; --color-epic-purple-fg: #b9a8e3;
+
   }
   /* Automatiskt läge behåller en svag ton av vald färg även i mörkt */
   html[data-theme="dark"][data-mode="auto"][data-accent="green"] {

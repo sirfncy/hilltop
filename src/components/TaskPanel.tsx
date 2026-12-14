@@ -19,13 +19,15 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { EpicColor } from "@/lib/epicColors";
-import { type BoardCard, type Comment, type Epic, type Person, type StatusColumn, type TaskDetail, type TaskRef } from "@/lib/types";
+import { type BoardCard, type Comment, type Epic, type Person, type StatusColumn, type SupportInfo, type SupportType, type TaskDetail, type TaskRef } from "@/lib/types";
 import { AssigneeMenu, Avatar, AvatarStack } from "./AssigneeMenu";
 import { HoursField, isQuarter, parseHours } from "./HoursField";
 import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
 import { AiBadge, Lightbox, MentionText, MentionTextarea, PriorityMenu, findMentions } from "./TaskBits";
+import { SlaBadge, Stars, SupportMark, SupportTypeMenu } from "./SupportBits";
+import { setSupportType } from "@/lib/actions/support";
 import { Reactions } from "./Reactions";
 import { TaskChip } from "./TaskChip";
 import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
@@ -60,6 +62,7 @@ export function TaskPanel({
   onSetSprint,
   meId = null,
   canLogTime = true,
+  supportEditable = true,
 }: {
   card: BoardCard;
   /** Språk (används inte längre – panelen läser språket själv via useLocale) */
@@ -79,6 +82,8 @@ export function TaskPanel({
   meId?: string | null;
   /** Kunder kan se nedlagd tid men inte registrera själva */
   canLogTime?: boolean;
+  /** false = kunden: supportfälten visas men går inte att ändra */
+  supportEditable?: boolean;
 }) {
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const tz = useTimeZone();
@@ -247,6 +252,7 @@ export function TaskPanel({
           {card.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
           <span className="truncate text-xs text-muted">{detail?.project_name}</span>
           {(detail?.ai_generated ?? card.ai_generated) && <AiBadge withLabel />}
+          {(detail?.support ?? card.support) && <SupportMark withLabel />}
           <CopyLinkButton className="ml-auto" projectId={card.project_id} taskId={card.id} />
           <button
             type="button"
@@ -473,6 +479,20 @@ export function TaskPanel({
                 <KanbanSquare size={13} />
                 {tr("Skicka till aktivt bräde")}
               </button>
+            )}
+
+            {(detail?.support ?? card.support) && (
+              <SupportFields
+                support={(detail?.support ?? card.support)!}
+                status={card.status}
+                createdAt={detail?.created_at ?? card.created_at}
+                editable={supportEditable}
+                onType={async (type) => {
+                  setDetail((d) => (d?.support ? { ...d, support: { ...d.support, type } } : d));
+                  await setSupportType(card.id, type);
+                  await reload();
+                }}
+              />
             )}
 
             <div className="space-y-5 text-sm">
@@ -738,6 +758,81 @@ export function TaskPanel({
 }
 
 /** Ett fält i högerspalten: luftig etikett ovanför värdet i stället för ett tätt tabellrutnät. */
+/** Supportdelen av ett ärende: typ, måltid, vem som rapporterade och kundens betyg. */
+function SupportFields({
+  support,
+  status,
+  createdAt,
+  editable,
+  onType,
+}: {
+  support: SupportInfo;
+  status: BoardCard["status"];
+  createdAt?: string;
+  editable: boolean;
+  onType: (type: SupportType) => Promise<void>;
+}) {
+  const tr = useT();
+  const tz = useTimeZone();
+  const locale = useLocale();
+  const when = (iso: string) => formatInTz(iso, tz, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, dateLocale(locale));
+  return (
+    <section aria-label={tr("Support")} className="mb-6 space-y-4 rounded-lg border border-line bg-subtle/60 p-3.5 text-sm">
+      <Field label={tr("Typ")}>
+        <SupportTypeMenu value={support.type} onChange={onType} disabled={!editable} />
+      </Field>
+      {support.sla_due_at && (
+        <Field label={tr("Måltid")}>
+          <div className="flex flex-wrap items-center gap-2">
+            <SlaBadge support={support} status={status} createdAt={createdAt} size="md" />
+            <span className="text-xs text-muted">{when(support.sla_due_at)}</span>
+          </div>
+        </Field>
+      )}
+      {support.reporter_name && (
+        <Field label={tr("Rapporterad av")}>
+          <span className="inline-flex items-center gap-2">
+            <Avatar name={support.reporter_name} size="sm" />
+            {support.reporter_name}
+            {support.reporter_is_customer && <span className="text-xs text-muted">{tr("kund")}</span>}
+          </span>
+        </Field>
+      )}
+      {support.url && (
+        <Field label={tr("Var det händer")}>
+          <a href={support.url} target="_blank" rel="noopener noreferrer" className="block truncate text-primary underline-offset-2 hover:underline">
+            {support.url.replace(/^https?:\/\//, "")}
+          </a>
+        </Field>
+      )}
+      {(support.started_at || support.resolved_at) && (
+        <dl className="grid grid-cols-2 gap-2 text-xs">
+          {support.started_at && (
+            <div>
+              <dt className="text-muted">{tr("Påbörjat")}</dt>
+              <dd className="text-ink-2">{when(support.started_at)}</dd>
+            </div>
+          )}
+          {support.resolved_at && (
+            <div>
+              <dt className="text-muted">{tr("Löst")}</dt>
+              <dd className="text-ink-2">{when(support.resolved_at)}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {support.csat != null && (
+        <Field label={tr("Kundens betyg")}>
+          <span className="inline-flex items-center gap-1.5">
+            <Stars value={support.csat} />
+            {support.csat_comment && <span className="text-xs text-ink-2">”{support.csat_comment}”</span>}
+          </span>
+        </Field>
+      )}
+    </section>
+  );
+}
+
 function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
   return (
     <div>

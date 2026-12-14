@@ -15,7 +15,12 @@ export type EmailIcon =
   | "time-approval"
   | "absence-request"
   | "absence-decided"
-  | "absence-cancelled";
+  | "absence-cancelled"
+  | "support-new"
+  | "support-received"
+  | "support-started"
+  | "support-resolved"
+  | "support-sla";
 
 const cache = new Map<EmailIcon, string>();
 

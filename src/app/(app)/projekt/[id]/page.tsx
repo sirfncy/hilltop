@@ -24,6 +24,8 @@ import { ProjectMembers } from "./ProjectMembers";
 import { Releases } from "./Releases";
 import { ProjectName } from "./ProjectName";
 import { ProjectTasks } from "./ProjectTasks";
+import { CustomerSupport } from "./CustomerSupport";
+import { getCustomerSupport } from "@/lib/data/support";
 import { Notice } from "@/components/Notice";
 import { LinkSpinner } from "@/components/Spinner";
 
@@ -42,7 +44,7 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
 async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[id]">, "params" | "searchParams">) {
   const [{ id }, { flik, arende }] = await Promise.all([params, searchParams, connection()]);
   const tr = await getT();
-  const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare"] as const;
+  const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare", "support"] as const;
   const tab = TABS.find((t) => t === flik) ?? "bradet";
   const [project, view, allPeople, role, me, sprints, members, documents, releaseTasks, subprojects] = await Promise.all([
     getProject(id),
@@ -65,6 +67,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   // Kunder kan bara tilldela personer som är med i projektet
   const people = me?.user_type === "kund" ? allPeople.filter((p) => members.members.some((m) => m.id === p.id)) : allPeople;
   const isCustomer = me?.user_type === "kund";
+  // Kundens supportsida (anställda har Support i huvudmenyn)
+  const support = tab === "support" && isCustomer ? await getCustomerSupport(id) : null;
   const starred = isCustomer ? false : await isProjectStarred(id);
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
   const canSeeSettings = role === "admin" || role === "projektledare";
@@ -170,6 +174,23 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
               canManageSprint={canEdit && !isCustomer}
             />
           </>
+        )}
+        {support && (
+          <CustomerSupport
+            projectId={project.id}
+            tickets={support.tickets}
+            settings={support.settings}
+            people={people}
+            meId={me?.id ?? null}
+            initialOpenId={typeof arende === "string" ? arende : null}
+          />
+        )}
+        {tab === "support" && !isCustomer && (
+          <p className="text-sm text-ink-2">
+            <Link href="/support" className="text-primary underline-offset-2 hover:underline">
+              {tr("Supportärenden hanteras under Support i menyn.")}
+            </Link>
+          </p>
         )}
         {tab === "releaser" && (
           <Releases
