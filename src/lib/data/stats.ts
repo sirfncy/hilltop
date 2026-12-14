@@ -27,7 +27,13 @@ export function statsPeriod(view: "vecka" | "manad", anchor: Date): StatsPeriod 
   };
 }
 
-export type StatsSub = { id: string; name: string; worked: number };
+export type StatsSub = {
+  id: string;
+  name: string;
+  worked: number;
+  /** Projektets budget i kr (null = ingen satt) och all debiterad intäkt sedan starten */
+  budget?: { amount: number; spent: number } | null;
+};
 export type StatsRow = {
   id: string;
   name: string;
@@ -36,10 +42,6 @@ export type StatsRow = {
   worked: number;
   amount: number;
   subs: StatsSub[];
-  /** Budget i kr (null = ingen satt) */
-  budget: number | null;
-  /** All debiterad intäkt sedan starten – oavsett vald period. Jämförs mot budget. */
-  totalAmount: number;
 };
 
 /**
@@ -49,25 +51,21 @@ export type StatsRow = {
 export async function getStats(period: StatsPeriod, personId: string | null, today: Date): Promise<StatsRow[]> {
   const projects = await getProjects(true);
   const rows = new Map<string, StatsRow>(
-    projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0, amount: 0, subs: [], budget: null, totalAmount: 0 }]),
+    projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0, amount: 0, subs: [] }]),
   );
 
   if (!isSupabaseConfigured) {
     const demo: Record<string, [number, number]> = {};
     projects.forEach((p, i) => (demo[p.id] = [[24, 18], [8, 9.5], [16, 12]][i % 3] as [number, number]));
     const factor = period.view === "manad" ? 4 : 1;
-    // Demoläge: Kund AB har en budget och ligger redan över den, för att visa hur det ser ut
-    const demoBudget: Record<string, number> = { webb: 180000 };
-    const demoTotal: Record<string, number> = { webb: 213400, app: 61200, internt: 0, bank: 38500, brand: 24600, arkiv: 3200 };
     for (const r of rows.values()) {
       [r.planned, r.worked] = (demo[r.id] ?? [0, 0]).map((v) => v * factor) as [number, number];
       r.amount = r.id === "internt" ? 0 : r.worked * 1100;
-      r.budget = demoBudget[r.id] ?? null;
-      r.totalAmount = demoTotal[r.id] ?? r.amount;
       // Demoläge: bara Kund AB har delprojekt
       if (r.id === "webb" && r.worked > 0) {
         r.subs = [
-          { id: "demo-sub-1", name: "Ny webbplats", worked: Math.round(r.worked * 0.7 * 100) / 100 },
+          // Demoläge: Ny webbplats har en budget och ligger redan över den, för att visa hur det ser ut
+          { id: "demo-sub-1", name: "Ny webbplats", worked: Math.round(r.worked * 0.7 * 100) / 100, budget: { amount: 180000, spent: 213400 } },
           { id: "demo-sub-2", name: "Retainer", worked: Math.round(r.worked * 0.3 * 100) / 100 },
         ];
       }
@@ -98,7 +96,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     return q.order("id").range(from, to);
   });
 
-  // All debiterad tid sedan starten (oavsett period) – för att jämföra mot projektets budget
+  // All debiterad tid sedan starten (oavsett period) – för att jämföra mot projektens budget
   const allTime = fetchAll<TimeRow>((from, to) =>
     supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").eq("billable", true).order("id").range(from, to),
   );
@@ -106,8 +104,8 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   const [{ data: timeRows, error: te }, { data: taskRows, error: ke }, { data: subRows }, { data: rateRows }, { data: allTimeRows }] = await Promise.all([
     time,
     tasks,
-    supabase.from("subprojects").select("id, project_id, name, hourly_rate").order("name"),
-    supabase.from("projects").select("id, hourly_rate, billable, budget"),
+    supabase.from("subprojects").select("id, project_id, name, hourly_rate, budget").order("name"),
+    supabase.from("projects").select("id, hourly_rate, billable"),
     allTime,
   ]);
   // Intäkt = godkänd debiterbar tid × projektets timpris (inget pris eller ej debiterbart projekt = 0).
@@ -115,18 +113,18 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   const rates = new Map((rateRows ?? []).map((r) => [r.id as string, r.billable !== false && r.hourly_rate != null ? Number(r.hourly_rate) : 0]));
   const subRate = new Map((subRows ?? []).filter((sp) => sp.hourly_rate != null).map((sp) => [sp.id as string, Number(sp.hourly_rate)]));
   const subName = new Map((subRows ?? []).map((sp) => [sp.id as string, sp.name as string]));
-  const budgets = new Map((rateRows ?? []).map((r) => [r.id as string, (r as { budget?: number | null }).budget == null ? null : Number((r as { budget?: number | null }).budget)]));
+  const subBudget = new Map((subRows ?? []).filter((sp) => sp.budget != null).map((sp) => [sp.id as string, Number(sp.budget)]));
   if (te) console.error("getStats time:", te.message);
   if (ke) console.error("getStats tasks:", ke.message);
 
-  for (const r of rows.values()) r.budget = budgets.get(r.id) ?? null;
+  // Debiterat hittills per projekt (delprojekt) som har en budget
+  const spent = new Map<string, number>();
   for (const e of allTimeRows) {
-    if (!e.project_id) continue;
-    const r = rows.get(e.project_id);
-    if (!r) continue;
-    const subRateOverride = e.subproject_id ? subRate.get(e.subproject_id) : undefined;
-    r.totalAmount += Number(e.hours) * (subRateOverride ?? rates.get(e.project_id) ?? 0);
+    if (!e.project_id || !e.subproject_id || !subBudget.has(e.subproject_id)) continue;
+    const subRateOverride = subRate.get(e.subproject_id);
+    spent.set(e.subproject_id, (spent.get(e.subproject_id) ?? 0) + Number(e.hours) * (subRateOverride ?? rates.get(e.project_id) ?? 0));
   }
+  const budgetOf = (id: string) => (subBudget.has(id) ? { amount: subBudget.get(id)!, spent: spent.get(id) ?? 0 } : null);
 
   const from = parse(period.from);
   const to = parse(period.to);
@@ -144,7 +142,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     if (subId) {
       const sub = r.subs.find((x) => x.id === subId);
       if (sub) sub.worked += h;
-      else r.subs.push({ id: subId, name: subName.get(subId)!, worked: h });
+      else r.subs.push({ id: subId, name: subName.get(subId)!, worked: h, budget: budgetOf(subId) });
     }
   }
   for (const r of rows.values()) {

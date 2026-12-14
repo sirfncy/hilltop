@@ -178,15 +178,6 @@ function SettingsPanel({
                   onSave={(hourly_rate) => run(() => updateProjectSettings(project.id, { hourly_rate }))}
                 />
               </Field>
-              <Field label={tr("Budget")}>
-                <MoneyInput
-                  key={`budget-${project.budget ?? "none"}`}
-                  value={project.budget}
-                  unit={tr("kr")}
-                  label={tr("Budget")}
-                  onSave={(budget) => run(() => updateProjectSettings(project.id, { budget }))}
-                />
-              </Field>
             </>
           )}
 
@@ -325,7 +316,17 @@ function Subprojects({ projectId, billable, projectRate, items, run }: { project
   const [name, setName] = useState("");
   return (
     <div className="space-y-3">
-      {items.length === 0 && <p className="py-6 text-center text-sm text-muted">{tr("Inga projekt än.")}</p>}
+      {items.length === 0 && (
+        <div className="flex flex-col items-center gap-3 py-8 text-center">
+          <span className="grid size-12 place-items-center rounded-xl bg-subtle text-muted">
+            <FolderOpen size={22} aria-hidden />
+          </span>
+          <div>
+            <p className="text-sm font-medium">{tr("Inga projekt än.")}</p>
+            <p className="mt-1 text-sm text-muted">{tr("Lägg till ett projekt, t.ex. Retainer, för att rapportera tid och sätta budget.")}</p>
+          </div>
+        </div>
+      )}
       {items.map((sp) => (
         <SubprojectCard key={sp.id} projectId={projectId} billable={billable} projectRate={projectRate} subproject={sp} run={run} />
       ))}

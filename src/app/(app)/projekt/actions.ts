@@ -86,8 +86,9 @@ export async function renameProject(projectId: string, name: string): Promise<{ 
 
 async function requireAdmin() {
   const { supabase, user } = await requireUser();
-  const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  if (data?.role !== "admin") return null;
+  const { data } = await supabase.from("profiles").select("role, user_type").eq("id", user.id).maybeSingle();
+  // Kunder ändrar aldrig kundens inställningar, oavsett roll
+  if (data?.role !== "admin" || data?.user_type === "kund") return null;
   return { supabase, user };
 }
 
@@ -100,15 +101,14 @@ function refreshProject(projectId: string) {
   revalidatePath("/allokering");
 }
 
-type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "project_manager_id" | "work_mode" | "hourly_rate" | "budget">>;
+type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "project_manager_id" | "work_mode" | "hourly_rate">>;
 
-/** Admin: debiterbart, aktivt/pausat, projektledare, sprintar/löpande, timpris och budget. */
+/** Admin: debiterbart, aktivt/pausat, projektledare, sprintar/löpande och timpris. Budget sätts per projekt (delprojekt), inte på kunden. */
 export async function updateProjectSettings(projectId: string, patch: SettingsPatch): Promise<{ error?: string }> {
   const tr = await getT();
   if (patch.status && !["aktivt", "pausat"].includes(patch.status)) return { error: tr("Okänd status.") };
   if (patch.work_mode && !["sprint", "continuous"].includes(patch.work_mode)) return { error: tr("Okänt arbetssätt.") };
   if (patch.hourly_rate !== undefined && patch.hourly_rate !== null && !(Number.isFinite(patch.hourly_rate) && patch.hourly_rate >= 0 && patch.hourly_rate < 100000)) return { error: tr("Ange ett timpris mellan 0 och 99 999 kr.") };
-  if (patch.budget !== undefined && patch.budget !== null && !(Number.isFinite(patch.budget) && patch.budget >= 0 && patch.budget < 100000000)) return { error: tr("Ange en budget mellan 0 och 99 999 999 kr.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
   if (!admin) return { error: tr("Bara admin kan ändra projektets inställningar.") };

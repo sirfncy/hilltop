@@ -558,7 +558,8 @@ export function ProjectSkeleton({ tab = "bradet" }: { tab?: string }) {
           <Skeleton className="h-7 w-56" />
         </div>
       </header>
-      <nav aria-hidden className="mb-8 flex gap-6 overflow-hidden border-b border-line">
+      {/* Kunder har flikarna i sidomenyn – dölj skelettets flikrad när kundens meny finns på sidan */}
+      <nav aria-hidden className="mb-8 flex gap-6 overflow-hidden border-b border-line group-has-[[data-customer-nav]]/app:hidden">
         {PROJECT_TABS.map((t) => (
           <span
             key={t.key}

@@ -84,10 +84,18 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
                 planned={cell(r.planned)}
                 worked={cell(r.worked)}
                 amount={money(r.amount)}
-                subs={r.subs.map((x) => ({ id: x.id, name: t(locale, x.name), worked: cell(x.worked) }))}
+                subs={r.subs.map((x) => ({
+                  id: x.id,
+                  name: t(locale, x.name),
+                  worked: cell(x.worked),
+                  budget: x.budget ? { label: t(locale, "{spent} av {budget} budget", { spent: money(x.budget.spent), budget: money(x.budget.amount) }), overBudget: x.budget.spent > x.budget.amount } : null,
+                }))}
                 showLabel={t(locale, "Visa delprojekt")}
                 hideLabel={t(locale, "Dölj delprojekt")}
-                budget={r.budget != null ? { label: t(locale, "{spent} av {budget} budget", { spent: money(r.totalAmount), budget: money(r.budget) }), overBudget: r.totalAmount > r.budget } : null}
+                budget={(() => {
+                  const over = r.subs.filter((x) => x.budget && x.budget.spent > x.budget.amount).length;
+                  return over ? { label: t(locale, "{n} projekt över budget", { n: over }), overBudget: true } : null;
+                })()}
               />
             ))}
             {rows.length === 0 && (

@@ -3,16 +3,18 @@
 import { useState } from "react";
 import { PiggyBank } from "lucide-react";
 
+type Budget = { label: string; overBudget: boolean };
+
 type Props = {
   row: { name: string; code: string | null };
   planned: string;
   worked: string;
   amount: string;
-  subs: { id: string; name: string; worked: string }[];
+  subs: { id: string; name: string; worked: string; budget?: Budget | null }[];
   showLabel: string;
   hideLabel: string;
-  /** Satt bara när projektet har en budget */
-  budget?: { label: string; overBudget: boolean } | null;
+  /** Satt bara när något av kundens projekt gått över sin budget */
+  budget?: Budget | null;
 };
 
 /** Projektrad som kan fällas ut för att visa timmar per delprojekt. */
@@ -41,18 +43,7 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
             <span className="pl-[18px] leading-6">{row.name}</span>
           )}
           {row.code && <span className="text-xs text-muted">{row.code}</span>}
-          {budget && (
-            <span tabIndex={0} className={`group relative grid size-6 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary ${budget.overBudget ? "bg-epic-red-bg text-alert" : "bg-subtle text-muted"}`}>
-              <PiggyBank size={14} aria-hidden />
-              <span className="sr-only">{budget.label}</span>
-              <span
-                aria-hidden
-                className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-surface opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100"
-              >
-                {budget.label}
-              </span>
-            </span>
-          )}
+          {budget && <BudgetBadge budget={budget} />}
           </div>
         </td>
         <td className="px-5 py-3 text-right tabular-nums text-ink-2">{planned}</td>
@@ -62,12 +53,33 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
       {open &&
         subs.map((s) => (
           <tr key={s.id} className="border-b border-line bg-subtle text-ink-2 last:border-0">
-            <td className="py-2 pl-12 pr-5 text-[13px]">{s.name}</td>
+            <td className="py-2 pl-12 pr-5 text-[13px]">
+              <div className="flex items-center gap-2">
+                {s.name}
+                {s.budget && <BudgetBadge budget={s.budget} />}
+              </div>
+            </td>
             <td className="px-5 py-2" />
             <td className="px-5 py-2 text-right text-[13px] tabular-nums">{s.worked}</td>
             <td className="px-5 py-2" />
           </tr>
         ))}
     </>
+  );
+}
+
+/** Spargris med budgetläget i en tooltip; röd när budgeten är överskriden. */
+function BudgetBadge({ budget }: { budget: Budget }) {
+  return (
+    <span tabIndex={0} className={`group relative grid size-6 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary ${budget.overBudget ? "bg-epic-red-bg text-alert" : "bg-surface text-muted"}`}>
+      <PiggyBank size={14} aria-hidden />
+      <span className="sr-only">{budget.label}</span>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs text-surface opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+      >
+        {budget.label}
+      </span>
+    </span>
   );
 }

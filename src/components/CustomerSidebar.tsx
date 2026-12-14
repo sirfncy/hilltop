@@ -8,8 +8,6 @@ import type { Profile, ProjectSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 import { ProfileMenu } from "./Sidebar";
 import { useInboxUnread } from "@/lib/inboxUnreadStore";
-import { SearchMenu } from "./SearchMenu";
-import { CreateMenu } from "./CreateMenu";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 
 /** Flikarna inne i ett projekt – för kunder ligger de i sidomenyn i stället för överst på sidan. */
@@ -89,12 +87,11 @@ export function CustomerSidebar({
         </button>
         {brand}
         {demoBadge}
-        <SearchMenu role={profile.role} locale={locale} shortcut={false} customer />
-        <CreateMenu meId={profile.id} locale={locale} customer defaultProjectId={activeProjectId ?? ""} />
       </div>
       {mobileOpen && <div className="fixed inset-0 z-40 bg-scrim/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
       <aside
+        data-customer-nav
         className={`grain fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-nav transition-transform md:static md:z-auto md:w-60 md:max-w-none md:translate-none md:transition-none xl:w-64 ${
           mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
@@ -102,10 +99,6 @@ export function CustomerSidebar({
         <div className="flex items-center px-5 pb-6 pt-6">
           {brand}
           {demoBadge}
-          <span className="hidden md:contents">
-            <SearchMenu role={profile.role} locale={locale} customer />
-            <CreateMenu meId={profile.id} locale={locale} customer defaultProjectId={activeProjectId ?? ""} />
-          </span>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}

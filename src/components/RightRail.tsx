@@ -62,7 +62,59 @@ const PANEL_W = 400;
  *  · en flytande verktygsrad nere till höger – Anteckningar, Sök, Tid och Skapa
  *  · anteckningspanelen som fälls ut från höger och kan visas eller döljas var du än är
  */
-export function RightRail({ meId, role }: { meId: string; role: AppRole }) {
+export function RightRail({ meId, role, customer = false }: { meId: string; role: AppRole; customer?: boolean }) {
+  if (customer) return <CustomerDock meId={meId} role={role} />;
+  return <StaffRail meId={meId} role={role} />;
+}
+
+/**
+ * Kundens verktygsrad: samma utseende som teamets, men bara Sök och Skapa –
+ * kunder har inga anteckningar och ingen tidrapportering.
+ */
+function CustomerDock({ meId, role }: { meId: string; role: AppRole }) {
+  const tr = useT();
+  const locale = useLocale();
+  const mod = useModKey();
+  const pathname = usePathname();
+  // Projektet du är i är förvalt när du skapar ett ärende
+  const projectId = pathname.match(/^\/projekt\/([^/]+)/)?.[1] ?? "";
+  return (
+    <div className="fixed bottom-5 right-5 z-30 flex items-center gap-1 rounded-full border border-line bg-surface p-1.5 shadow-float">
+      <SearchMenu
+        role={role}
+        locale={locale}
+        customer
+        trigger={(open) => (
+          <DockButton label={tr("Sök")} hint={`${mod} K`} onClick={open}>
+            <Search size={22} strokeWidth={1.8} />
+          </DockButton>
+        )}
+      />
+      <CreateMenu
+        key={projectId}
+        meId={meId}
+        locale={locale}
+        customer
+        defaultProjectId={projectId}
+        shortcut
+        trigger={(open) => (
+          <Tip label={tr("Skapa ärende")} hint="C">
+            <button
+              type="button"
+              onClick={open}
+              className="ml-1 inline-flex h-12 items-center gap-2 rounded-full bg-primary pl-4 pr-5 text-[15px] font-medium text-on-primary hover:bg-primary-hover"
+            >
+              <Plus size={20} strokeWidth={2.2} aria-hidden />
+              {tr("Skapa")}
+            </button>
+          </Tip>
+        )}
+      />
+    </div>
+  );
+}
+
+function StaffRail({ meId, role }: { meId: string; role: AppRole }) {
   const tr = useT();
   const locale = useLocale();
   const mod = useModKey();

@@ -70,15 +70,15 @@ async function SidebarWithProfile() {
   );
 }
 
-/** Verktygsraden och anteckningspanelen till höger – för medarbetare, inte kunder. */
+/** Verktygsraden och anteckningspanelen till höger. Kunder får bara Sök och Skapa, inga anteckningar eller tid. */
 async function RailWithProfile() {
   await connection();
   const profile = await getCurrentProfile();
-  if (!profile || profile.user_type === "kund") return null;
+  if (!profile) return null;
   return (
     <LocaleProvider locale={await getLocale()}>
       <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
-        <RightRail meId={profile.id} role={profile.role} />
+        <RightRail meId={profile.id} role={profile.role} customer={profile.user_type === "kund"} />
       </TimeZoneProvider>
     </LocaleProvider>
   );

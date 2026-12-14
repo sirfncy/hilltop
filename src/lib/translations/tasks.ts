@@ -213,6 +213,7 @@ export const tasks: Record<string, string> = {
   "Inga ärenden": "No tasks",
   "Inga ärenden.": "No tasks.",
   "Lägg till ärende": "Add task",
+  "Lägg till nytt ärende": "Add new task",
   "Skicka till backlog": "Send to backlog",
   "Importera ärende": "Import task",
   "Sök i backloggen…": "Search the backlog…",

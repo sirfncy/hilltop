@@ -73,7 +73,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   const support = tab === "support" && isCustomer ? await getCustomerSupport(id) : null;
   const starred = isCustomer ? false : await isProjectStarred(id);
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
-  const canSeeSettings = role === "admin" || role === "projektledare";
+  // Kunder ser aldrig kundens inställningar, oavsett roll
+  const canSeeSettings = !isCustomer && (role === "admin" || role === "projektledare");
   const paused = project.status === "pausat";
   const openCount = view.cards.filter((c) => c.status !== "done").length;
   const doneCount = view.cards.length - openCount;
@@ -94,7 +95,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
           )}
           <div className="flex items-center gap-3">
             {!isCustomer && (canEdit && me ? <ProjectIconUpload projectId={project.id} userId={me.id} name={project.name} src={project.icon_url} /> : <ProjectIcon name={project.name} src={project.icon_url} size="lg" />)}
-            <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
+            <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit && !isCustomer} />
             {!isCustomer && <StarButton projectId={project.id} name={project.name} starred={starred} />}
           </div>
         </div>

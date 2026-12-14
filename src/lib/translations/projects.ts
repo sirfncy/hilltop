@@ -2,6 +2,7 @@
 export const projects: Record<string, string> = {
   "Allmänt": "General",
   "Inga projekt än.": "No projects yet.",
+  "Lägg till ett projekt, t.ex. Retainer, för att rapportera tid och sätta budget.": "Add a project, e.g. Retainer, to report time and set a budget.",
   "Ta bort": "Remove",
   "Budget för {name}": "Budget for {name}",
   "1 fil": "1 file",
@@ -344,6 +345,7 @@ export const projects: Record<string, string> = {
   "Timpris (kr)": "Hourly rate (SEK)",
   "Intäkt (kr)": "Revenue (SEK)",
   "{spent} av {budget} budget": "{spent} of {budget} budget",
+  "{n} projekt över budget": "{n} projects over budget",
   "kr/timme": "SEK/hour",
   "kr": "SEK",
   "Ange ett timpris mellan 0 och 99 999 kr.": "Enter an hourly rate between 0 and 99,999 SEK.",

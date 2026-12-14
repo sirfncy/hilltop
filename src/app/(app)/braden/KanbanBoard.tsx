@@ -281,12 +281,12 @@ export function KanbanBoard({
       )}
 
       {/* Sprint och tid – egen grå rad över hela bredden */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-subtle px-4 py-2.5">
-        <p className="text-sm text-ink-2" title={t(locale, "Registrerad tid och estimat för ärendena som syns på brädet")}>
+      <div className="flex flex-col gap-2 rounded-lg bg-subtle px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4">
+        <p className="shrink-0 text-sm text-ink-2" title={t(locale, "Registrerad tid och estimat för ärendena som syns på brädet")}>
           <span className="font-medium text-ink">{formatHours(timeSpent)}</span> {t(locale, "registrerat")}
           {estimate > 0 && <span className="text-muted"> {t(locale, "av {hours} estimerat", { hours: formatHours(estimate) })}</span>}
         </p>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2 sm:ml-auto sm:justify-end">
           {sprintMode ? (
             <>
               <SprintControl
@@ -619,7 +619,7 @@ function AddCard({ people, meId, onAdd }: { people: Person[]; meId: string | nul
         className="mx-2 mb-2 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-ink"
       >
         <Plus size={14} />
-        {tr("Lägg till ärende")}
+        {tr("Lägg till nytt ärende")}
       </button>
     );
   }

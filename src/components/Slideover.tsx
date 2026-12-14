@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 
 const EXIT_MS = 160;
@@ -21,16 +22,20 @@ export function useSlideoverClose(onClose: () => void) {
   return { close, closing };
 }
 
-/** Gemensam slideover: mörkläggning, panel från höger, Esc, fokus och samma in-/ut-animation överallt. */
-export function Slideover({
-  onClose,
-  closing,
-  label,
-  labelledBy,
-  width = 460,
-  panelRef,
-  children,
-}: {
+const noop = () => () => {};
+
+/**
+ * Gemensam slideover: mörkläggning, panel från höger, Esc, fokus och samma in-/ut-animation överallt.
+ * Renderas direkt i <body> så att den alltid hamnar ovanför den flytande verktygsraden nere till höger
+ * (innehållsytan har en egen staplingsnivå som annars håller panelen under raden).
+ */
+export function Slideover(props: SlideoverProps) {
+  // Bara i webbläsaren – på servern finns ingen <body> att lägga panelen i
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  return mounted ? createPortal(<SlideoverPanel {...props} />, document.body) : null;
+}
+
+type SlideoverProps = {
   /** Den animerade `close` från `useSlideoverClose` */
   onClose: () => void;
   closing: boolean;
@@ -40,7 +45,17 @@ export function Slideover({
   /** Om panelen behöver komma åt sin egen DOM (t.ex. för att sätta fokus) */
   panelRef?: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
-}) {
+};
+
+function SlideoverPanel({
+  onClose,
+  closing,
+  label,
+  labelledBy,
+  width = 460,
+  panelRef,
+  children,
+}: SlideoverProps) {
   const own = useRef<HTMLElement>(null);
   const panel = panelRef ?? own;
 

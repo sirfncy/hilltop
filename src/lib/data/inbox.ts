@@ -81,26 +81,11 @@ async function reminders(now: Date, todayISO: string, tz: string, tr: Tr): Promi
   if (!today.enabled) return out;
   const nowHHMM = clockInTz(now, tz);
 
-  // Förra arbetsdagen
-  let prev = todayISO;
-  do prev = shiftISODate(prev, -1);
-  while (!isWorkday(prev));
-  const before = await getReminderStatus(prev);
-  if (before.logged < before.required) {
-    out.push({
-      kind: "reminder",
-      id: `time-${prev}`,
-      at: zonedToUtc(prev, "08:00", tz),
-      title: tr("Tid saknas för förra arbetsdagen"),
-      body: tr("Du har registrerat {logged} av {required} timmar.", { logged: fmtHours(before.logged), required: fmtHours(before.required) }),
-      href: "/tidrapportering",
-    });
-  }
   if (isWorkday(todayISO) && nowHHMM >= today.time && today.logged < today.required) {
     out.push({
       kind: "reminder",
       id: `time-${todayISO}`,
-      at: now.toISOString(),
+      at: zonedToUtc(todayISO, today.time, tz),
       title: tr("Dags att registrera tid"),
       body: tr("Du har registrerat {logged} av {required} timmar idag.", { logged: fmtHours(today.logged), required: fmtHours(today.required) }),
       href: "/tidrapportering",
