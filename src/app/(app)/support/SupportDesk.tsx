@@ -152,6 +152,8 @@ export function SupportDesk({
             </ul>
           </div>
         )}
+        {/* Luft nertill så den flytande knappraden inte täcker sista ärendet */}
+        <div className="h-20" aria-hidden />
       </section>
 
       {settingsOpen && (
