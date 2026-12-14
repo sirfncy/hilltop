@@ -167,7 +167,6 @@ export function ProfileSettings({
       {workRole !== null && (
         <>
           <h2 className="mt-10 text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Arbetsroll")}</h2>
-          <p className="mt-1 max-w-sm text-sm text-muted">{t(locale, "Styr vilken arbetstyp som föreslås när du rapporterar tid.")}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <select
               value={role}

@@ -166,12 +166,15 @@ export async function createSubproject(projectId: string, name: string): Promise
 export async function updateSubproject(
   projectId: string,
   id: string,
-  change: { name?: string; active?: boolean; hourly_rate?: number | null },
+  change: { name?: string; active?: boolean; hourly_rate?: number | null; budget?: number | null },
 ): Promise<{ error?: string }> {
   const tr = await getT();
   if (change.name !== undefined && !change.name.trim()) return { error: tr("Projektet måste ha ett namn.") };
   if (change.hourly_rate !== undefined && change.hourly_rate !== null && !(Number.isFinite(change.hourly_rate) && change.hourly_rate >= 0 && change.hourly_rate < 100000)) {
     return { error: tr("Ange ett timpris mellan 0 och 99 999 kr.") };
+  }
+  if (change.budget !== undefined && change.budget !== null && !(Number.isFinite(change.budget) && change.budget >= 0 && change.budget < 100000000)) {
+    return { error: tr("Ange en budget mellan 0 och 99 999 999 kr.") };
   }
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
@@ -186,13 +189,20 @@ export async function updateSubproject(
   return {};
 }
 
-/** Tar bort ett subprojekt. Tid som redan registrerats på det ligger kvar på projektet. */
+/**
+ * Tar bort ett subprojekt ur inställningar och tidrapportering. Raden ligger kvar (deleted_at),
+ * så tid som redan registrerats behåller namn och timpris under Statistik.
+ */
 export async function deleteSubproject(projectId: string, id: string): Promise<{ error?: string }> {
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
   if (!admin) return { error: tr("Bara admin kan ta bort projekt.") };
-  const { error } = await admin.supabase.from("subprojects").delete().eq("id", id).eq("project_id", projectId);
+  const { error } = await admin.supabase
+    .from("subprojects")
+    .update({ active: false, deleted_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("project_id", projectId);
   if (error) return { error: tr("Projektet kunde inte tas bort.") };
   refreshProject(projectId);
   return {};

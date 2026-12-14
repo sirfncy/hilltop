@@ -18,10 +18,22 @@ import { Notice } from "@/components/Notice";
 
 type Run = (action: () => Promise<{ error?: string }>) => void;
 
+/**
+ * Panelens öppna läge och flik ligger utanför komponenten, så att panelen står kvar öppen
+ * om sidan ritas om efter en ändring (t.ex. när ett nytt projekt läggs till).
+ */
+const remembered: { openFor: string | null; tab: Tab } = { openFor: null, tab: "general" };
+type Tab = "general" | "projects";
+
 /** Kugghjul (bara för admin) som öppnar projektets inställningar i en sidopanel. */
 export function ProjectSettingsButton({ project, people, subprojects }: { project: Project; people: Person[]; subprojects: Subproject[] }) {
   const tr = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(() => remembered.openFor === project.id);
+  const setOpen = (next: boolean) => {
+    remembered.openFor = next ? project.id : null;
+    if (!next) remembered.tab = "general";
+    setOpenState(next);
+  };
   return (
     <>
       <button
@@ -53,6 +65,11 @@ function SettingsPanel({
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [tab, setTabState] = useState<Tab>(remembered.tab);
+  const setTab = (next: Tab) => {
+    remembered.tab = next;
+    setTabState(next);
+  };
 
   const run: Run = (action) =>
     startTransition(async () => {
@@ -61,88 +78,134 @@ function SettingsPanel({
     });
 
   const personOptions = people.map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? tr("Okänd") }));
+  const tabs: { key: Tab; label: string; count?: number }[] = [
+    { key: "general", label: tr("Allmänt") },
+    { key: "projects", label: tr("Projekt"), count: subprojects.length },
+  ];
 
   return (
-    <Slideover onClose={onClose} closing={closing} label={tr("Projektinställningar")} width={460}>
-    <header className="flex items-center gap-2 border-b border-line px-6 py-3">
-      <Settings size={16} className="text-muted" />
-      <h2 className="font-medium">{tr("Inställningar")}</h2>
-      <span className="truncate text-xs text-muted">{project.name}</span>
-      <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
-        <X size={18} />
-      </button>
+    <Slideover onClose={onClose} closing={closing} label={tr("Projektinställningar")} width={480}>
+    <header className="border-b border-line px-6 pt-3">
+      <div className="flex items-center gap-2">
+        <Settings size={16} className="text-muted" />
+        <h2 className="font-medium">{tr("Inställningar")}</h2>
+        <span className="truncate text-xs text-muted">{project.name}</span>
+        <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+          <X size={18} />
+        </button>
+      </div>
+      <div role="tablist" aria-label={tr("Inställningar")} className="mt-3 flex gap-6">
+        {tabs.map((x) => (
+          <button
+            key={x.key}
+            type="button"
+            role="tab"
+            aria-selected={x.key === tab}
+            onClick={() => setTab(x.key)}
+            className={`-mb-px inline-flex items-center gap-1.5 rounded-none border-b-[3px] pb-2.5 text-sm transition-colors ${
+              x.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
+            }`}
+          >
+            {x.label}
+            {!!x.count && <span className="text-xs text-muted">{x.count}</span>}
+          </button>
+        ))}
+      </div>
     </header>
 
-    <div className={`flex-1 space-y-8 overflow-y-auto px-6 py-6 ${pending ? "opacity-70" : ""}`}>
+    <div role="tabpanel" className={`flex-1 space-y-8 overflow-y-auto px-6 py-6 ${pending ? "opacity-70" : ""}`}>
       {error && (
         <Notice tone="error">{error}</Notice>
       )}
 
-      <Field label={tr("Status")} hint={project.status === "pausat" ? tr("Pausade projekt syns bara under Projekt.") : undefined}>
-        <Choice
-          label={tr("Status")}
-          value={project.status === "pausat" ? "pausat" : "aktivt"}
-          options={[
-            ["aktivt", tr("Aktivt")],
-            ["pausat", tr("Pausat")],
-          ]}
-          onChange={(status) => run(() => updateProjectSettings(project.id, { status }))}
-        />
-      </Field>
+      {tab === "general" ? (
+        <>
+          <Field label={tr("Status")} hint={project.status === "pausat" ? tr("Pausade projekt syns bara under Projekt.") : undefined}>
+            <Choice
+              label={tr("Status")}
+              value={project.status === "pausat" ? "pausat" : "aktivt"}
+              options={[
+                ["aktivt", tr("Aktivt")],
+                ["pausat", tr("Pausat")],
+              ]}
+              onChange={(status) => run(() => updateProjectSettings(project.id, { status }))}
+            />
+          </Field>
 
-      <Field label={tr("Arbetssätt")} hint={project.work_mode === "continuous" ? tr("Inga sprintar – allt som inte är klart ligger på brädet.") : undefined}>
-        <Choice
-          label={tr("Arbetssätt")}
-          value={project.work_mode}
-          options={[
-            ["sprint", tr("Sprintar")],
-            ["continuous", tr("Löpande")],
-          ]}
-          onChange={(work_mode) => run(() => updateProjectSettings(project.id, { work_mode }))}
-        />
-      </Field>
+          <Field label={tr("Arbetssätt")} hint={project.work_mode === "continuous" ? tr("Inga sprintar – allt som inte är klart ligger på brädet.") : undefined}>
+            <Choice
+              label={tr("Arbetssätt")}
+              value={project.work_mode}
+              options={[
+                ["sprint", tr("Sprintar")],
+                ["continuous", tr("Löpande")],
+              ]}
+              onChange={(work_mode) => run(() => updateProjectSettings(project.id, { work_mode }))}
+            />
+          </Field>
 
-      <label className="flex cursor-pointer items-center justify-between gap-4">
-        <span>
-          <span className="block text-sm font-medium">{tr("Debiterbar kund")}</span>
-          <span className="block text-xs text-muted">
-            {project.billable ? tr("Tid kan faktureras kunden.") : tr("Tid faktureras aldrig – valet syns inte vid tidrapportering.")}
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={project.billable}
-          onChange={(e) => {
-            const billable = e.target.checked;
-            run(() => updateProjectSettings(project.id, { billable }));
-          }}
-          className="peer sr-only"
-        />
-        <span
-          aria-hidden
-          className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-surface after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-focus"
-        />
-      </label>
+          <label className="flex cursor-pointer items-center justify-between gap-4">
+            <span>
+              <span className="block text-sm font-medium">{tr("Debiterbar kund")}</span>
+              {!project.billable && (
+                <span className="block text-xs text-muted">{tr("Tid faktureras aldrig – valet syns inte vid tidrapportering.")}</span>
+              )}
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={project.billable}
+              onChange={(e) => {
+                const billable = e.target.checked;
+                run(() => updateProjectSettings(project.id, { billable }));
+              }}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-surface after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-focus"
+            />
+          </label>
 
-      {project.billable && <HourlyRate key={project.hourly_rate ?? "none"} project={project} run={run} />}
+          {project.billable && (
+            <>
+              <Field label={tr("Timpris")}>
+                <MoneyInput
+                  key={`rate-${project.hourly_rate ?? "none"}`}
+                  value={project.hourly_rate}
+                  unit={tr("kr/timme")}
+                  label={tr("Timpris")}
+                  onSave={(hourly_rate) => run(() => updateProjectSettings(project.id, { hourly_rate }))}
+                />
+              </Field>
+              <Field label={tr("Budget")}>
+                <MoneyInput
+                  key={`budget-${project.budget ?? "none"}`}
+                  value={project.budget}
+                  unit={tr("kr")}
+                  label={tr("Budget")}
+                  onSave={(budget) => run(() => updateProjectSettings(project.id, { budget }))}
+                />
+              </Field>
+            </>
+          )}
 
-      <Budget key={project.budget ?? "none"} project={project} run={run} />
+          <Field label={tr("Projektledare")}>
+            <SearchSelect
+              label={tr("Projektledare")}
+              placeholder={tr("Välj person…")}
+              emptyLabel={tr("Ingen projektledare")}
+              options={personOptions}
+              value={project.project_manager_id ?? ""}
+              onChange={(id) => run(() => updateProjectSettings(project.id, { project_manager_id: id || null }))}
+            />
+          </Field>
 
-      <Field label={tr("Projektledare")}>
-        <SearchSelect
-          label={tr("Projektledare")}
-          placeholder={tr("Välj person…")}
-          emptyLabel={tr("Ingen projektledare")}
-          options={personOptions}
-          value={project.project_manager_id ?? ""}
-          onChange={(id) => run(() => updateProjectSettings(project.id, { project_manager_id: id || null }))}
-        />
-      </Field>
-
-      <DriveFolder key={project.drive_folder_id ?? "none"} project={project} run={run} />
-
-      <Subprojects projectId={project.id} items={subprojects} run={run} />
+          <DriveFolder key={project.drive_folder_id ?? "none"} project={project} run={run} />
+        </>
+      ) : (
+        <Subprojects projectId={project.id} billable={project.billable} items={subprojects} run={run} />
+      )}
     </div>
     </Slideover>
   );
@@ -162,61 +225,41 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   return <Segmented label={label} value={value} onChange={onChange} options={options.map(([key, text]) => ({ value: key, label: text }))} />;
 }
 
-/** Timpris i kr. Används i Statistik > Intäkter (bara debiterbar tid räknas). */
-function HourlyRate({ project, run }: { project: Project; run: Run }) {
-  const tr = useT();
-  const [text, setText] = useState(project.hourly_rate == null ? "" : String(project.hourly_rate).replace(".", ","));
+/** Belopp i kr (timpris eller budget). Tomt = inget värde. Sparas när fältet lämnas. */
+function MoneyInput({
+  value,
+  unit,
+  label,
+  placeholder = "0",
+  onSave,
+}: {
+  value: number | null;
+  unit: string;
+  label: string;
+  placeholder?: string;
+  onSave: (value: number | null) => void;
+}) {
+  const [text, setText] = useState(value == null ? "" : String(value).replace(".", ","));
   const save = () => {
     const clean = text.trim().replace(/\s/g, "").replace(",", ".");
-    const value = clean === "" ? null : Number(clean);
-    if (value === project.hourly_rate || (value !== null && Number.isNaN(value))) return;
-    run(() => updateProjectSettings(project.id, { hourly_rate: value }));
+    const next = clean === "" ? null : Number(clean);
+    if (next === value || (next !== null && Number.isNaN(next))) return;
+    onSave(next);
   };
   return (
-    <Field label={tr("Timpris")}>
-      <div className="relative">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={save}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          inputMode="decimal"
-          placeholder="0"
-          aria-label={tr("Timpris")}
-          className="w-full rounded-lg border border-line py-1.5 pl-3 pr-16 text-sm tabular-nums outline-none focus:border-primary"
-        />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{tr("kr/timme")}</span>
-      </div>
-    </Field>
-  );
-}
-
-/** Budget i kr. Går att överskrida – intäkten jämförs med budgeten under Statistik. */
-function Budget({ project, run }: { project: Project; run: Run }) {
-  const tr = useT();
-  const [text, setText] = useState(project.budget == null ? "" : String(project.budget).replace(".", ","));
-  const save = () => {
-    const clean = text.trim().replace(/\s/g, "").replace(",", ".");
-    const value = clean === "" ? null : Number(clean);
-    if (value === project.budget || (value !== null && Number.isNaN(value))) return;
-    run(() => updateProjectSettings(project.id, { budget: value }));
-  };
-  return (
-    <Field label={tr("Budget")} hint={tr("Går att överskrida – syns under Statistik när den gör det.")}>
-      <div className="relative">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={save}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          inputMode="decimal"
-          placeholder="0"
-          aria-label={tr("Budget")}
-          className="w-full rounded-lg border border-line py-1.5 pl-3 pr-10 text-sm tabular-nums outline-none focus:border-primary"
-        />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{tr("kr")}</span>
-      </div>
-    </Field>
+    <div className="relative">
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        inputMode="decimal"
+        placeholder={placeholder}
+        aria-label={label}
+        className="w-full rounded-lg border border-line bg-surface py-1.5 pl-3 pr-20 text-sm tabular-nums outline-none focus:border-primary"
+      />
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{unit}</span>
+    </div>
   );
 }
 
@@ -225,7 +268,7 @@ function DriveFolder({ project, run }: { project: Project; run: Run }) {
   const tr = useT();
   const [text, setText] = useState("");
   return (
-    <Field label={tr("Google Drive-mapp")} hint={tr("Allt i mappen och dess undermappar visas automatiskt under Dokument.")}>
+    <Field label={tr("Google Drive-mapp")}>
       {project.drive_folder_id ? (
         <div className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm">
           <FolderOpen size={16} className="shrink-0 text-muted" />
@@ -273,115 +316,129 @@ function DriveFolder({ project, run }: { project: Project; run: Run }) {
   );
 }
 
-/** Subprojekt, t.ex. "Bolån" och "Retainer". Bara för fakturering och tidrapportering. */
-function Subprojects({ projectId, items, run }: { projectId: string; items: Subproject[]; run: Run }) {
+/**
+ * Subprojekt, t.ex. "Bolån" och "Retainer" – för fakturering och tidrapportering.
+ * Borttagna försvinner ur listan och tidrapporteringen, men redan registrerad tid finns kvar under Statistik.
+ */
+function Subprojects({ projectId, billable, items, run }: { projectId: string; billable: boolean; items: Subproject[]; run: Run }) {
   const tr = useT();
   const [name, setName] = useState("");
-  const [adding, setAdding] = useState(false);
   return (
-    <div>
-      <p className="text-sm font-medium">{tr("Projekt")}</p>
-      <p className="mt-0.5 text-xs text-muted">{tr("För fakturering och tidrapportering. Finns det projekt väljer man ett när man registrerar tid.")}</p>
-      {items.length > 0 && (
-        <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
-          {items.map((sp) => (
-            <li key={sp.id} className="group flex items-center gap-2 px-3 py-1.5 text-sm">
-              <input
-                defaultValue={sp.name}
-                aria-label={tr("Namn på {name}", { name: sp.name })}
-                onBlur={(e) => {
-                  const next = e.target.value.trim();
-                  if (next && next !== sp.name) run(() => updateSubproject(projectId, sp.id, { name: next }));
-                  else e.target.value = sp.name;
-                }}
-                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                className={`min-w-0 flex-1 rounded px-1 py-0.5 outline-none hover:bg-subtle focus:bg-subtle ${sp.active ? "" : "text-muted line-through"}`}
-              />
-              <SubprojectRate key={sp.hourly_rate ?? "none"} projectId={projectId} subproject={sp} run={run} />
-              <button
-                type="button"
-                onClick={() => run(() => updateSubproject(projectId, sp.id, { active: !sp.active }))}
-                className="rounded-md px-2 py-0.5 text-xs text-muted hover:bg-subtle hover:text-ink"
-              >
-                {sp.active ? tr("Avsluta") : tr("Återaktivera")}
-              </button>
-              <button
-                type="button"
-                aria-label={tr("Ta bort {name}", { name: sp.name })}
-                onClick={() => run(() => deleteSubproject(projectId, sp.id))}
-                className="rounded p-1 text-muted opacity-0 hover:text-alert focus:opacity-100 group-hover:opacity-100"
-              >
-                <Trash2 size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {adding ? (
-        <form
-          className="mt-2 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!name.trim()) return setAdding(false);
-            run(() => createSubproject(projectId, name));
-            setName("");
-          }}
-        >
-          <input
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.stopPropagation();
-                setAdding(false);
-              }
-            }}
-            placeholder={tr("Namn, t.ex. Retainer")}
-            aria-label={tr("Namn på nytt projekt")}
-            className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm outline-none focus:border-primary"
-          />
-          <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover">
-            {tr("Lägg till")}
-          </button>
-        </form>
-      ) : (
+    <div className="space-y-3">
+      {items.length === 0 && <p className="py-6 text-center text-sm text-muted">{tr("Inga projekt än.")}</p>}
+      {items.map((sp) => (
+        <SubprojectCard key={sp.id} projectId={projectId} billable={billable} subproject={sp} run={run} />
+      ))}
+      <form
+        className="flex gap-2 pt-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          run(() => createSubproject(projectId, name));
+          setName("");
+        }}
+      >
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={tr("Namn, t.ex. Retainer")}
+          aria-label={tr("Namn på nytt projekt")}
+          className="min-w-0 flex-1 rounded-lg border border-line px-3 py-1.5 text-sm outline-none focus:border-primary"
+        />
         <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="mt-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
+          type="submit"
+          disabled={!name.trim()}
+          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
-          <Plus size={13} />
-          {tr("Lägg till projekt")}
+          <Plus size={14} />
+          {tr("Lägg till")}
         </button>
-      )}
+      </form>
     </div>
   );
 }
 
-/** Eget timpris per subprojekt – tomt ärver projektets. 0 kr gör att "Ej deb." syns vid tidrapportering. */
-function SubprojectRate({ projectId, subproject, run }: { projectId: string; subproject: Subproject; run: Run }) {
+function SubprojectCard({ projectId, billable, subproject: sp, run }: { projectId: string; billable: boolean; subproject: Subproject; run: Run }) {
   const tr = useT();
-  const [text, setText] = useState(subproject.hourly_rate == null ? "" : String(subproject.hourly_rate).replace(".", ","));
-  const save = () => {
-    const clean = text.trim().replace(/\s/g, "").replace(",", ".");
-    const value = clean === "" ? null : Number(clean);
-    if (value === subproject.hourly_rate || (value !== null && Number.isNaN(value))) return;
-    run(() => updateSubproject(projectId, subproject.id, { hourly_rate: value }));
-  };
+  const [confirming, setConfirming] = useState(false);
   return (
-    <div className="relative shrink-0">
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        inputMode="decimal"
-        placeholder={tr("Ärver")}
-        title={tr("Eget timpris – tomt ärver projektets")}
-        aria-label={tr("Timpris för {name}", { name: subproject.name })}
-        className="w-20 rounded px-1.5 py-0.5 text-right text-xs tabular-nums outline-none hover:bg-subtle focus:bg-subtle"
-      />
+    <div className="rounded-xl border border-line p-4">
+      <div className="flex items-center gap-2">
+        <input
+          defaultValue={sp.name}
+          aria-label={tr("Namn på {name}", { name: sp.name })}
+          onBlur={(e) => {
+            const next = e.target.value.trim();
+            if (next && next !== sp.name) run(() => updateSubproject(projectId, sp.id, { name: next }));
+            else e.target.value = sp.name;
+          }}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className={`-mx-1.5 min-w-0 flex-1 rounded-md px-1.5 py-1 text-sm font-medium outline-none hover:bg-subtle focus:bg-subtle ${sp.active ? "" : "text-muted"}`}
+        />
+        {!sp.active && (
+          <button
+            type="button"
+            onClick={() => run(() => updateSubproject(projectId, sp.id, { active: true }))}
+            className="rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
+          >
+            {tr("Återaktivera")}
+          </button>
+        )}
+        {confirming ? (
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
+            >
+              {tr("Avbryt")}
+            </button>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => run(() => deleteSubproject(projectId, sp.id))}
+              className="rounded-md px-2 py-1 text-xs font-medium text-alert hover:bg-subtle"
+            >
+              {tr("Ta bort")}
+            </button>
+          </span>
+        ) : (
+          <button
+            type="button"
+            aria-label={tr("Ta bort {name}", { name: sp.name })}
+            title={tr("Ta bort")}
+            onClick={() => setConfirming(true)}
+            className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-alert"
+          >
+            <Trash2 size={15} />
+          </button>
+        )}
+      </div>
+      {billable && (
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="mb-1 block text-xs text-muted">{tr("Timpris")}</span>
+            <MoneyInput
+              key={`rate-${sp.hourly_rate ?? "none"}`}
+              value={sp.hourly_rate}
+              unit={tr("kr/timme")}
+              placeholder={tr("Ärver")}
+              label={tr("Timpris för {name}", { name: sp.name })}
+              onSave={(hourly_rate) => run(() => updateSubproject(projectId, sp.id, { hourly_rate }))}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs text-muted">{tr("Budget")}</span>
+            <MoneyInput
+              key={`budget-${sp.budget ?? "none"}`}
+              value={sp.budget}
+              unit={tr("kr")}
+              label={tr("Budget för {name}", { name: sp.name })}
+              onSave={(budget) => run(() => updateSubproject(projectId, sp.id, { budget }))}
+            />
+          </label>
+        </div>
+      )}
     </div>
   );
 }

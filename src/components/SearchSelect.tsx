@@ -18,6 +18,7 @@ export function SearchSelect({
   emptyLabel,
   disabled,
   label,
+  size = "md",
 }: {
   options: SearchOption[];
   value: string;
@@ -27,6 +28,8 @@ export function SearchSelect({
   emptyLabel?: string;
   disabled?: boolean;
   label: string;
+  /** sm = 32 px hög, för täta rader där den står bredvid små fält och knappar */
+  size?: "md" | "sm";
 }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
@@ -56,7 +59,7 @@ export function SearchSelect({
   }
 
   return (
-    <div className="relative mt-1">
+    <div className={`relative ${size === "sm" ? "" : "mt-1"}`}>
       <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
       <input
         ref={input}
@@ -100,7 +103,7 @@ export function SearchSelect({
             setQuery("");
           }
         }}
-        className="w-full truncate rounded-lg border border-line bg-surface py-2 pl-9 pr-9 outline-none placeholder:text-muted focus:border-primary disabled:text-muted"
+        className={`w-full truncate border border-line bg-surface pl-9 pr-9 outline-none ${size === "sm" ? "h-8 rounded-md text-sm" : "rounded-lg py-2"} placeholder:text-muted focus:border-primary disabled:text-muted`}
       />
       {value && !disabled && !open && (
         <button

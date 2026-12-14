@@ -305,6 +305,9 @@ select {
 .slideover-scrim { animation: fade-in 150ms ease-out; }
 .slideover-scrim[data-closing] { animation: fade-out 160ms ease-in forwards; }
 
+/* Den svävande Skapa-raden nere till höger får inte täcka slutet av en sidopanel: extra luft att scrolla till */
+.slideover .overflow-y-auto:not([class*="max-h"]) { padding-bottom: 7rem; }
+
 /* Sidans innehåll tonas in mjukt vid sidbyte */
 main > * { animation: fade-up 200ms ease-out; }
 

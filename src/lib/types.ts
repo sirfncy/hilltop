@@ -68,6 +68,8 @@ export type Subproject = {
   active: boolean;
   /** Eget timpris (null = ärver projektets timpris) */
   hourly_rate: number | null;
+  /** Egen budget i kr (null = ingen) */
+  budget: number | null;
 };
 
 export type ProjectTask = {

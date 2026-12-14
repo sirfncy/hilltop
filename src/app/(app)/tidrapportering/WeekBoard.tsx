@@ -297,9 +297,9 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
     });
 
   return (
-    <li className={`rounded-lg border border-line bg-surface px-2.5 py-2 ${pending ? "opacity-60" : ""}`}>
+    <li className={`rounded-lg border border-line bg-surface py-2 pl-4 pr-2.5 ${pending ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        <Icon size={14} className={`shrink-0 ${iconTone}`} aria-hidden />
+        <Icon size={14} className={`mr-1 shrink-0 ${iconTone}`} aria-hidden />
         {key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{key}</span>}
         <span className="min-w-0 flex-1 truncate text-sm">
           {title}
@@ -322,6 +322,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
                 setError(null);
               }}
               placeholder={tr("Välj kund…")}
+              size="sm"
             />
           </div>
         )}
@@ -333,7 +334,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
               setError(null);
             }}
             aria-label={tr("Projekt")}
-            className="h-7 max-w-40 shrink-0 rounded-md border border-line bg-surface px-1.5 text-xs outline-none focus:border-primary"
+            className="h-8 max-w-40 shrink-0 rounded-md border border-line bg-surface px-1.5 text-xs outline-none focus:border-primary"
           >
             <option value="">{tr("Välj projekt…")}</option>
             {subprojects.map((sp) => (
@@ -343,7 +344,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
             ))}
           </select>
         )}
-        <label className="flex items-baseline gap-1 rounded-md border border-line px-2 py-1 focus-within:border-primary">
+        <label className="flex h-8 w-16 shrink-0 items-center gap-1 rounded-md border border-line px-2 focus-within:border-primary">
           <input
             value={hours}
             autoFocus={autoFocusHours}
@@ -352,7 +353,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
             onKeyDown={(e) => e.key === "Enter" && save()}
             placeholder="0"
             aria-label={tr("Timmar")}
-            className="field-sizing-content min-w-[2ch] max-w-14 bg-transparent text-right text-sm tabular-nums outline-none"
+            className="w-full min-w-0 bg-transparent text-right text-sm tabular-nums outline-none"
           />
           <span className="text-xs text-muted">h</span>
         </label>
@@ -360,7 +361,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
           type="button"
           onClick={save}
           disabled={pending}
-          className="rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+          className="h-8 shrink-0 rounded-md bg-primary px-2.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
           {tr("Spara")}
         </button>
