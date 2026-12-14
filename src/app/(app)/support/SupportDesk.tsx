@@ -105,8 +105,9 @@ export function SupportDesk({
         </Notice>
       )}
 
-      {/* Diagrammen överst, alla i samma vita box */}
-      <section aria-label={tr("Statistik")} className="mb-10 grid gap-4 lg:grid-cols-3">
+      {/* Diagrammen överst på stor skärm, sist på mobil */}
+      <div className="flex flex-col gap-10">
+      <section aria-label={tr("Statistik")} className="order-last grid gap-4 lg:order-none lg:grid-cols-3">
         <TypeChart tickets={tickets} now={now} />
         <SlaChart tickets={tickets} now={now} />
         <IncomingChart tickets={tickets} todayISO={todayISO} />
@@ -189,9 +190,10 @@ export function SupportDesk({
             </ul>
           </div>
         )}
-        {/* Luft nertill så den flytande knappraden inte täcker sista ärendet */}
-        <div className="h-6" aria-hidden />
       </section>
+      </div>
+      {/* Luft nertill så den flytande knappraden inte täcker det sista på sidan */}
+      <div className="h-6" aria-hidden />
 
       {isAdmin && settingsOpen && (
         <SupportSettingsPanel
@@ -383,9 +385,9 @@ function TicketRow({
   return (
     <li className={`${ROW} group relative py-3 transition-colors hover:bg-subtle`}>
       <PriorityIcon priority={t.priority} />
-      <button type="button" onClick={onOpen} className="min-w-0 truncate text-left text-sm after:absolute after:inset-0">
-        {t.key && <span className="mr-2 text-muted">{t.key}</span>}
-        <span className="font-medium">{t.title}</span>
+      <button type="button" onClick={onOpen} className="min-w-0 text-left text-sm after:absolute after:inset-0 md:truncate">
+        {t.key && <span className="block text-xs text-muted md:mr-2 md:inline md:text-sm">{t.key}</span>}
+        <span className="line-clamp-2 break-words font-medium md:inline">{t.title}</span>
       </button>
       <span className="hidden truncate text-sm text-ink-2 lg:block">{t.project_name}</span>
       <span className="hidden 2xl:block">

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { StatsSkeleton } from "@/components/Skeletons";
+import { SupportSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
 import { getSupportDashboard } from "@/lib/data/support";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -13,7 +13,7 @@ export const metadata = { title: "Support · Hilltop" };
 export default function Page() {
   return (
     <div className="page">
-      <Suspense fallback={<StatsSkeleton />}>
+      <Suspense fallback={<SupportSkeleton />}>
         <Support />
       </Suspense>
     </div>

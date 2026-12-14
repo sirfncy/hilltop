@@ -689,3 +689,77 @@ export function PanelSkeleton() {
     </ol>
   );
 }
+
+/* ───────────────────────── Support ───────────────────────── */
+
+/** Box med rubrik, undertext och en ring – samma mått som diagrammen på Support. */
+function ChartCard({ bars = false }: { bars?: boolean }) {
+  return (
+    <div className="flex flex-col items-center rounded-xl border border-line bg-surface p-5">
+      <Skeleton className="h-3.5 w-28" />
+      <Skeleton className="mt-1.5 h-3 w-24" />
+      <div className="mt-3 flex h-32 w-full items-center justify-center">
+        {bars ? (
+          <div className="flex h-24 w-full items-end gap-3">
+            {["h-2/5", "h-2/5", "h-4/5", "h-4/5"].map((h, i) => (
+              <Skeleton key={i} className={`${h} flex-1 rounded-b-none rounded-t-[4px]`} />
+            ))}
+          </div>
+        ) : (
+          <div className="size-32 animate-pulse rounded-full border-[21px] border-line/70" aria-hidden />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Support: rubrik, tre diagram (sist på mobil), filterrad och ärendelista. */
+export function SupportSkeleton() {
+  return (
+    <Status>
+      <header className="flex items-center justify-between gap-4 pb-8">
+        <div>
+          <Skeleton className="h-8 w-32" />
+          <div className="mt-2 flex items-center gap-2">
+            <Skeleton className="size-7 rounded-full" />
+            <Skeleton className="h-3.5 w-40" />
+          </div>
+        </div>
+        <IconBtn />
+      </header>
+      <div className="flex flex-col gap-10">
+        <div className="order-last grid gap-4 lg:order-none lg:grid-cols-3">
+          <ChartCard />
+          <ChartCard />
+          <ChartCard bars />
+        </div>
+        <div>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <Btn w="w-44" />
+            <Btn w="w-48" />
+            <Btn w="w-20" />
+            <Btn w="w-16" />
+            <Btn w="w-16" />
+          </div>
+          <div className={CARD}>
+            <div className="flex h-[33px] items-center border-b border-line px-4">
+              <Skeleton className="ml-8 h-3 w-14" />
+            </div>
+            <ul className="divide-y divide-line">
+              {Array.from({ length: 6 }, (_, i) => (
+                <li key={i} className="flex h-[53px] items-center gap-4 px-4">
+                  <Skeleton className="size-4 shrink-0" />
+                  <Skeleton className="h-4 w-14 shrink-0" />
+                  <Skeleton className={`h-4 ${pick(i)} max-w-80`} />
+                  <Skeleton className="ml-auto hidden h-5 w-20 rounded-full md:block" />
+                  <Skeleton className="h-5 w-20 rounded" />
+                  <Skeleton className="size-7 shrink-0 rounded-full" />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </Status>
+  );
+}
