@@ -43,7 +43,7 @@ export type StatsRow = {
  * Sprintärenden delas lika på sprintens vardagar. Ärenden i "att göra" utan sprint räknas på dagens vecka.
  */
 export async function getStats(period: StatsPeriod, personId: string | null, today: Date): Promise<StatsRow[]> {
-  const projects = await getProjects({ includePaused: true });
+  const projects = await getProjects(true);
   const rows = new Map<string, StatsRow>(
     projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0, amount: 0, subs: [], budget: null, totalAmount: 0 }]),
   );

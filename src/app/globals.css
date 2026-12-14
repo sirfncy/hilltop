@@ -100,7 +100,7 @@ html[data-accent="green"] {
   --color-primary-hover: #3d6660;
   --color-primary-soft: #e5f0ee;
   --color-primary-200: #c0ddd6;
-  --color-cloud: #e3efec;
+  --color-cloud: #cfe3dd;
 }
 
 /* Gul */
@@ -115,7 +115,7 @@ html[data-accent="yellow"] {
   --color-primary-hover: #6b5520;
   --color-primary-soft: #f8f6ea;
   --color-primary-200: #f3eed3;
-  --color-cloud: #f5f1e1;
+  --color-cloud: #f0ead5;
 }
 
 /* Mörkt läge, i huvudsak gråskala. data-theme="dark" sätts av lib/theme.ts:

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Person, Profile } from "@/lib/types";
@@ -10,8 +11,8 @@ export const DEMO_PEOPLE: Person[] = [
   { id: "demo-maja", full_name: "Maja Ek", email: "maja@example.com" },
 ];
 
-/** Alla aktiva användare – för att välja vem en task är tilldelad. */
-export async function getPeople(): Promise<Person[]> {
+/** Alla aktiva användare – för att välja vem en task är tilldelad. Memoiserad per request (sidomenyn och sidan behöver ofta samma lista). */
+export const getPeople = cache(async (): Promise<Person[]> => {
   if (!isSupabaseConfigured) return DEMO_PEOPLE;
 
   const supabase = await createClient();
@@ -26,7 +27,7 @@ export async function getPeople(): Promise<Person[]> {
     return [];
   }
   return data;
-}
+});
 
 /** Inloggad användares roll (null om utloggad). I demoläge: admin, så allt syns. */
 export async function getMyRole(): Promise<Profile["role"] | null> {

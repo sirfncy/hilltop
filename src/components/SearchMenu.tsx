@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
+  Clock,
   ExternalLink,
   FileText,
   FolderKanban,
@@ -19,17 +20,18 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { searchEverything, type SearchCategory, type SearchHit } from "@/lib/actions/search";
+import { getRecentHits, searchEverything, type SearchCategory, type SearchHit } from "@/lib/actions/search";
 import { canSee, adminNav, mainNav } from "@/lib/navigation";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
 import type { AppRole } from "@/lib/types";
 
-type Group = SearchCategory | "page";
+type Group = SearchCategory | "page" | "recent";
 
 /** Ordningen kategorierna visas i. */
 const GROUPS: { key: Group; label: string; icon: LucideIcon }[] = [
+  { key: "recent", label: "Senaste", icon: Clock },
   { key: "page", label: "Sidor", icon: FolderKanban },
   { key: "project", label: "Kunder", icon: Building2 },
   { key: "task", label: "Ärenden", icon: SquareCheck },
@@ -49,6 +51,7 @@ export function SearchMenu({ role, locale, shortcut = true, customer = false }: 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
+  const [recent, setRecent] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -86,6 +89,14 @@ export function SearchMenu({ role, locale, shortcut = true, customer = false }: 
     return () => document.removeEventListener("keydown", esc);
   }, [open]);
 
+  // Senast öppnade ärenden – visas innan man hunnit skriva något.
+  useEffect(() => {
+    if (!open) return;
+    getRecentHits()
+      .then(setRecent)
+      .catch(() => setRecent([]));
+  }, [open]);
+
   // Realtid: sök medan man skriver. Gamla svar som kommer sent kastas bort.
   useEffect(() => {
     if (!open) return;
@@ -103,7 +114,16 @@ export function SearchMenu({ role, locale, shortcut = true, customer = false }: 
 
   const rows = useMemo<Row[]>(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return [];
+    if (!q) {
+      return recent.map((h) => ({
+        id: h.id,
+        group: "recent" as const,
+        title: h.title,
+        detail: h.detail,
+        href: h.href,
+        icon: GROUPS.find((g) => g.key === "task")?.icon ?? Search,
+      }));
+    }
     const pages: Row[] = customer ? [] : [...mainNav, ...adminNav]
       .filter((i) => canSee(i, role) && !i.comingSoon && t(locale, i.label).toLowerCase().includes(q))
       .map((i) => ({ id: i.href, group: "page", title: t(locale, i.label), detail: null, href: i.href, icon: i.icon }));
@@ -122,7 +142,7 @@ export function SearchMenu({ role, locale, shortcut = true, customer = false }: 
       icon: GROUPS.find((g) => g.key === h.category)?.icon ?? Search,
     }));
     return [...pages, ...found];
-  }, [hits, query, role, locale, tz, customer]);
+  }, [hits, query, role, locale, tz, customer, recent]);
 
   // Sorterat per kategori; tangentbordspilarna följer samma ordning
   const sections = useMemo(
@@ -210,7 +230,7 @@ export function SearchMenu({ role, locale, shortcut = true, customer = false }: 
               </div>
 
               <div ref={list} id="search-results" role="listbox" className="overflow-y-auto p-3">
-                {!hasQuery && <p className="px-3 py-12 text-center text-base text-muted">{t(locale, "Börja skriva för att söka i allt.")}</p>}
+                {!hasQuery && recent.length === 0 && <p className="px-3 py-12 text-center text-base text-muted">{t(locale, "Börja skriva för att söka i allt.")}</p>}
                 {hasQuery && !loading && flat.length === 0 && (
                   <p className="px-3 py-12 text-center text-base text-muted">
                     {t(locale, "Inga träffar för")} ”{query.trim()}”

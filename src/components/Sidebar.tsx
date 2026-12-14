@@ -122,7 +122,7 @@ export function Sidebar({
 
   const brand = (
     <>
-      <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
+      <span className="font-display text-2xl font-bold tracking-tight">Hilltop</span>
       {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
     </>
   );
@@ -153,7 +153,7 @@ export function Sidebar({
       }`}
     >
       <div className="flex items-center px-5 pb-6 pt-6">
-        <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>
+        <span className="font-display text-2xl font-bold tracking-tight">Hilltop</span>
         {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
         <span className="hidden md:contents">
           <SearchMenu role={profile.role} locale={locale} />

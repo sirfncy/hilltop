@@ -25,6 +25,7 @@ import { Releases } from "./Releases";
 import { ProjectName } from "./ProjectName";
 import { ProjectTasks } from "./ProjectTasks";
 import { Notice } from "@/components/Notice";
+import { LinkSpinner } from "@/components/Spinner";
 
 export const metadata = { title: "Projekt · Hilltop" };
 
@@ -119,7 +120,9 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {t.label} {t.count != null && <span className="text-xs text-muted">{t.count}</span>}
+            <LinkSpinner size={14}>
+              {t.label} {t.count != null && <span className="text-xs text-muted">{t.count}</span>}
+            </LinkSpinner>
           </Link>
         ))}
       </nav>}

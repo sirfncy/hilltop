@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { DEMO_PEOPLE } from "./people";
@@ -13,8 +14,10 @@ const nameOf = (profiles: unknown) => (profiles as { full_name: string | null } 
 /**
  * Alla projekt med antal tasks. Pausade projekt syns ingenstans utom i projektlistan
  * (includePaused), där de är tydligt markerade.
+ * Tar en boolean (inte ett options-objekt) så att React cache() kan memoisera per
+ * request – sidomenyn och själva sidan efterfrågar ofta samma lista.
  */
-export async function getProjects({ includePaused = false }: { includePaused?: boolean } = {}): Promise<ProjectSummary[]> {
+export const getProjects = cache(async (includePaused = false): Promise<ProjectSummary[]> => {
   if (!isSupabaseConfigured) {
     return DEMO_PROJECTS.filter((p) => includePaused || (p.status as ProjectSummary["status"]) !== "pausat").map((p) => ({
       id: p.id,
@@ -51,7 +54,7 @@ export async function getProjects({ includePaused = false }: { includePaused?: b
       open_count: list.filter((t) => t.status !== "done").length,
     };
   });
-}
+});
 
 /** Ett projekt med inställningar. Tasks hämtas med getBoardView(projektId). */
 export async function getProject(id: string): Promise<Project | null> {

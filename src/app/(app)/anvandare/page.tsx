@@ -9,6 +9,7 @@ import { getProjects } from "@/lib/data/projects";
 import { serviceConfigured } from "@/lib/supabase/service";
 import { InvitedList, UserList } from "./AdminUsers";
 import { InviteButton } from "./InvitePanel";
+import { LinkSpinner } from "@/components/Spinner";
 
 export const metadata = { title: "Användare · Hilltop" };
 
@@ -32,7 +33,7 @@ export default function Page({ searchParams }: PageProps<"/anvandare">) {
 
 /** Bjud in-knappen med projekten kunder kan kopplas till. */
 async function Invite() {
-  const projects = await getProjects({ includePaused: true });
+  const projects = await getProjects(true);
   return <InviteButton canInvite={serviceConfigured} projects={projects.map((p) => ({ id: p.id, name: p.name }))} />;
 }
 
@@ -62,8 +63,10 @@ async function Users({ searchParams }: Pick<PageProps<"/anvandare">, "searchPara
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {t.label}
-            <span className="rounded-full bg-subtle px-1.5 text-xs font-normal text-muted">{t.count}</span>
+            <LinkSpinner size={14}>
+              {t.label}
+              <span className="rounded-full bg-subtle px-1.5 text-xs font-normal text-muted">{t.count}</span>
+            </LinkSpinner>
           </Link>
         ))}
       </nav>

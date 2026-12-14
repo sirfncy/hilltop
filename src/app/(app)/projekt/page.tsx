@@ -20,7 +20,7 @@ export default function Page() {
 }
 
 async function ProjectList() {
-  const [projects, profile, tr] = await Promise.all([getProjects({ includePaused: true }), getCurrentProfile(), getT()]);
+  const [projects, profile, tr] = await Promise.all([getProjects(true), getCurrentProfile(), getT()]);
   const canCreate = profile?.role === "admin"; // bara admin kan lägga till nya kunder
 
   return (

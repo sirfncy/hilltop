@@ -35,7 +35,14 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // favicon.ico saknar cache-busting (till skillnad från icon.svg/apple-icon.png,
+      // som får en hash i URL:en) och skulle annars cachas i ett år (immutable) av
+      // Next.js egen statiska hantering – det gjorde att en ny favicon aldrig slog
+      // igenom på live, bara i localhost där den cachen inte används.
+      { source: "/favicon.ico", headers: [{ key: "Cache-Control", value: "public, max-age=3600, must-revalidate" }] },
+    ];
   },
   turbopack: {
     rules: {

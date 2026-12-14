@@ -161,3 +161,41 @@ export async function searchEverything(raw: string): Promise<SearchHit[]> {
   }
   return out;
 }
+
+/**
+ * Senast öppnade ärenden (innan man hunnit skriva något i sökrutan). Bygger på
+ * task_reads – samma tabell som "sedd av"-ikonen – filtrerad till den inloggade.
+ */
+export async function getRecentHits(): Promise<SearchHit[]> {
+  if (!isSupabaseConfigured) return [];
+  const me = await getCurrentProfile();
+  if (!me) return [];
+  const supabase = await createClient();
+  const tr = await getT();
+
+  const { data, error } = await supabase
+    .from("task_reads")
+    .select("seen_at, tasks(id, title, status, project_id, number, projects(name, code))")
+    .eq("user_id", me.id)
+    .order("seen_at", { ascending: false })
+    .limit(5);
+  if (error) {
+    console.error("getRecentHits:", error.message);
+    return [];
+  }
+
+  type Row = { tasks: { id: string; title: string; status: string; project_id: string | null; number: number | null; projects: { name: string; code: string | null } | null } | null };
+  return (data as unknown as Row[])
+    .map((r) => r.tasks)
+    .filter((t): t is NonNullable<Row["tasks"]> => Boolean(t))
+    .map((t) => {
+      const code = t.projects?.code && t.number ? `${t.projects.code}-${t.number}` : null;
+      return {
+        id: t.id,
+        category: "task" as const,
+        title: t.title,
+        detail: [code, t.projects?.name, STATUS[t.status] && tr(STATUS[t.status])].filter(Boolean).join(" · "),
+        href: t.project_id ? `/projekt/${t.project_id}?arende=${t.id}` : "/mitt-arbete",
+      };
+    });
+}

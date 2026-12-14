@@ -44,7 +44,7 @@ async function SidebarWithProfile() {
   if (!profile) redirect("/login");
   if (profile.user_type === "kund") {
     // Kunden får en egen, avskalad meny: bara sina projekt och projektets flikar
-    let projects = await getProjects({ includePaused: true });
+    let projects = await getProjects(true);
     // I demoläge har demokunden bara sitt eget projekt, precis som en riktig kund
     if (!isSupabaseConfigured) projects = projects.filter((p) => p.id === DEMO_CUSTOMER_PROJECT_ID);
     return (

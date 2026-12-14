@@ -18,6 +18,7 @@ import { getMyBirthday } from "@/lib/data/birthday";
 import { getLocale } from "@/lib/locale";
 import { t as tr, type Locale } from "@/lib/i18n";
 import { LanguageSettings } from "./LanguageSettings";
+import { LinkSpinner } from "@/components/Spinner";
 
 export const metadata = { title: "Profilinställningar · Hilltop" };
 
@@ -73,7 +74,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
               t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {tr(locale, t.label)}
+            <LinkSpinner size={14}>{tr(locale, t.label)}</LinkSpinner>
           </Link>
         ))}
       </nav>

@@ -1,6 +1,7 @@
 /** Engelska översättningar (common). Nyckel = svensk text exakt som i koden. Slås ihop i src/lib/i18n.ts. */
 export const common: Record<string, string> = {
   // Allmänt
+  Senaste: "Recent",
   Laddar: "Loading",
   Igår: "Yesterday",
   och: "and",

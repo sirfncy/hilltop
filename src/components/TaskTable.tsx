@@ -314,7 +314,7 @@ export function TaskRow({
       </Cell>
       <span className={`${TASK_COL.person} flex items-center justify-end gap-2`}>
         {t.assignee_id && t.assignee_seen_at && <SeenIcon label={`${tr("Sedd av {names}", { names: t.assignee_name ?? tr("tilldelad") })} · ${formatSeen(t.assignee_seen_at, tz, locale)}`} />}
-        <AssigneeMenu people={people} value={t.assignee_id} onChange={(assignee_id) => patch(t.id, { assignee_id })} />
+        <AssigneeMenu people={people} value={t.assignee_id} onChange={(assignee_id) => patch(t.id, { assignee_id })} size="md" />
       </span>
       {trail}
     </div>

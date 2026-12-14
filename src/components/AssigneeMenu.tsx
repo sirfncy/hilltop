@@ -86,11 +86,13 @@ export function AssigneeMenu({
   value,
   onChange,
   showName = false,
+  size = "sm",
 }: {
   people: Person[];
   value: string | null;
   onChange: (personId: string | null) => void;
   showName?: boolean;
+  size?: "sm" | "md";
 }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
@@ -138,7 +140,7 @@ export function AssigneeMenu({
           showName ? "rounded-md px-1.5 py-1 hover:bg-subtle hover:ring-0" : ""
         }`}
       >
-        <Avatar name={label} src={current?.avatar_url} size={showName ? "md" : "sm"} />
+        <Avatar name={label} src={current?.avatar_url} size={showName ? "md" : size} />
         {showName && <span className={`text-sm ${label ? "" : "text-muted"}`}>{label ?? tr("Ingen")}</span>}
       </button>
 

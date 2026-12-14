@@ -584,7 +584,7 @@ function Card({
             {card.assignee_id && card.assignee_seen_at && (
               <SeenIcon label={`${t(locale, "Sedd av {names}", { names: card.assignee_name ?? t(locale, "tilldelad") })} · ${formatSeen(card.assignee_seen_at, tz, locale)}`} />
             )}
-            <AssigneeMenu people={people} value={card.assignee_id} onChange={onAssign} />
+            <AssigneeMenu people={people} value={card.assignee_id} onChange={onAssign} size="md" />
           </span>
       </div>
     </article>
