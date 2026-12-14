@@ -55,10 +55,10 @@
   --color-epic-pink-bg: #f9ebf2;   --color-epic-pink-fg: #8e3f66;   --color-epic-pink-dot: #d983ad;
   --color-epic-purple-bg: #efebf8; --color-epic-purple-fg: #5b4691; --color-epic-purple-dot: #9a85d1;
 
-  /* Support: supportärenden märks med en varm accent (följer mörkt läge via epic-orange) */
-  --color-support: var(--color-epic-orange-dot);
-  --color-support-soft: var(--color-epic-orange-bg);
-  --color-support-ink: var(--color-epic-orange-fg);
+  /* Support: supportärenden märks med temafärgen (följer tema och mörkt läge) */
+  --color-support: var(--color-primary);
+  --color-support-soft: var(--color-primary-soft);
+  --color-support-ink: var(--color-primary);
   /* Måltid (SLA): över tid / snart över tid / inom tid */
   --color-sla-late-bg: var(--color-epic-red-bg);
   --color-sla-late-fg: var(--color-epic-red-fg);
