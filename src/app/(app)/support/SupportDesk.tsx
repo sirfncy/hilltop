@@ -201,7 +201,7 @@ function ChartBox({ id, title, sub, children }: { id: string; title: string; sub
       <h2 id={id} className="text-sm font-medium">
         {title}
       </h2>
-      <p className="mb-5 text-xs text-muted">{sub}</p>
+      <p className="mb-3 text-xs text-muted">{sub}</p>
       <div className="flex flex-1 flex-col justify-center">{children}</div>
     </section>
   );
@@ -232,7 +232,7 @@ function Donut({
     <div className="flex flex-col items-center gap-4">
       <svg
         viewBox="0 0 120 120"
-        className="size-40 shrink-0 overflow-visible"
+        className="size-32 shrink-0 overflow-visible"
         role="img"
         aria-label={label}
         onMouseLeave={() => setActive(null)}
@@ -379,7 +379,7 @@ function IncomingChart({ tickets, todayISO }: { tickets: SupportTicket[]; todayI
   const max = Math.max(1, ...counts);
   return (
     <ChartBox id="support-incoming-title" title={tr("Inkomna per vecka")} sub={tr("Senaste 4 veckorna")}>
-      <div className="flex h-32 items-end gap-3" role="img" aria-label={weeks.map((w, i) => `${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`).join(", ")}>
+      <div className="flex h-24 items-end gap-3" role="img" aria-label={weeks.map((w, i) => `${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`).join(", ")}>
         {weeks.map((w, i) => (
           <div key={w} className="group relative flex h-full flex-1 flex-col items-center justify-end" title={`${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`}>
             {counts[i] > 0 && <span className="mb-1 text-[10px] tabular-nums text-muted opacity-0 transition-opacity group-hover:opacity-100">{counts[i]}</span>}
