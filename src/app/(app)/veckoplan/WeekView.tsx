@@ -94,6 +94,11 @@ export function WeekView({
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [, startTransition] = useTransition();
+  // Mobil: en dag i taget – idag om den finns i veckan, annars måndag
+  const [mobileDay, setMobileDay] = useState(() => (days.some((d) => d.iso === todayISO) ? todayISO : days[0]?.iso));
+  const shownDay = days.some((d) => d.iso === mobileDay) ? mobileDay : days[0]?.iso;
+  /** Döljer alla dagar utom den valda på små skärmar */
+  const onlyOnMobile = (iso: string) => (iso === shownDay ? "" : "max-md:hidden");
 
   if (tasks !== prevTasks) {
     setPrevTasks(tasks);
@@ -203,10 +208,31 @@ export function WeekView({
         <Notice tone="error" className="mb-3">{error}</Notice>
       )}
 
+      {/* Mobil: välj dag – kalendern visar en dag i taget */}
+      <div role="tablist" aria-label={tr("Dag")} className="mb-3 grid grid-cols-5 gap-1 rounded-xl border border-line bg-surface p-1 md:hidden">
+        {days.map((d) => {
+          const selected = d.iso === shownDay;
+          const isToday = d.iso === todayISO;
+          return (
+            <button
+              key={d.iso}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setMobileDay(d.iso)}
+              className={`flex flex-col items-center rounded-lg py-1.5 transition-colors ${selected ? "bg-primary-soft text-primary" : "text-ink-2 hover:bg-subtle"}`}
+            >
+              <span className="text-[11px] uppercase tracking-wider">{d.name.slice(0, 3)}</span>
+              <span className={`text-base ${selected || isToday ? "font-semibold" : "font-medium"} ${isToday && !selected ? "text-primary" : ""}`}>{d.dayOfMonth}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="flex min-h-0 flex-1 gap-4">
         {/* Veckogrid */}
         <div className="min-w-0 flex-1 overflow-auto rounded-xl border border-line bg-surface">
-          <div className="grid min-w-[760px] grid-cols-[56px_repeat(5,1fr)]">
+          <div className="grid grid-cols-[48px_1fr] md:min-w-[760px] md:grid-cols-[56px_repeat(5,1fr)]">
             {/* Rubrikrad */}
             <div className="sticky top-0 z-10 border-b border-line bg-surface" />
             {days.map((d) => {
@@ -214,7 +240,7 @@ export function WeekView({
               return (
                 <div
                   key={d.iso}
-                  className={`sticky top-0 z-10 border-b border-l border-line px-3 py-2 ${isToday ? "bg-subtle" : "bg-surface"}`}
+                  className={`sticky top-0 z-10 border-b border-l border-line px-3 py-2 ${isToday ? "bg-subtle" : "bg-surface"} ${onlyOnMobile(d.iso)}`}
                 >
                   <div className="text-[11px] uppercase tracking-wider text-muted">{d.name}</div>
                   <div className={`text-base ${isToday ? "font-semibold text-primary" : "font-medium"}`}>{d.dayOfMonth}</div>
@@ -228,7 +254,7 @@ export function WeekView({
               <>
                 <div className="border-b border-line" />
                 {days.map((d) => (
-                  <div key={d.iso} className="min-h-10 space-y-1.5 border-b border-l border-line p-2">
+                  <div key={d.iso} className={`min-h-10 space-y-1.5 border-b border-l border-line p-2 ${onlyOnMobile(d.iso)}`}>
                     {absenceOn(d.iso).map((a) => (
                       <div key={a.id} className={`rounded-md px-2 py-1 text-xs font-medium ${ABSENCE_STYLE[a.kind]} ${a.status === "pending" ? "opacity-70" : ""}`}>
                         {tr(ABSENCE_LABEL[a.kind])}
@@ -251,7 +277,7 @@ export function WeekView({
               ))}
             </div>
             {days.map((d) => (
-              <DayColumn key={d.iso} locale={locale} today={d.iso === todayISO} onPick={(hour) => setChooser({ date: d.iso, start: toTime(hour), end: toTime(hour + 0.5) })}>
+              <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} onPick={(hour) => setChooser({ date: d.iso, start: toTime(hour), end: toTime(hour + 0.5) })}>
                 {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
                   const top = (startH - START_HOUR) * HOUR_PX;
                   const height = Math.max((endH - startH) * HOUR_PX, 24);
@@ -339,11 +365,11 @@ function layoutDay(items: Task[], tz: string) {
 }
 
 /** En dag i tidsrutnätet. Klick på tom yta väljer närmaste halvtimme. */
-function DayColumn({ children, onPick, today, locale }: { children: React.ReactNode; onPick: (hour: number) => void; today?: boolean; locale: Locale }) {
+function DayColumn({ children, onPick, today, locale, className = "" }: { children: React.ReactNode; onPick: (hour: number) => void; today?: boolean; locale: Locale; className?: string }) {
   return (
     <div
       data-day
-      className={`relative cursor-pointer border-l border-line ${today ? "bg-subtle/50" : ""}`}
+      className={`relative cursor-pointer border-l border-line ${today ? "bg-subtle/50" : ""} ${className}`}
       title={t(locale, "Klicka för att lägga in något här")}
       onClick={(e) => {
         const y = e.clientY - e.currentTarget.getBoundingClientRect().top;

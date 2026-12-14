@@ -33,11 +33,11 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-line">
-                <th scope="col" className="sticky left-0 z-10 bg-surface px-4 py-3 text-left font-normal text-muted">
+                <th scope="col" className="sticky left-0 z-10 bg-surface px-3 py-3 text-left font-normal text-muted sm:px-4">
                   {tr("Person")}
                 </th>
                 {view.weeks.map((w) => (
-                  <th key={w.start} scope="col" className="min-w-[88px] px-2 py-3 text-center font-normal">
+                  <th key={w.start} scope="col" className="min-w-[68px] px-1 py-3 text-center font-normal sm:min-w-[88px] sm:px-2">
                     <div className={w.current ? "font-medium text-primary" : "text-ink-2"}>{tr("v. {n}", { n: w.number })}</div>
                     <div className="text-xs text-muted">{w.label}</div>
                   </th>
@@ -47,9 +47,12 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
             <tbody>
               {view.people.map((person) => (
                 <tr key={person.id} className="border-b border-line last:border-b-0">
-                  <th scope="row" className="sticky left-0 z-10 bg-surface px-4 py-2 text-left font-normal">
+                  <th scope="row" className="sticky left-0 z-10 max-w-[120px] bg-surface px-3 py-2 text-left font-normal sm:max-w-none sm:px-4">
                     <div className="flex items-center gap-2.5">
-                      <Avatar name={person.full_name ?? person.email} src={person.avatar_url} size="md" />
+                      {/* Mobil: bara namnet – det ger plats åt fler veckor */}
+                      <span className="hidden sm:contents">
+                        <Avatar name={person.full_name ?? person.email} src={person.avatar_url} size="md" />
+                      </span>
                       <div className="min-w-0">
                         <div className="truncate text-ink">{person.full_name ?? person.email}</div>
                         <div className="text-xs text-muted">{tr("{n} h/v", { n: num(person.capacity) })}</div>
@@ -229,7 +232,7 @@ function CellPopover({
   }
 
   // Placera under rutan, men inom fönstret
-  const width = 380;
+  const width = Math.min(380, window.innerWidth - 32);
   const left = Math.max(16, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 16));
   const below = rect.bottom + 8;
   const style =

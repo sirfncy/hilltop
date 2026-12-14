@@ -24,7 +24,7 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
   return (
     <>
       <tr className="border-b border-line last:border-0">
-        <td className="px-5 py-3">
+        <td className="px-3 py-3 sm:px-5">
           <div className="flex items-center gap-2">
           {expandable ? (
             <button
@@ -40,28 +40,28 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
               {row.name}
             </button>
           ) : (
-            <span className="pl-[18px] leading-6">{row.name}</span>
+            <span className="pl-[18px] leading-tight sm:leading-6">{row.name}</span>
           )}
-          {row.code && <span className="text-xs text-muted">{row.code}</span>}
+          {row.code && <span className="hidden text-xs text-muted sm:inline">{row.code}</span>}
           {budget && <BudgetBadge budget={budget} />}
           </div>
         </td>
-        <td className="px-5 py-3 text-right tabular-nums text-ink-2">{planned}</td>
-        <td className="px-5 py-3 text-right tabular-nums">{worked}</td>
-        <td className="px-5 py-3 text-right tabular-nums">{amount}</td>
+        <td className="hidden px-3 py-3 text-right tabular-nums text-ink-2 sm:table-cell sm:px-5">{planned}</td>
+        <td className="px-3 py-3 sm:px-5 text-right tabular-nums">{worked}</td>
+        <td className="px-3 py-3 sm:px-5 text-right tabular-nums">{amount}</td>
       </tr>
       {open &&
         subs.map((s) => (
           <tr key={s.id} className="border-b border-line bg-subtle text-ink-2 last:border-0">
-            <td className="py-2 pl-12 pr-5 text-[13px]">
+            <td className="py-2 pl-9 pr-3 text-[13px] sm:pl-12 sm:pr-5">
               <div className="flex items-center gap-2">
                 {s.name}
                 {s.budget && <BudgetBadge budget={s.budget} />}
               </div>
             </td>
-            <td className="px-5 py-2" />
-            <td className="px-5 py-2 text-right text-[13px] tabular-nums">{s.worked}</td>
-            <td className="px-5 py-2" />
+            <td className="hidden px-3 py-2 sm:table-cell sm:px-5" />
+            <td className="px-3 py-2 sm:px-5 text-right text-[13px] tabular-nums">{s.worked}</td>
+            <td className="px-3 py-2 sm:px-5" />
           </tr>
         ))}
     </>

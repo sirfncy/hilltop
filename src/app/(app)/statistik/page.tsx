@@ -67,13 +67,13 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
         }
       />
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-        <table className="w-full text-sm">
+        <table className="w-full text-[13px] sm:text-sm">
           <thead>
             <tr className="border-b border-line text-left text-xs text-muted">
-              <th scope="col" className="px-5 py-3 font-medium">{t(locale, "Kund")}</th>
-              <th scope="col" className="px-5 py-3 text-right font-medium">{t(locale, "Planerat")}</th>
-              <th scope="col" className="px-5 py-3 text-right font-medium">{t(locale, "Arbetstimmar")}</th>
-              <th scope="col" className="px-5 py-3 text-right font-medium">{t(locale, "Intäkt")}</th>
+              <th scope="col" className="px-3 py-3 sm:px-5 font-medium">{t(locale, "Kund")}</th>
+              <th scope="col" className="hidden px-3 py-3 text-right font-medium sm:table-cell sm:px-5">{t(locale, "Planerat")}</th>
+              <th scope="col" className="px-3 py-3 sm:px-5 text-right font-medium">{t(locale, "Arbetstimmar")}</th>
+              <th scope="col" className="px-3 py-3 sm:px-5 text-right font-medium">{t(locale, "Intäkt")}</th>
             </tr>
           </thead>
           <tbody>
@@ -100,16 +100,16 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-5 py-8 text-center text-muted">{t(locale, "Inga projekt än.")}</td>
+                <td colSpan={4} className="px-3 py-8 sm:px-5 text-center text-muted">{t(locale, "Inga projekt än.")}</td>
               </tr>
             )}
           </tbody>
           <tfoot>
             <tr className="border-t border-line-strong bg-subtle">
-              <th scope="row" className="px-5 py-4 text-left text-base font-medium">{t(locale, "Totalt")}</th>
-              <td className="px-5 py-4 text-right text-lg font-medium tabular-nums">{cell(planned)}</td>
-              <td className="px-5 py-4 text-right text-lg font-medium tabular-nums">{cell(worked)}</td>
-              <td className="px-5 py-4 text-right text-lg font-medium tabular-nums">{money(amount)}</td>
+              <th scope="row" className="px-3 py-4 sm:px-5 text-left text-base font-medium">{t(locale, "Totalt")}</th>
+              <td className="hidden px-3 py-4 text-right text-base font-medium tabular-nums sm:table-cell sm:px-5 sm:text-lg">{cell(planned)}</td>
+              <td className="px-3 py-4 sm:px-5 text-right text-base font-medium tabular-nums sm:text-lg">{cell(worked)}</td>
+              <td className="px-3 py-4 sm:px-5 text-right text-base font-medium tabular-nums sm:text-lg">{money(amount)}</td>
             </tr>
           </tfoot>
         </table>
