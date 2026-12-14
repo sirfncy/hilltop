@@ -431,7 +431,6 @@ function SupportSettingsPanel({
         <div className="flex items-center gap-2">
           <Settings size={16} className="text-muted" />
           <h2 className="font-medium">{tr("Inställningar")}</h2>
-          <span className="truncate text-xs text-muted">{tr("Support")}</span>
           <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={18} />
           </button>
@@ -496,7 +495,9 @@ function Schedule({
   const [, start] = useTransition();
   const thisMonday = mondayOf(todayISO);
   const list = Array.from({ length: 8 }, (_, i) => addDaysISO(thisMonday, i * 7));
-  const fallback = staff.find((p) => p.id === settings.fallback_user_id);
+  // Reserven är alltid en person: vald, annars den översta i listan (samma regel som i databasen)
+  const fallback = staff.find((p) => p.id === settings.fallback_user_id) ?? staff[0] ?? null;
+  const reserveLabel = tr("Reserv – {name}", { name: fallback?.full_name ?? fallback?.email ?? "" });
 
   function changeFallback(id: string) {
     const before = settings;
@@ -559,9 +560,9 @@ function Schedule({
                   value={userId}
                   onChange={(e) => change(week, e.target.value)}
                   aria-label={tr("Ansvarig vecka {n}", { n: isoWeek(week) })}
-                  className={`h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-sm outline-none focus:border-primary ${userId ? "" : "text-muted"}`}
+                  className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-primary"
                 >
-                  <option value="">{tr("Ingen – reserv")}</option>
+                  <option value="">{reserveLabel}</option>
                   {staff.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.full_name ?? p.email}
@@ -569,9 +570,9 @@ function Schedule({
                   ))}
                 </select>
               ) : (
-                <span className={`flex min-w-0 flex-1 items-center gap-2 truncate text-sm ${person ? "" : "text-muted"}`}>
+                <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm">
                   {person && <Avatar name={person.full_name ?? person.email} src={person.avatar_url} />}
-                  {person ? (person.full_name ?? person.email) : tr("Reserv")}
+                  {person ? (person.full_name ?? person.email) : reserveLabel}
                 </span>
               )}
             </li>
@@ -582,11 +583,10 @@ function Schedule({
         <span className="mb-1 block font-medium">{tr("Reserv")}</span>
         {canEditFallback ? (
           <select
-            value={settings.fallback_user_id ?? ""}
+            value={fallback?.id ?? ""}
             onChange={(e) => changeFallback(e.target.value)}
             className="h-9 w-full rounded-md border border-line bg-surface px-2 text-sm outline-none focus:border-primary"
           >
-            <option value="">{tr("Första admin")}</option>
             {staff.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.full_name ?? p.email}
@@ -594,7 +594,7 @@ function Schedule({
             ))}
           </select>
         ) : (
-          <span className="text-ink-2">{fallback ? (fallback.full_name ?? fallback.email) : tr("Första admin")}</span>
+          <span className="text-ink-2">{fallback?.full_name ?? fallback?.email}</span>
         )}
       </label>
     </section>

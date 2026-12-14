@@ -136,6 +136,7 @@ export const support: Record<string, string> = {
   "Inga lösta ärenden än.": "No resolved tickets yet.",
   "Inställningar för support": "Support settings",
   Lösningstider: "Resolution times",
+  "Reserv – {name}": "Backup – {name}",
   "Lösta i tid": "Resolved on time",
   Olösta: "Unresolved",
   Resultat: "Result",
