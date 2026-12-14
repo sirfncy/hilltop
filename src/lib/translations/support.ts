@@ -47,7 +47,6 @@ export const support: Record<string, string> = {
   // Formuläret
   "Hur kan vi hjälpa till?": "How can we help?",
   "Nytt supportärende": "New support ticket",
-  "Beskriv vad som har hänt så hör vi av oss.": "Describe what happened and we'll get back to you.",
   "Tack – vi har tagit emot ärendet": "Thanks – we've received your ticket",
   "Du får ett mejl nu som bekräftelse, ett när vi har börjat och ett när ärendet är löst. Vi börjar på det inom {time}.":
     "You'll get an email now to confirm, one when we've started and one when it's resolved. We'll start on it within {time}.",

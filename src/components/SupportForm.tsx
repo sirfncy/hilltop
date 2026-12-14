@@ -62,18 +62,13 @@ export function SupportForm({
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && close()}
       aria-labelledby="support-form-title"
-      className="m-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
+      className="m-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto lg:max-w-4xl rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
     >
       <div className="flex items-start justify-between gap-4 px-7 pt-6">
         <div>
           <h2 id="support-form-title" className="font-display text-xl font-medium tracking-tight">
             {done ? tr("Tack – vi har tagit emot ärendet") : tr("Hur kan vi hjälpa till?")}
           </h2>
-          {!done && (
-            <p className="mt-1 text-sm text-ink-2">
-              {tr("Beskriv vad som har hänt så hör vi av oss.")}
-            </p>
-          )}
         </div>
         <button type="button" onClick={close} aria-label={tr("Stäng")} className="-mr-2 rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink">
           <X size={18} />
@@ -98,9 +93,11 @@ export function SupportForm({
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-7 px-7 pb-7 pt-6">
+          {/* På dator: vad det gäller till vänster, resten till höger – så rutan inte blir så hög */}
+          <div className="space-y-7 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-8 lg:space-y-0">
           <fieldset>
             <legend className="mb-2.5 text-sm font-medium">{tr("Vad gäller det?")}</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {SUPPORT_TYPES.map((t) => {
                 const Icon = t.icon;
                 const on = type === t.key;
@@ -123,6 +120,7 @@ export function SupportForm({
             </div>
           </fieldset>
 
+          <div className="space-y-6">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">{tr("Rubrik")}</span>
             <input
@@ -185,6 +183,8 @@ export function SupportForm({
               className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm outline-none placeholder:text-muted focus:border-primary"
             />
           </label>
+          </div>
+          </div>
 
           {error && (
             <p role="alert" className="text-sm text-sla-late-fg">
