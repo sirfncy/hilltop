@@ -240,4 +240,6 @@ export const common: Record<string, string> = {
   "Registrera tid idag": "Log time today",
   "Klockan går: {time}": "Timer running: {time}",
   Klockor: "Timers",
+  // Allokering
+  "Timmar för {name}": "Hours for {name}",
 };

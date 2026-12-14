@@ -6,7 +6,7 @@ import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchSelect } from "@/components/SearchSelect";
 import { Avatar } from "@/components/AssigneeMenu";
-import { addBlock, deleteBlock, saveSprintHours, updateBlock } from "@/lib/actions/allocation";
+import { addBlock, saveSprintHours, updateBlock } from "@/lib/actions/allocation";
 import type { AllocationItem, AllocationPerson, AllocationView, AllocationWeek } from "@/lib/data/allocation";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
@@ -173,8 +173,33 @@ function CellPopover({
   useFocusTrap(ref, undefined, "container"); // fokus in i rutan, och tillbaka till cellen när den stängs
   const total = items.reduce((s, i) => s + i.sprint + i.block, 0);
   const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? tr("Okänt projekt");
-  const sprintItems = items.filter((i) => i.sprint > 0 || i.sprintAdjusted);
-  const blockRows = items.flatMap((i) => i.blocks.map((b) => ({ ...b, projectId: i.projectId })));
+  const rows = items.filter((i) => i.sprint > 0 || i.sprintAdjusted || i.blocks.length > 0);
+
+  /**
+   * Sätter kundens totala timmar för veckan. Sprinttiden är den rörliga delen: mer tid läggs där
+   * (eller på första allokeringen om det inte finns någon sprint), mindre tid tas först från sprinten
+   * och sedan från allokeringarna.
+   */
+  async function setProjectHours(i: AllocationItem, target: number): Promise<{ error?: string }> {
+    const blockSum = i.blocks.reduce((s, b) => s + b.hours, 0);
+    if (Math.abs(target - (i.sprint + blockSum)) < 0.04) return {};
+    const hasSprint = i.sprint > 0 || i.sprintAuto > 0 || i.sprintAdjusted;
+    if (target >= blockSum && (hasSprint || i.blocks.length === 0)) return saveSprintHours(person.id, i.projectId, week.start, target - blockSum);
+    if (target >= blockSum) return updateBlock(i.blocks[0].id, i.blocks[0].hours + (target - blockSum));
+    if (hasSprint && i.sprint > 0) {
+      const res = await saveSprintHours(person.id, i.projectId, week.start, 0);
+      if (res.error) return res;
+    }
+    let left = target;
+    for (const b of i.blocks) {
+      const keep = Math.min(b.hours, left);
+      left -= keep;
+      if (Math.abs(keep - b.hours) < 0.01) continue;
+      const res = await updateBlock(b.id, keep); // 0 tar bort allokeringen
+      if (res.error) return res;
+    }
+    return {};
+  }
 
   // Stäng vid klick utanför, Esc eller när sidan rullas (rutan flyttar sig då)
   useEffect(() => {
@@ -233,64 +258,63 @@ function CellPopover({
         </button>
       </div>
 
-      {(sprintItems.length > 0 || blockRows.length > 0) && (
+      {rows.length > 0 && (
         <ul className="mt-4">
-          {/* Sprinttid räknas fram ur ärendenas estimat; den går att ändra precis som allokerad tid */}
-          {sprintItems.map((i) => (
-            <li key={`sprint-${i.projectId}`} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
-              <div className="min-w-0 flex-1 truncate text-sm text-ink">{nameOf(i.projectId)}</div>
-              <HoursInput
-                key={`${i.sprint}-${i.sprintAdjusted}`}
-                value={i.sprint}
-                label={tr("Sprinttimmar för {name}", { name: nameOf(i.projectId) })}
-                disabled={pending || !canManage}
-                onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h))}
-              />
-              <span className="text-xs text-muted">h</span>
-              {i.sprintAdjusted && canManage ? (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => run(() => saveSprintHours(person.id, i.projectId, week.start, null))}
-                  aria-label={tr("Återställ till automatisk fördelning")}
-                  title={tr("Återställ ({n} h)", { n: num(i.sprintAuto) })}
-                  className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
-                >
-                  <RotateCcw size={14} />
-                </button>
-              ) : (
-                canManage && <span className="size-[22px]" aria-hidden />
-              )}
-            </li>
-          ))}
-          {blockRows.map((b) => (
-            <li key={b.id} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm text-ink">{nameOf(b.projectId)}</div>
-                {b.taskId && tasks.find((t) => t.id === b.taskId) && (
-                  <div className="truncate text-xs text-ink-2">{tasks.find((t) => t.id === b.taskId)?.label}</div>
+          {/* En rad per kund: uträknad sprinttid och allokerad tid läggs ihop */}
+          {rows.map((i) => {
+            const name = nameOf(i.projectId);
+            const hours = i.sprint + i.block;
+            const details = i.blocks.flatMap((b) => [b.taskId ? tasks.find((t) => t.id === b.taskId)?.label : null, b.note]).filter(Boolean);
+            const removable = i.blocks.length > 0 || i.sprint > 0;
+            return (
+              <li key={i.projectId} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm text-ink">{name}</div>
+                  {details.map((d, n) => (
+                    <div key={n} className="truncate text-xs text-muted">{d}</div>
+                  ))}
+                </div>
+                <HoursInput
+                  key={hours}
+                  value={hours}
+                  label={tr("Timmar för {name}", { name })}
+                  disabled={pending || !canManage}
+                  onSave={(h) => run(() => setProjectHours(i, h))}
+                />
+                <span className="text-xs text-muted">h</span>
+                {canManage && i.sprintAdjusted && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => run(() => saveSprintHours(person.id, i.projectId, week.start, null))}
+                    aria-label={tr("Återställ till automatisk fördelning")}
+                    title={tr("Återställ ({n} h)", { n: num(i.sprintAuto + i.block) })}
+                    className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
+                  >
+                    <RotateCcw size={14} />
+                  </button>
                 )}
-                {b.note && <div className="truncate text-xs text-muted">{b.note}</div>}
-              </div>
-              <HoursInput key={b.hours} value={b.hours} label={tr("Allokerade timmar")} disabled={pending || !canManage} onSave={(h) => run(() => updateBlock(b.id, h))} />
-              <span className="text-xs text-muted">h</span>
-              {canManage && (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => run(() => deleteBlock(b.id))}
-                  aria-label={tr("Ta bort allokering för {name}", { name: nameOf(b.projectId) })}
-                  className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-            </li>
-          ))}
+                {canManage &&
+                  (removable ? (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => run(() => setProjectHours(i, 0))}
+                      aria-label={tr("Ta bort allokering för {name}", { name })}
+                      className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  ) : (
+                    <span className="size-[22px]" aria-hidden />
+                  ))}
+              </li>
+            );
+          })}
         </ul>
       )}
 
-      {sprintItems.length === 0 && blockRows.length === 0 && <p className="mt-4 text-sm text-muted">{tr("Inget planerat den här veckan.")}</p>}
+      {rows.length === 0 && <p className="mt-4 text-sm text-muted">{tr("Inget planerat den här veckan.")}</p>}
 
       {error && <Notice tone="error" className="mt-3">{error}</Notice>}
 
