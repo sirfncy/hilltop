@@ -9,7 +9,6 @@ import {
   InboxSkeleton,
   ListSkeleton,
   MyWorkSkeleton,
-  NotesSkeleton,
   PlaceholderSkeleton,
   ProjectSkeleton,
   ProjectsSkeleton,
@@ -31,7 +30,6 @@ function Skeletons() {
 
   if (pathname === "/inbox") return page(<InboxSkeleton />);
   if (pathname === "/mitt-arbete") return page(<MyWorkSkeleton />);
-  if (pathname === "/anteckningar") return page(<NotesSkeleton />);
   if (pathname === "/veckoplan" || pathname === "/") return <div className="page h-full"><WeekSkeleton /></div>;
   if (pathname === "/projekt") return page(<ProjectsSkeleton />);
   if (pathname.startsWith("/projekt/")) return page(<ProjectSkeleton tab={tab} />);

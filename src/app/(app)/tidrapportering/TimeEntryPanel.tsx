@@ -30,6 +30,7 @@ export function TimeEntryPanel({
   defaultWorkTypeId,
   start,
   onClose: onCloseProp,
+  onSaved,
 }: {
   projects: ProjectWithTasks[];
   suggestions: TimeSuggestion[];
@@ -38,6 +39,8 @@ export function TimeEntryPanel({
   defaultWorkTypeId: string | null;
   start: PanelStart;
   onClose: () => void;
+  /** Anropas när tiden sparats (inte när panelen bara stängs) */
+  onSaved?: () => void;
 }) {
   const tr = useT();
   const locale = useLocale();
@@ -93,6 +96,7 @@ export function TimeEntryPanel({
     startTransition(async () => {
       const res = editing ? await updateTimeEntry(editing.id, input) : await createTimeEntry(input);
       if (res.error) return setError(res.error);
+      onSaved?.();
       onClose();
     });
   };

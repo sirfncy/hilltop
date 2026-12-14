@@ -2,9 +2,7 @@
 
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
-import { LinkSpinner } from "@/components/Spinner";
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, NotebookPen, Presentation, Trash2 } from "lucide-react";
 import { addProjectDocument, deleteProjectDocument } from "@/lib/actions/projectExtras";
 import type { DriveListing, ProjectDocument } from "@/lib/data/projectExtras";
@@ -12,6 +10,7 @@ import type { Note } from "@/lib/data/notes";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
+import { openNote } from "@/lib/dockEvents";
 
 const ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
 const KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google Slides", other: "Länk" };
@@ -76,10 +75,8 @@ export function ProjectDocuments({
           <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
             {notes.map((n) => (
               <li key={n.id}>
-                <Link href={`/anteckningar?anteckning=${n.id}`} className="group flex items-center gap-3 px-5 py-2.5 hover:bg-subtle">
-                  <LinkSpinner size={18}>
-                    <NotebookPen size={18} className="shrink-0 text-muted" />
-                  </LinkSpinner>
+                <button type="button" onClick={() => openNote(n.id)} className="group flex w-full items-center gap-3 px-5 py-2.5 text-left hover:bg-subtle">
+                  <NotebookPen size={18} className="shrink-0 text-muted" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm group-hover:underline">{n.body.trim().split("\n")[0]}</span>
                     <span className="block text-xs text-muted">
@@ -87,7 +84,7 @@ export function ProjectDocuments({
                     </span>
                   </span>
                   <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{tr("Anteckning")}</span>
-                </Link>
+                </button>
               </li>
             ))}
           </ul>

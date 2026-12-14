@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTimersChanged } from "@/lib/dockEvents";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowDownUp, Bold, Check, ChevronDown, CornerLeftUp, Copy, FileText, KanbanSquare, List as ListIcon, Pause, Paperclip, Pencil, Play, Plus, Timer, X } from "lucide-react";
@@ -140,6 +141,7 @@ export function TaskPanel({
     const res = await startTaskTimer(card.id);
     setTimerBusy(false);
     if (res.error) return setQuickError(res.error);
+    notifyTimersChanged();
     await reload();
   };
 
@@ -147,6 +149,7 @@ export function TaskPanel({
     setTimerBusy(true);
     await pauseTaskTimer(card.id);
     setTimerBusy(false);
+    notifyTimersChanged();
     await reload();
   };
 
@@ -158,6 +161,7 @@ export function TaskPanel({
     setStoppingTimer(false);
     setTimerSubproject("");
     setQuickError(null);
+    notifyTimersChanged();
     await reload();
   };
 
@@ -171,6 +175,7 @@ export function TaskPanel({
     await discardTaskTimer(card.id);
     setTimerBusy(false);
     setStoppingTimer(false);
+    notifyTimersChanged();
     await reload();
   };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Plus, Sparkles, Users, X } from "lucide-react";
 import { getCreateOptions } from "@/lib/actions/create";
@@ -25,7 +26,25 @@ const FIELD = "w-full appearance-none rounded-lg border border-line bg-surface p
  * Plusknappen vid loggan: skapa ett ärende var du än är. Bara sammanfattningen är obligatorisk.
  * Utan projekt blir det en snabbuppgift i Mitt arbete (bara du ser den); med projekt ett ärende alla ser.
  */
-export function CreateMenu({ meId, locale, customer = false, defaultProjectId = "" }: { meId: string; locale: Locale; /** Kund: ärendet måste höra till ett av kundens projekt, ingen snabbuppgift och ingen person att välja. */ customer?: boolean; /** Projektet du är i just nu (förvalt för kunder). */ defaultProjectId?: string }) {
+export function CreateMenu({
+  meId,
+  locale,
+  customer = false,
+  defaultProjectId = "",
+  trigger,
+  shortcut = false,
+}: {
+  meId: string;
+  locale: Locale;
+  /** Kund: ärendet måste höra till ett av kundens projekt, ingen snabbuppgift och ingen person att välja. */
+  customer?: boolean;
+  /** Projektet du är i just nu (förvalt för kunder). */
+  defaultProjectId?: string;
+  /** Egen knapp i stället för plusset (t.ex. i verktygsraden till höger) */
+  trigger?: (open: () => void) => React.ReactNode;
+  /** Tangenten C öppnar dialogen (när man inte skriver i ett fält) */
+  shortcut?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<Options | null>(null);
   const [title, setTitle] = useState("");
@@ -70,6 +89,20 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
     return () => document.removeEventListener("keydown", esc);
   }, [open]);
 
+  useEffect(() => {
+    if (!shortcut) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "c" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      if (document.querySelector('[role="dialog"]')) return; // en annan dialog eller panel är öppen
+      e.preventDefault();
+      setOpen(true);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [shortcut]);
+
   // Projekt, personer och epics hämtas först när dialogen öppnas
   useEffect(() => {
     if (!open || options) return;
@@ -113,17 +146,22 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={t(locale, "Skapa")}
-        title={t(locale, "Skapa")}
-        className="rounded-md p-1.5 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
-      >
-        <Plus size={20} />
-      </button>
+      {trigger ? (
+        trigger(() => setOpen(true))
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={t(locale, "Skapa")}
+          title={t(locale, "Skapa")}
+          className="rounded-md p-1.5 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
+        >
+          <Plus size={20} />
+        </button>
+      )}
 
-            {open && (
+      {open &&
+        createPortal(
         <>
           <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={close} aria-hidden />
           <div role="dialog" aria-modal="true" aria-label={t(locale, "Skapa")} className="dialog fixed left-1/2 top-20 z-[70] max-h-[calc(100vh-6rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl">
@@ -227,7 +265,8 @@ export function CreateMenu({ meId, locale, customer = false, defaultProjectId = 
               </div>
             </form>
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </>
   );

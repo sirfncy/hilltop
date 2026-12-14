@@ -227,4 +227,17 @@ export const common: Record<string, string> = {
   "Välj ett lösenord du inte använt förut.": "Choose a password you haven't used before.",
   "Lösenordet är för lätt att gissa. Välj ett annat.": "The password is too easy to guess. Choose another one.",
   "Lösenordet kunde inte sparas. Försök igen.": "The password couldn't be saved. Try again.",
+
+  // Verktygsraden och anteckningspanelen till höger
+  "Dölj anteckningar": "Hide notes",
+  "Visa anteckningar": "Show notes",
+  "Sök bland anteckningar": "Search notes",
+  "Anteckningarna kunde inte hämtas.": "The notes could not be loaded.",
+  "Inga anteckningar än": "No notes yet",
+  "Skriv något … @ taggar en kollega": "Write something … @ tags a colleague",
+  "Gör privat": "Make private",
+  "Dela med alla": "Share with everyone",
+  "Registrera tid idag": "Log time today",
+  "Klockan går: {time}": "Timer running: {time}",
+  Klockor: "Timers",
 };

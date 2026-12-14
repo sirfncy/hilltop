@@ -122,7 +122,7 @@ export function TimeReminder() {
   if (!reminder) return null;
   const href = reminder.kind === "morgon" ? `/tidrapportering?vecka=${isoOf(previousWorkday(tz))}` : "/tidrapportering";
   return (
-    <div role="status" className="fixed bottom-5 right-5 z-50 flex w-80 items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-xl">
+    <div role="status" className="fixed bottom-24 right-5 z-50 flex w-80 items-start gap-3 rounded-xl border border-line bg-surface p-4 shadow-xl">
       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sun-100 text-sun-900">
         <Clock size={16} />
       </span>

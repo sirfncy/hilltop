@@ -10,8 +10,6 @@ import type { Profile } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
-import { CreateMenu } from "./CreateMenu";
-import { SearchMenu } from "./SearchMenu";
 
 export function Sidebar({
   profile,
@@ -141,9 +139,6 @@ export function Sidebar({
           <Menu size={20} />
         </button>
         {brand}
-        {/* Sök och skapa ligger ute i toppbalken på mobil, inte gömda i menyn */}
-        <SearchMenu role={profile.role} locale={locale} shortcut={false} />
-        <CreateMenu meId={profile.id} locale={locale} />
       </div>
       {mobileOpen && <div className="fixed inset-0 z-40 bg-scrim/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
@@ -155,10 +150,6 @@ export function Sidebar({
       <div className="flex items-center px-5 pb-6 pt-6">
         <span className="font-display text-2xl font-bold tracking-tight">Hilltop</span>
         {demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>}
-        <span className="hidden md:contents">
-          <SearchMenu role={profile.role} locale={locale} />
-          <CreateMenu meId={profile.id} locale={locale} />
-        </span>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}

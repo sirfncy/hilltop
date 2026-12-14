@@ -4,14 +4,40 @@ import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { getCurrentProfile } from "@/lib/auth";
+import { getPeople } from "@/lib/data/people";
+import { getProjects } from "@/lib/data/projects";
+import { getNotes, type Note } from "@/lib/data/notes";
+import type { Person } from "@/lib/types";
 
 type Result = { error?: string };
 const DEMO = { error: "Demoläge – inget sparas." };
 const UUID = /^[0-9a-f-]{36}$/;
 
 function refresh(projectId?: string | null) {
-  revalidatePath("/anteckningar");
   if (projectId) revalidatePath(`/projekt/${projectId}`, "page");
+}
+
+export type NotesPanelData = {
+  notes: Note[];
+  people: Person[];
+  projects: { id: string; name: string }[];
+  meId: string;
+  meName: string | null;
+  demo: boolean;
+};
+
+/** Allt anteckningspanelen till höger behöver. Hämtas först när panelen öppnas. */
+export async function loadNotesPanel(): Promise<NotesPanelData> {
+  const [me, people, projects, notes] = await Promise.all([getCurrentProfile(), getPeople(), getProjects(), getNotes()]);
+  return {
+    notes,
+    people,
+    projects: projects.map((p) => ({ id: p.id, name: p.name })),
+    meId: me?.id ?? "",
+    meName: me?.full_name ?? me?.email ?? null,
+    demo: !isSupabaseConfigured,
+  };
 }
 
 async function notify(noteId: string, userIds: string[]) {

@@ -25,6 +25,7 @@ import { canSee, adminNav, mainNav } from "@/lib/navigation";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
+import { openNote } from "@/lib/dockEvents";
 import type { AppRole } from "@/lib/types";
 
 type Group = SearchCategory | "page" | "recent";
@@ -47,7 +48,22 @@ const GROUPS: { key: Group; label: string; icon: LucideIcon }[] = [
 type Row = { id: string; group: Group; title: string; detail: string | null; href: string | null; url?: string; icon: LucideIcon };
 
 /** Sökknappen vid loggan (och Ctrl/⌘ + K): realtidssök över allt, sorterat i kategorier. */
-export function SearchMenu({ role, locale, shortcut = true, customer = false }: { role: AppRole; locale: Locale; /** Kund: söker bara i sina projekt, inga sidor i appen. */ customer?: boolean; /** Ctrl/⌘ + K. Av för den extra knappen i mobilens toppbalk, så att bara en lyssnar. */ shortcut?: boolean }) {
+export function SearchMenu({
+  role,
+  locale,
+  shortcut = true,
+  customer = false,
+  trigger,
+}: {
+  role: AppRole;
+  locale: Locale;
+  /** Kund: söker bara i sina projekt, inga sidor i appen. */
+  customer?: boolean;
+  /** Ctrl/⌘ + K. Av för den extra knappen i mobilens toppbalk, så att bara en lyssnar. */
+  shortcut?: boolean;
+  /** Egen knapp i stället för förstoringsglaset (t.ex. i verktygsraden till höger) */
+  trigger?: (open: () => void) => React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -162,6 +178,11 @@ export function SearchMenu({ role, locale, shortcut = true, customer = false }: 
       window.open(row.url, "_blank", "noopener,noreferrer");
       return close();
     }
+    // Anteckningar öppnas i panelen till höger, där du är
+    if (row.group === "note") {
+      openNote(row.id);
+      return close();
+    }
     if (!row.href) return;
     router.push(row.href);
     close();
@@ -182,15 +203,19 @@ export function SearchMenu({ role, locale, shortcut = true, customer = false }: 
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={t(locale, "Sök")}
-        title={`${t(locale, "Sök")} (Ctrl/⌘ K)`}
-        className="ml-auto rounded-md p-1.5 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
-      >
-        <Search size={20} />
-      </button>
+      {trigger ? (
+        trigger(() => setOpen(true))
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={t(locale, "Sök")}
+          title={`${t(locale, "Sök")} (Ctrl/⌘ K)`}
+          className="ml-auto rounded-md p-1.5 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
+        >
+          <Search size={20} />
+        </button>
+      )}
 
       {open &&
         createPortal(

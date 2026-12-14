@@ -210,35 +210,6 @@ export function MyWorkSkeleton() {
   );
 }
 
-/** Anteckningar: tre kolumner, första rutan är den streckade "Ny anteckning" */
-export function NotesSkeleton() {
-  return (
-    <Status>
-      <Head title="Anteckningar" actions={<Btn w="w-[142px]" />} />
-      <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <li>
-          <div className="h-full min-h-36 rounded-xl border border-dashed border-line-strong" />
-        </li>
-        {Array.from({ length: 5 }, (_, i) => (
-          <li key={i}>
-            <div className="flex h-full min-h-36 flex-col rounded-xl border border-line bg-surface p-4">
-              <Skeleton className={`h-4 ${["w-1/2", "w-2/3", "w-2/5"][i % 3]}`} />
-              <div className="mt-2.5 space-y-2">
-                <Skeleton className="h-3.5 w-full" />
-                <Skeleton className={`h-3.5 ${["w-5/6", "w-2/3", "w-3/4"][i % 3]}`} />
-              </div>
-              <div className="mt-auto flex items-center gap-3 pt-4">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-3 w-12" />
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Status>
-  );
-}
-
 /* ───────────────────────── Veckoplan, Allokering, Tid ───────────────────────── */
 
 /**

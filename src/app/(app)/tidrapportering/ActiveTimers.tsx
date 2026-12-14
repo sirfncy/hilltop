@@ -7,6 +7,7 @@ import { discardTaskTimer, pauseTaskTimer, startTaskTimer, stopTaskTimer } from 
 import type { ActiveTimer } from "@/lib/types";
 import type { ProjectWithTasks } from "@/lib/data/time";
 import { useT } from "@/components/LocaleProvider";
+import { notifyTimersChanged } from "@/lib/dockEvents";
 
 /** Sekunder till en tickande klocka: "12:34" eller "1:02:03" efter en timme. */
 function formatElapsed(totalSeconds: number) {
@@ -52,6 +53,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
     setBusy(true);
     const res = await stopTaskTimer(timer.task_id, subprojectId || null);
     setBusy(false);
+    notifyTimersChanged();
     if (res.error) return setError(res.error);
     setStopping(false);
   };
@@ -113,6 +115,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
                 setBusy(true);
                 await pauseTaskTimer(timer.task_id);
                 setBusy(false);
+                notifyTimersChanged();
               }}
               aria-label={tr("Pausa klockan")}
               title={tr("Pausa klockan")}
@@ -128,6 +131,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
                 setBusy(true);
                 await startTaskTimer(timer.task_id);
                 setBusy(false);
+                notifyTimersChanged();
               }}
               aria-label={tr("Återuppta klockan")}
               title={tr("Återuppta klockan")}
@@ -153,6 +157,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
               setBusy(true);
               await discardTaskTimer(timer.task_id);
               setBusy(false);
+              notifyTimersChanged();
             }}
             aria-label={tr("Ta bort klockan utan att logga tid")}
             title={tr("Ta bort klockan utan att logga tid")}

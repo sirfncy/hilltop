@@ -5,6 +5,7 @@ import { CloudDecoration } from "@/components/CloudDecoration";
 import { RouteSkeleton } from "@/components/RouteSkeleton";
 import { Sidebar } from "@/components/Sidebar";
 import { CustomerSidebar } from "@/components/CustomerSidebar";
+import { RightRail } from "@/components/RightRail";
 import { getProjects, getStarredProjects } from "@/lib/data/projects";
 import { getInboxUnread } from "@/lib/data/inbox";
 import { getCurrentProfile } from "@/lib/auth";
@@ -34,6 +35,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <WithTimeZone>{children}</WithTimeZone>
         </Suspense>
       </main>
+      <Suspense fallback={null}>
+        <RailWithProfile />
+      </Suspense>
     </div>
   );
 }
@@ -60,6 +64,20 @@ async function SidebarWithProfile() {
     <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
       <Sidebar starred={await getStarredProjects()} profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
     </TimeZoneProvider>
+    </LocaleProvider>
+  );
+}
+
+/** Verktygsraden och anteckningspanelen till höger – för medarbetare, inte kunder. */
+async function RailWithProfile() {
+  await connection();
+  const profile = await getCurrentProfile();
+  if (!profile || profile.user_type === "kund") return null;
+  return (
+    <LocaleProvider locale={await getLocale()}>
+      <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
+        <RightRail meId={profile.id} role={profile.role} />
+      </TimeZoneProvider>
     </LocaleProvider>
   );
 }

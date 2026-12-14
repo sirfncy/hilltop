@@ -141,7 +141,7 @@ export async function searchEverything(raw: string): Promise<SearchHit[]> {
       category: "note",
       title: firstLine(n.body) || "…",
       detail: [name(n.project), snippet(n.body, q)].filter(Boolean).join(" · "),
-      href: `/anteckningar?anteckning=${n.id}`,
+      href: `?anteckning=${n.id}`,
     });
   }
   for (const t of todos.data ?? []) {

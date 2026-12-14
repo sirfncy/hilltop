@@ -1,37 +1,10 @@
-import { Suspense } from "react";
-import { connection } from "next/server";
-import { NotesSkeleton } from "@/components/Skeletons";
-import { getCurrentProfile } from "@/lib/auth";
-import { getPeople } from "@/lib/data/people";
-import { getProjects } from "@/lib/data/projects";
-import { getNotes } from "@/lib/data/notes";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { NotesView } from "./NotesView";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Anteckningar · Hilltop" };
-
-export default function Page({ searchParams }: PageProps<"/anteckningar">) {
-  return (
-    <Suspense fallback={<div className="page"><NotesSkeleton /></div>}>
-      <Notes searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-async function Notes({ searchParams }: Pick<PageProps<"/anteckningar">, "searchParams">) {
-  const [{ anteckning }] = await Promise.all([searchParams, connection()]);
-  const [me, people, projects, notes] = await Promise.all([getCurrentProfile(), getPeople(), getProjects(), getNotes()]);
-  return (
-    <div className="page">
-      <NotesView
-        initial={notes}
-        people={people}
-        projects={projects.map((p) => ({ id: p.id, name: p.name }))}
-        meId={me?.id ?? ""}
-        meName={me?.full_name ?? me?.email ?? null}
-        demo={!isSupabaseConfigured}
-        openId={typeof anteckning === "string" ? anteckning : null}
-      />
-    </div>
-  );
+/**
+ * Anteckningar har ingen egen sida längre – de ligger i panelen till höger.
+ * Gamla länkar och bokmärken skickas till Inbox, där panelen öppnas (med anteckningen om den finns i adressen).
+ */
+export default async function Page({ searchParams }: PageProps<"/anteckningar">) {
+  const { anteckning } = await searchParams;
+  redirect(typeof anteckning === "string" ? `/inbox?anteckning=${encodeURIComponent(anteckning)}` : "/inbox");
 }
