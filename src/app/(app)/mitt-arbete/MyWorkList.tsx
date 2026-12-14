@@ -48,7 +48,7 @@ export function MyWorkList({
                 <li><TaskColumnsHeader /></li>
                 {s.rows.map((t) => (
                   <li key={t.id} className="last:rounded-b-xl">
-                    <TaskRow card={t} editing={editing} open={panel?.card.id === t.id} onOpen={() => setOpenId(t.id)} showProject />
+                    <TaskRow card={t} editing={editing} open={panel?.card.id === t.id} onOpen={() => setOpenId(t.id)} />
                   </li>
                 ))}
               </TaskList>

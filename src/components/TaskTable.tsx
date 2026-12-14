@@ -220,7 +220,6 @@ export function TaskRow({
   open,
   onOpen,
   onContextMenu,
-  showProject = false,
   hideKey = false,
   lead,
   trail,
@@ -231,8 +230,6 @@ export function TaskRow({
   open: boolean;
   onOpen: () => void;
   onContextMenu?: (e: React.MouseEvent) => void;
-  /** Visa projektets namn bredvid titeln (när listan blandar projekt) */
-  showProject?: boolean;
   /** Dölj ärendenyckeln (på brädet, där den bara upprepar kundens projektkod) */
   hideKey?: boolean;
   lead?: React.ReactNode;
@@ -290,7 +287,6 @@ export function TaskRow({
             <span className="sr-only"> {tr("kommentarer")}</span>
           </span>
         )}
-        {showProject && t.project_name && <span className="hidden shrink-0 truncate text-xs text-muted lg:inline lg:max-w-40">{t.project_name}</span>}
       </span>
       <Cell className={TASK_COL.epic}>
         <EpicMenu compact epics={epics.filter((e) => e.project_id === t.project_id)} value={t.epic_id} onChange={(epic_id) => patch(t.id, { epic_id })} onCreate={(name, color) => addEpic(t.project_id, name, color)} />
