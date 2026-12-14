@@ -207,18 +207,15 @@ function ChartBox({ id, title, sub, children }: { id: string; title: string; sub
 
 /**
  * Ringdiagram med 2 px mellanrum mellan bitarna. Hovra på en bit så visas dess namn och andel i mitten.
- * Med legend=true visas också en förklaring bredvid.
  */
 function Donut({
   slices,
   center,
   label,
-  legend = true,
 }: {
   slices: { key: string; label: string; value: number; color: string }[];
   center: string;
   label: string;
-  legend?: boolean;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const total = slices.reduce((s, x) => s + x.value, 0);
@@ -233,7 +230,7 @@ function Donut({
     <div className="flex flex-col items-center gap-4">
       <svg
         viewBox="0 0 120 120"
-        className={`shrink-0 overflow-visible ${legend ? "size-32" : "size-40"}`}
+        className="size-40 shrink-0 overflow-visible"
         role="img"
         aria-label={label}
         onMouseLeave={() => setActive(null)}
@@ -280,22 +277,6 @@ function Donut({
           </text>
         )}
       </svg>
-      {legend && (
-        <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs">
-          {slices.map((x) => (
-            <li
-              key={x.key}
-              onMouseEnter={() => setActive(x.key)}
-              onMouseLeave={() => setActive(null)}
-              className="flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <span className="size-2 shrink-0 rounded-sm" style={{ background: x.color }} aria-hidden />
-              <span className="text-ink-2">{x.label}</span>
-              <span className="tabular-nums text-muted">{pct(x.value)} %</span>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -341,7 +322,7 @@ function SlaChart({ tickets, now }: { tickets: SupportTicket[]; now: number }) {
       {resolved.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">{tr("Inga lösta ärenden än.")}</p>
       ) : (
-        <Donut legend={false} slices={slices} center={`${Math.round((100 * within) / resolved.length)} %`} label={slices.map((x) => `${x.label} ${x.value}`).join(", ")} />
+        <Donut slices={slices} center={`${Math.round((100 * within) / resolved.length)} %`} label={slices.map((x) => `${x.label} ${x.value}`).join(", ")} />
       )}
     </ChartBox>
   );
