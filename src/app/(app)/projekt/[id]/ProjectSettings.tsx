@@ -25,13 +25,21 @@ type Run = (action: () => Promise<{ error?: string }>) => void;
 const remembered: { openFor: string | null; tab: Tab } = { openFor: null, tab: "general" };
 type Tab = "general" | "projects";
 
+/** Sparar läget (anropas bara från klick, aldrig under ritningen) */
+function rememberOpen(projectId: string | null) {
+  remembered.openFor = projectId;
+  if (!projectId) remembered.tab = "general";
+}
+function rememberTab(tab: Tab) {
+  remembered.tab = tab;
+}
+
 /** Kugghjul (bara för admin) som öppnar projektets inställningar i en sidopanel. */
 export function ProjectSettingsButton({ project, people, subprojects }: { project: Project; people: Person[]; subprojects: Subproject[] }) {
   const tr = useT();
   const [open, setOpenState] = useState(() => remembered.openFor === project.id);
   const setOpen = (next: boolean) => {
-    remembered.openFor = next ? project.id : null;
-    if (!next) remembered.tab = "general";
+    rememberOpen(next ? project.id : null);
     setOpenState(next);
   };
   return (
@@ -67,7 +75,7 @@ function SettingsPanel({
   const [pending, startTransition] = useTransition();
   const [tab, setTabState] = useState<Tab>(remembered.tab);
   const setTab = (next: Tab) => {
-    remembered.tab = next;
+    rememberTab(next);
     setTabState(next);
   };
 
