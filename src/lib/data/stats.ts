@@ -3,6 +3,10 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, startOfWeek, toISODate } from "@/lib/week";
 import { sprintRanges, parse, type SprintRow } from "./allocation";
 import { getProjects } from "./projects";
+import { fetchAll } from "@/lib/supabase/fetchAll";
+
+type TimeRow = { project_id: string | null; subproject_id: string | null; hours: number | string; billable: boolean | null };
+type TaskRow = { project_id: string; sprint_id: string | null; status: string; estimate_hours: number | string };
 
 export type StatsPeriod = { view: "vecka" | "manad"; from: string; to: string; prev: string; next: string };
 
@@ -72,24 +76,32 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   }
 
   const supabase = await createClient();
-  let time = supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").gte("date", period.from).lte("date", period.to).limit(20000);
-  if (personId) time = time.eq("user_id", personId);
+  // Hämtas sida för sida – annars kapas det vid Supabases tak på ~1000 rader och summorna blir för låga
+  const time = fetchAll<TimeRow>((from, to) => {
+    let q = supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").gte("date", period.from).lte("date", period.to);
+    if (personId) q = q.eq("user_id", personId);
+    return q.order("id").range(from, to);
+  });
 
   const { data: sprintRows } = await supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]);
   const sprints = (sprintRows ?? []) as SprintRow[];
   const ranges = sprintRanges(sprints, today);
-  let tasks = supabase
-    .from("tasks")
-    .select("project_id, sprint_id, status, estimate_hours")
-    .neq("status", "done")
-    .not("project_id", "is", null)
-    .not("estimate_hours", "is", null)
-    .limit(20000);
-  tasks = sprints.length ? tasks.or(`status.eq.todo,sprint_id.in.(${sprints.map((s) => s.id).join(",")})`) : tasks.eq("status", "todo");
-  if (personId) tasks = tasks.eq("assignee_id", personId);
+  const tasks = fetchAll<TaskRow>((from, to) => {
+    let q = supabase
+      .from("tasks")
+      .select("project_id, sprint_id, status, estimate_hours")
+      .neq("status", "done")
+      .not("project_id", "is", null)
+      .not("estimate_hours", "is", null);
+    q = sprints.length ? q.or(`status.eq.todo,sprint_id.in.(${sprints.map((s) => s.id).join(",")})`) : q.eq("status", "todo");
+    if (personId) q = q.eq("assignee_id", personId);
+    return q.order("id").range(from, to);
+  });
 
   // All debiterad tid sedan starten (oavsett period) – för att jämföra mot projektets budget
-  const allTime = supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").eq("billable", true).limit(50000);
+  const allTime = fetchAll<TimeRow>((from, to) =>
+    supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").eq("billable", true).order("id").range(from, to),
+  );
 
   const [{ data: timeRows, error: te }, { data: taskRows, error: ke }, { data: subRows }, { data: rateRows }, { data: allTimeRows }] = await Promise.all([
     time,
@@ -108,7 +120,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   if (ke) console.error("getStats tasks:", ke.message);
 
   for (const r of rows.values()) r.budget = budgets.get(r.id) ?? null;
-  for (const e of (allTimeRows ?? []) as { project_id: string | null; subproject_id: string | null; hours: number | string }[]) {
+  for (const e of allTimeRows) {
     if (!e.project_id) continue;
     const r = rows.get(e.project_id);
     if (!r) continue;
@@ -120,7 +132,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   const to = parse(period.to);
   const get = (id: string) => rows.get(id);
 
-  for (const e of (timeRows ?? []) as { project_id: string | null; subproject_id: string | null; hours: number | string; billable: boolean | null }[]) {
+  for (const e of timeRows) {
     if (!e.project_id) continue;
     const r = get(e.project_id);
     if (!r) continue;
@@ -142,7 +154,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     r.subs.sort((a, b) => a.name.localeCompare(b.name, "sv"));
   }
   const todayISO = toISODate(today);
-  for (const t of (taskRows ?? []) as { project_id: string; sprint_id: string | null; estimate_hours: number | string }[]) {
+  for (const t of taskRows) {
     const r = get(t.project_id);
     const hours = Number(t.estimate_hours);
     if (!r || !(hours > 0)) continue;

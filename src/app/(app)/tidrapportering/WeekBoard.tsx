@@ -272,6 +272,11 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
 
   const [hours, setHours] = useState(isPending ? toText(p!.hours) : "");
   const [chosenProjectId, setChosenProjectId] = useState(projectId ?? "");
+  // Projekt med flera subprojekt: välj vilket tiden gäller (ett enda väljs automatiskt)
+  const [subprojectId, setSubprojectId] = useState("");
+  const effectiveProjectId = needsProject ? chosenProjectId : projectId;
+  const subprojects = projects.find((pr) => pr.id === effectiveProjectId)?.subprojects ?? [];
+  const chosenSub = subprojects.length === 1 ? subprojects[0].id : subprojects.some((sp) => sp.id === subprojectId) ? subprojectId : "";
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -280,9 +285,10 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
       if (needsProject && !chosenProjectId) return setError(tr("Välj en kund innan du godkänner."));
       const value = Number(hours.replace(",", ".").replace(/h$/, "").trim());
       if (!value) return setError(tr("Fyll i hur många timmar."));
+      if (subprojects.length > 1 && !chosenSub) return setError(tr("Välj vilket projekt tiden gäller."));
       const res = isPending
-        ? await approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }) })
-        : await createTimeEntry({ date: s!.date, projectId: s!.project_id, taskId: s!.task_id, hours: value, comment: "", workTypeId });
+        ? await approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }), subprojectId: chosenSub || null })
+        : await createTimeEntry({ date: s!.date, projectId: s!.project_id, taskId: s!.task_id, subprojectId: chosenSub || null, hours: value, comment: "", workTypeId });
       if (res.error) return setError(res.error);
       onDone();
     });
@@ -319,11 +325,30 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
               value={chosenProjectId}
               onChange={(v) => {
                 setChosenProjectId(v);
+                setSubprojectId("");
                 setError(null);
               }}
               placeholder={tr("Välj kund…")}
             />
           </div>
+        )}
+        {subprojects.length > 1 && (
+          <select
+            value={chosenSub}
+            onChange={(e) => {
+              setSubprojectId(e.target.value);
+              setError(null);
+            }}
+            aria-label={tr("Projekt")}
+            className="h-7 max-w-40 shrink-0 rounded-md border border-line bg-surface px-1.5 text-xs outline-none focus:border-primary"
+          >
+            <option value="">{tr("Välj projekt…")}</option>
+            {subprojects.map((sp) => (
+              <option key={sp.id} value={sp.id}>
+                {sp.name}
+              </option>
+            ))}
+          </select>
         )}
         <label className="flex items-baseline gap-1 rounded-md border border-line px-2 py-1 focus-within:border-primary">
           <input

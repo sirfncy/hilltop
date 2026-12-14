@@ -426,15 +426,25 @@ export async function deleteTimeEntry(id: string): Promise<Result> {
 /** Godkänner ett tidsförslag – med ändrad tid och (valfritt) projekt/ärende. */
 export async function approveTime(
   id: string,
-  input: { hours: number; projectId?: string | null; taskId?: string | null },
+  input: { hours: number; projectId?: string | null; taskId?: string | null; subprojectId?: string | null },
 ): Promise<Result> {
   const tr = await getT();
   if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return { error: tr("Fyll i tiden (mellan 0 och 24 timmar).") };
   if (!isSupabaseConfigured) return { error: tr(DEMO) };
   const { supabase, user } = await requireUser();
   // Varje tidspost måste höra till ett projekt innan den godkänns
-  const { data: current } = await supabase.from("time_entries").select("project_id").eq("id", id).eq("user_id", user.id).maybeSingle();
-  if (!(input.projectId || (input.projectId === undefined && current?.project_id))) return { error: tr("Välj ett projekt innan du godkänner.") };
+  const { data: current } = await supabase.from("time_entries").select("project_id, subproject_id").eq("id", id).eq("user_id", user.id).maybeSingle();
+  const projectId = input.projectId !== undefined ? input.projectId : (current?.project_id ?? null);
+  if (!projectId) return { error: tr("Välj ett projekt innan du godkänner.") };
+  // Projekt med subprojekt: tiden måste hamna på ett av dem (annars faktureras den med fel timpris)
+  const { data: subs } = await supabase.from("subprojects").select("id").eq("project_id", projectId).eq("active", true);
+  const subIds = (subs ?? []).map((sp) => sp.id as string);
+  if (input.subprojectId && !subIds.includes(input.subprojectId)) return { error: tr("Subprojektet hör inte till projektet.") };
+  // Annars: behåll det som redan står på förslaget, om det fortfarande gäller samma projekt
+  const kept = current?.project_id === projectId && current?.subproject_id && subIds.includes(current.subproject_id) ? current.subproject_id : null;
+  let subprojectId = input.subprojectId || kept;
+  if (!subprojectId && subIds.length === 1) subprojectId = subIds[0];
+  if (!subprojectId && subIds.length > 1) return { error: tr("Välj vilket projekt tiden gäller.") };
   const { data, error } = await supabase
     .from("time_entries")
     .update({
@@ -442,6 +452,7 @@ export async function approveTime(
       status: "approved",
       ...(input.projectId !== undefined && { project_id: input.projectId }),
       ...(input.taskId !== undefined && { task_id: input.taskId }),
+      subproject_id: subIds.length ? subprojectId : null,
     })
     .eq("id", id)
     .eq("user_id", user.id)
