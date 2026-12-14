@@ -85,8 +85,9 @@ export function AbsenceList({
         </Section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
-        <section aria-label={tr("Frånvaro {year}", { year })} className="flex flex-col">
+      {/* Smal vy: frånvaro med sin lista, sedan semester med sin. Bred vy: två kolumner. */}
+      <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2 lg:gap-y-8">
+        <section aria-label={tr("Frånvaro {year}", { year })} className="flex flex-col lg:col-start-1 lg:row-start-1">
           <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium lg:h-7">
             {tr("Frånvaro")}
             <select
@@ -115,7 +116,17 @@ export function AbsenceList({
           </dl>
         </section>
 
-        <section className="flex flex-col" aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
+        {yearItems.length > 0 && (
+          <section aria-label={tr("Ansökningar, frånvaro {year}", { year })} className="lg:col-start-1 lg:row-start-2">
+            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+              {yearItems.map((a) => (
+                <MineRow key={a.id} item={a} todayISO={todayISO} />
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="mt-4 flex flex-col lg:col-start-2 lg:row-start-1 lg:mt-0" aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
           <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium lg:h-7">
             {tr("Semesterperiod")}
             <span className="font-normal text-muted">
@@ -133,21 +144,9 @@ export function AbsenceList({
             </dd>
           </div>
         </section>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {yearItems.length > 0 && (
-          <section aria-label={tr("Ansökningar, frånvaro {year}", { year })}>
-            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-              {yearItems.map((a) => (
-                <MineRow key={a.id} item={a} todayISO={todayISO} />
-              ))}
-            </ul>
-          </section>
-        )}
 
         {vacationItems.length > 0 && (
-          <section aria-label={tr("Ansökningar, semester")}>
+          <section aria-label={tr("Ansökningar, semester")} className="lg:col-start-2 lg:row-start-2">
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
               {vacationItems.map((a) => (
                 <MineRow key={a.id} item={a} todayISO={todayISO} />
