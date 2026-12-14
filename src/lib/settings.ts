@@ -1,5 +1,27 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+
+type Row = Record<string, unknown>;
+
+/**
+ * Appens inställningar (en rad) – hämtas en gång per sidladdning och delas av alla som behöver något
+ * ur den (arbetstid, halvdag före röd dag, semesterår …), i stället för en fråga per värde.
+ */
+export const getAppSettingsRow = cache(async (): Promise<Row | null> => {
+  if (!isSupabaseConfigured) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("app_settings").select("*").eq("id", 1).maybeSingle();
+  return (data as Row | null) ?? null;
+});
+
+/** Den inloggades egna inställningar (en rad, RLS ger bara din egen) – en gång per sidladdning. */
+export const getUserSettingsRow = cache(async (): Promise<Row | null> => {
+  if (!isSupabaseConfigured) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("user_settings").select("*").maybeSingle();
+  return (data as Row | null) ?? null;
+});
 
 export type ReminderSettings = { enabled: boolean; time: string }; // time = "HH:MM"
 
@@ -9,36 +31,29 @@ export const DEFAULT_DAILY_HOURS = 8;
 /** Den inloggades påminnelseinställning (standard om inget är sparat). */
 export async function getReminderSettings(): Promise<ReminderSettings> {
   if (!isSupabaseConfigured) return DEFAULT_REMINDER;
-  const supabase = await createClient();
-  const { data } = await supabase.from("user_settings").select("reminder_enabled, reminder_time").maybeSingle();
+  const data = await getUserSettingsRow();
   if (!data) return DEFAULT_REMINDER;
-  return { enabled: data.reminder_enabled, time: String(data.reminder_time).slice(0, 5) };
+  return { enabled: Boolean(data.reminder_enabled), time: String(data.reminder_time).slice(0, 5) };
 }
 
 /** Arbetstid per vecka (sätts av admin). Faller tillbaka på dag × 5 om veckan inte finns än. */
 export async function getWeeklyHours(): Promise<number> {
   if (!isSupabaseConfigured) return DEFAULT_DAILY_HOURS * 5;
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("app_settings").select("weekly_hours").eq("id", 1).maybeSingle();
-  if (!error && data?.weekly_hours != null) return Number(data.weekly_hours);
-  const { data: old } = await supabase.from("app_settings").select("daily_hours").eq("id", 1).maybeSingle();
-  return old ? Number(old.daily_hours) * 5 : DEFAULT_DAILY_HOURS * 5;
+  const data = await getAppSettingsRow();
+  if (data?.weekly_hours != null) return Number(data.weekly_hours);
+  return data?.daily_hours != null ? Number(data.daily_hours) * 5 : DEFAULT_DAILY_HOURS * 5;
 }
 
 /** Är "ledig halvdag innan röd dag" påslaget? (sätts av admin) */
 export async function getHalfDayBeforeHoliday(): Promise<boolean> {
   if (!isSupabaseConfigured) return false;
-  const supabase = await createClient();
-  const { data } = await supabase.from("app_settings").select("half_day_before_holiday").eq("id", 1).maybeSingle();
-  return Boolean(data?.half_day_before_holiday);
+  return Boolean((await getAppSettingsRow())?.half_day_before_holiday);
 }
 
 /** Månaden (1–12) då en ny semesterperiod börjar, den 1:a. Standard april. */
 export async function getVacationMonth(): Promise<number> {
   if (!isSupabaseConfigured) return 4;
-  const supabase = await createClient();
-  const { data } = await supabase.from("app_settings").select("vacation_year_start_month").eq("id", 1).maybeSingle();
-  const m = Number(data?.vacation_year_start_month);
+  const m = Number((await getAppSettingsRow())?.vacation_year_start_month);
   return m >= 1 && m <= 12 ? m : 4;
 }
 
@@ -50,9 +65,7 @@ export async function getDailyHours(): Promise<number> {
 /** Vilka notistyper du vill ha (true om inget är sparat). */
 export async function getNotifyPrefs(): Promise<Record<string, boolean>> {
   if (!isSupabaseConfigured) return {};
-  const supabase = await createClient();
-  const { data } = await supabase.from("user_settings").select("notify").maybeSingle();
-  return (data?.notify as Record<string, boolean> | null) ?? {};
+  return ((await getUserSettingsRow())?.notify as Record<string, boolean> | null) ?? {};
 }
 
 export type EmailPrefs = { enabled: boolean; types: Record<string, boolean> };
@@ -60,9 +73,8 @@ export type EmailPrefs = { enabled: boolean; types: Record<string, boolean> };
 /** Dina mejlval: huvudreglage och per notistyp (saknas = på). */
 export async function getEmailPrefs(): Promise<EmailPrefs> {
   if (!isSupabaseConfigured) return { enabled: true, types: {} };
-  const supabase = await createClient();
-  const { data } = await supabase.from("user_settings").select("email_enabled, email_notify").maybeSingle();
-  return { enabled: data?.email_enabled ?? true, types: (data?.email_notify as Record<string, boolean> | null) ?? {} };
+  const data = await getUserSettingsRow();
+  return { enabled: (data?.email_enabled as boolean | null | undefined) ?? true, types: (data?.email_notify as Record<string, boolean> | null) ?? {} };
 }
 
 export type AdminUser = {

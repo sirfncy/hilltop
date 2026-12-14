@@ -29,9 +29,12 @@ async function MyWork({ searchParams }: Pick<PageProps<"/mitt-arbete">, "searchP
   // Bara projektledare/admin får titta på andras arbete
   const viewed = isLead && typeof person === "string" ? people.find((p) => p.id === person) : undefined;
   const userId = viewed?.id ?? me?.id ?? "";
-  const { cards, epics } = userId ? await getMyWork(userId) : { cards: [], epics: [] };
+  // Ärenden, snabbuppgifter och projekt hämtas samtidigt.
   // Snabbuppgifter är privata: de visas bara på din egen sida
-  const [todos, projects, locale] = viewed ? [null, [], "sv" as const] : await Promise.all([getTodos().catch(() => []), getProjects(), getLocale()]);
+  const [{ cards, epics }, [todos, projects, locale]] = await Promise.all([
+    userId ? getMyWork(userId) : { cards: [], epics: [] },
+    viewed ? ([null, [], "sv"] as const) : Promise.all([getTodos().catch(() => []), getProjects(), getLocale()]),
+  ]);
 
   return (
     <div className="page">

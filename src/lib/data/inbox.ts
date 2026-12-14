@@ -3,6 +3,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { getNotifications, type AppNotification } from "@/lib/actions/notifications";
 import { getReminderStatus } from "@/lib/actions/settings";
+import { getUserSettingsRow } from "@/lib/settings";
+import { ensureDeadlineNotifications } from "@/lib/deadlines";
 import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
 import { getProjects } from "@/lib/data/projects";
 import { getPeople } from "@/lib/data/people";
@@ -50,9 +52,7 @@ const fmtHours = (h: number) => `${Math.round(h * 100) / 100}`.replace(".", ",")
 /** Det som är bortvalt i Inbox: "notifications", "invites", "reminders", "mail" eller "n:<notistyp>". */
 export async function getOff(): Promise<string[]> {
   if (!isSupabaseConfigured) return [];
-  const supabase = await createClient();
-  const { data } = await supabase.from("user_settings").select("inbox_prefs").maybeSingle();
-  const off = (data?.inbox_prefs as { off?: string[] } | null)?.off;
+  const off = ((await getUserSettingsRow())?.inbox_prefs as { off?: string[] } | null)?.off;
   return Array.isArray(off) ? off : [];
 }
 
@@ -66,13 +66,9 @@ export async function getTodos(): Promise<InboxTodo[]> {
 /** Sådant du dolt respektive sett i Inbox (id:n). */
 async function getHiddenAndSeen(): Promise<{ hidden: string[]; seen: string[] }> {
   if (!isSupabaseConfigured) return { hidden: [], seen: [] };
-  const supabase = await createClient();
+  const row = await getUserSettingsRow();
   const list = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
-  const { data, error } = await supabase.from("user_settings").select("inbox_hidden, inbox_seen").maybeSingle();
-  if (!error) return { hidden: list(data?.inbox_hidden), seen: list(data?.inbox_seen) };
-  // Innan migreringen för inbox_seen körts: dolda kort ska ändå fortsätta vara dolda
-  const fallback = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
-  return { hidden: list(fallback.data?.inbox_hidden), seen: [] };
+  return { hidden: list(row?.inbox_hidden), seen: list(row?.inbox_seen) };
 }
 
 async function reminders(now: Date, todayISO: string, tz: string, tr: Tr): Promise<InboxItem[]> {
@@ -307,13 +303,12 @@ async function getInboxUncached(): Promise<InboxData> {
   const tr = await getT();
   if (!isSupabaseConfigured) return demo(now, todayISO, tr);
 
+  // Bara det som finns i vår egen databas – mejl och inbjudningar från Google fylls på efteråt (getInboxGoogle),
+  // så att Inbox inte behöver vänta på Google innan något syns
   const customer = (await getCurrentProfile().catch(() => null))?.user_type === "kund";
-  const token = !customer && googleConfigured ? await getGoogleAccessToken() : null;
-  const [notis, rem, inv, mails, off, marks, projects, people, auth, bdays, awayItems] = await Promise.all([
+  const [notis, rem, off, marks, projects, people, auth, bdays, awayItems] = await Promise.all([
     notificationsOnce().catch(() => ({ items: [] as AppNotification[] })),
     customer ? [] : reminders(now, todayISO, tz, tr).catch(() => []),
-    token ? invites(token, now, tr).catch(() => []) : [],
-    token ? mail(token, tr).catch(() => ({ items: [], problem: "failed" as const })) : { items: [], problem: null },
     offOnce(),
     hiddenAndSeenOnce(),
     getProjects().catch(() => []),
@@ -322,38 +317,80 @@ async function getInboxUncached(): Promise<InboxData> {
     customer ? [] : birthdays(todayISO, tz).catch(() => []),
     customer ? [] : away(todayISO, tz).catch(() => []),
   ]);
-  if (token && auth.user) googleCache.set(auth.user.id, { at: Date.now(), items: [...inv, ...mails.items] }); // pricken i menyn använder samma färska svar
   const hide = new Set(marks.hidden);
   const myNotis = customer ? notis.items.filter((n) => CUSTOMER_NOTIFICATIONS.includes(n.type)) : notis.items;
-  const notisWithTasks = await withTasks(myNotis).catch(() => myNotis);
-  const notisWithComments = await withComments(notisWithTasks, auth.user?.id ?? null).catch(() => notisWithTasks);
+  // Ärendeuppgifter och kommentarer hämtas samtidigt och läggs ihop
+  const [withTask, withComment] = await Promise.all([
+    withTasks(myNotis).catch(() => myNotis),
+    withComments(myNotis, auth.user?.id ?? null).catch(() => myNotis),
+  ]);
+  const enriched = withTask.map((n, i) => (withComment[i]?.comment ? { ...n, comment: withComment[i].comment } : n));
   const items: InboxItem[] = [
-    ...notisWithComments.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
+    ...enriched.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
     ...rem,
     ...bdays,
     ...awayItems,
-    ...inv,
-    ...mails.items,
   ]
     .filter((i) => !hide.has(i.id))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return {
     items,
     todayISO,
-    google: Boolean(token),
+    google: false,
     off,
     seen: marks.seen.filter((id) => items.some((i) => i.id === id)),
-    mailProblem: mails.problem,
+    mailProblem: null,
     projects: projects.map((p) => ({ id: p.id, name: p.name, code: p.code })),
     people,
     me: auth.user?.id ?? null,
   };
 }
 
+export type InboxGoogle = { items: InboxItem[]; seen: string[]; mailProblem: MailProblem | null };
+
+/**
+ * Mötesinbjudningar och mejl från Google – hämtas vid sidan av resten av Inbox och fylls på när de kommer.
+ * Kortet du dolt filtreras bort här; de du sett skickas med så att de inte lyser.
+ */
+export async function getInboxGoogle(): Promise<InboxGoogle> {
+  const none: InboxGoogle = { items: [], seen: [], mailProblem: null };
+  if (!isSupabaseConfigured || !googleConfigured) return none;
+  try {
+    const [profile, auth, off, marks, tr] = await Promise.all([getCurrentProfile().catch(() => null), getAuth(), offOnce(), hiddenAndSeenOnce(), getT()]);
+    if (profile?.user_type === "kund" || !auth.user) return none;
+    const offSet = new Set(off);
+    if (offSet.has("invites") && offSet.has("mail")) return none;
+    const token = await getGoogleAccessToken();
+    if (!token) return none;
+    const [inv, mails] = await Promise.all([
+      offSet.has("invites") ? [] : invites(token, new Date(), tr).catch(() => []),
+      offSet.has("mail") ? { items: [], problem: null } : mail(token, tr).catch(() => ({ items: [], problem: "failed" as const })),
+    ]);
+    const all = [...inv, ...mails.items];
+    googleCache.set(auth.user.id, { at: Date.now(), items: all }); // pricken i menyn använder samma färska svar
+    const hide = new Set(marks.hidden);
+    const items = all.filter((i) => !hide.has(i.id));
+    return { items, seen: marks.seen.filter((id) => items.some((i) => i.id === id)), mailProblem: mails.problem };
+  } catch {
+    return none;
+  }
+}
+
 /** Notiserna hämtas en gång per sidladdning, även när både Inbox och pricken i menyn behöver dem. */
 const notificationsOnce = cache(getNotifications);
 const offOnce = cache(getOff);
 const hiddenAndSeenOnce = cache(getHiddenAndSeen);
+
+/**
+ * Bara läst/oläst och typ för dina 30 senaste notiser (samma 30 som Inbox visar) – för pricken i menyn.
+ * Mycket lättare än hela notislistan med avsändare, ärenden och ledighet.
+ */
+async function latestNotificationStates(userId: string): Promise<{ id: string; type: AppNotification["type"]; read: boolean }[]> {
+  const supabase = await createClient();
+  await ensureDeadlineNotifications(supabase, userId);
+  const { data } = await supabase.from("notifications").select("id, type, read_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(30);
+  return ((data ?? []) as { id: string; type: AppNotification["type"]; read_at: string | null }[]).map((n) => ({ id: n.id, type: n.type, read: Boolean(n.read_at) }));
+}
 
 /** Senaste mötesinbjudningar och mejl per användare – bara för pricken i menyn (minne per serverinstans). */
 const googleCache = new Map<string, { at: number; items: InboxItem[] }>();
@@ -369,8 +406,9 @@ const SOURCE = { invite: "invites", reminder: "reminders", mail: "mail", birthda
 export async function getInboxUnread(): Promise<number> {
   try {
     if (!isSupabaseConfigured) return countUnseen(await getInbox()) > 0 ? 1 : 0;
-    const [auth, profile, off, marks, notis] = await Promise.all([getAuth(), getCurrentProfile().catch(() => null), offOnce(), hiddenAndSeenOnce(), notificationsOnce()]);
+    const [auth, profile, off, marks] = await Promise.all([getAuth(), getCurrentProfile().catch(() => null), offOnce(), hiddenAndSeenOnce()]);
     if (!auth.user) return 0;
+    const notis = { items: await latestNotificationStates(auth.user.id) };
     const offSet = new Set(off);
     const hide = new Set(marks.hidden);
     const seen = new Set(marks.seen);
@@ -379,6 +417,7 @@ export async function getInboxUnread(): Promise<number> {
     // 1. Olästa notiser – vanligast och billigast
     const myNotis = customer ? notis.items.filter((n) => CUSTOMER_NOTIFICATIONS.includes(n.type)) : notis.items;
     const unreadNotis = !offSet.has("notifications") && myNotis.some((n) => !n.read && !hide.has(`n-${n.id}`) && !offSet.has(`n:${n.type}`));
+
     if (unreadNotis) return 1;
     if (customer) return 0; // kunder ser bara notiser
 

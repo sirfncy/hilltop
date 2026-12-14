@@ -57,7 +57,8 @@ export async function markInboxSeen(id: string): Promise<Result> {
   const next = [...current, id].slice(-300);
   const { error } = await supabase.from("user_settings").upsert({ user_id: auth.user.id, inbox_seen: next }, { onConflict: "user_id" });
   if (error) return { error: tr("Kunde inte spara.") };
-  revalidatePath("/", "layout"); // uppdaterar märket vid Inbox
+  // Ingen omladdning av sidan: Inbox släcker kortet och pricken direkt i webbläsaren. En omladdning skulle
+  // räkna om hela Inbox (med Gmail och Kalender) varje gång man för musen över ett kort.
   return {};
 }
 

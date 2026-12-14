@@ -139,6 +139,9 @@ export type ProjectWithTasks = {
   tasks: { id: string; key: string | null; title: string; done: boolean }[];
 };
 
+/** Hur länge ett klart ärende finns kvar att välja när man registrerar tid. */
+const DONE_TASKS_DAYS = 60;
+
 /** Projekt med sina ärenden – för att välja vad tiden gäller. */
 export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   if (!isSupabaseConfigured) {
@@ -174,10 +177,19 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
     ];
   }
   const supabase = await createClient();
+  // Öppna ärenden, och klara ärenden från de senaste 60 dagarna (tid läggs ibland i efterhand). Äldre klara
+  // ärenden hämtas inte – listan skulle annars växa för varje vecka. Rör en sparad tidpost ett äldre ärende
+  // visas det ändå i tidpanelen (posten har ärendets namn med sig).
+  const since = new Date(Date.now() - DONE_TASKS_DAYS * 86_400_000).toISOString();
   // "*" så att sidan fungerar även innan kolumnen billable finns
   const [{ data, error }, { data: subRows }] = await Promise.all([
     // Pausade projekt går inte att registrera tid på
-    supabase.from("projects").select("*, tasks(id, number, title, status)").neq("status", "pausat").order("name"),
+    supabase
+      .from("projects")
+      .select("*, tasks(id, number, title, status)")
+      .neq("status", "pausat")
+      .or(`status.neq.done,completed_at.gte.${since},and(completed_at.is.null,updated_at.gte.${since})`, { referencedTable: "tasks" })
+      .order("name"),
     supabase.from("subprojects").select("id, project_id, name, hourly_rate").eq("active", true).order("name"),
   ]);
   if (error || !data) {

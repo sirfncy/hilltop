@@ -273,10 +273,10 @@ body {
   color: var(--color-ink);
 }
 
-/* Grain på bakgrunderna (sidan och sidomenyn) – public/grain.png blandas in i bakgrundsfärgen. */
+/* Grain på bakgrunderna (sidan och sidomenyn) – public/grain-v2.jpg blandas in i bakgrundsfärgen. */
 body,
 .grain {
-  background-image: url("/grain.png");
+  background-image: url("/grain-v2.jpg");
   background-size: 256px;
   background-blend-mode: soft-light;
 }

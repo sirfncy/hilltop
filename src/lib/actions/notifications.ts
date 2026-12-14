@@ -4,11 +4,8 @@ import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { ensureDeadlineNotifications } from "@/lib/deadlines";
 import type { Reaction } from "@/lib/types";
-
-/** När deadline-notiserna senast skapades för en användare (minne per serverinstans). */
-const deadlinesEnsuredAt = new Map<string, number>();
-const DEADLINE_CHECK_MS = 10 * 60_000;
 
 export type NotificationType =
   | "assigned"
@@ -53,12 +50,7 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
   const supabase = await createClient();
   const auth = await getAuth();
   if (!auth.user) return { items: [], unread: 0 };
-  // Dagens deadline-notiser skapas högst var tionde minut per användare (de är ändå bara en per ärende och dag)
-  const last = deadlinesEnsuredAt.get(auth.user.id) ?? 0;
-  if (Date.now() - last > DEADLINE_CHECK_MS) {
-    deadlinesEnsuredAt.set(auth.user.id, Date.now());
-    await supabase.rpc("ensure_deadline_notifications");
-  }
+  await ensureDeadlineNotifications(supabase, auth.user.id);
   const base = "id, type, title, body, task_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email, avatar_url)";
   const query = (sel: string) => supabase.from("notifications").select(sel).eq("user_id", auth.user!.id).order("created_at", { ascending: false }).limit(30);
   let { data, error } = await query(`${base}, note_id, absence:absence_requests(id, status, decision_note)`);
@@ -110,7 +102,9 @@ export async function markNotificationsRead(id?: string): Promise<void> {
   if (id) q = q.eq("id", id);
   const { error } = await q;
   if (error) console.error("markNotificationsRead:", error.message);
-  else revalidatePath("/", "layout"); // uppdaterar märket vid Inbox
+  // En enskild notis markeras när man för musen över den – Inbox släcker den och pricken direkt i webbläsaren,
+  // så sidan laddas inte om (det skulle räkna om hela Inbox med Gmail och Kalender vid varje hovring)
+  else if (!id) revalidatePath("/", "layout");
 }
 
 /** Tar bort de notiser du ser (id från databasen). RLS gör att man bara når sina egna. */

@@ -2,7 +2,7 @@
 
 import { Segmented } from "@/components/Segmented";
 import { LinkSpinner } from "@/components/Spinner";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Video, X } from "lucide-react";
 import type { InboxTodo } from "@/lib/data/inbox";
@@ -57,7 +57,8 @@ export function WeekView({
   title,
   days,
   todayISO,
-  tasks,
+  tasks: ownTasks,
+  events: eventsPromise,
   projects,
   demo,
   people,
@@ -73,6 +74,8 @@ export function WeekView({
   days: Day[];
   todayISO: string;
   tasks: Task[];
+  /** Händelser från Google Kalender – fylls på när Google svarat, så att veckan inte väntar på dem */
+  events?: Promise<Task[]>;
   projects: ProjectOption[];
   demo: boolean;
   people: Person[];
@@ -85,6 +88,19 @@ export function WeekView({
 }) {
   const tz = useTimeZone();
   const tr = useT();
+  // Senast hämtade händelser visas tills nya kommit (t.ex. efter att du bockat av ett möte), så att de inte blinkar bort.
+  // Händelser från en annan vecka syns inte ändå – dagarna visar bara sina egna datum.
+  const [events, setEvents] = useState<Task[] | null>(null);
+  useEffect(() => {
+    if (!eventsPromise) return;
+    let active = true;
+    // Promise.resolve: löftet från servern är bara "then-bart", utan .catch
+    Promise.resolve(eventsPromise).then((list) => active && setEvents(list)).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [eventsPromise]);
+  const tasks = useMemo(() => (events?.length ? [...ownTasks, ...events] : ownTasks), [ownTasks, events]);
   const [meeting, setMeeting] = useState<Draft | null>(null);
   const [chooser, setChooser] = useState<Draft | null>(null);
   const [ask, setAsk] = useState<Pending | null>(null);

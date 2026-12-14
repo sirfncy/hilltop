@@ -3,7 +3,7 @@
 import { LinkSpinner } from "@/components/Spinner";
 import { MailTaskDialog } from "./MailTaskDialog";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { setInboxUnread } from "@/lib/inboxUnreadStore";
+import { seenThisSession, setInboxUnread } from "@/lib/inboxUnreadStore";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
 import { hideInboxItem, markInboxSeen, respondToInvite } from "@/lib/actions/inbox";
-import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
+import type { InboxData, InboxGoogle, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
@@ -128,8 +128,24 @@ function notificationHref(n: AppNotification) {
 }
 
 /** Flödet med allt som är relevant för dig. Kugghjulet öppnar en sidopanel där man väljer vad som ska visas. */
-export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale }) {
+export function InboxFeed({ data, google, locale }: { data: InboxData; google?: Promise<InboxGoogle>; locale: Locale }) {
   const tz = useTimeZone();
+  // Mejl och inbjudningar från Google kommer en stund efter resten och sorteras in när de är framme
+  const [fromGoogle, setFromGoogle] = useState<InboxGoogle | null>(null);
+  useEffect(() => {
+    if (!google) return;
+    let active = true;
+    // Promise.resolve: löftet från servern är bara "then-bart", utan .catch
+    Promise.resolve(google).then((g) => active && setFromGoogle(g)).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [google]);
+  const allItems = useMemo(
+    () => (fromGoogle?.items.length ? [...data.items, ...fromGoogle.items].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : data.items),
+    [data.items, fromGoogle],
+  );
+  const mailProblem = data.mailProblem ?? fromGoogle?.mailProblem ?? null;
   const off = useMemo(() => new Set(data.off), [data.off]);
   const [cleared, setCleared] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -138,17 +154,24 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
   const [, startTransition] = useTransition();
 
   const visible = useMemo(
-    () => data.items.filter((i) => !cleared.has(i.id) && !off.has(sourceOf(i)) && !(i.kind === "notification" && off.has(`n:${i.n.type}`))),
-    [data.items, off, cleared],
+    () => allItems.filter((i) => !cleared.has(i.id) && !off.has(sourceOf(i)) && !(i.kind === "notification" && off.has(`n:${i.n.type}`))),
+    [allItems, off, cleared],
   );
   // Notiser som blivit sedda här (hovrade eller öppnade) – för pricken vid Inbox i menyn
   // Övriga kort (påminnelser, mejl, inbjudningar …) som du sett sparas per användare
-  const [seen, setSeen] = useState<Set<string>>(() => new Set(data.seen));
+  const [seen, setSeen] = useState<Set<string>>(() => new Set([...data.seen, ...seenThisSession]));
   const markSeen = (item: InboxItem) => {
     if (seen.has(item.id)) return;
+    seenThisSession.add(item.id);
     setSeen((cur) => new Set([...cur, item.id]));
     if (item.kind !== "notification") void markInboxSeen(item.id); // notiser sparas av NotificationRow
   };
+  // Google-kort du redan sett lyser inte när de kommer
+  const [googleSeen, setGoogleSeen] = useState<InboxGoogle | null>(null);
+  if (fromGoogle && googleSeen !== fromGoogle) {
+    setGoogleSeen(fromGoogle);
+    if (fromGoogle.seen.length) setSeen((cur) => new Set([...cur, ...fromGoogle.seen]));
+  }
   const isSeen = (i: InboxItem) => seen.has(i.id) || (i.kind === "notification" && i.n.read);
   // Samma regel som servern: allt i Inbox som du inte sett ännu
   const unread = visible.filter((i) => !isSeen(i)).length;
@@ -238,7 +261,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
         </Notice>
       )}
       {error && <Notice tone="error" className="mb-6">{error}</Notice>}
-      {data.mailProblem && !off.has("mail") && <MailProblemNotice problem={data.mailProblem} locale={locale} />}
+      {mailProblem && !off.has("mail") && <MailProblemNotice problem={mailProblem} locale={locale} />}
 
       {groups.length === 0 ? (
         <div className="flex flex-1 items-center justify-center">
@@ -498,7 +521,7 @@ function RowBody({
 
 function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotification; at: string; locale: Locale; onClear: () => void; onSeen: () => void }) {
   const tz = useTimeZone();
-  const [read, setRead] = useState(n.read);
+  const [read, setRead] = useState(n.read || seenThisSession.has(`n-${n.id}`));
   const [reactions, setReactions] = useState(n.comment?.reactions ?? []);
   const [decision, setDecision] = useState<"approved" | "rejected" | null>(null);
   const [dialog, setDialog] = useState<"deny" | "reason" | null>(null);

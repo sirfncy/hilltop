@@ -46,6 +46,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function SidebarWithProfile() {
   await connection(); // inloggningen läses per besök, inte vid bygget
+  // Stjärnmärkta projekt behöver inte profilen – de hämtas samtidigt (kunder använder dem inte, men frågan är billig)
+  const starredP = getStarredProjects();
+  starredP.catch(() => {});
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
   // Antalet olästa hämtas vid sidan av (det kan innebära ett anrop till Gmail) – menyn väntar inte på det
@@ -61,7 +64,7 @@ async function SidebarWithProfile() {
       </Providers>
     );
   }
-  const [starred, devAccounts, locale] = await Promise.all([getStarredProjects(), getDevAccounts(), getLocale()]);
+  const [starred, devAccounts, locale] = await Promise.all([starredP, getDevAccounts(), getLocale()]);
   return (
     <Providers sync={false}>
       <Sidebar starred={starred} profile={profile} demo={!isSupabaseConfigured} devAccounts={devAccounts} inboxUnread={inboxUnread} locale={locale} />

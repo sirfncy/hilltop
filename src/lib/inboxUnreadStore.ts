@@ -34,3 +34,9 @@ export function useInboxUnread(fromServer: number) {
   }, [fromServer]);
   return value ?? fromServer;
 }
+
+/**
+ * Kort som blivit sedda i den här fliken. Inbox kan visas från webbläsarens minne (upp till 30 s gammalt),
+ * och då ska kort man redan hovrat över inte lysa igen.
+ */
+export const seenThisSession = new Set<string>();

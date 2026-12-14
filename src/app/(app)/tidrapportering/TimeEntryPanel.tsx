@@ -63,7 +63,12 @@ export function TimeEntryPanel({
   const hoursInput = useRef<HTMLInputElement>(null);
 
   const project = projects.find((p) => p.id === projectId);
-  const tasks = project?.tasks ?? [];
+  // En sparad post kan gälla ett gammalt, klart ärende som inte längre finns i listan – visa det ändå
+  const listed = project?.tasks ?? [];
+  const tasks =
+    editing?.task_id && editing.project_id === projectId && !listed.some((t) => t.id === editing.task_id)
+      ? [...listed, { id: editing.task_id, key: editing.task_key, title: editing.task_title ?? "", done: true }]
+      : listed;
   const subprojects = project?.subprojects ?? [];
   const hours = parseHours(time);
   const quarterOk = hours != null && hours > 0 && isQuarter(hours);
