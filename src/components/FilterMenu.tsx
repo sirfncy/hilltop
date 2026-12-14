@@ -104,7 +104,7 @@ export function FilterMenu({
           aria-label={`${label}: ${selected?.label ?? allLabel}`}
           onClick={toggle}
           className={`flex max-w-64 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors ${
-            selected && !neutral ? "border-primary-200 bg-primary-soft text-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink"
+            selected && !neutral ? "border-primary-200 bg-surface text-primary hover:border-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink"
           }`}
         >
           {icon}
