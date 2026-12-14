@@ -195,12 +195,12 @@ function bySla(a: SupportTicket, b: SupportTicket) {
 /** Vit box runt varje diagram – samma utseende överallt. */
 function ChartBox({ id, title, sub, children }: { id: string; title: string; sub: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="rounded-xl border border-line bg-surface p-5">
+    <section aria-labelledby={id} className="flex flex-col rounded-xl border border-line bg-surface p-5 text-center">
       <h2 id={id} className="text-sm font-medium">
         {title}
       </h2>
-      <p className="mb-4 text-xs text-muted">{sub}</p>
-      {children}
+      <p className="mb-5 text-xs text-muted">{sub}</p>
+      <div className="flex flex-1 flex-col justify-center">{children}</div>
     </section>
   );
 }
@@ -230,7 +230,7 @@ function Donut({
   const hovered = slices.find((x) => x.key === active) ?? null;
   let offset = 0;
   return (
-    <div className={`flex items-center gap-5 ${legend ? "" : "justify-center"}`}>
+    <div className="flex flex-col items-center gap-4">
       <svg
         viewBox="0 0 120 120"
         className={`shrink-0 overflow-visible ${legend ? "size-32" : "size-40"}`}
@@ -267,31 +267,31 @@ function Donut({
         </g>
         {hovered ? (
           <>
-            <text x="60" y="55" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[20px] font-medium tabular-nums">
+            <text x="60" y="55" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[16px] font-medium tabular-nums">
               {pct(hovered.value)} %
             </text>
-            <text x="60" y="73" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-muted text-[9px]">
+            <text x="60" y="71" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-muted text-[7px]">
               {hovered.label} · {hovered.value}
             </text>
           </>
         ) : (
-          <text x="60" y="60" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[22px] font-medium tabular-nums">
+          <text x="60" y="60" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[17px] font-medium tabular-nums">
             {center}
           </text>
         )}
       </svg>
       {legend && (
-        <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
+        <ul className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs">
           {slices.map((x) => (
             <li
               key={x.key}
               onMouseEnter={() => setActive(x.key)}
               onMouseLeave={() => setActive(null)}
-              className="flex items-center gap-2"
+              className="flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span className="size-2.5 shrink-0 rounded-sm" style={{ background: x.color }} aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-ink-2">{x.label}</span>
-              <span className="tabular-nums text-ink">{pct(x.value)} %</span>
+              <span className="size-2 shrink-0 rounded-sm" style={{ background: x.color }} aria-hidden />
+              <span className="text-ink-2">{x.label}</span>
+              <span className="tabular-nums text-muted">{pct(x.value)} %</span>
             </li>
           ))}
         </ul>
