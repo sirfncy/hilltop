@@ -29,10 +29,10 @@ const itemClass = (active: boolean) =>
     active ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
   }`;
 
-/** Support ligger sist och får en egen ram, så att det är lätt att hitta hjälp. */
+/** Support ligger sist och skiljer sig bara med en ram – samma bakgrund som övriga menyval. */
 const supportClass = (active: boolean) =>
   `flex items-center gap-3 rounded-lg border px-3 py-2 transition-colors ${
-    active ? "border-primary bg-nav-active font-medium text-ink" : "border-line-strong bg-surface/50 text-ink-2 hover:border-primary/40 hover:bg-nav-active/60 hover:text-ink"
+    active ? "border-primary bg-nav-active font-medium text-ink" : "border-muted/40 text-ink-2 hover:bg-nav-active/60 hover:text-ink"
   }`;
 
 /**
@@ -141,7 +141,7 @@ export function CustomerSidebar({
                         aria-current={active ? "page" : undefined}
                         className={tab.key === "support" ? supportClass(active) : itemClass(active)}
                       >
-                        <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : tab.key === "support" ? "text-support-ink" : "text-muted"} />
+                        <Icon size={18} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
                         {t(locale, tab.label)}
                       </Link>
                     </li>
@@ -170,7 +170,7 @@ export function CustomerSidebar({
                                   aria-current={active ? "page" : undefined}
                                   className={tab.key === "support" ? supportClass(active) : itemClass(active)}
                                 >
-                                  <Icon size={16} strokeWidth={1.8} className={active ? "text-primary" : tab.key === "support" ? "text-support-ink" : "text-muted"} />
+                                  <Icon size={16} strokeWidth={1.8} className={active ? "text-primary" : "text-muted"} />
                                   {t(locale, tab.label)}
                                 </Link>
                               </li>
