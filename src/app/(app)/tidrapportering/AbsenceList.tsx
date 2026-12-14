@@ -86,7 +86,7 @@ export function AbsenceList({
       )}
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
-        <section aria-label={tr("Frånvaro {year}", { year })}>
+        <section aria-label={tr("Frånvaro {year}", { year })} className="flex flex-col">
           <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium lg:h-7">
             {tr("Frånvaro")}
             <select
@@ -102,7 +102,7 @@ export function AbsenceList({
               ))}
             </select>
           </h2>
-          <dl className="grid h-full grid-cols-2 gap-3">
+          <dl className="grid flex-1 grid-cols-2 gap-3">
             {perKind.map((p) => (
               <div key={p.kind} className="rounded-xl border border-line bg-surface px-4 py-3">
                 <dt className="flex items-start gap-1.5 text-xs text-muted">
@@ -115,14 +115,14 @@ export function AbsenceList({
           </dl>
         </section>
 
-        <section aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
+        <section className="flex flex-col" aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
           <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium lg:h-7">
             {tr("Semesterperiod")}
             <span className="font-normal text-muted">
               {longDate(vacationPeriod.start, locale)} – {longDate(vacationPeriod.end, locale)}
             </span>
           </h2>
-          <div className="flex h-full min-h-32 flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-5 text-center">
+          <div className="flex min-h-32 flex-1 flex-col items-center justify-center rounded-xl border border-line bg-surface px-6 py-5 text-center">
             <dt className="flex items-center gap-1.5 text-sm text-muted">
               <Palmtree size={16} className="shrink-0" aria-hidden />
               {tr("Semester kvar")}
@@ -135,7 +135,7 @@ export function AbsenceList({
         </section>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         {yearItems.length > 0 && (
           <section aria-label={tr("Ansökningar, frånvaro {year}", { year })}>
             <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">

@@ -140,12 +140,12 @@ export function WeekBoard({
 
           <ul className="space-y-0.5">
             {d.holiday && (
-              <li className="flex items-center gap-2 px-2 py-1 text-sm">
+              <li className="flex items-center gap-3 px-2.5 py-2.5 text-sm">
                 <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">{tr(d.holiday)}</span>
               </li>
             )}
             {d.eveHours > 0 && (
-              <li className="flex items-center gap-2 px-2 py-1 text-sm">
+              <li className="flex items-center gap-3 px-2.5 py-2.5 text-sm">
                 <span className="rounded bg-epic-red-bg px-1.5 py-px text-[11px] font-medium text-epic-red-fg">{tr("Ledig halvdag")}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{tr("Dagen före röd dag")}</span>
                 <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(d.eveHours)}</span>
@@ -159,7 +159,7 @@ export function WeekBoard({
                 <button
                   type="button"
                   onClick={() => setPanel({ date: e.date, entry: e })}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink"
+                  className="flex w-full items-center gap-3 rounded-md px-2.5 py-3 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink"
                   aria-label={tr("Ändra {hours} {title}", { hours: fmtHours(e.hours), title: e.task_title ?? e.project_name ?? e.description ?? "" })}
                 >
                   {e.auto && <CalendarCheck size={13} className="shrink-0 text-muted" aria-label={tr("Från Veckoplan")} />}
@@ -217,7 +217,7 @@ function AwayRow({ item, todayISO, dailyHours }: { item: Absence; todayISO: stri
       else setGone(true);
     });
   return (
-    <li className={`flex items-center gap-2 px-2 py-1 text-sm ${pending ? "opacity-60" : ""}`}>
+    <li className={`flex items-center gap-3 px-2.5 py-2.5 text-sm ${pending ? "opacity-60" : ""}`}>
       <span className={`rounded px-1.5 py-px text-[11px] font-medium ${ABSENCE_STYLE[item.kind]}`}>{tr(ABSENCE_LABEL[item.kind])}</span>
       <span className="min-w-0 flex-1 truncate text-ink-2">
         {item.status !== "approved" && <span className="text-muted">{tr(ABSENCE_STATUS_LABEL[item.status])}</span>}
