@@ -83,8 +83,16 @@ export type AdminUser = {
 };
 
 /** Alla användare (även inaktiva) – för admin. */
+/** Demoläge: några påhittade konton så att sidan Användare går att se */
+const DEMO_USERS: AdminUser[] = [
+  { id: "demo-admin", full_name: "Admin Andersson", email: "admin@exempel.se", company: null, user_type: "anstalld", role: "admin", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: "2026-12-14T09:04:00Z" },
+  { id: "demo-anna", full_name: "Anna Berg", email: "anna@exempel.se", company: null, user_type: "anstalld", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: "2026-12-10T12:35:00Z" },
+  { id: "demo-kund", full_name: "Karin Kund", email: "karin@kundab.se", company: "Kund AB", user_type: "kund", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: null },
+  { id: "demo-ny", full_name: "Nils Ny", email: "nils@exempel.se", company: null, user_type: "anstalld", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: true, invited_at: "2026-12-12T08:00:00Z", last_sign_in_at: null },
+];
+
 export async function getAllUsers(): Promise<AdminUser[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured) return DEMO_USERS;
   const supabase = await createClient();
   const [{ data }, { data: status }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, email, company, user_type, role, work_role, active, avatar_url").is("anonymized_at", null).order("active", { ascending: false }).order("full_name"),

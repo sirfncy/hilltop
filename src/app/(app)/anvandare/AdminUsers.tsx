@@ -4,7 +4,7 @@ import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
 import { Segmented } from "@/components/Segmented";
 import { useState, useTransition } from "react";
-import { Search, X } from "lucide-react";
+import { Search, Trash2, X } from "lucide-react";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { Avatar } from "@/components/AssigneeMenu";
 import { deleteUser, revokeInvite, setUserActive, setUserRole } from "@/lib/actions/users";
@@ -23,6 +23,15 @@ function useRun() {
     });
   return { error, pending, run };
 }
+
+/** Samma kolumner i rubrikraden och raderna, så att allt linjerar */
+const ROW = "flex items-center gap-4 px-5";
+const COL = {
+  seen: "hidden w-32 shrink-0 md:block",
+  type: "w-20 shrink-0",
+  role: "w-32 shrink-0",
+  trail: "w-8 shrink-0",
+} as const;
 
 const sub = (u: AdminUser) => [u.email, u.company].filter(Boolean).join(" · ");
 
@@ -73,51 +82,83 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
         />
       </div>
 
-      <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
-        {active.length === 0 && <li className="px-5 py-3 text-sm text-muted">{q || type !== "alla" ? tr("Inga träffar.") : tr("Inga användare.")}</li>}
-        {active.map((u) => (
-          <li key={u.id} className="flex items-center gap-3 px-5 py-2.5">
-            <AvatarUpload userId={u.id} name={u.full_name ?? u.email} src={u.avatar_url} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm">
-                {u.full_name ?? u.email}
-                {u.id === meId && <span className="text-muted"> ({tr("du")})</span>}
-              </span>
-              <span className="block truncate text-xs text-muted">{sub(u)}</span>
-            </span>
-            <span className="hidden shrink-0 text-xs text-muted sm:block">
-              {u.last_sign_in_at ? tr("Senast aktiv {date}", { date: lastSeen(u.last_sign_in_at, tz, locale) }) : tr("Har inte loggat in")}
-            </span>
-            <span className="shrink-0 rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? tr("Kund") : tr("Anställd")}</span>
-            <select
-              value={u.role === "admin" ? "admin" : "medarbetare"}
-              disabled={u.id === meId}
-              onChange={(e) => run(() => setUserRole(u.id, e.target.value as "admin" | "medarbetare"))}
-              aria-label={tr("Roll för {name}", { name: u.full_name ?? u.email ?? "" })}
-              className="rounded-md border border-line bg-surface py-1 pl-2 text-sm disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink disabled:border-transparent"
-            >
-              <option value="medarbetare">{tr("Användare")}</option>
-              <option value="admin">{tr("Admin")}</option>
-            </select>
-            {u.id !== meId &&
-              (confirming === u.id ? (
-                <span className="flex items-center gap-2 text-xs">
-                  <span className="max-w-[220px] text-muted">{tr("Inloggningen raderas. Det personen gjort behålls, anonymiserat.")}</span>
-                  <button type="button" onClick={() => (setConfirming(null), run(() => deleteUser(u.id)))} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
-                    {tr("Ta bort")}
-                  </button>
-                  <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle">
-                    {tr("Avbryt")}
-                  </button>
-                </span>
-              ) : (
-                <button type="button" onClick={() => setConfirming(u.id)} className="rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-alert">
-                  {tr("Ta bort")}
-                </button>
-              ))}
-          </li>
-        ))}
-      </ul>
+      <div className={`rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
+        <div aria-hidden className={`${ROW} rounded-t-xl border-b border-line bg-subtle/50 py-2 text-xs font-medium text-muted`}>
+          <span className="min-w-0 flex-1">{tr("Namn")}</span>
+          <span className={COL.seen}>{tr("Senast aktiv")}</span>
+          <span className={COL.type}>{tr("Typ")}</span>
+          <span className={COL.role}>{tr("Roll")}</span>
+          <span className={COL.trail} />
+        </div>
+        <ul className="divide-y divide-line">
+          {active.length === 0 && <li className="px-5 py-3 text-sm text-muted">{q || type !== "alla" ? tr("Inga träffar.") : tr("Inga användare.")}</li>}
+          {active.map((u) => {
+            const name = u.full_name ?? u.email ?? "";
+            const me = u.id === meId;
+            return (
+              <li key={u.id}>
+                <div className={`${ROW} py-2.5`}>
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <AvatarUpload userId={u.id} name={name} src={u.avatar_url} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm">
+                        {name}
+                        {me && <span className="text-muted"> ({tr("du")})</span>}
+                      </span>
+                      <span className="block truncate text-xs text-muted">{sub(u)}</span>
+                    </span>
+                  </span>
+                  <span className={`${COL.seen} text-xs tabular-nums text-muted`}>
+                    {u.last_sign_in_at ? lastSeen(u.last_sign_in_at, tz, locale) : tr("Aldrig")}
+                  </span>
+                  <span className={COL.type}>
+                    <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? tr("Kund") : tr("Anställd")}</span>
+                  </span>
+                  <span className={COL.role}>
+                    {me ? (
+                      <span className="block px-2 text-sm">{u.role === "admin" ? tr("Admin") : tr("Användare")}</span>
+                    ) : (
+                      <select
+                        value={u.role === "admin" ? "admin" : "medarbetare"}
+                        onChange={(e) => run(() => setUserRole(u.id, e.target.value as "admin" | "medarbetare"))}
+                        aria-label={tr("Roll för {name}", { name })}
+                        className="h-8 w-full rounded-md border border-line bg-surface pl-2 text-sm outline-none focus:border-primary"
+                      >
+                        <option value="medarbetare">{tr("Användare")}</option>
+                        <option value="admin">{tr("Admin")}</option>
+                      </select>
+                    )}
+                  </span>
+                  <span className={COL.trail}>
+                    {!me && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirming(confirming === u.id ? null : u.id)}
+                        aria-label={tr("Ta bort {name}", { name })}
+                        title={tr("Ta bort")}
+                        className={`grid size-8 place-items-center rounded-md hover:bg-subtle hover:text-alert ${confirming === u.id ? "bg-subtle text-alert" : "text-muted"}`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </span>
+                </div>
+                {confirming === u.id && (
+                  <div className="flex flex-wrap items-center gap-3 border-t border-line bg-subtle/50 px-5 py-2.5 text-sm">
+                    <span className="min-w-0 flex-1 text-muted">{tr("Inloggningen raderas. Det personen gjort behålls, anonymiserat.")}</span>
+                    <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2.5 py-1 text-muted hover:bg-subtle hover:text-ink">
+                      {tr("Avbryt")}
+                    </button>
+                    <button type="button" autoFocus onClick={() => (setConfirming(null), run(() => deleteUser(u.id)))} className="rounded-md px-2.5 py-1 font-medium text-alert hover:bg-subtle">
+                      {tr("Ta bort {name}", { name })}
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       {removed.length > 0 && (
         <details className="text-sm">
@@ -139,7 +180,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
 }
 
 const lastSeen = (iso: string, tz: string, locale: string) =>
-  formatInTz(iso, tz, { day: "numeric", month: "short", year: "numeric" }, locale) + ` ${clockInTz(iso, tz)}`;
+  formatInTz(iso, tz, { day: "numeric", month: "short" }, locale) + ` ${clockInTz(iso, tz)}`;
 const date = (iso: string | null, tz: string, locale: string) => (iso ? formatInTz(iso, tz, { day: "numeric", month: "short" }, locale) : "");
 
 /** Fliken Inbjudna: har fått en inbjudan men inte loggat in än. */
