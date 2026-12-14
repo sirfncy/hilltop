@@ -244,4 +244,5 @@ export const common: Record<string, string> = {
   "Timmar för {name}": "Hours for {name}",
   "Välj en kund.": "Choose a customer.",
   "Okänd kund": "Unknown customer",
+  "{a} av {b} h": "{a} of {b} h",
 };

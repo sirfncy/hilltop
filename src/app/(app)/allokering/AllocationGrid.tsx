@@ -94,7 +94,7 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
         />
       )}
 
-      {canManage && blocking && <BlockDialog view={view} isAdmin={isAdmin} initial={blocking} onClose={() => setBlocking(null)} />}
+      {canManage && blocking && <BlockDialog view={view} initial={blocking} onClose={() => setBlocking(null)} />}
     </div>
   );
 }
@@ -247,9 +247,10 @@ function CellPopover({
       className="fixed z-40 overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-lg"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="text-sm text-ink-2">
-          {tr("Vecka {n} · {a} av {b} h", { n: week.number, a: num(total), b: num(person.capacity) })}
-        </div>
+        <h3 className="flex items-baseline gap-2 font-medium text-ink">
+          {tr("Vecka {n}", { n: week.number })}
+          <span className="text-xs font-normal text-muted">{tr("{a} av {b} h", { a: num(total), b: num(person.capacity) })}</span>
+        </h3>
         <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
           <X size={16} />
         </button>
@@ -328,22 +329,20 @@ function CellPopover({
   );
 }
 
-/** Allokera tid: projekt, kommentar, timmar per vecka och en eller flera veckor. */
+/** Allokera tid för personen vars ruta man klickade på: kund, kommentar, timmar per vecka och en eller flera veckor. */
 function BlockDialog({
   view,
-  isAdmin,
   initial,
   onClose,
 }: {
   view: AllocationView;
-  isAdmin: boolean;
   initial: { personId: string; week: string };
   onClose: () => void;
 }) {
   const tr = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [personId, setPersonId] = useState(initial.personId);
+  const personId = initial.personId; // dialogen öppnas alltid från en persons ruta
   const [projectId, setProjectId] = useState("");
   const [taskId, setTaskId] = useState("");
   const [note, setNote] = useState("");
@@ -390,16 +389,6 @@ function BlockDialog({
         </div>
 
         <div className="mt-5 space-y-4">
-          {isAdmin && (
-            <SearchSelect
-              label={tr("Person")}
-              placeholder={tr("Välj person…")}
-              options={view.people.map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? tr("Person") }))}
-              value={personId}
-              onChange={setPersonId}
-              disabled={pending}
-            />
-          )}
           <SearchSelect
             label={tr("Kund")}
             placeholder={tr("Välj kund…")}
