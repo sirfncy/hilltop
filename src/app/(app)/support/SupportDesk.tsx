@@ -11,6 +11,7 @@ import { AssigneeMenu, Avatar } from "@/components/AssigneeMenu";
 import { TaskPanel } from "@/components/LazyPanels";
 import { PRIORITY_LABEL, PriorityIcon } from "@/components/TaskBits";
 import { SlaBadge, SupportTypeChip, useNow } from "@/components/SupportBits";
+import { SketchBars, SketchDonut } from "@/components/SketchCharts";
 import { Notice } from "@/components/Notice";
 import { useT, useLocale } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
@@ -246,6 +247,16 @@ function ChartBox({ id, title, sub, children }: { id: string; title: string; sub
   );
 }
 
+/** Tomt läge: en handritad skiss av diagrammet med en kort rad under. */
+function EmptySketch({ children, text }: { children: React.ReactNode; text: string }) {
+  return (
+    <div className="flex flex-col items-center gap-3">
+      {children}
+      <p className="text-xs text-muted">{text}</p>
+    </div>
+  );
+}
+
 /**
  * Ringdiagram med 2 px mellanrum mellan bitarna. Hovra på en bit så visas dess namn och andel i mitten.
  */
@@ -335,7 +346,9 @@ function TypeChart({ tickets, now }: { tickets: SupportTicket[]; now: number }) 
   return (
     <ChartBox id="support-types-title" title={tr("Typ av ärenden")} sub={tr("Senaste 90 dagarna")}>
       {recent.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">{tr("Inga ärenden än.")}</p>
+        <EmptySketch text={tr("Inga ärenden än.")}>
+          <SketchDonut parts={[0.38, 0.27, 0.2, 0.15]} seed={3} />
+        </EmptySketch>
       ) : (
         <Donut slices={slices} center={String(recent.length)} label={slices.map((x) => `${x.label} ${x.value}`).join(", ")} />
       )}
@@ -361,7 +374,9 @@ function SlaChart({ tickets, now }: { tickets: SupportTicket[]; now: number }) {
       sub={tr("Senaste 30 dagarna")}
     >
       {resolved.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">{tr("Inga påbörjade ärenden än.")}</p>
+        <EmptySketch text={tr("Inga påbörjade ärenden än.")}>
+          <SketchDonut parts={[0.8, 0.2]} seed={11} />
+        </EmptySketch>
       ) : (
         <Donut slices={slices} center={`${Math.round((100 * within) / resolved.length)} %`} label={slices.map((x) => `${x.label} ${x.value}`).join(", ")} />
       )}
@@ -427,24 +442,32 @@ function IncomingChart({ tickets, todayISO }: { tickets: SupportTicket[]; todayI
   const max = Math.max(1, ...counts);
   return (
     <ChartBox id="support-incoming-title" title={tr("Inkomna per vecka")} sub={tr("Senaste 4 veckorna")}>
-      <div className="flex h-24 items-end gap-3" role="img" aria-label={weeks.map((w, i) => `${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`).join(", ")}>
-        {weeks.map((w, i) => (
-          <div key={w} className="group relative flex h-full flex-1 flex-col items-center justify-end" title={`${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`}>
-            {counts[i] > 0 && <span className="mb-1 text-[10px] tabular-nums text-muted opacity-0 transition-opacity group-hover:opacity-100">{counts[i]}</span>}
-            <div
-              className={`w-full rounded-t-[4px] ${i === weeks.length - 1 ? "bg-primary" : "bg-primary-200 group-hover:bg-primary/60"}`}
-              style={{ height: counts[i] ? `${Math.max(6, (85 * counts[i]) / max)}%` : "2px" }}
-            />
+      {counts.every((n) => n === 0) ? (
+        <EmptySketch text={tr("Inga ärenden än.")}>
+          <SketchBars heights={[0.35, 0.6, 0.45, 0.8]} />
+        </EmptySketch>
+      ) : (
+        <>
+          <div className="flex h-24 items-end gap-3" role="img" aria-label={weeks.map((w, i) => `${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`).join(", ")}>
+            {weeks.map((w, i) => (
+              <div key={w} className="group relative flex h-full flex-1 flex-col items-center justify-end" title={`${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`}>
+                {counts[i] > 0 && <span className="mb-1 text-[10px] tabular-nums text-muted opacity-0 transition-opacity group-hover:opacity-100">{counts[i]}</span>}
+                <div
+                  className={`w-full rounded-t-[4px] ${i === weeks.length - 1 ? "bg-primary" : "bg-primary-200 group-hover:bg-primary/60"}`}
+                  style={{ height: counts[i] ? `${Math.max(6, (85 * counts[i]) / max)}%` : "2px" }}
+                />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <div className="mt-1.5 flex gap-3 text-[10px] text-muted">
-        {weeks.map((w) => (
-          <span key={w} className="flex-1 text-center tabular-nums">
-            {isoWeek(w)}
-          </span>
-        ))}
-      </div>
+          <div className="mt-1.5 flex gap-3 text-[10px] text-muted">
+            {weeks.map((w) => (
+              <span key={w} className="flex-1 text-center tabular-nums">
+                {isoWeek(w)}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
     </ChartBox>
   );
 }
