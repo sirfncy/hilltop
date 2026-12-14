@@ -131,7 +131,6 @@ export const support: Record<string, string> = {
   "Klart senast {date}": "Done by {date}",
   "Hur nöjd är du med hjälpen?": "How happy are you with the help?",
   "Tack för ditt betyg!": "Thanks for your rating!",
-  "Supportärenden hanteras under Support i menyn.": "Support tickets are handled under Support in the menu.",
   // Inställningar och diagram
   "Ansvarig per vecka": "Responsible per week",
   Ansvarig: "Responsible",

@@ -45,7 +45,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   const [{ id }, { flik, arende }] = await Promise.all([params, searchParams, connection()]);
   const tr = await getT();
   const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare", "support"] as const;
-  const tab = TABS.find((t) => t === flik) ?? "bradet";
+  const requested = TABS.find((t) => t === flik) ?? "bradet";
   const [project, view, allPeople, role, me, sprints, members, documents, releaseTasks, subprojects] = await Promise.all([
     getProject(id),
     getBoardView(id, { includeClosedSprints: true }),
@@ -67,6 +67,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   // Kunder kan bara tilldela personer som är med i projektet
   const people = me?.user_type === "kund" ? allPeople.filter((p) => members.members.some((m) => m.id === p.id)) : allPeople;
   const isCustomer = me?.user_type === "kund";
+  // Supportfliken finns bara för kunder – teamet har Support i huvudmenyn
+  const tab = requested === "support" && !isCustomer ? "bradet" : requested;
   // Kundens supportsida (anställda har Support i huvudmenyn)
   const support = tab === "support" && isCustomer ? await getCustomerSupport(id) : null;
   const starred = isCustomer ? false : await isProjectStarred(id);
@@ -184,13 +186,6 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             meId={me?.id ?? null}
             initialOpenId={typeof arende === "string" ? arende : null}
           />
-        )}
-        {tab === "support" && !isCustomer && (
-          <p className="text-sm text-ink-2">
-            <Link href="/support" className="text-primary underline-offset-2 hover:underline">
-              {tr("Supportärenden hanteras under Support i menyn.")}
-            </Link>
-          </p>
         )}
         {tab === "releaser" && (
           <Releases
