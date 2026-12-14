@@ -144,7 +144,11 @@ export const common: Record<string, string> = {
   "Du nämndes i ett ärende": "You were mentioned in a task",
   "Du nämndes i en kommentar": "You were mentioned in a comment",
   "Du nämndes i en beskrivning": "You were mentioned in a description",
+  "Ärendet uppdaterades": "The task was updated",
   "Tid väntar på godkännande": "Time awaiting approval",
+  // Inställningar → Notiser/Mejl
+  "Ärendet ändrat": "Task changed",
+  "När någon annan ändrar ett ärende du är tilldelad": "When someone else changes a task you're assigned to",
   // Inbox: fel från servern
   "Valet kunde inte sparas.": "The choice couldn't be saved.",
   "Ogiltigt möte.": "Invalid meeting.",
@@ -188,10 +192,22 @@ export const common: Record<string, string> = {
   "Supabase är inte kopplat än – appen körs i demoläge.": "Supabase isn't connected yet – the app is running in demo mode.",
   "Gå till appen": "Go to the app",
 
+  // Glömt lösenord
+  "Glömt lösenord?": "Forgot password?",
+  "Skriv din e-postadress, så skickar vi en länk för att välja ett nytt lösenord.":
+    "Enter your email address and we'll send you a link to choose a new password.",
+  "Om adressen finns hos oss har vi skickat ett mejl med en länk för att välja ett nytt lösenord.":
+    "If the address is registered with us, we've sent an email with a link to choose a new password.",
+  "Skicka länk": "Send link",
+  "Till inloggningen": "Back to sign in",
+
   // Välj lösenord
   "Ett ögonblick…": "One moment…",
   "Länken har gått ut eller redan använts. Be en admin skicka en ny inbjudan.": "The link has expired or has already been used. Ask an admin to send a new invitation.",
+  "Länken har gått ut eller redan använts. Begär en ny länk via Glömt lösenord på inloggningssidan.":
+    "The link has expired or has already been used. Request a new one via Forgot password on the sign-in page.",
   "Välj ett lösenord": "Choose a password",
+  "Välj ett nytt lösenord": "Choose a new password",
   "Det här använder du när du loggar in med e-post.": "You'll use this when you sign in with email.",
   "Krav på lösenordet": "Password requirements",
   uppfyllt: "met",

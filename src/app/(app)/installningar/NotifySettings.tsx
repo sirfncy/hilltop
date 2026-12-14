@@ -10,6 +10,7 @@ const TYPES: { key: NotificationType; label: string; hint: string }[] = [
   { key: "assigned", label: "Tilldelad ett ärende", hint: "När någon ger dig ett ärende" },
   { key: "mention", label: "Nämnd med @", hint: "I kommentarer och beskrivningar" },
   { key: "comment", label: "Ny kommentar", hint: "På ärenden du är tilldelad, skapat eller kommenterat" },
+  { key: "task_updated", label: "Ärendet ändrat", hint: "När någon annan ändrar ett ärende du är tilldelad" },
   { key: "deadline", label: "Deadline idag", hint: "På morgonen den dag ett av dina ärenden ska vara klart" },
   { key: "time_approval", label: "Tid att godkänna", hint: "När det finns tidsförslag som väntar på dig" },
   { key: "absence_decided", label: "Beslut om ledighet", hint: "När din ansökan godkänns eller nekas" },

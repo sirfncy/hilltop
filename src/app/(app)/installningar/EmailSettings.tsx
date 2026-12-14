@@ -10,6 +10,7 @@ const TYPES: { key: NotificationType; label: string }[] = [
   { key: "assigned", label: "Tilldelad ett ärende" },
   { key: "comment", label: "Ny kommentar" },
   { key: "mention", label: "Nämnd med @" },
+  { key: "task_updated", label: "Ärendet ändrat" },
   { key: "deadline", label: "Deadline idag" },
   { key: "time_approval", label: "Tid att godkänna" },
   { key: "absence_decided", label: "Beslut om ledighet" },

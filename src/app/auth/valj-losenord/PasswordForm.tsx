@@ -18,6 +18,7 @@ export function PasswordForm() {
   const locale = useClientLocale();
   const tr = (text: string) => t(locale, text);
   const [ready, setReady] = useState<"loading" | "ok" | "expired">("loading");
+  const [recovery, setRecovery] = useState(false);
   const [password, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
 
@@ -26,9 +27,13 @@ export function PasswordForm() {
     (async () => {
       const query = new URLSearchParams(window.location.search);
       const token_hash = query.get("token_hash");
+      const hashType = new URLSearchParams(window.location.hash.slice(1)).get("type");
+      // "invite" (ny användare) eller "recovery" (glömt lösenord) – samma sida för båda
+      const type = (query.get("type") ?? hashType) === "recovery" ? "recovery" : "invite";
+      setRecovery(type === "recovery");
       if (token_hash) {
-        // Länk från välkomstmejlet: lös in den först här, så mejlskannrar inte förbrukar den
-        const { error } = await supabase.auth.verifyOtp({ type: "invite", token_hash });
+        // Länk från mejlet: lös in den först här, så mejlskannrar inte förbrukar den
+        const { error } = await supabase.auth.verifyOtp({ type, token_hash });
         history.replaceState(null, "", window.location.pathname);
         setReady(error ? "expired" : "ok");
         return;
@@ -59,14 +64,18 @@ export function PasswordForm() {
   if (ready === "expired")
     return (
       <Notice tone="error">
-        {tr("Länken har gått ut eller redan använts. Be en admin skicka en ny inbjudan.")}
+        {tr(
+          recovery
+            ? "Länken har gått ut eller redan använts. Begär en ny länk via Glömt lösenord på inloggningssidan."
+            : "Länken har gått ut eller redan använts. Be en admin skicka en ny inbjudan.",
+        )}
       </Notice>
     );
 
   return (
     <form action={action} className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-ink">{tr("Välj ett lösenord")}</h2>
+        <h2 className="text-lg font-semibold text-ink">{tr(recovery ? "Välj ett nytt lösenord" : "Välj ett lösenord")}</h2>
         <p className="mt-1 text-sm text-muted">{tr("Det här använder du när du loggar in med e-post.")}</p>
       </div>
       <label className="block">

@@ -53,7 +53,12 @@ export function LoginForm() {
           <input name="email" type="email" required autoComplete="email" placeholder={tr("namn@foretag.se")} className={input} />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-sm text-ink-2">{tr("Lösenord")}</span>
+          <span className="mb-1.5 flex items-center justify-between text-sm text-ink-2">
+            {tr("Lösenord")}
+            <Link href="/auth/glomt-losenord" className="font-normal text-muted hover:text-ink hover:underline">
+              {tr("Glömt lösenord?")}
+            </Link>
+          </span>
           <input name="password" type="password" required autoComplete="current-password" className={input} />
         </label>
         {state?.error && <Notice tone="error">{state.error}</Notice>}

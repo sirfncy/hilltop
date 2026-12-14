@@ -88,14 +88,13 @@ export async function setUserRole(userId: string, role: "admin" | "medarbetare")
   return {};
 }
 
-/** Admin: byter en anställds arbetsroll (styr vilken arbetstyp som är förvald vid tidrapportering). */
-export async function setWorkRole(userId: string, workRole: WorkRole): Promise<Result> {
+/** Byter din egen arbetsroll (Inställningar → Min profil). Styr vilken arbetstyp som är förvald vid tidrapportering. */
+export async function setMyWorkRole(workRole: WorkRole): Promise<Result> {
   const tr = await getT();
   if (!WORK_ROLES.includes(workRole)) return { error: tr("Okänd arbetsroll.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
-  const { supabase, isAdmin } = await me();
-  if (!isAdmin) return { error: tr("Bara admin kan ändra arbetsroller.") };
-  const { error } = await supabase.from("profiles").update({ work_role: workRole }).eq("id", userId);
+  const { supabase, user } = await me();
+  const { error } = await supabase.from("profiles").update({ work_role: workRole }).eq("id", user.id);
   if (error) return { error: tr("Arbetsrollen kunde inte sparas.") };
   refresh();
   return {};

@@ -16,6 +16,7 @@ export function PersonSwitcher({ people, value }: { people: Person[]; value: str
       icon={<Users size={14} className="shrink-0" />}
       allLabel={tr("Mig själv")}
       searchPlaceholder={tr("Sök person…")}
+      neutral
       value={value}
       options={people.map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? tr("Namnlös") }))}
       onChange={(id) => router.push(id ? `/mitt-arbete?person=${id}` : "/mitt-arbete")}

@@ -37,9 +37,9 @@ const MESSAGES: Record<string, { text: string; ok?: boolean }> = {
 
 const TABS = [
   { key: "profil", label: "Min profil" },
-  { key: "integrationer", label: "Integrationer" },
-  { key: "notiser", label: "Notiser" },
   { key: "design", label: "Design" },
+  { key: "notiser", label: "Notiser" },
+  { key: "integrationer", label: "Integrationer" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -96,6 +96,7 @@ async function Profile({ locale }: { locale: Locale }) {
         name={profile.full_name}
         avatarUrl={profile.avatar_url ?? null}
         birthday={birthday}
+        workRole={profile.user_type === "kund" ? null : (profile.work_role ?? null)}
         demo={!isSupabaseConfigured}
         locale={locale}
       />

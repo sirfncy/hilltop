@@ -5,7 +5,7 @@ import { MailTaskDialog } from "./MailTaskDialog";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
+import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
@@ -40,6 +40,7 @@ const NOTI_ICON: Record<NotificationType, typeof Bell> = {
   mention: AtSign,
   comment: MessageSquare,
   deadline: CalendarClock,
+  task_updated: Pencil,
   time_approval: Clock,
   absence_request: Palmtree,
   absence_decided: Palmtree,
@@ -50,6 +51,7 @@ const NOTI_TONE: Record<NotificationType, string> = {
   mention: TONE.info,
   comment: TONE.info,
   deadline: TONE.orange,
+  task_updated: TONE.info,
   time_approval: TONE.yellow,
   absence_request: TONE.blue,
   absence_decided: TONE.green,
