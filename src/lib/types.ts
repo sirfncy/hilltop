@@ -215,6 +215,8 @@ export type TaskDetail = {
   sprint_id: string | null;
   /** Projektets aktiva sprint (för "Skicka till aktivt bräde") */
   active_sprint_id: string | null;
+  /** Aktiva delprojekt – finns fler än ett måste man välja vilket vid tidregistrering */
+  subprojects: Subproject[];
   /** Vilka som har öppnat ärendet (inte du själv) */
   reads: TaskRead[];
   /** Kolumnerna på projektets bräde – det man kan välja som status */

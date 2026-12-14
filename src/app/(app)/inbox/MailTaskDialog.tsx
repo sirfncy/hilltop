@@ -67,7 +67,7 @@ export function MailTaskDialog({
               messageId: mail.id.replace(/^mail-/, ""),
               title: String(f.get("title") ?? ""),
               projectId,
-              assigneeId: plan ? null : (f.get("assignee") as string) || null,
+              assigneeId: plan ? null : data.me,
               plan: plan ? { date, start_at: zonedToUtc(date, start, tz), end_at: zonedToUtc(date, end, tz) } : undefined,
             });
             if (res.error) return setError(t(locale, res.error));
@@ -105,21 +105,6 @@ export function MailTaskDialog({
             ))}
           </select>
         </label>
-
-        {!plan && (
-          <label className="mt-4 block">
-            <span className="block text-xs text-ink-2">{t(locale, "Tilldela")}</span>
-            <select name="assignee" defaultValue={data.me ?? ""} className={field}>
-              <option value="">{t(locale, "Ingen")}</option>
-              {data.people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.full_name ?? p.email}
-                  {p.id === data.me ? ` (${t(locale, "du")})` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
 
         {plan && (
           <div className="mt-4 grid grid-cols-3 gap-3">

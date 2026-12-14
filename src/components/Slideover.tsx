@@ -36,7 +36,7 @@ export function Slideover({
   closing: boolean;
   label?: string;
   labelledBy?: string;
-  width?: 420 | 460 | 520;
+  width?: number;
   /** Om panelen behöver komma åt sin egen DOM (t.ex. för att sätta fokus) */
   panelRef?: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;

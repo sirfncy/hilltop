@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Sparkles, X } from "lucide-react";
-import { resolveTaskKeys } from "@/lib/actions/tasks";
+import { Check, ChevronDown, Link as LinkIcon, Sparkles, X } from "lucide-react";
+import { resolveTaskKeys, searchTasks } from "@/lib/actions/tasks";
 import type { Person, Priority, TaskRef } from "@/lib/types";
 import { TaskChip } from "./TaskChip";
 import { useT } from "./LocaleProvider";
@@ -128,48 +128,90 @@ function splitMentions(text: string, people: Person[]): string[] | null {
   return parts.length > 1 ? parts : null;
 }
 
+type Candidate = { id: string; label: string; sub?: string };
+
 /**
- * Textfält där @ öppnar en lista med personer. Valet skrivs in som "@Förnamn Efternamn".
- * Fungerar som en vanlig textarea i övrigt (alla props skickas vidare).
+ * Textfält där @ öppnar en lista med personer och # en lista med ärenden (sök på titel/nyckel).
+ * Valet skrivs in som "@Förnamn Efternamn" respektive "#NYCKEL". Fungerar som en vanlig
+ * textarea i övrigt (alla props skickas vidare).
  */
 export function MentionTextarea({
   value,
   onValueChange,
   people,
   listBelow = false,
+  linkTasks = false,
+  excludeTaskId,
+  textareaRef,
   ...rest
 }: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
   value: string;
   onValueChange: (v: string) => void;
   people: Person[];
-  /** Visa personlistan under fältet i stället för över */
+  /** Visa listan under fältet i stället för över */
   listBelow?: boolean;
+  /** Låt # söka upp ärenden att länka, som @ söker upp personer */
+  linkTasks?: boolean;
+  /** Ärendet som skrivs i – föreslås inte sig självt */
+  excludeTaskId?: string;
+  /** Ger åtkomst till den underliggande textarean, t.ex. för en formateringsknapprad */
+  textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const tr = useT();
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const [query, setQuery] = useState<{ start: number; text: string } | null>(null);
+  const own = useRef<HTMLTextAreaElement>(null);
+  const ref = textareaRef ?? own;
+  const [query, setQuery] = useState<{ trigger: "@" | "#"; start: number; text: string } | null>(null);
   const [active, setActive] = useState(0);
+  const [taskMatches, setTaskMatches] = useState<TaskRef[]>([]);
 
-  const matches = query
-    ? people.filter((p) => nameOf(p).toLowerCase().includes(query.text.toLowerCase())).slice(0, 6)
-    : [];
+  const personMatches = query && query.trigger === "@" ? people.filter((p) => nameOf(p).toLowerCase().includes(query.text.toLowerCase())).slice(0, 6) : [];
+  const matches: Candidate[] =
+    query?.trigger === "#"
+      ? taskMatches.map((t) => ({ id: t.id, label: t.key ?? t.title, sub: t.key ? t.title : undefined }))
+      : personMatches.map((p) => ({ id: p.id, label: nameOf(p) }));
+
+  useEffect(() => {
+    if (!linkTasks || query?.trigger !== "#") return;
+    let alive = true;
+    const id = setTimeout(() => {
+      searchTasks(query.text, excludeTaskId)
+        .then((found) => alive && setTaskMatches(found))
+        .catch(() => alive && setTaskMatches([]));
+    }, 150);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- excludeTaskId och linkTasks ändras inte under skrivandet
+  }, [query?.trigger === "#" ? query.text : null]);
 
   function detect(text: string, caret: number) {
     const before = text.slice(0, caret);
     const m = /(^|\s)@([^\s@]{0,30}(?: [^\s@]{0,30})?)$/.exec(before);
     if (m) {
-      setQuery({ start: caret - m[2].length - 1, text: m[2] });
+      setQuery({ trigger: "@", start: caret - m[2].length - 1, text: m[2] });
       setActive(0);
-    } else setQuery(null);
+      return;
+    }
+    if (linkTasks) {
+      const h = /(^|\s)#([^\s#]{0,40})$/.exec(before);
+      if (h) {
+        setQuery({ trigger: "#", start: caret - h[2].length - 1, text: h[2] });
+        setActive(0);
+        return;
+      }
+    }
+    setQuery(null);
   }
 
-  function pick(p: Person) {
+  function pick(c: Candidate) {
     if (!query || !ref.current) return;
     const caret = ref.current.selectionStart;
-    const next = `${value.slice(0, query.start)}@${nameOf(p)} ${value.slice(caret)}`;
+    const inserted = `${query.trigger}${c.label}`;
+    const next = `${value.slice(0, query.start)}${inserted} ${value.slice(caret)}`;
     onValueChange(next);
     setQuery(null);
-    const pos = query.start + nameOf(p).length + 2;
+    const pos = query.start + inserted.length + 1;
     requestAnimationFrame(() => {
       ref.current?.focus();
       ref.current?.setSelectionRange(pos, pos);
@@ -240,20 +282,25 @@ export function MentionTextarea({
         }}
       />
       {query && matches.length > 0 && (
-        <ul role="listbox" aria-label={tr("Nämn en person")} className={`absolute left-0 z-40 w-60 ${listBelow ? "top-full mt-1" : "bottom-full mb-1"} rounded-lg border border-line bg-surface p-1 shadow-lg`}>
-          {matches.map((p, i) => (
+        <ul
+          role="listbox"
+          aria-label={query.trigger === "#" ? tr("Länka ett ärende") : tr("Nämn en person")}
+          className={`absolute left-0 z-40 w-64 ${listBelow ? "top-full mt-1" : "bottom-full mb-1"} rounded-lg border border-line bg-surface p-1 shadow-lg`}
+        >
+          {matches.map((c, i) => (
             <li
-              key={p.id}
+              key={c.id}
               role="option"
               aria-selected={i === active}
               onMouseDown={(e) => {
                 e.preventDefault();
-                pick(p);
+                pick(c);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`cursor-pointer truncate rounded-md px-2 py-1.5 text-sm ${i === active ? "bg-subtle" : ""}`}
+              className={`flex cursor-pointer items-center gap-1.5 truncate rounded-md px-2 py-1.5 text-sm ${i === active ? "bg-subtle" : ""}`}
             >
-              {nameOf(p)}
+              <span className="truncate">{c.label}</span>
+              {c.sub && <span className="truncate text-xs text-muted">{c.sub}</span>}
             </li>
           ))}
         </ul>
@@ -291,27 +338,75 @@ function useTaskKeys(text: string, enabled: boolean): Map<string, ResolvedTask |
   return keyCache;
 }
 
-/** Vanlig text där nycklar som hör till ett riktigt ärende blir ärendekort. */
-function withTaskChips(text: string, found: Map<string, ResolvedTask | null>, keyPrefix: string): React.ReactNode {
-  const parts = text.split(TASK_KEY);
-  if (parts.length === 1) return text;
-  return parts.map((part, i) => {
-    if (i % 2 === 0) return part;
-    const t = found.get(part);
-    if (!t) return part;
-    const href = t.project_id ? `/projekt/${t.project_id}?arende=${t.id}` : null;
-    return <TaskChip key={`${keyPrefix}-${i}`} title={t.title} taskKey={part} status={t.status} href={href} />;
+const URL_RE = /https?:\/\/[^\s<>"']+/;
+const BOLD_RE = /\*\*([^*\n]+)\*\*/;
+const RICH_TEXT = new RegExp(`(${URL_RE.source})|${BOLD_RE.source}|\\b([A-Z][A-Z0-9]{1,9}-\\d{1,6})\\b`, "g");
+
+/** Kortar en lång URL till domän + lite av sökvägen, för en kompakt chip. */
+function shortenUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = u.pathname.length > 1 ? (u.pathname.length > 18 ? `${u.pathname.slice(0, 18)}…` : u.pathname) : "";
+    return `${u.hostname.replace(/^www\./, "")}${path}`;
+  } catch {
+    return url.length > 42 ? `${url.slice(0, 42)}…` : url;
+  }
+}
+
+/** En lång URL som en kompakt chip i stället för hela länken. */
+export function UrlChip({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      title={url}
+      className="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 align-middle text-sm text-primary hover:border-line-strong hover:bg-subtle hover:underline"
+    >
+      <LinkIcon size={12} className="shrink-0" aria-hidden />
+      <span className="truncate">{shortenUrl(url)}</span>
+    </a>
+  );
+}
+
+/** Vanlig text där ärendenycklar blir ärendekort, långa URL:er kompakta chips och **fet** text fetstil. */
+function withRichText(text: string, found: Map<string, ResolvedTask | null>, keyPrefix: string): React.ReactNode {
+  const matches = [...text.matchAll(RICH_TEXT)];
+  if (!matches.length) return text;
+  const nodes: React.ReactNode[] = [];
+  let last = 0;
+  matches.forEach((m, i) => {
+    const idx = m.index ?? 0;
+    if (idx > last) nodes.push(text.slice(last, idx));
+    const full = m[0];
+    if (m[1]) {
+      nodes.push(<UrlChip key={`${keyPrefix}-u-${i}`} url={full} />);
+    } else if (m[2] != null) {
+      nodes.push(<strong key={`${keyPrefix}-b-${i}`}>{m[2]}</strong>);
+    } else {
+      const t = found.get(full);
+      if (t) {
+        const href = t.project_id ? `/projekt/${t.project_id}?arende=${t.id}` : null;
+        nodes.push(<TaskChip key={`${keyPrefix}-k-${i}`} title={t.title} taskKey={full} status={t.status} href={href} />);
+      } else nodes.push(full);
+    }
+    last = idx + full.length;
   });
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
 }
 
 /**
  * Text där @Namn (personer i listan) visas med färg och fetare stil.
- * Med `linkTasks` blir ärendenycklar som "HT-42" ärendekort (används i kommentarer och anteckningar).
+ * Med `linkTasks` blir ärendenycklar som "HT-42" ärendekort och långa URL:er kompakta chips
+ * (används i kommentarer och anteckningar).
  */
-export function MentionText({ text, people, linkTasks = false }: { text: string; people: Person[]; linkTasks?: boolean }) {
+export function MentionText({ text: raw, people, linkTasks = false }: { text: string; people: Person[]; linkTasks?: boolean }) {
+  // "- " i början av en rad blir en punktlista (skrivs in via formateringsknappen vid kommentarer)
+  const text = linkTasks ? raw.replace(/^- /gm, "• ") : raw;
   const found = useTaskKeys(text, linkTasks);
   const parts = splitMentions(text, people);
-  const plain = (s: string, k: string) => (linkTasks ? withTaskChips(s, found, k) : s);
+  const plain = (s: string, k: string) => (linkTasks ? withRichText(s, found, k) : s);
   if (!parts) return <>{plain(text, "t")}</>;
   return (
     <>

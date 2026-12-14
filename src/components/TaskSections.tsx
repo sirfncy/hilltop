@@ -374,27 +374,47 @@ function TaskPicker({
 }
 
 // ---------- Deadline ----------
+/**
+ * Utan deadline visas bara en diskret "Lägg till"-knapp – aldrig den inbyggda datumwidgeten
+ * tom, som annars kan se ut som att ett datum redan är valt. Klick visar fältet för att välja.
+ */
 export function DeadlineInput({ value, onSave }: { value: string | null; onSave: (date: string | null) => void }) {
   const tr = useT();
   const tz = useTimeZone();
   const today = todayInTz(tz);
   const overdue = value != null && value < today;
+  const [editing, setEditing] = useState(false);
+
+  if (editing || value) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <input
+          type="date"
+          autoFocus={editing && !value}
+          value={value ?? ""}
+          onChange={(e) => onSave(e.target.value || null)}
+          onBlur={() => setEditing(false)}
+          aria-label={tr("Deadline")}
+          className={`rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm outline-none hover:border-line focus:border-primary ${
+            value ? (overdue ? "text-alert" : "") : "text-muted"
+          }`}
+        />
+        {value && (
+          <button type="button" aria-label={tr("Ta bort deadline")} onClick={() => onSave(null)} className="rounded p-0.5 text-muted hover:text-ink">
+            <X size={13} />
+          </button>
+        )}
+      </span>
+    );
+  }
+
   return (
-    <span className="inline-flex items-center gap-1">
-      <input
-        type="date"
-        value={value ?? ""}
-        onChange={(e) => onSave(e.target.value || null)}
-        aria-label={tr("Deadline")}
-        className={`rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm outline-none hover:border-line focus:border-primary ${
-          value ? (overdue ? "text-alert" : "") : "text-muted"
-        }`}
-      />
-      {value && (
-        <button type="button" aria-label={tr("Ta bort deadline")} onClick={() => onSave(null)} className="rounded p-0.5 text-muted hover:text-ink">
-          <X size={13} />
-        </button>
-      )}
-    </span>
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      className="rounded-md px-1.5 py-1 text-sm text-muted hover:bg-subtle hover:text-ink"
+    >
+      {tr("Lägg till deadline")}
+    </button>
   );
 }

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getBoardView } from "@/lib/data/projects";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
-import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
+import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Subproject, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
 import { sendEmailsSoon } from "@/lib/email/notifications";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -108,10 +108,9 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
  */
 /**
  * Snabbregistrerar tid direkt på ärendekortet: idag, på ärendets projekt, med din förvalda
- * arbetstyp. Går bara för projekt utan delprojekt (annars vet vi inte vilket tiden gäller –
- * då får man gå till Tidrapportering i stället).
+ * arbetstyp. Har projektet delprojekt måste `subprojectId` anges (panelen frågar efter det).
  */
-export async function quickLogTime(taskId: string, hours: number): Promise<Result> {
+export async function quickLogTime(taskId: string, hours: number, subprojectId?: string | null): Promise<Result> {
   const tr = await getT();
   if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return { error: tr("Tiden ska vara mellan 0 och 24 timmar.") };
   if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-6) return { error: tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …") };
@@ -124,8 +123,10 @@ export async function quickLogTime(taskId: string, hours: number): Promise<Resul
   ]);
   if (!task?.project_id) return { error: tr("Hittade inte ärendets projekt.") };
 
-  const { data: subs } = await supabase.from("subprojects").select("id").eq("project_id", task.project_id).eq("active", true).limit(1);
-  if (subs?.length) return { error: tr("Projektet har delprojekt – registrera tiden på Tidrapportering i stället.") };
+  const { data: subs } = await supabase.from("subprojects").select("id").eq("project_id", task.project_id).eq("active", true);
+  if ((subs?.length ?? 0) > 1 && !subprojectId) return { error: tr("Välj vilket projekt tiden gäller.") };
+  if (subprojectId && !subs?.some((s) => s.id === subprojectId)) return { error: tr("Ogiltigt projekt.") };
+  if (!subprojectId && subs?.length === 1) subprojectId = subs[0].id;
 
   const workTypes = await getWorkTypes();
   const workRole = profile?.work_role as WorkRole | null | undefined;
@@ -136,6 +137,7 @@ export async function quickLogTime(taskId: string, hours: number): Promise<Resul
     user_id: user.id,
     date: todayInTz(await getTimeZone()),
     project_id: task.project_id,
+    subproject_id: subprojectId ?? null,
     task_id: taskId,
     work_type_id: workTypeId,
     hours: Math.round(hours * 4) / 4,
@@ -176,6 +178,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     { data: parentRow },
     { data: docRows },
     { data: activeSprint },
+    { data: subprojectRows },
   ] = await Promise.all([
     supabase
       .from("task_comments")
@@ -207,6 +210,9 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     task.project_id
       ? supabase.from("sprints").select("id").eq("project_id", task.project_id).eq("status", "active").maybeSingle()
       : Promise.resolve({ data: null }),
+    task.project_id
+      ? supabase.from("subprojects").select("id, project_id, name, active").eq("project_id", task.project_id).eq("active", true).order("name")
+      : Promise.resolve({ data: [] }),
   ]);
   const links = [...(linkA ?? []), ...(linkB ?? [])]
     .map((l) => l.other as unknown as RefRow | null)
@@ -260,6 +266,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     documents: (docRows ?? []) as TaskDocument[],
     sprint_id: task.sprint_id,
     active_sprint_id: activeSprint?.id ?? null,
+    subprojects: (subprojectRows ?? []) as Subproject[],
     reads,
     columns,
     comments: (comments ?? []).map(

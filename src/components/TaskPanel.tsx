@@ -2,7 +2,7 @@
 
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDownUp, Check, ChevronDown, Clock, CornerLeftUp, FileText, KanbanSquare, Paperclip, Pencil, X } from "lucide-react";
+import { ArrowDownUp, Bold, Check, ChevronDown, Clock, CornerLeftUp, Copy, FileText, KanbanSquare, List as ListIcon, Paperclip, Pencil, X } from "lucide-react";
 import { addComment, getTaskDetail, notifyMentions, quickLogTime, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -80,6 +80,7 @@ export function TaskPanel({
   // Snabbregistrering av tid direkt på kortet (ersätter stapeln med ett fält + spara)
   const [quickEntry, setQuickEntry] = useState(false);
   const [quickHours, setQuickHours] = useState("");
+  const [quickSubproject, setQuickSubproject] = useState("");
   const [quickSaving, setQuickSaving] = useState(false);
   const [quickError, setQuickError] = useState<string | null>(null);
   const [loggedHours, setLoggedHours] = useState(0);
@@ -96,14 +97,16 @@ export function TaskPanel({
     const hours = parseHours(quickHours);
     if (hours == null || hours <= 0) return setQuickError(tr("Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30."));
     if (!isQuarter(hours)) return setQuickError(tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …"));
+    if ((detail?.subprojects.length ?? 0) > 1 && !quickSubproject) return setQuickError(tr("Välj vilket projekt tiden gäller."));
     setQuickError(null);
     setQuickSaving(true);
-    const res = await quickLogTime(card.id, hours);
+    const res = await quickLogTime(card.id, hours, quickSubproject || null);
     setQuickSaving(false);
     if (res.error) return setQuickError(res.error);
     setLoggedHours((h) => h + hours);
     setQuickEntry(false);
     setQuickHours("");
+    setQuickSubproject("");
   };
 
   // Gäller fortfarande samma ärende när svaret kommer? (annars hamnar fel ärendes detaljer i panelen)
@@ -146,95 +149,263 @@ export function TaskPanel({
 
   return (
     <>
-      <Slideover onClose={onClose} closing={closing} label={card.title} width={460}>
+      <Slideover onClose={onClose} closing={closing} label={card.title} width={960}>
         <header className="flex items-center gap-2 border-b border-line px-6 py-3">
           {card.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
           <span className="truncate text-xs text-muted">{detail?.project_name}</span>
           {(detail?.ai_generated ?? card.ai_generated) && <AiBadge withLabel />}
+          <CopyLinkButton className="ml-auto" projectId={card.project_id} taskId={card.id} />
           <button
             type="button"
             onClick={onClose}
             aria-label={tr("Stäng")}
-            className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
+            className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
           >
             <X size={18} />
           </button>
         </header>
 
-        <div ref={scroller} className="flex-1 overflow-y-auto px-6 py-5">
-          {detail?.parent && (
-            <div className="mb-2 flex max-w-full items-center gap-2 text-xs text-muted">
-              <CornerLeftUp size={12} className="shrink-0" aria-hidden />
-              <span className="shrink-0">{tr("Deluppgift till")}</span>
-              <TaskChip title={detail.parent.title} taskKey={detail.parent.key} status={detail.parent.status} onClick={() => onOpenTask?.(detail.parent!)} />
-            </div>
-          )}
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
-            </div>
-            <div className="mt-0.5">
-              <AddMenu figmaUrl={detail?.figma_url ?? null} canSubtask={!detail?.parent} onPick={setAdding} />
-            </div>
-          </div>
-          {detail && (
-            <TaskLinks
-              key={card.id}
-              taskId={card.id}
-              figmaUrl={detail.figma_url}
-              documents={detail.documents}
-              adding={adding === "figma" || adding === "doc" ? adding : null}
-              onAddingChange={() => setAdding(null)}
-              onFigmaChange={async (figma_url) => {
-                setDetail((d) => (d ? { ...d, figma_url } : d));
-                await onPatch({ figma_url });
-              }}
-              onDocumentsChange={(documents) => setDetail((d) => (d ? { ...d, documents } : d))}
-            />
-          )}
-          {detail && onSetSprint && !detail.parent && card.status !== "done" && detail.active_sprint_id && detail.sprint_id !== detail.active_sprint_id && (
-            <button
-              type="button"
-              onClick={async () => {
-                const sprint = detail.active_sprint_id;
-                setDetail((d) => (d ? { ...d, sprint_id: sprint } : d));
-                await onSetSprint(sprint);
-              }}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle hover:text-ink"
-            >
-              <KanbanSquare size={13} />
-              {tr("Skicka till aktivt bräde")}
-            </button>
-          )}
+        <div className="flex min-h-0 flex-1">
+          {/* Vänster kolumn: titel, beskrivning, deluppgifter/checklista/länkar, sen kommentarerna – egen scroll */}
+          <div className="flex min-w-0 flex-1 flex-col border-r border-line">
+            <div ref={scroller} className="flex-1 overflow-y-auto px-6 py-5">
+              {detail?.parent && (
+                <div className="mb-2 flex max-w-full items-center gap-2 text-xs text-muted">
+                  <CornerLeftUp size={12} className="shrink-0" aria-hidden />
+                  <span className="shrink-0">{tr("Deluppgift till")}</span>
+                  <TaskChip title={detail.parent.title} taskKey={detail.parent.key} status={detail.parent.status} onClick={() => onOpenTask?.(detail.parent!)} />
+                </div>
+              )}
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
+                </div>
+                <div className="mt-0.5">
+                  <AddMenu figmaUrl={detail?.figma_url ?? null} canSubtask={!detail?.parent} onPick={setAdding} />
+                </div>
+              </div>
+              {detail && (
+                <TaskLinks
+                  key={card.id}
+                  taskId={card.id}
+                  figmaUrl={detail.figma_url}
+                  documents={detail.documents}
+                  adding={adding === "figma" || adding === "doc" ? adding : null}
+                  onAddingChange={() => setAdding(null)}
+                  onFigmaChange={async (figma_url) => {
+                    setDetail((d) => (d ? { ...d, figma_url } : d));
+                    await onPatch({ figma_url });
+                  }}
+                  onDocumentsChange={(documents) => setDetail((d) => (d ? { ...d, documents } : d))}
+                />
+              )}
 
-          <dl className="mt-5 grid grid-cols-[110px_1fr] items-center gap-y-2 text-sm">
-            <dt className="text-muted">{tr("Status")}</dt>
-            <dd>
-              <StatusMenu
-                columns={detail?.columns ?? []}
-                columnId={card.board_column_id}
-                status={card.status}
-                onChange={onMove}
-              />
-            </dd>
+              <section className="mt-6">
+                <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Beskrivning")}</h3>
+                {loading ? (
+                  <Skeleton className="mt-2 h-16 w-full rounded-lg bg-subtle" />
+                ) : (
+                  <Description
+                    key={detail?.id ?? "none"}
+                    value={detail?.description ?? ""}
+                    disabled={!detail}
+                    people={people}
+                    taskId={card.id}
+                    onSave={async (description) => {
+                      const before = new Set(findMentions(detail?.description ?? "", people));
+                      await onPatch({ description: description || null });
+                      setDetail((d) => (d ? { ...d, description } : d));
+                      const added = findMentions(description, people).filter((id) => !before.has(id));
+                      if (added.length) await notifyMentions(card.id, added, "en beskrivning");
+                    }}
+                  />
+                )}
+              </section>
 
-            <dt className="text-muted">{tr("Tilldelad")}</dt>
-            <dd>
-              <AssigneeMenu
-                people={people}
-                value={card.assignee_id}
-                onChange={async (assignee_id) => {
-                  await onPatch({ assignee_id });
-                  await reload();
-                }}
-                showName
-              />
-            </dd>
+              {detail && (
+                <>
+                  {!detail.parent && (
+                    <Subtasks
+                      key={`sub-${detail.id}`}
+                      taskId={detail.id}
+                      items={detail.subtasks}
+                      people={people}
+                      meId={meId}
+                      adding={adding === "subtask"}
+                      onAddingChange={(v) => setAdding(v ? "subtask" : null)}
+                      onChange={(subtasks) => setDetail((d) => (d ? { ...d, subtasks } : d))}
+                      onOpen={(id) => {
+                        const ref = detail.subtasks.find((s) => s.id === id);
+                        if (ref) onOpenTask?.(ref);
+                      }}
+                    />
+                  )}
+                  <Checklist
+                    key={`check-${detail.id}`}
+                    taskId={detail.id}
+                    items={detail.checklist}
+                    adding={adding === "checklist"}
+                    onAddingChange={(v) => setAdding(v ? "checklist" : null)}
+                    onChange={(checklist) => setDetail((d) => (d ? { ...d, checklist } : d))}
+                  />
+                  <LinkedTasks
+                    key={`links-${detail.id}`}
+                    taskId={detail.id}
+                    projectId={detail.project_id}
+                    items={detail.links}
+                    picking={adding === "link"}
+                    onPickingChange={(v) => setAdding(v ? "link" : null)}
+                    onChange={(links) => setDetail((d) => (d ? { ...d, links } : d))}
+                    onOpen={(id) => {
+                      const ref = detail.links.find((l) => l.id === id);
+                      if (ref) onOpenTask?.(ref);
+                    }}
+                  />
+                </>
+              )}
+
+              <section className="mt-8">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
+                    {tr("Kommentarer")} {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
+                  </h3>
+                  {detail && detail.comments.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setNewestFirst((v) => !v)}
+                      className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
+                    >
+                      <ArrowDownUp size={12} aria-hidden />
+                      {newestFirst ? tr("Senaste först") : tr("Senaste sist")}
+                    </button>
+                  )}
+                </div>
+                {loading ? (
+                  <div className="mt-4"><PanelSkeleton /></div>
+                ) : !detail ? (
+                  <p className="mt-3 text-sm text-muted">
+                    {isSupabaseConfigured
+                      ? tr("Ärendet kunde inte hämtas. Stäng panelen och försök igen.")
+                      : tr("Kommentarer finns när Supabase är kopplat.")}
+                  </p>
+                ) : detail.comments.length === 0 ? (
+                  <p className="mt-3 text-sm text-muted">{tr("Inga kommentarer än.")}</p>
+                ) : (
+                  <ol className="mt-3 space-y-3">
+                    {(newestFirst ? [...detail.comments].reverse() : detail.comments).map((c) => (
+                      <li key={c.id} data-comment className="flex gap-3 rounded-xl border border-line p-3.5">
+                        <Avatar name={c.author_name} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline gap-2">
+                            <span className="text-sm font-medium">{c.author_name ?? tr("Okänd")}</span>
+                            <time className="text-xs text-muted" dateTime={c.created_at}>
+                              {formatTime(c.created_at, tz, locale)}
+                            </time>
+                            <CommentSeen comment={c} detail={detail} />
+                          </div>
+                          {c.body && (
+                            <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">
+                              <MentionText text={c.body} people={people} linkTasks />
+                            </p>
+                          )}
+                          {c.attachments.length > 0 && (
+                            <ul className="mt-2 flex flex-wrap gap-2">
+                              {c.attachments.map((a) => (
+                                <li key={a.id}>
+                                  <a
+                                    href={a.url ?? undefined}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => {
+                                      // Bilder öppnas stort här i stället för i en ny flik
+                                      if (!a.url || !a.mime_type?.startsWith("image/")) return;
+                                      e.preventDefault();
+                                      setImage({ src: a.url, name: a.name });
+                                    }}
+                                    className="group flex max-w-56 items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-xs hover:border-line-strong"
+                                  >
+                                    {a.mime_type?.startsWith("image/") && a.url ? (
+                                      // eslint-disable-next-line @next/next/no-img-element -- tillfällig länk från Supabase
+                                      <img src={a.url} alt="" className="size-8 rounded object-cover" />
+                                    ) : (
+                                      <FileText size={16} className="shrink-0 text-muted" />
+                                    )}
+                                    <span className="min-w-0">
+                                      <span className="block truncate group-hover:underline">{a.name}</span>
+                                      {a.size != null && <span className="text-muted">{formatSize(a.size)}</span>}
+                                    </span>
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <Reactions
+                            comment={c}
+                            onChange={(reactions) =>
+                              setDetail((d) => (d ? { ...d, comments: d.comments.map((x) => (x.id === c.id ? { ...x, reactions } : x)) } : d))
+                            }
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+            </div>
 
             {detail && (
-              <>
-                <dt className="text-muted">{tr("Sedd av")}</dt>
-                <dd className="px-1.5 py-1">
+              <CommentForm
+                taskId={card.id}
+                people={people}
+                onSaved={async () => {
+                  scrollToNew.current = true;
+                  await reload();
+                }}
+              />
+            )}
+          </div>
+
+          {/* Höger kolumn: status och övriga fält – egen scroll */}
+          <div className="w-[300px] shrink-0 overflow-y-auto px-5 py-5">
+            {detail && onSetSprint && !detail.parent && card.status !== "done" && detail.active_sprint_id && detail.sprint_id !== detail.active_sprint_id && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const sprint = detail.active_sprint_id;
+                  setDetail((d) => (d ? { ...d, sprint_id: sprint } : d));
+                  await onSetSprint(sprint);
+                }}
+                className="mb-5 inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle hover:text-ink"
+              >
+                <KanbanSquare size={13} />
+                {tr("Skicka till aktivt bräde")}
+              </button>
+            )}
+
+            <div className="space-y-5 text-sm">
+              <Field label={tr("Status")}>
+                <StatusMenu
+                  columns={detail?.columns ?? []}
+                  columnId={card.board_column_id}
+                  status={card.status}
+                  onChange={onMove}
+                />
+              </Field>
+
+              <Field label={tr("Tilldelad")}>
+                <AssigneeMenu
+                  people={people}
+                  value={card.assignee_id}
+                  onChange={async (assignee_id) => {
+                    await onPatch({ assignee_id });
+                    await reload();
+                  }}
+                  showName
+                />
+              </Field>
+
+              {detail && (
+                <Field label={tr("Sedd av")}>
                   {detail.reads.length === 0 ? (
                     <span className="text-muted">{tr("Ingen annan ännu")}</span>
                   ) : (
@@ -243,286 +414,173 @@ export function TaskPanel({
                       <span className="sr-only">{detail.reads.map((r) => `${r.name} ${formatSeen(r.seen_at, tz, locale)}`).join(", ")}</span>
                     </span>
                   )}
-                </dd>
-              </>
-            )}
-
-            <dt className="text-muted">{tr("Prioritet")}</dt>
-            <dd>
-              <PriorityMenu value={card.priority} onChange={(priority) => onPatch({ priority })} />
-            </dd>
-
-            <dt className="text-muted">{tr("Deadline")}</dt>
-            <dd>
-              <DeadlineInput value={card.due_date} onSave={(due_date) => onPatch({ due_date })} />
-            </dd>
-
-            <dt className="text-muted">{tr("Epic")}</dt>
-            <dd>
-              <EpicMenu
-                epics={epics.filter((e) => e.project_id === card.project_id)}
-                value={card.epic_id}
-                onChange={(epic_id) => onPatch({ epic_id })}
-                onCreate={onCreateEpic}
-              />
-            </dd>
-
-            <dt className="text-muted">
-              <label htmlFor="estimate">{tr("Estimat")}</label>
-            </dt>
-            <dd>
-              <HoursField
-                id="estimate"
-                key={`${card.id}-${card.estimate_hours}`}
-                initial={card.estimate_hours}
-                onCommit={(estimate_hours) => onPatch({ estimate_hours })}
-                placeholder={tr("t.ex. 1,5 eller 1:15")}
-                className="w-36"
-              />
-            </dd>
-
-            <dt className="text-muted">{tr("Tid registrerad")}</dt>
-            <dd className="px-1.5 py-1">
-              <div className="flex h-7 items-center gap-2">
-                {quickEntry ? (
-                  <form
-                    className="flex items-center gap-1.5"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      saveQuickTime();
-                    }}
-                  >
-                    <HoursField
-                      value={quickHours}
-                      onChange={(t) => {
-                        setQuickHours(t);
-                        setQuickError(null);
-                      }}
-                      inputRef={quickInput}
-                      requireQuarters
-                      placeholder=""
-                      emptyUnitLabel={tr("h")}
-                      className="h-7 w-12 !py-0"
-                    />
-                    <button
-                      type="submit"
-                      disabled={quickSaving}
-                      className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
-                    >
-                      {quickSaving ? tr("Sparar…") : tr("Spara")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuickEntry(false);
-                        setQuickHours("");
-                        setQuickError(null);
-                      }}
-                      aria-label={tr("Avbryt")}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
-                    >
-                      <X size={14} />
-                    </button>
-                  </form>
-                ) : (
-                  <>
-                    <span className={card.estimate_hours != null && card.time_spent + loggedHours > card.estimate_hours ? "font-medium text-alert" : ""}>
-                      {formatHours(card.time_spent + loggedHours)}
-                    </span>
-                    {card.estimate_hours != null && card.estimate_hours > 0 && (
-                      <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setQuickEntry(true)}
-                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
-                    >
-                      <Clock size={13} />
-                      {tr("Registrera")}
-                    </button>
-                  </>
-                )}
-              </div>
-              {card.estimate_hours != null && card.estimate_hours > 0 && (
-                <span className="mt-1.5 block h-1 w-40 overflow-hidden rounded-full bg-subtle" aria-hidden>
-                  {!quickEntry && (
-                    <span
-                      className={`block h-full rounded-full ${card.time_spent + loggedHours > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
-                      style={{ width: `${Math.min(100, ((card.time_spent + loggedHours) / card.estimate_hours) * 100)}%` }}
-                    />
-                  )}
-                </span>
+                </Field>
               )}
-              {quickError && <p className="mt-1 text-xs text-alert">{quickError}</p>}
-            </dd>
 
-          </dl>
+              <Field label={tr("Prioritet")}>
+                <PriorityMenu value={card.priority} onChange={(priority) => onPatch({ priority })} />
+              </Field>
 
-          <section className="mt-6">
-            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Beskrivning")}</h3>
-            {loading ? (
-              <Skeleton className="mt-2 h-16 w-full rounded-lg bg-subtle" />
-            ) : (
-              <Description
-                key={detail?.id ?? "none"}
-                value={detail?.description ?? ""}
-                disabled={!detail}
-                people={people}
-                onSave={async (description) => {
-                  const before = new Set(findMentions(detail?.description ?? "", people));
-                  await onPatch({ description: description || null });
-                  setDetail((d) => (d ? { ...d, description } : d));
-                  const added = findMentions(description, people).filter((id) => !before.has(id));
-                  if (added.length) await notifyMentions(card.id, added, "en beskrivning");
-                }}
-              />
-            )}
-          </section>
+              <Field label={tr("Deadline")}>
+                <DeadlineInput value={card.due_date} onSave={(due_date) => onPatch({ due_date })} />
+              </Field>
 
-          {detail && (
-            <>
-              {!detail.parent && (
-                <Subtasks
-                  key={`sub-${detail.id}`}
-                  taskId={detail.id}
-                  items={detail.subtasks}
-                  people={people}
-                  meId={meId}
-                  adding={adding === "subtask"}
-                  onAddingChange={(v) => setAdding(v ? "subtask" : null)}
-                  onChange={(subtasks) => setDetail((d) => (d ? { ...d, subtasks } : d))}
-                  onOpen={(id) => {
-                    const ref = detail.subtasks.find((s) => s.id === id);
-                    if (ref) onOpenTask?.(ref);
-                  }}
+              <Field label={tr("Epic")}>
+                <EpicMenu
+                  epics={epics.filter((e) => e.project_id === card.project_id)}
+                  value={card.epic_id}
+                  onChange={(epic_id) => onPatch({ epic_id })}
+                  onCreate={onCreateEpic}
                 />
-              )}
-              <Checklist
-                key={`check-${detail.id}`}
-                taskId={detail.id}
-                items={detail.checklist}
-                adding={adding === "checklist"}
-                onAddingChange={(v) => setAdding(v ? "checklist" : null)}
-                onChange={(checklist) => setDetail((d) => (d ? { ...d, checklist } : d))}
-              />
-              <LinkedTasks
-                key={`links-${detail.id}`}
-                taskId={detail.id}
-                projectId={detail.project_id}
-                items={detail.links}
-                picking={adding === "link"}
-                onPickingChange={(v) => setAdding(v ? "link" : null)}
-                onChange={(links) => setDetail((d) => (d ? { ...d, links } : d))}
-                onOpen={(id) => {
-                  const ref = detail.links.find((l) => l.id === id);
-                  if (ref) onOpenTask?.(ref);
-                }}
-              />
-            </>
-          )}
+              </Field>
 
-          <section className="mt-8">
-            <div className="flex items-center gap-2">
-              <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
-                {tr("Kommentarer")} {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
-              </h3>
-              {detail && detail.comments.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setNewestFirst((v) => !v)}
-                  className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
-                >
-                  <ArrowDownUp size={12} aria-hidden />
-                  {newestFirst ? tr("Senaste först") : tr("Senaste sist")}
-                </button>
-              )}
-            </div>
-            {loading ? (
-              <div className="mt-4"><PanelSkeleton /></div>
-            ) : !detail ? (
-              <p className="mt-3 text-sm text-muted">
-                {isSupabaseConfigured
-                  ? tr("Ärendet kunde inte hämtas. Stäng panelen och försök igen.")
-                  : tr("Kommentarer finns när Supabase är kopplat.")}
-              </p>
-            ) : detail.comments.length === 0 ? (
-              <p className="mt-3 text-sm text-muted">{tr("Inga kommentarer än.")}</p>
-            ) : (
-              <ol className="mt-3 space-y-3">
-                {(newestFirst ? [...detail.comments].reverse() : detail.comments).map((c) => (
-                  <li key={c.id} data-comment className="flex gap-3 rounded-xl border border-line p-3.5">
-                    <Avatar name={c.author_name} size="md" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-sm font-medium">{c.author_name ?? tr("Okänd")}</span>
-                        <time className="text-xs text-muted" dateTime={c.created_at}>
-                          {formatTime(c.created_at, tz, locale)}
-                        </time>
-                        <CommentSeen comment={c} detail={detail} />
-                      </div>
-                      {c.body && (
-                        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">
-                          <MentionText text={c.body} people={people} linkTasks />
-                        </p>
-                      )}
-                      {c.attachments.length > 0 && (
-                        <ul className="mt-2 flex flex-wrap gap-2">
-                          {c.attachments.map((a) => (
-                            <li key={a.id}>
-                              <a
-                                href={a.url ?? undefined}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={(e) => {
-                                  // Bilder öppnas stort här i stället för i en ny flik
-                                  if (!a.url || !a.mime_type?.startsWith("image/")) return;
-                                  e.preventDefault();
-                                  setImage({ src: a.url, name: a.name });
-                                }}
-                                className="group flex max-w-56 items-center gap-2 rounded-lg border border-line px-2 py-1.5 text-xs hover:border-line-strong"
-                              >
-                                {a.mime_type?.startsWith("image/") && a.url ? (
-                                  // eslint-disable-next-line @next/next/no-img-element -- tillfällig länk från Supabase
-                                  <img src={a.url} alt="" className="size-8 rounded object-cover" />
-                                ) : (
-                                  <FileText size={16} className="shrink-0 text-muted" />
-                                )}
-                                <span className="min-w-0">
-                                  <span className="block truncate group-hover:underline">{a.name}</span>
-                                  {a.size != null && <span className="text-muted">{formatSize(a.size)}</span>}
-                                </span>
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <Reactions
-                        comment={c}
-                        onChange={(reactions) =>
-                          setDetail((d) => (d ? { ...d, comments: d.comments.map((x) => (x.id === c.id ? { ...x, reactions } : x)) } : d))
-                        }
+              <Field label={tr("Estimat")} htmlFor="estimate">
+                <HoursField
+                  id="estimate"
+                  key={`${card.id}-${card.estimate_hours}`}
+                  initial={card.estimate_hours}
+                  onCommit={(estimate_hours) => onPatch({ estimate_hours })}
+                  placeholder={tr("t.ex. 1,5 eller 1:15")}
+                  className="w-36"
+                />
+              </Field>
+
+              <Field label={tr("Tid registrerad")}>
+                <div className="flex h-7 flex-wrap items-center gap-1.5">
+                  {quickEntry ? (
+                    <form
+                      className="flex flex-wrap items-center gap-1.5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        saveQuickTime();
+                      }}
+                    >
+                      <HoursField
+                        value={quickHours}
+                        onChange={(t) => {
+                          setQuickHours(t);
+                          setQuickError(null);
+                        }}
+                        inputRef={quickInput}
+                        requireQuarters
+                        placeholder=""
+                        emptyUnitLabel={tr("h")}
+                        className="h-7 w-12 !py-0"
                       />
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </section>
+                      {(detail?.subprojects.length ?? 0) > 1 && (
+                        <select
+                          value={quickSubproject}
+                          onChange={(e) => {
+                            setQuickSubproject(e.target.value);
+                            setQuickError(null);
+                          }}
+                          aria-label={tr("Projekt")}
+                          className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs outline-none focus:border-primary"
+                        >
+                          <option value="">{tr("Välj projekt…")}</option>
+                          {detail?.subprojects.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={quickSaving}
+                        className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                      >
+                        {quickSaving ? tr("Sparar…") : tr("Spara")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickEntry(false);
+                          setQuickHours("");
+                          setQuickSubproject("");
+                          setQuickError(null);
+                        }}
+                        aria-label={tr("Avbryt")}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+                      >
+                        <X size={14} />
+                      </button>
+                    </form>
+                  ) : (
+                    <>
+                      <span className={card.estimate_hours != null && card.time_spent + loggedHours > card.estimate_hours ? "font-medium text-alert" : ""}>
+                        {formatHours(card.time_spent + loggedHours)}
+                      </span>
+                      {card.estimate_hours != null && card.estimate_hours > 0 && (
+                        <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setQuickEntry(true)}
+                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
+                      >
+                        <Clock size={13} />
+                        {tr("Registrera")}
+                      </button>
+                    </>
+                  )}
+                </div>
+                {card.estimate_hours != null && card.estimate_hours > 0 && (
+                  <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-subtle" aria-hidden>
+                    {!quickEntry && (
+                      <span
+                        className={`block h-full rounded-full ${card.time_spent + loggedHours > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
+                        style={{ width: `${Math.min(100, ((card.time_spent + loggedHours) / card.estimate_hours) * 100)}%` }}
+                      />
+                    )}
+                  </span>
+                )}
+                {quickError && <p className="mt-1 text-xs text-alert">{quickError}</p>}
+              </Field>
+            </div>
+          </div>
         </div>
-
-        {detail && (
-          <CommentForm
-            taskId={card.id}
-            people={people}
-            onSaved={async () => {
-              scrollToNew.current = true;
-              await reload();
-            }}
-          />
-        )}
       </Slideover>
       {image && <Lightbox src={image.src} name={image.name} onClose={() => setImage(null)} />}
     </>
+  );
+}
+
+/** Ett fält i högerspalten: luftig etikett ovanför värdet i stället för ett tätt tabellrutnät. */
+function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className="mb-1 block text-xs text-muted">
+          {label}
+        </label>
+      ) : (
+        <div className="mb-1 text-xs text-muted">{label}</div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** Kopierar en länk direkt till ärendet (öppnar sidopanelen när den klistras in i webbläsaren). */
+function CopyLinkButton({ projectId, taskId, className = "" }: { projectId: string; taskId: string; className?: string }) {
+  const tr = useT();
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        const url = `${window.location.origin}/projekt/${projectId}?arende=${taskId}`;
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+      aria-label={tr("Kopiera länk")}
+      title={tr("Kopiera länk")}
+      className={`rounded-md p-1 text-muted hover:bg-subtle hover:text-ink ${className}`}
+    >
+      {copied ? <Check size={16} className="text-primary" /> : <Copy size={16} />}
+    </button>
   );
 }
 
@@ -643,11 +701,13 @@ function Description({
   value,
   disabled,
   people,
+  taskId,
   onSave,
 }: {
   value: string;
   disabled: boolean;
   people: Person[];
+  taskId: string;
   onSave: (v: string) => Promise<void>;
 }) {
   const tr = useT();
@@ -665,7 +725,7 @@ function Description({
             <MentionText text={text} people={people} linkTasks />
           </span>
         ) : (
-          <span className="pointer-events-none block text-muted">{tr("Lägg till en beskrivning… Skriv @ för att nämna någon")}</span>
+          <span className="pointer-events-none block text-muted">{tr("Lägg till en beskrivning… Skriv @ för att nämna någon, # för att länka ett ärende")}</span>
         )}
         {!disabled && <Pencil size={13} className="pointer-events-none absolute right-2.5 top-2.5 text-muted opacity-0 group-hover:opacity-100" aria-hidden />}
       </div>
@@ -677,9 +737,11 @@ function Description({
       value={text}
       people={people}
       listBelow
+      linkTasks
+      excludeTaskId={taskId}
       autoFocus
       aria-label={tr("Beskrivning")}
-      placeholder={tr("Lägg till en beskrivning… Skriv @ för att nämna någon")}
+      placeholder={tr("Lägg till en beskrivning… Skriv @ för att nämna någon, # för att länka ett ärende")}
       onValueChange={setText}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -702,7 +764,34 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [focused, setFocused] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+
+  const wrapSelection = (wrapper: string) => {
+    const el = textarea.current;
+    if (!el) return;
+    const { selectionStart: start, selectionEnd: end } = el;
+    const selected = body.slice(start, end) || tr("text");
+    const next = `${body.slice(0, start)}${wrapper}${selected}${wrapper}${body.slice(end)}`;
+    setBody(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + wrapper.length, start + wrapper.length + selected.length);
+    });
+  };
+
+  const toggleBulletList = () => {
+    const el = textarea.current;
+    if (!el) return;
+    const { selectionStart: start, selectionEnd: end } = el;
+    const lineStart = body.lastIndexOf("\n", start - 1) + 1;
+    const selected = body.slice(lineStart, end);
+    const lines = selected.split("\n").map((l) => (l.startsWith("- ") ? l.slice(2) : `- ${l}`));
+    const next = `${body.slice(0, lineStart)}${lines.join("\n")}${body.slice(end)}`;
+    setBody(next);
+    requestAnimationFrame(() => el.focus());
+  };
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
@@ -754,14 +843,45 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
         addFiles(e.dataTransfer.files);
       }}
     >
+      {focused && (
+        <div className="mb-1.5 flex items-center gap-0.5">
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              wrapSelection("**");
+            }}
+            aria-label={tr("Fet text")}
+            className="rounded p-1 text-muted hover:bg-subtle hover:text-ink"
+          >
+            <Bold size={14} />
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              toggleBulletList();
+            }}
+            aria-label={tr("Punktlista")}
+            className="rounded p-1 text-muted hover:bg-subtle hover:text-ink"
+          >
+            <ListIcon size={14} />
+          </button>
+        </div>
+      )}
       <MentionTextarea
         value={body}
         people={people}
+        linkTasks
+        excludeTaskId={taskId}
+        textareaRef={textarea}
         onValueChange={setBody}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
         }}
-        placeholder={tr("Skriv en kommentar… @ nämner någon")}
+        placeholder={tr("Skriv en kommentar… @ nämner någon, # länkar ett ärende")}
         aria-label={tr("Ny kommentar")}
         rows={2}
         className="field-sizing-content max-h-48 min-h-14 w-full resize-none rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
