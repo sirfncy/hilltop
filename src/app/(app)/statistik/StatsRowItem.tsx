@@ -42,8 +42,8 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
           )}
           {row.code && <span className="text-xs text-muted">{row.code}</span>}
           {budget && (
-            <span tabIndex={0} className={`group relative inline-flex outline-none ${budget.overBudget ? "text-alert" : "text-muted"}`}>
-              <PiggyBank size={15} aria-hidden />
+            <span tabIndex={0} className={`group relative grid size-6 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary ${budget.overBudget ? "bg-epic-red-bg text-alert" : "bg-subtle text-muted"}`}>
+              <PiggyBank size={14} aria-hidden />
               <span className="sr-only">{budget.label}</span>
               <span
                 aria-hidden
