@@ -176,7 +176,15 @@ function Tip({ label, hint, hidden = false, children }: { label: string; hint?: 
         className="pointer-events-none absolute bottom-full left-1/2 mb-3 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-md bg-ink px-2.5 py-1.5 text-xs text-surface opacity-0 transition-opacity delay-0 duration-100 group-focus-within/tip:opacity-100 group-hover/tip:opacity-100 group-hover/tip:delay-300"
       >
         {label}
-        {hint && <kbd className="font-sans text-[11px] opacity-60">{hint}</kbd>}
+        {hint && (
+          <span className="flex items-center gap-0.5">
+            {hint.split(" ").map((k) => (
+              <kbd key={k} className="grid h-[18px] min-w-[18px] place-items-center rounded border border-surface/25 px-1 font-sans text-[11px] leading-none text-surface/80">
+                {k}
+              </kbd>
+            ))}
+          </span>
+        )}
       </span>
     </span>
   );
