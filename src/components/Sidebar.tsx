@@ -12,6 +12,9 @@ import { t, type Locale } from "@/lib/i18n";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
 
+/** Sidor vars innehåll ligger i privat cache och därför kan förhämtas (se src/lib/privateCache.ts). */
+const PREFETCH_ON_INTENT = new Set(["/mitt-arbete", "/tidrapportering", "/veckoplan"]);
+
 export function Sidebar({
   profile,
   demo,
@@ -48,6 +51,13 @@ export function Sidebar({
     return list.sort((a, b) => a.name.localeCompare(b.name, "sv"));
   }, [serverStarred, overrides]);
 
+  // Sidor med privat cache förhämtas med ditt innehåll när du visar att du tänker klicka (musen över, fokus,
+  // fingret på skärmen) – då öppnas de direkt. Övriga länkar förhämtar bara sidans ram, som förut.
+  const [intent, setIntent] = useState<ReadonlySet<string>>(() => new Set());
+  const showIntent = (href: string) => {
+    if (PREFETCH_ON_INTENT.has(href) && !intent.has(href)) setIntent((cur) => new Set(cur).add(href));
+  };
+
   const admin = adminNav.filter((i) => canSee(i, profile.role));
   const renderItem = (item: NavItem) => {
     // På ett enskilt projekt är det projektet som är markerat, inte "Projekt"
@@ -75,6 +85,10 @@ export function Sidebar({
       <li key={item.href} className="py-px">
         <Link
           href={item.href}
+          prefetch={intent.has(item.href) ? true : undefined}
+          onMouseEnter={() => showIntent(item.href)}
+          onFocus={() => showIntent(item.href)}
+          onTouchStart={() => showIntent(item.href)}
           aria-current={active ? "page" : undefined}
           className={`group flex items-center gap-3 rounded-md px-3 py-2 transition-colors ${
             active ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"

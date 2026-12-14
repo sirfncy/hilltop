@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import { useRouter } from "next/navigation";
 import { getReminderStatus } from "@/lib/actions/settings";
 import { isWorkday } from "@/lib/holidays";
@@ -64,8 +65,9 @@ export function TimeReminder() {
           window.focus();
           router.push("/tidrapportering");
         };
-      } catch {
-        /* utloggad eller nätverksfel – försök igen nästa minut */
+      } catch (e) {
+        // Fliken är från en äldre version: ladda om. Annars utloggad eller nätverksfel – försök igen nästa minut.
+        reloadIfStaleVersion(e);
       } finally {
         busy = false;
       }

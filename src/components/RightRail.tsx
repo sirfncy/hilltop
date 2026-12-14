@@ -1,5 +1,6 @@
 "use client";
 
+import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -286,25 +287,36 @@ function TimeButton() {
   const loadTimers = useCallback(() => {
     getMyTimers()
       .then(setTimers)
-      .catch(() => {});
+      // En flik från en äldre version laddas om (annars skulle den fråga efter en funktion som inte finns)
+      .catch((e) => reloadIfStaleVersion(e));
   }, []);
 
-  // Klockorna hämtas vid start, vid sidbyte, när fönstret får fokus, när något i appen ändrat dem – och varje minut
+  // Klockorna hämtas vid start, vid sidbyte, när fönstret får fokus eller fliken visas igen, och när något
+  // i appen ändrat dem. Varje minut bara om en klocka går och fliken syns (den kan ha stoppats på en annan enhet).
   useEffect(() => {
     loadTimers();
   }, [loadTimers, pathname]);
+  const running = timers.some((t) => t.status === "running");
   useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadTimers();
+    };
     window.addEventListener(TIMERS_CHANGED, loadTimers);
     window.addEventListener("focus", loadTimers);
-    const id = setInterval(loadTimers, 60_000);
+    document.addEventListener("visibilitychange", onVisible);
+    const id = running
+      ? setInterval(() => {
+          if (document.visibilityState === "visible") loadTimers();
+        }, 60_000)
+      : undefined;
     return () => {
       window.removeEventListener(TIMERS_CHANGED, loadTimers);
       window.removeEventListener("focus", loadTimers);
-      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      if (id) clearInterval(id);
     };
-  }, [loadTimers]);
+  }, [loadTimers, running]);
 
-  const running = timers.some((t) => t.status === "running");
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => setNow(Date.now()), 1000);

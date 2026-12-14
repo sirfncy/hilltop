@@ -1,6 +1,7 @@
 import { Suspense, cache } from "react";
 import { TimeSkeleton } from "@/components/Skeletons";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
+import { PRIVATE_PAGE } from "@/lib/privateCache";
 import { PageHeader } from "@/components/PageHeader";
 import {
   getCommentSuggestions,
@@ -59,14 +60,20 @@ export default function Page({ searchParams }: PageProps<"/tidrapportering">) {
 }
 
 async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "searchParams">) {
-  await connection();
   const { vecka, ar } = await searchParams;
+  return <TimeWeekContent vecka={typeof vecka === "string" ? vecka : null} ar={typeof ar === "string" ? ar : null} />;
+}
+
+/** Veckans tid. Privat cache: kan förhämtas när man för musen över Tidrapportering i menyn. */
+async function TimeWeekContent({ vecka, ar }: { vecka: string | null; ar: string | null }) {
+  "use cache: private";
+  cacheLife(PRIVATE_PAGE);
   const today = todayDateInTz(await getTimeZone()); // användarens lokala datum
-  const picked = typeof vecka === "string" && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : today;
+  const picked = vecka && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : today;
   const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? today : picked);
   const todayISO = toISODate(today);
   const currentYear = Number(todayISO.slice(0, 4));
-  const year = typeof ar === "string" && /^\d{4}$/.test(ar) ? Math.min(currentYear, Number(ar)) : currentYear;
+  const year = ar && /^\d{4}$/.test(ar) ? Math.min(currentYear, Number(ar)) : currentYear;
   // Allt hämtas samtidigt. Bara förslagen (kommentarer) beror på veckans tid, och flex på arbetstiden –
   // de väntar på sitt eget underlag i stället för på hela den första omgången.
   const weeklyHoursP = getWeeklyHours();

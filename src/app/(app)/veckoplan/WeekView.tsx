@@ -7,7 +7,8 @@ import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Video, X } from "lucide-react";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { PageHeader } from "@/components/PageHeader";
-import { createPlannedTask, getPlannable, scheduleExisting, setPlannerDone, type PlannableItem } from "@/lib/actions/planner";
+import { createPlannedTask, getPlannable, loadWeekEvents, scheduleExisting, setPlannerDone, type PlannableItem } from "@/lib/actions/planner";
+import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import type { Person, Task } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
 import { MeetingDialog } from "./MeetingDialog";
@@ -58,7 +59,6 @@ export function WeekView({
   days,
   todayISO,
   tasks: ownTasks,
-  events: eventsPromise,
   projects,
   demo,
   people,
@@ -74,8 +74,6 @@ export function WeekView({
   days: Day[];
   todayISO: string;
   tasks: Task[];
-  /** Händelser från Google Kalender – fylls på när Google svarat, så att veckan inte väntar på dem */
-  events?: Promise<Task[]>;
   projects: ProjectOption[];
   demo: boolean;
   people: Person[];
@@ -88,25 +86,29 @@ export function WeekView({
 }) {
   const tz = useTimeZone();
   const tr = useT();
-  // Senast hämtade händelser visas tills nya kommit (t.ex. efter att du bockat av ett möte), så att de inte blinkar bort.
-  // Händelser från en annan vecka syns inte ändå – dagarna visar bara sina egna datum.
+  // Händelser från Google Kalender hämtas här i webbläsaren, efter att veckan visats. Då kan sidan förhämtas när
+  // man för musen över menyn utan att kalendern blir gammal. Hämtas igen när veckan byts och när servern skickat
+  // nya uppgifter (t.ex. efter att du bockat av ett möte). Senaste listan visas tills den nya kommit.
+  const weekStartISO = days[0]?.iso ?? "";
   const [events, setEvents] = useState<Task[] | null>(null);
   useEffect(() => {
-    if (!eventsPromise) return;
+    if (demo || !weekStartISO) return;
     let active = true;
-    // Promise.resolve: löftet från servern är bara "then-bart", utan .catch
-    Promise.resolve(eventsPromise).then((list) => active && setEvents(list)).catch(() => {});
+    loadWeekEvents(weekStartISO)
+      .then((list) => active && setEvents(list))
+      .catch((e) => reloadIfStaleVersion(e));
     return () => {
       active = false;
     };
-  }, [eventsPromise]);
+  }, [weekStartISO, ownTasks, demo]);
   const tasks = useMemo(() => (events?.length ? [...ownTasks, ...events] : ownTasks), [ownTasks, events]);
   const [meeting, setMeeting] = useState<Draft | null>(null);
   const [chooser, setChooser] = useState<Draft | null>(null);
   const [ask, setAsk] = useState<Pending | null>(null);
   // Bockar som ändrats här men inte hunnit komma tillbaka från servern
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
-  const [prevTasks, setPrevTasks] = useState(tasks);
+  const [prevOwn, setPrevOwn] = useState(ownTasks);
+  const [prevEvents, setPrevEvents] = useState(events);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [, startTransition] = useTransition();
@@ -116,9 +118,15 @@ export function WeekView({
   /** Döljer alla dagar utom den valda på små skärmar */
   const onlyOnMobile = (iso: string) => (iso === shownDay ? "" : "max-md:hidden");
 
-  if (tasks !== prevTasks) {
-    setPrevTasks(tasks);
-    setOverrides({});
+  // Bockar som servern bekräftat glöms: egna uppgifter när sidans data kommer, möten när kalendern hämtats om
+  const isEvent = (id: string) => id.startsWith("gcal-");
+  if (ownTasks !== prevOwn) {
+    setPrevOwn(ownTasks);
+    setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([id]) => isEvent(id))));
+  }
+  if (events !== prevEvents) {
+    setPrevEvents(events);
+    setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([id]) => !isEvent(id))));
   }
 
   const isDone = (t: Task) => overrides[t.id] ?? t.status === "done";

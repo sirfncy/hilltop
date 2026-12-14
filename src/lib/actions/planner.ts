@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { todayInTz } from "@/lib/timezone";
+import { dayRangeUtc, todayInTz } from "@/lib/timezone";
+import { getCalendarEvents } from "@/lib/google";
+import { addDays, toISODate } from "@/lib/week";
+import type { Task } from "@/lib/types";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getT } from "@/lib/locale";
 
@@ -497,4 +500,15 @@ export async function dismissTime(id: string): Promise<Result> {
   if (error) return { error: tr("Förslaget kunde inte tas bort.") };
   refresh();
   return {};
+}
+
+/**
+ * Händelserna i Google Kalender för en arbetsvecka (måndag–fredag i din tidszon). Hämtas av veckovyn i
+ * webbläsaren, så att själva sidan kan förhämtas när man för musen över menyn och kalendern ändå är färsk.
+ */
+export async function loadWeekEvents(weekStartISO: string): Promise<Task[]> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStartISO)) return [];
+  const tz = await getTimeZone();
+  const friday = toISODate(addDays(new Date(`${weekStartISO}T12:00`), 4));
+  return getCalendarEvents(new Date(dayRangeUtc(weekStartISO, tz).from), new Date(dayRangeUtc(friday, tz).to)).catch(() => []);
 }

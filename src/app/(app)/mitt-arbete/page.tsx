@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
+import { PRIVATE_PAGE } from "@/lib/privateCache";
 import { PageHeader } from "@/components/PageHeader";
 import { MyWorkSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
@@ -23,11 +24,18 @@ export default function Page({ searchParams }: PageProps<"/mitt-arbete">) {
 }
 
 async function MyWork({ searchParams }: Pick<PageProps<"/mitt-arbete">, "searchParams">) {
-  const [{ person }] = await Promise.all([searchParams, connection()]);
+  const { person } = await searchParams;
+  return <MyWorkContent person={typeof person === "string" ? person : null} />;
+}
+
+/** Ditt (eller en kollegas) arbete. Privat cache: kan förhämtas när man för musen över Mitt arbete i menyn. */
+async function MyWorkContent({ person }: { person: string | null }) {
+  "use cache: private";
+  cacheLife(PRIVATE_PAGE);
   const [me, people, tr] = await Promise.all([getCurrentProfile(), getPeople(), getT()]);
   const isLead = me?.role === "admin" || me?.role === "projektledare";
   // Bara projektledare/admin får titta på andras arbete
-  const viewed = isLead && typeof person === "string" ? people.find((p) => p.id === person) : undefined;
+  const viewed = isLead && person ? people.find((p) => p.id === person) : undefined;
   const userId = viewed?.id ?? me?.id ?? "";
   // Ärenden, snabbuppgifter och projekt hämtas samtidigt.
   // Snabbuppgifter är privata: de visas bara på din egen sida

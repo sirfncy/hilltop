@@ -3,7 +3,7 @@
 import { Segmented } from "@/components/Segmented";
 import { useState, useTransition } from "react";
 import { setLocale } from "@/lib/actions/locale";
-import { LOCALES, t, type Locale } from "@/lib/i18n";
+import { LOCALES, loadEnglish, t, type Locale } from "@/lib/i18n";
 
 /** Språkval: svenska eller engelska. */
 export function LanguageSettings({ locale }: { locale: Locale }) {
@@ -21,6 +21,8 @@ export function LanguageSettings({ locale }: { locale: Locale }) {
           setValue(key);
           document.documentElement.lang = key; // skärmläsare läser rätt språk direkt
           start(async () => {
+            // Engelska: hämta ordlistan först, så att sidan byter språk direkt när den laddas om
+            if (key === "en") await loadEnglish();
             await setLocale(key);
           });
         }}

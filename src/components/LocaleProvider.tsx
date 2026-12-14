@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext } from "react";
-import { t, type Locale } from "@/lib/i18n";
+import { createContext, use, useCallback, useContext } from "react";
+import { englishReady, loadEnglish, t, type Locale } from "@/lib/i18n";
 
 const LocaleContext = createContext<Locale>("sv");
 
@@ -15,5 +15,7 @@ export function useT() {
 }
 
 export function LocaleProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
+  // Engelska: vänta in ordlistan innan något visas (den laddas bara för dem som valt engelska)
+  if (locale === "en" && !englishReady()) use(loadEnglish());
   return <LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>;
 }

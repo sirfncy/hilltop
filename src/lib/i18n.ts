@@ -1,9 +1,3 @@
-import { common } from "./translations/common";
-import { projects } from "./translations/projects";
-import { tasks } from "./translations/tasks";
-import { time } from "./translations/time";
-import { support } from "./translations/support";
-
 export type Locale = "sv" | "en";
 export const LOCALES: { key: Locale; label: string }[] = [
   { key: "sv", label: "Svenska" },
@@ -11,329 +5,49 @@ export const LOCALES: { key: Locale; label: string }[] = [
 ];
 
 /**
- * Engelska översättningar. Nyckeln är den svenska texten – saknas den visas svenska.
- * Lägg till fler rader här för att översätta fler delar av appen.
+ * Engelska texter (src/lib/translations/en.ts). På servern finns de alltid. I webbläsaren laddas de bara
+ * när språket är engelska, så att den som kör på svenska slipper hämta hela ordlistan (ca 100 KB).
+ * LocaleProvider väntar in listan innan sidan visas, så ingen ser svensk text blinka förbi.
  */
-const core: Record<string, string> = {
-  // Veckoplan: tomma rutor i kalendern
-  "Klicka för att lägga in något här": "Click to add something here",
-  "Lägg in något kl.": "Add something at",
-  // Brädet: flytta kort med tangentbordet
-  Öppna: "Open",
-  "Alt + pil vänster/höger flyttar kortet": "Alt + left/right arrow moves the card",
-  // Felsidor
-  "Något gick fel": "Something went wrong",
-  "Sidan kunde inte visas just nu. Det beror oftast på ett tillfälligt avbrott – försök igen om en stund.":
-    "The page couldn't be shown right now. This is usually a temporary outage – try again in a moment.",
-  "Försök igen": "Try again",
-  "Till startsidan": "Go to start page",
-  Felkod: "Error code",
-  "Sidan finns inte": "Page not found",
-  "Länken kan vara fel, eller så har sidan tagits bort eller flyttats.": "The link may be wrong, or the page has been removed or moved.",
-  // Ärendepanelen
-  "Ärendet kunde inte hämtas. Stäng panelen och försök igen.": "The task could not be loaded. Close the panel and try again.",
-  // Veckoplan: välj rapporteringsdag
-  "Vilken dag ska tiden rapporteras?": "Which day should the time be reported on?",
-  mötesdagen: "day of the meeting",
-  // Veckoplan: kollegor som är lediga
-  Lediga: "Away",
-  ledig: "away",
-  lediga: "away",
-  // Sprint
-  "Konfigurera sprint": "Configure sprint",
-  Slutdatum: "End date",
-  "Din sprint": "Your sprint",
-  "Sprintens namn": "Sprint name",
-  "Ta bort från sprinten": "Remove from sprint",
-  "Lägg i sprinten": "Add to sprint",
-  "Dra hit ärenden från backloggen.": "Drag tasks here from the backlog.",
-  "Backloggen är tom.": "The backlog is empty.",
-  "Inga träffar.": "No results.",
-  "Stäng sprint": "Close sprint",
-  "Förberedda sprintar": "Prepared sprints",
-  "Ny sprint": "New sprint",
-  "Sprinten kunde inte sparas.": "The sprint could not be saved.",
-  "Starta sprint": "Start sprint",
-  "Startar…": "Starting…",
-  ärende: "task",
-  ärenden: "tasks",
-  "Hämtar backloggen…": "Loading the backlog…",
-  "Stänger…": "Closing…",
-  // Meny
-  "Skriv en sammanfattning.": "Write a summary.",
-  "Estimatet ska vara ett antal timmar.": "The estimate must be a number of hours.",
-  "Något på gång?": "Something brewing?",
-  "Vad har du i huvudet?": "What's on your mind?",
-  "Skriv en sak du inte vill glömma": "Write something you don't want to forget",
-  "Nytt ärende": "New task",
-  "Lägg in ärende": "Add a task",
-  Nytt: "New",
-  Befintligt: "Existing",
-  "Sök snabbuppgift eller ärende": "Search quick tasks or tasks",
-  "Befintliga ärenden": "Existing tasks",
-  "Hämtar …": "Loading …",
-  "Inget att välja.": "Nothing to pick.",
-  "Välj vilket ärende som ska läggas in.": "Pick which task to add.",
-  "Ny snabbuppgift": "New quick task",
-  Beskrivning: "Description",
-  "Lägg till en beskrivning …": "Add a description …",
-  "Inget projekt": "No project",
-  Epic: "Epic",
-  "Välj projekt först": "Pick a project first",
-  "Projektet har inga epics": "The project has no epics",
-  "Ingen epic": "No epic",
-  Tilldelad: "Assigned to",
-  Ingen: "None",
-  du: "you",
-  "Estimat (timmar)": "Estimate (hours)",
-  "Ärendet syns för alla i projektet och hamnar i projektets inkorg.": "Everyone in the project can see the task, and it lands in the project inbox.",
-  "Syns bara för dig, överst i Mitt arbete. Välj ett projekt för att göra det till ett ärende alla ser.": "Only you can see it, at the top of My work. Pick a project to make it a task everyone sees.",
-  "Skapa ärende": "Create task",
-  Spara: "Save",
-  "Nytt möte": "New meeting",
-  // Sök
-  Sök: "Search",
-  "Sök efter ärenden, projekt, personer, anteckningar …": "Search tasks, projects, people, notes …",
-  "Söker …": "Searching …",
-  "Börja skriva för att söka i allt.": "Start typing to search everything.",
-  "Inga träffar för": "No results for",
-  Sidor: "Pages",
-  Möten: "Meetings",
-  Epics: "Epics",
-  Releaser: "Releases",
-  Dokument: "Documents",
-  Personer: "People",
-  Ärenden: "Tasks",
-  Klar: "Done",
-  "Att göra": "To do",
-  Pågår: "In progress",
-  Klart: "Done",
-  Inkorg: "Inbox",
-  "Rensa": "Clear",
-  "Rensa alla notiser": "Clear all notifications",
-  Snabbuppgifter: "Quick tasks",
-  Snabbuppgift: "Quick task",
-  Ärende: "Task",
-  Möte: "Meeting",
-  Sammanfattning: "Summary",
-  "Skapa en annan": "Create another",
-  "Vad vill du skapa?": "What do you want to create?",
-  "Vad ska göras?": "What needs doing?",
-  "Skriv en titel.": "Write a title.",
-  "Sparas i Mitt arbete. Du kan planera den till ett projekt senare.": "Saved in My work. You can plan it into a project later.",
-  "Lägg till något som behöver göras": "Add something that needs doing",
-  "Planera till projekt": "Plan into a project",
-  "Välj projekt": "Choose project",
-  "Ta bort": "Remove",
-  Inbox: "Inbox",
-  "Mitt arbete": "My work",
-  "Anteckningar": "Notes",
-  Veckoplan: "Week plan",
-  Projekt: "Projects",
-  Bräden: "Boards",
-  Allokering: "Allocation",
-  Tidrapportering: "Time tracking",
-  Fakturering: "Invoicing",
-  Support: "Support",
-  "Statistik & rapporter": "Statistics & reports",
-  Användare: "Users",
-  Inställningar: "Settings",
-  "Min profil": "My profile",
-  "Logga ut": "Log out",
-  "Demoläge – ingen inloggning.": "Demo mode – no login.",
-  "Kommer snart": "Coming soon",
-  "(kommer snart)": "(coming soon)",
-  "Öppna menyn": "Open menu",
-  "Kund": "Customer",
-  "Anställd": "Employee",
-  "Stäng menyn": "Close menu",
-  "Stjärnmarkerade projekt": "Starred projects",
-  "olästa": "unread",
-  // Inställningar
-  Integrationer: "Integrations",
-  Notiser: "Notifications",
-  Design: "Design",
-  Profilbild: "Profile picture",
-  Namn: "Name",
-  Språk: "Language",
-  Profilinställningar: "Profile settings",
-  "Sparar…": "Saving…",
-  Sparat: "Saved",
-  "Notiser i Hilltop": "Notifications in Hilltop",
-  "Ny kommentar": "New comment",
-  "Nya kommentarer": "New comments",
-  "På ärenden du är tilldelad, skapat eller kommenterat": "On tasks you are assigned to, created or commented on",
-  "Mejl": "Email",
-  "Få notiser som mejl": "Get notifications by email",
-  "Skickas till din mejladress i Hilltop": "Sent to your email address in Hilltop",
-  Påminnelser: "Reminders",
-  "Bara för admin": "Admin only",
-  "Tilldelad ett ärende": "Assigned a task",
-  "När någon ger dig ett ärende": "When someone gives you a task",
-  "Nämnd med @": "Mentioned with @",
-  "I kommentarer och beskrivningar": "In comments and descriptions",
-  "Deadline idag": "Deadline today",
-  "På morgonen den dag ett av dina ärenden ska vara klart": "In the morning on the day one of your tasks is due",
-  "Tid att godkänna": "Time to approve",
-  "När det finns tidsförslag som väntar på dig": "When there are time suggestions waiting for you",
-  "Beslut om ledighet": "Decision on leave",
-  "När din ansökan godkänns eller nekas": "When your request is approved or denied",
-  "Ansökningar om ledighet": "Leave requests",
-  "Admin: när någon ansöker om ledighet eller anmäler sjukdom": "Admin: when someone requests leave or reports sick",
-  "Borttagen ledighet": "Removed leave",
-  "Admin: när någon tar bort sin ledighet": "Admin: when someone removes their leave",
-  "Klicka på bilden för att välja en ny. JPG eller PNG, högst 5 MB.": "Click the picture to choose a new one. JPG or PNG, max 5 MB.",
-  "I demoläget går det inte att byta bild.": "You can't change the picture in demo mode.",
-  // Admin-inställningar
-  "Bokföring och ekonomi – kopplas ihop med Hilltop.": "Accounting and finance – connected to Hilltop.",
-  // Claude-inloggning (OAuth)
-  "Länken till kopplingen är ogiltig. Börja om från Claude.": "The connection link is invalid. Start over from Claude.",
-  "Koppla Claude till Hilltop": "Connect Claude to Hilltop",
-  "Appen": "The app",
-  "ber om åtkomst.": "is asking for access.",
-  "Du skickas tillbaka till": "You will be sent back to",
-  "Godkänn bara om du själv startade kopplingen från Claude. Kommer länken från någon annan: tryck Avbryt.": "Only approve if you started the connection from Claude yourself. If the link came from someone else, press Cancel.",
-  "Du är inloggad som": "You are signed in as",
-  "Claude får se dina projekt och ärenden, rapportera din tid och flytta ärenden – med samma rättigheter som du har i Hilltop.":
-    "Claude can see your projects and tasks, log your time and move tasks – with the same permissions you have in Hilltop.",
-  "Du kan när som helst koppla från under Inställningar → Integrationer.": "You can disconnect at any time under Settings → Integrations.",
-  Tillåt: "Allow",
-  Avbryt: "Cancel",
-  Kopplad: "Connected",
-  "Kommer snart – kopplingen är inte byggd än": "Coming soon – the connection isn't built yet",
-  "Bara admin kan se inställningarna.": "Only admins can see these settings.",
-  // Statistik
-  "Förra månaden": "Previous month",
-  "Nästa månad": "Next month",
-  "Förra veckan": "Previous week",
-  "Nästa vecka": "Next week",
-  Idag: "Today",
-  Period: "Period",
-  Vecka: "Week",
-  Månad: "Month",
-  Medarbetare: "Employee",
-  "Alla medarbetare": "All employees",
-  "Sök person…": "Search person…",
-  "Exportera CSV": "Export CSV",
-  Planerat: "Planned",
-  Arbetstimmar: "Hours worked",
-  Totalt: "Total",
-  "Utan delprojekt": "No subproject",
-  Delprojekt: "Subprojects",
-  "Visa delprojekt": "Show subprojects",
-  "Dölj delprojekt": "Hide subprojects",
-  Utveckling: "Development",
-  "Inga projekt än.": "No projects yet.",
-  // Integrationer
-  "Lägg till Hilltop i Claude → Inställningar → Connectors": "Add Hilltop in Claude → Settings → Connectors",
-  "Välj Lägg till anpassad connector, klistra in adressen och logga in med ditt Hilltop-konto.":
-    "Choose Add custom connector, paste the address and sign in with your Hilltop account.",
-  "Adress till Claude": "Address for Claude",
-  "Kunde inte kopiera – markera adressen och kopiera själv.": "Couldn't copy – select the address and copy it yourself.",
-  Kopiera: "Copy",
-  Kopierad: "Copied",
-  "Claude läser meddelanden där appen är inbjuden och gör ärenden av uppgifter.": "Claude reads messages where the app is invited and turns to-dos into tasks.",
-  "Claude väljer projekt. Om osäker:": "Claude picks the project. If unsure:",
-  "Hoppa över": "Skip",
-  "Sök projekt…": "Search projects…",
-  "Senast bedömt av Claude": "Recently reviewed by Claude",
-  "(utan ämne)": "(no subject)",
-  "Ärende skapat": "Task created",
-  "Fanns redan": "Already existed",
-  "Inget ärende": "No task",
-  "Inget projekt hittat": "No project found",
-  "Gick inte": "Failed",
-  "Inte uppsatt än – nycklar saknas.": "Not set up yet – keys are missing.",
-  "Mejlen kunde inte hämtas från Gmail": "Couldn't get your email from Gmail",
-  "Gmail är inte påslaget i Hilltops Google Cloud-projekt. Den som sköter Google-uppsättningen behöver slå på Gmail API.":
-    "Gmail isn't turned on in Hilltop's Google Cloud project. Whoever manages the Google setup needs to turn on the Gmail API.",
-  "Hilltop har inte fått läsa din Gmail.": "Hilltop isn't allowed to read your Gmail.",
-  "Koppla om Google": "Reconnect Google",
-  "Gmail svarade inte. Försök igen om en stund.": "Gmail didn't respond. Try again in a moment.",
-  // Tidrapportering – Claude om dagen
-  "Hjälp": "Help",
-  "Sammanfatta dagen hittills och föreslå ärenden": "Summarize the day so far and suggest tasks",
-  "Din dag hittills": "Your day so far",
-  "Din dag": "Your day",
-  "Dagen före": "Previous day",
-  "Dagen efter": "Next day",
-  Stäng: "Close",
-  "Claude går igenom dagen…": "Claude is going through the day…",
-  "Lägg till tid på": "Add time to",
-  "Saknas ett ärende? Claude föreslår": "Missing a task? Claude suggests",
-  Skapa: "Create",
-  Uppdatera: "Refresh",
-  Uppdaterad: "Updated",
-  "Du fyller i tiden själv": "You fill in the time yourself",
-  "Ärendet behöver en titel.": "The task needs a title.",
-  "Ärendet kunde inte skapas.": "The task couldn't be created.",
-  "Demoläge – inget sparas.": "Demo mode – nothing is saved.",
-  "Inte inloggad.": "Not logged in.",
-  "Välj en dag.": "Pick a day.",
-  "Claude är inte uppsatt än (ANTHROPIC_API_KEY saknas).": "Claude isn't set up yet (ANTHROPIC_API_KEY is missing).",
-  "Claude kunde inte sammanfatta dagen just nu. Försök igen om en stund.": "Claude couldn't summarize the day right now. Try again in a moment.",
-  "Claude kunde inte sammanfatta den här dagen.": "Claude couldn't summarize this day.",
-  "Claude kunde inte sammanfatta dagen just nu.": "Claude couldn't summarize the day right now.",
-  "Claude gav inget svar.": "Claude didn't answer.",
-  "Koppla Claude under Inställningar → Integrationer.": "Connect Claude under Settings → Integrations.",
-  "Lägg i veckoplan": "Add to weekly plan",
-  "Dölj utan att läsa": "Hide without reading",
-  "Skapa ärende av mejl": "Create task from email",
-  "Lägg mejlet i veckoplanen": "Add email to the weekly plan",
-  "Namn på ärendet": "Task name",
-  "Välj projekt…": "Choose project…",
-  "Från": "From",
-  "Lägg i veckoplanen": "Add to the weekly plan",
-  "Mejlets text och avsändare sparas i ärendets beskrivning, så att alla kan läsa den.": "The email's text and sender are saved in the task description so everyone can read it.",
-  "Mejlet ligger nu i veckoplanen.": "The email is now in the weekly plan.",
-  "Ärendet är skapat.": "The task has been created.",
-  "Öppna veckoplanen": "Open the weekly plan",
-  "Öppna brädet": "Open the board",
-  "Skriv en rubrik.": "Enter a title.",
-  "Välj ett projekt.": "Choose a project.",
-  "Ogiltigt mejl.": "Invalid email.",
-  "Sluttiden måste vara efter starttiden.": "The end time must be after the start time.",
-  "Mejlet kunde inte hämtas från Gmail.": "The email couldn't be fetched from Gmail.",
-  "Ärendet kunde inte sparas.": "The task couldn't be saved.",
-  "Visa i Inbox": "Show in Inbox",
-  "Mötesinbjudningar": "Meeting invitations",
-  "Ärenden, @-nämningar och beslut": "Tasks, @-mentions and decisions",
-  "Från Google Kalender": "From Google Calendar",
-  "Till exempel att registrera tid": "For example, to log time",
-  "Olästa från Gmail": "Unread from Gmail",
-  "Födelsedagar": "Birthdays",
-  "Kollegor som fyller år": "Colleagues having a birthday",
-  "Ledigheter": "Time off",
-  "Vem som är ledig de närmaste veckorna": "Who is off in the coming weeks",
-  "fyller år idag": "has a birthday today",
-  "Dags att gratulera!": "Time to say congratulations!",
-  "är på semester": "is on vacation",
-  "är ledig": "is off",
-  "är lediga": "are off",
-  "är föräldraledig": "is on parental leave",
-  "är föräldralediga": "are on parental leave",
-  "kollegor": "colleagues",
-  "Till och med": "Until",
-  "Visa vilka": "Show who",
-  "Dölj lista": "Hide list",
-  "Du är helt ikapp": "You're all caught up",
-  "Inget nytt just nu. Nya notiser, mejl och inbjudningar dyker upp här.": "Nothing new right now. New notifications, emails and invitations will show up here.",
-  "Min födelsedag": "My birthday",
-  "Dag": "Day",
-  "Välj både dag och månad.": "Choose both day and month.",
-  "Det datumet finns inte.": "That date doesn't exist.",
-  "Födelsedagen kunde inte sparas.": "The birthday couldn't be saved.",
-};
+let en: Record<string, string> | null = null;
+let loading: Promise<void> | null = null;
+const listeners = new Set<() => void>();
 
-// Alla engelska texter: grundlistan ovan plus listorna per område i src/lib/translations/
-const en: Record<string, string> = { ...common, ...projects, ...tasks, ...time, ...support, ...core };
+if (typeof window === "undefined") {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  en = (require("./translations/en") as typeof import("./translations/en")).en;
+}
+
+/** Är den engelska ordlistan laddad? */
+export function englishReady(): boolean {
+  return en !== null;
+}
+
+/** Laddar den engelska ordlistan (en gång). */
+export function loadEnglish(): Promise<void> {
+  if (en) return Promise.resolve();
+  loading ??= import("./translations/en").then((m) => {
+    en = m.en;
+    listeners.forEach((l) => l());
+  });
+  return loading;
+}
+
+/** Anropas när den engelska ordlistan har laddats. */
+export function onEnglishLoaded(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+// Valt språk engelska: börja hämta ordlistan direkt, parallellt med resten av sidan
+if (typeof window !== "undefined" && /(?:^|;\s*)locale=en(?:;|$)/.test(document.cookie)) void loadEnglish();
 
 /**
  * Översätter en svensk text. Variabler skrivs som {namn} i texten:
  * t(locale, "Vecka {n}", { n: 50 }) → "Vecka 50" / "Week 50".
  */
 export function t(locale: Locale, text: string, vars?: Record<string, string | number>): string {
-  const out = locale === "en" ? (en[text] ?? text) : text;
+  const out = locale === "en" ? (en?.[text] ?? text) : text;
   return vars ? out.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : out;
 }
 
