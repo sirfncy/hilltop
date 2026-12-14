@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Building2, Globe, Lock, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, Building2, Globe, Lock, Search, Trash2, X } from "lucide-react";
 import { MentionText, MentionTextarea, findMentions } from "@/components/TaskBits";
 import { createNote, deleteNote, loadNotesPanel, setNoteShared, updateNote, type NotesPanelData } from "@/lib/actions/notes";
 import type { Note } from "@/lib/data/notes";
@@ -10,7 +10,7 @@ import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
 import { dateLocale } from "@/lib/i18n";
 
-type View = { kind: "list" } | { kind: "compose" } | { kind: "note"; id: string };
+type View = { kind: "list" } | { kind: "note"; id: string };
 
 const titleOf = (body: string) => body.trim().split("\n")[0].slice(0, 120);
 const restOf = (body: string) => body.trim().split("\n").slice(1).join(" ").trim();
@@ -78,13 +78,21 @@ export function NotesPanel({
         <>
           <header className="flex items-center gap-1 px-5 pb-3 pt-5">
             <h2 className="flex-1 font-display text-lg font-medium">{tr("Anteckningar")}</h2>
-            <button type="button" onClick={() => setView({ kind: "compose" })} aria-label={tr("Ny anteckning")} title={tr("Ny anteckning")} className={ICON_BTN}>
-              <Plus size={18} />
-            </button>
             <CloseButton onClose={onClose} />
           </header>
 
-          <div className="px-5 pb-3">
+          <Composer
+            data={data}
+            draft={draft}
+            setDraft={setDraft}
+            focusKey={open}
+            onSaved={(note) => {
+              setNotes((list) => [note, ...list]);
+              setDraft("");
+            }}
+          />
+
+          <div className="px-5 pb-2 pt-5">
             <label className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 transition-colors focus-within:border-primary">
               <Search size={15} className="shrink-0 text-muted" aria-hidden />
               <input
@@ -97,23 +105,11 @@ export function NotesPanel({
             </label>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-2 pb-24">
+          <div className="flex-1 overflow-y-auto px-2 pb-4">
             {!data && !failed && <ListSkeleton />}
             {failed && !data && <p className="px-3 py-10 text-center text-sm text-muted">{tr("Anteckningarna kunde inte hämtas.")}</p>}
             {data && filtered.length === 0 && (
-              <div className="flex flex-col items-center gap-3 px-3 py-14 text-center">
-                <p className="text-sm text-muted">{query.trim() ? tr("Inga träffar.") : tr("Inga anteckningar än")}</p>
-                {!query.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => setView({ kind: "compose" })}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover"
-                  >
-                    <Plus size={15} />
-                    {tr("Ny anteckning")}
-                  </button>
-                )}
-              </div>
+              <p className="px-3 py-12 text-center text-sm text-muted">{query.trim() ? tr("Inga träffar.") : tr("Inga anteckningar än")}</p>
             )}
             {data && filtered.length > 0 && (
               <ul>
@@ -126,21 +122,6 @@ export function NotesPanel({
             )}
           </div>
         </>
-      )}
-
-      {view.kind === "compose" && data && (
-        <Composer
-          data={data}
-          draft={draft}
-          setDraft={setDraft}
-          onClose={onClose}
-          onBack={() => setView({ kind: "list" })}
-          onSaved={(note) => {
-            setNotes((list) => [note, ...list]);
-            setDraft("");
-            setView({ kind: "list" });
-          }}
-        />
       )}
 
       {view.kind === "note" && current && data && (
@@ -233,20 +214,19 @@ function ListSkeleton() {
   );
 }
 
-/** Ny anteckning: skriv, välj kund och vem som ser den – allt i panelen. */
+/** Skrivfältet överst i panelen: skriv, välj kund och vem som ser den, spara. */
 function Composer({
   data,
   draft,
   setDraft,
-  onClose,
-  onBack,
+  focusKey,
   onSaved,
 }: {
-  data: NotesPanelData;
+  data: NotesPanelData | null;
   draft: string;
   setDraft: (v: string) => void;
-  onClose: () => void;
-  onBack: () => void;
+  /** Fältet får fokus när panelen öppnas */
+  focusKey: boolean;
   onSaved: (note: Note) => void;
 }) {
   const tr = useT();
@@ -254,11 +234,19 @@ function Composer({
   const [shared, setShared] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!focusKey) return;
+    // Vänta tills panelen hunnit bli synlig – dolda fält kan inte få fokus
+    const id = setTimeout(() => field.current?.focus({ preventScroll: true }), 60);
+    return () => clearTimeout(id);
+  }, [focusKey]);
 
   const save = () =>
     startTransition(async () => {
       const body = draft.trim();
-      if (!body) return;
+      if (!body || !data) return;
       const mentions = findMentions(body, data.people);
       let id = `local-${Date.now()}`;
       if (!data.demo) {
@@ -266,6 +254,7 @@ function Composer({
         if (res.error || !res.id) return setError(res.error ?? tr("Anteckningen kunde inte sparas."));
         id = res.id;
       }
+      setError(null);
       const now = new Date().toISOString();
       onSaved({
         id,
@@ -279,21 +268,14 @@ function Composer({
         created_at: now,
         updated_at: now,
       });
+      field.current?.focus();
     });
 
   return (
-    <>
-      <header className="flex items-center gap-2 px-3 pb-2 pt-4">
-        <button type="button" onClick={onBack} aria-label={tr("Tillbaka")} title={tr("Tillbaka")} className={ICON_BTN}>
-          <ArrowLeft size={18} />
-        </button>
-        <h2 className="flex-1 font-display text-base font-medium">{tr("Ny anteckning")}</h2>
-        <CloseButton onClose={onClose} />
-      </header>
-
-      <div className="min-h-0 flex-1 px-5">
+    <div className="px-5">
+      <div className="rounded-xl border border-line-strong bg-surface transition-colors focus-within:border-primary">
         <MentionTextarea
-          autoFocus
+          textareaRef={field}
           value={draft}
           onValueChange={setDraft}
           onKeyDown={(e) => {
@@ -302,30 +284,27 @@ function Composer({
               save();
             }
           }}
-          people={data.people}
+          people={data?.people ?? []}
           listBelow
-          aria-label={tr("Anteckning")}
-          placeholder={tr("Skriv något … @ taggar en kollega")}
-          className="block h-[calc(100dvh-15rem)] w-full resize-none bg-transparent py-2 text-[15px] leading-relaxed outline-none! shadow-none! placeholder:text-muted/70"
+          aria-label={tr("Ny anteckning")}
+          placeholder={tr("Skriv en anteckning …")}
+          className="block max-h-[40vh] min-h-24 w-full resize-none bg-transparent px-3.5 py-3 text-[15px] leading-relaxed outline-none! shadow-none! [field-sizing:content] placeholder:text-muted/70"
         />
-      </div>
-
-      <footer className="space-y-3 border-t border-line px-5 py-4">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 border-t border-line p-1.5">
           <select
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
             aria-label={tr("Kund")}
-            className="min-w-0 flex-1 appearance-none rounded-lg border border-line bg-surface py-1.5 pl-3 pr-8 text-sm outline-none focus:border-primary"
+            className="h-8 min-w-0 flex-1 appearance-none truncate rounded-md bg-transparent pl-2 pr-7 text-sm text-ink-2 outline-none hover:bg-subtle"
           >
             <option value="">{tr("Ingen kund")}</option>
-            {data.projects.map((p) => (
+            {data?.projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
           </select>
-          <div role="radiogroup" aria-label={tr("Vem ska se den?")} className="flex shrink-0 rounded-lg border border-line p-0.5">
+          <div role="radiogroup" aria-label={tr("Vem ska se den?")} className="flex shrink-0 rounded-md bg-subtle p-0.5">
             {[
               { v: false, icon: Lock, label: tr("Bara jag") },
               { v: true, icon: Globe, label: tr("Alla") },
@@ -336,25 +315,26 @@ function Composer({
                 role="radio"
                 aria-checked={shared === o.v}
                 onClick={() => setShared(o.v)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm ${shared === o.v ? "bg-primary-soft font-medium text-primary" : "text-ink-2 hover:text-ink"}`}
+                className={`inline-flex h-7 items-center gap-1 rounded px-2 text-xs ${shared === o.v ? "bg-surface font-medium text-ink shadow-card" : "text-muted hover:text-ink"}`}
               >
-                <o.icon size={13} aria-hidden />
+                <o.icon size={12} aria-hidden />
                 {o.label}
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={save}
+            disabled={!draft.trim() || !data || pending}
+            title={tr("Spara") + " (⌘/Ctrl + Enter)"}
+            className="h-8 shrink-0 rounded-md bg-primary px-3.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+          >
+            {pending ? tr("Sparar…") : tr("Spara")}
+          </button>
         </div>
-        {error && <p role="alert" className="text-xs text-alert">{error}</p>}
-        <button
-          type="button"
-          onClick={save}
-          disabled={!draft.trim() || pending}
-          className="w-full rounded-lg bg-primary py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
-        >
-          {pending ? tr("Sparar…") : tr("Spara")}
-        </button>
-      </footer>
-    </>
+      </div>
+      {error && <p role="alert" className="mt-2 text-xs text-alert">{error}</p>}
+    </div>
   );
 }
 

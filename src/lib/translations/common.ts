@@ -234,7 +234,7 @@ export const common: Record<string, string> = {
   "Sök bland anteckningar": "Search notes",
   "Anteckningarna kunde inte hämtas.": "The notes could not be loaded.",
   "Inga anteckningar än": "No notes yet",
-  "Skriv något … @ taggar en kollega": "Write something … @ tags a colleague",
+  "Skriv en anteckning …": "Write a note …",
   "Gör privat": "Make private",
   "Dela med alla": "Share with everyone",
   "Registrera tid idag": "Log time today",

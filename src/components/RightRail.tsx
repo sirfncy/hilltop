@@ -55,7 +55,7 @@ function bareKey(e: KeyboardEvent, key: string) {
   return !document.querySelector('[role="dialog"]');
 }
 
-const PANEL_W = 380;
+const PANEL_W = 400;
 
 /**
  * Höger sida av appen:
