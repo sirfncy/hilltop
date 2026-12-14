@@ -311,6 +311,7 @@ export function KanbanBoard({
           label={t(locale, "Epic")}
           icon={<Layers size={14} className="shrink-0" />}
           allLabel={t(locale, "Alla epics")}
+          emptyLabel={t(locale, "Epic")}
           searchPlaceholder={t(locale, "Sök epic…")}
           value={epicFilter}
           options={epicOptions}
@@ -320,6 +321,7 @@ export function KanbanBoard({
           label={t(locale, "Prioritet")}
           icon={<Flag size={14} className="shrink-0" />}
           allLabel={t(locale, "Alla prioriteter")}
+          emptyLabel={t(locale, "Prio")}
           value={priorityFilter}
           options={priorityOptions}
           onChange={setPriorityFilter}

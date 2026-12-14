@@ -157,6 +157,7 @@ export function ProjectTasks({
           label={tr("Epic")}
           icon={<Layers size={14} className="shrink-0" />}
           allLabel={tr("Alla epics")}
+          emptyLabel={tr("Epic")}
           searchPlaceholder={tr("Sök epic…")}
           value={epicFilter}
           options={epics.map((e) => ({ value: e.id, label: e.name }))}

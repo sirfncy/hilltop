@@ -14,6 +14,7 @@ export function FilterMenu({
   label,
   icon,
   allLabel,
+  emptyLabel,
   options,
   value,
   onChange,
@@ -28,6 +29,8 @@ export function FilterMenu({
   label: string;
   icon?: ReactNode;
   allLabel: string;
+  /** Kort text på knappen när inget är valt, t.ex. "Epic" (annars visas allLabel) */
+  emptyLabel?: string;
   options: FilterOption[];
   value: string;
   onChange: (value: string) => void;
@@ -108,7 +111,7 @@ export function FilterMenu({
           }`}
         >
           {icon}
-          <span className="truncate">{selected?.label ?? allLabel}</span>
+          <span className="truncate">{selected?.label ?? emptyLabel ?? allLabel}</span>
           <ChevronDown size={14} className="shrink-0 opacity-60" aria-hidden />
         </button>
       )}
