@@ -6,11 +6,11 @@ import { ERR, handleMessage, isRequest, rpcError, type JsonRpcResponse } from "@
 
 /**
  * Claude-kopplingen (MCP-server). Lägg till i Claude som egen connector:
- *   https://<din-hilltop>/api/mcp?token=hlt_…
- * Nyckeln skapas under Inställningar → Integrationer → Claude.
- * Nyckeln kan också skickas som "Authorization: Bearer hlt_…".
+ *   https://<din-hilltop>/api/mcp
+ * Nyckeln skickas bara som "Authorization: Bearer hlt_…" – aldrig i adressen, där den
+ * skulle hamna i serverloggar och historik.
  * Utan nyckel svarar vi 401 med en länk till OAuth-inloggningen (/oauth/authorize),
- * så att en Claude-ägare kan lägga till connectorn utan nyckel i adressen.
+ * så att var och en loggar in med sitt Hilltop-konto.
  */
 
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
@@ -22,7 +22,7 @@ function json(body: JsonRpcResponse | JsonRpcResponse[], status = 200, headers: 
 function readToken(request: NextRequest) {
   const header = request.headers.get("authorization");
   const bearer = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
-  return bearer ?? request.nextUrl.searchParams.get("token") ?? "";
+  return bearer ?? "";
 }
 
 function challenge(request: NextRequest) {

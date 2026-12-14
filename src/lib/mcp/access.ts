@@ -5,7 +5,8 @@ import { hashToken, TOKEN_PREFIX } from "./tokens";
  * Behörighet för Claude-kopplingen. MCP-routen använder service-klienten
  * (förbi RLS), så samma regler som RLS-policyerna kontrolleras här i koden:
  *  · Projekt:   admin eller medlem i projektet (projects_read).
- *  · Ärenden:   tilldelad, skapare, medlem i projektet, eller admin/projektledare (tasks_read/tasks_update).
+ *  · Ärenden:   tilldelad, skapare, medlem i projektet, admin/projektledare, eller – för anställda –
+ *               supportärenden (tasks_read/tasks_update).
  *  · Tid:       bara egen tid (time_insert/time_read för egen rad).
  */
 
@@ -37,10 +38,11 @@ export type TaskRow = {
   assignee_id: string | null;
   created_by: string | null;
   due_date: string | null;
+  is_support: boolean;
 };
 
 export const TASK_COLUMNS =
-  "id, title, status, number, estimate_hours, priority, project_id, board_column_id, assignee_id, created_by, due_date";
+  "id, title, status, number, estimate_hours, priority, project_id, board_column_id, assignee_id, created_by, due_date, is_support";
 
 /** Slår upp nyckeln (hash) och bygger användarens behörighet. null = ogiltig nyckel. */
 export async function authenticate(token: string): Promise<McpContext | null> {
@@ -84,12 +86,13 @@ export function canSeeProject(ctx: McpContext, projectId: string) {
 }
 
 /** Samma villkor som tasks_read och tasks_update. */
-export function canSeeTask(ctx: McpContext, t: Pick<TaskRow, "assignee_id" | "created_by" | "project_id">) {
+export function canSeeTask(ctx: McpContext, t: Pick<TaskRow, "assignee_id" | "created_by" | "project_id" | "is_support">) {
   return (
     ctx.seesAllTasks ||
     t.assignee_id === ctx.userId ||
     t.created_by === ctx.userId ||
-    (t.project_id !== null && ctx.memberProjectIds.includes(t.project_id))
+    (t.project_id !== null && ctx.memberProjectIds.includes(t.project_id)) ||
+    (t.is_support && !ctx.isCustomer)
   );
 }
 
@@ -99,5 +102,7 @@ export function visibleTasks(ctx: McpContext) {
   if (ctx.seesAllTasks) return q;
   const parts = [`assignee_id.eq.${ctx.userId}`, `created_by.eq.${ctx.userId}`];
   if (ctx.memberProjectIds.length) parts.push(`project_id.in.(${ctx.memberProjectIds.join(",")})`);
+  // Supportärenden hanteras av hela teamet (som i appen)
+  if (!ctx.isCustomer) parts.push("is_support.eq.true");
   return q.or(parts.join(","));
 }
