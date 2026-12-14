@@ -522,7 +522,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
         ) : (
           (n.comment || showOpen) && (
             <span className="flex shrink-0 items-center gap-2">
-              {n.comment && <Reactions comment={{ id: n.comment.id, reactions }} onChange={setReactions} className="" />}
+              {n.comment && <Reactions comment={{ id: n.comment.id, reactions }} onChange={setReactions} className="flex-col" />}
               {showOpen && (
                 <button type="button" onClick={open} className={BTN}>
                   {t(locale, n.task_id ? "Öppna ärendet" : n.note_id ? "Öppna anteckningen" : "Öppna tidrapportering")}
