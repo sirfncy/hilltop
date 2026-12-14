@@ -20,6 +20,8 @@ export type McpContext = {
   isAdmin: boolean;
   /** tasks_read/tasks_update släpper igenom admin och projektledare */
   seesAllTasks: boolean;
+  /** Kunder får läsa men inte rapportera tid eller skapa ärenden (samma som i appen) */
+  isCustomer: boolean;
   memberProjectIds: string[];
 };
 
@@ -56,7 +58,7 @@ export async function authenticate(token: string): Promise<McpContext | null> {
   const lastSeen = new Date(row.last_used_at ?? row.created_at).getTime();
   if (Date.now() - lastSeen > TOKEN_IDLE_MS) return null;
 
-  const { data: profile } = await db.from("profiles").select("id, role, active").eq("id", row.user_id).maybeSingle();
+  const { data: profile } = await db.from("profiles").select("id, role, active, user_type").eq("id", row.user_id).maybeSingle();
   if (!profile || profile.active === false) return null;
 
   // Senast använd – högst var femte minut, så att varje anrop inte blir en skrivning
@@ -72,6 +74,7 @@ export async function authenticate(token: string): Promise<McpContext | null> {
     userId: profile.id,
     isAdmin: profile.role === "admin",
     seesAllTasks: profile.role === "admin" || profile.role === "projektledare",
+    isCustomer: profile.user_type === "kund",
     memberProjectIds: (members ?? []).map((m) => m.project_id as string),
   };
 }

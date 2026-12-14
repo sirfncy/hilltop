@@ -117,8 +117,19 @@ export async function setPlannerDone(
     };
   }
 
+  // Redan godkänd tid för samma sak (t.ex. ett möte du godkänt på ett projekt) ska inte skrivas över
+  const { data: existing } = await supabase
+    .from("time_entries")
+    .select("status")
+    .eq("user_id", user.id)
+    .eq("source_key", entry.source_key)
+    .maybeSingle();
+  const alreadyApproved = existing?.status === "approved";
+
   // Tidrapporten
-  if (done && entry.hours) {
+  if (done && entry.hours && alreadyApproved) {
+    // Inget att göra – tiden finns redan, med projekt
+  } else if (done && entry.hours) {
     const { error } = await supabase.from("time_entries").upsert(
       {
         user_id: user.id,
@@ -138,7 +149,8 @@ export async function setPlannerDone(
       refresh();
       return { error: tr("Bocken sparades, men tiden kunde inte rapporteras.") };
     }
-  } else if (!done) {
+  } else if (!done && !(alreadyApproved && !entry.project_id)) {
+    // Ett godkänt möte (som du själv har satt projekt på) tas inte bort bara för att bocken tas bort
     const { error } = await supabase.from("time_entries").delete().eq("user_id", user.id).eq("source_key", entry.source_key).eq("locked", false);
     if (error) {
       console.error("time_entries (delete):", error.message);
@@ -148,7 +160,7 @@ export async function setPlannerDone(
   }
 
   refresh();
-  return { needsApproval: done && !!entry.hours && !entry.project_id };
+  return { needsApproval: done && !!entry.hours && !entry.project_id && !alreadyApproved };
 }
 
 /** Kollar dag och tider för något som läggs in i veckoplanen. */
@@ -342,7 +354,8 @@ async function timeRow(supabase: Awaited<ReturnType<typeof createClient>>, input
       project_id: input.projectId,
       task_id: input.taskId,
       work_type_id: input.workTypeId,
-      ...(subIds.length > 0 && { subproject_id: input.subprojectId }),
+      // Alltid satt: byter du till ett projekt utan subprojekt ska det gamla inte ligga kvar
+      subproject_id: subIds.length > 0 ? (input.subprojectId ?? null) : null,
       hours: Math.round(input.hours * 4) / 4,
       description: input.comment.trim() || null,
       billable: projectBillable,

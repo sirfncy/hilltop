@@ -1,6 +1,7 @@
 "use server";
 
-import { headers } from "next/headers";
+import { appOriginForLinks, actionIp } from "@/lib/appOrigin";
+import { rateLimited } from "@/lib/rateLimit";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
@@ -19,9 +20,12 @@ export async function requestPasswordReset(_: unknown, formData: FormData): Prom
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: tr("Skriv en giltig e-postadress.") };
   if (!isSupabaseConfigured) return { ok: true };
+  // Högst 5 försök per kvart per adress och per IP – stoppar mejlbomber mot en kollega
+  if (rateLimited(`reset-ip:${await actionIp()}`, 5, 15 * 60_000) || rateLimited(`reset-mail:${email}`, 5, 15 * 60_000)) {
+    return { error: tr("För många försök. Vänta en stund och prova igen.") };
+  }
 
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const origin = await appOriginForLinks();
 
   // Med Postmark skickar vi eget mejl (samma stil som övriga mejl); utan faller vi
   // tillbaka på Supabases egna mejlutskick för lösenordsåterställning.

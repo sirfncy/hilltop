@@ -51,6 +51,12 @@ export function NotesView({
     setSeen(initial);
     setNotes(initial);
   }
+  // Ny anteckning i adressen (t.ex. vald i sökningen medan du redan är här) öppnas
+  const [seenOpenId, setSeenOpenId] = useState(openId);
+  if (seenOpenId !== openId) {
+    setSeenOpenId(openId);
+    if (openId && initial.some((n) => n.id === openId)) setOpenNote(openId);
+  }
 
   const sorted = useMemo(() => [...notes].sort((a, b) => b.created_at.localeCompare(a.created_at)), [notes]);
   const current = notes.find((n) => n.id === openNote) ?? null;

@@ -15,7 +15,7 @@ function refresh(projectId?: string | null) {
 }
 
 async function notify(noteId: string, userIds: string[]) {
-  const ids = [...new Set(userIds)].filter((u) => UUID.test(u));
+  const ids = [...new Set(userIds)].filter((u) => UUID.test(u)).slice(0, 20); // databasen tar högst 20
   if (!ids.length) return;
   const supabase = await createClient();
   const { error } = await supabase.rpc("notify_note_mentions", { p_note: noteId, p_users: ids });

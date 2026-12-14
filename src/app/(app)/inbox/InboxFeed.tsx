@@ -115,7 +115,8 @@ function dayLabel(day: string, today: string, locale: Locale) {
 function notificationHref(n: AppNotification) {
   if (n.type === "time_approval" || n.type.startsWith("absence_")) return "/tidrapportering";
   if (n.note_id) return `/anteckningar?anteckning=${n.note_id}`;
-  if (n.task_id) return `/braden?${n.project_id ? `projekt=${n.project_id}&` : ""}arende=${n.task_id}`;
+  // Ärenden utan projekt (t.ex. från veckoplanen) finns inte på något bräde – de syns i Mitt arbete
+  if (n.task_id) return n.project_id ? `/projekt/${n.project_id}?arende=${n.task_id}` : "/mitt-arbete";
   return null;
 }
 

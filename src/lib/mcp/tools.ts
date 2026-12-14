@@ -173,7 +173,8 @@ async function resolveTask(ctx: McpContext, input: string, opts: { anyProject?: 
     };
   }
 
-  const { data } = await (opts.anyProject ? ctx.db.from("tasks").select(TASK_COLUMNS).eq("is_event", false) : visibleTasks(ctx))
+  // Sökning på titel bara bland ärenden du får se – annars läcker andra projekts ärenden i felmeddelandet
+  const { data } = await visibleTasks(ctx)
     .ilike("title", likeText(input))
     .order("updated_at", { ascending: false })
     .limit(10);
@@ -334,6 +335,7 @@ export const TOOLS: Tool[] = [
       additionalProperties: false,
     },
     async run(ctx, args) {
+      if (ctx.isCustomer) return fail("Kunder kan inte rapportera tid.");
       const taskInput = str(args.task);
       if (!taskInput) return fail("Ange vilket ärende tiden gäller.");
       const hours = parseHours(args.hours);

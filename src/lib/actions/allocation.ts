@@ -52,12 +52,13 @@ export async function updateBlock(id: string, hours: number): Promise<Result> {
   if (!isSupabaseConfigured) return { error: tr("Demoläge – allokeringar sparas inte.") };
 
   const supabase = await createClient();
-  const { error } =
+  // .select() så vi märker om ingen rad ändrades (t.ex. saknad behörighet) – annars "lyckas" det tyst
+  const { data, error } =
     rounded === 0
-      ? await supabase.from("allocations").delete().eq("id", id)
-      : await supabase.from("allocations").update({ hours: rounded, updated_at: new Date().toISOString() }).eq("id", id);
-  if (error) {
-    console.error("updateBlock:", error.message);
+      ? await supabase.from("allocations").delete().eq("id", id).select("id")
+      : await supabase.from("allocations").update({ hours: rounded, updated_at: new Date().toISOString() }).eq("id", id).select("id");
+  if (error || !data?.length) {
+    console.error("updateBlock:", error?.message ?? "ingen rad ändrades");
     return { error: tr(SAVE_ERROR) };
   }
   revalidatePath("/allokering");

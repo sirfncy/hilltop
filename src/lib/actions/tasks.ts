@@ -175,7 +175,12 @@ export async function startTaskTimer(taskId: string): Promise<Result> {
   if (!isSupabaseConfigured) return { error: tr("Demoläge – klockan sparas inte.") };
   const { supabase, user } = await requireUser();
   await pauseOtherRunningTimers(supabase, user.id, taskId);
-  const { data: existing } = await supabase.from("task_timers").select("accumulated_seconds").eq("user_id", user.id).eq("task_id", taskId).maybeSingle();
+  const { data: existing } = await supabase.from("task_timers").select("accumulated_seconds, status").eq("user_id", user.id).eq("task_id", taskId).maybeSingle();
+  // Går den redan (t.ex. startad i en annan flik)? Rör den inte – annars försvinner tiden som gått.
+  if (existing?.status === "running") {
+    refresh();
+    return {};
+  }
   const { error } = await supabase
     .from("task_timers")
     .upsert(
@@ -231,6 +236,8 @@ export async function stopTaskTimer(taskId: string, subprojectId?: string | null
   const running = row.started_at ? Math.max(0, (Date.now() - new Date(row.started_at).getTime()) / 1000) : 0;
   const totalSeconds = row.accumulated_seconds + running;
   const hours = Math.round((totalSeconds / 3600) * 4) / 4;
+  // Bortglömd klocka (över ett dygn): logga inte allt på idag – låt användaren föra in tiden själv
+  if (hours > 24) return { error: tr("Klockan har gått i över 24 timmar. Lägg in tiden för hand och ta sedan bort klockan.") };
   if (hours <= 0) {
     await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
     return { error: tr("Mindre än en kvart har gått – ingen tid loggades.") };

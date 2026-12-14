@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import {
   addChecklistItem,
@@ -12,6 +12,7 @@ import {
   setSubtaskDone,
   unlinkTasks,
   updateChecklistItem,
+  updateTask,
 } from "@/lib/actions/tasks";
 import { formatHours } from "@/lib/format";
 import type { ChecklistItem, Person, TaskRef } from "@/lib/types";
@@ -81,6 +82,16 @@ export function Subtasks({
     }
   };
 
+  // Byt ansvarig direkt på raden (sparas, och backas om det inte gick)
+  const assign = async (s: TaskRef, assigneeId: string | null) => {
+    onChange(items.map((i) => (i.id === s.id ? { ...i, assignee_id: assigneeId } : i)));
+    const res = await updateTask(s.id, { assignee_id: assigneeId });
+    if (res.error) {
+      setError(res.error);
+      onChange(items);
+    }
+  };
+
   return (
     <section className="mt-6">
       <div className="flex items-center gap-2">
@@ -105,7 +116,7 @@ export function Subtasks({
                 {s.title}
               </button>
               {s.estimate_hours != null && <span className="shrink-0 text-xs text-muted">{formatHours(s.estimate_hours)}</span>}
-              <AssigneeMenu people={people} value={s.assignee_id ?? null} onChange={() => onOpen(s.id)} />
+              <AssigneeMenu people={people} value={s.assignee_id ?? null} onChange={(id) => assign(s, id)} />
               <button
                 type="button"
                 aria-label={tr("Ta bort {name}", { name: s.title })}
@@ -321,11 +332,19 @@ function TaskPicker({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useClickOutside(root, true, onClose);
 
+  // Bara senaste sökningen får visa sitt svar (ett långsamt äldre svar ska inte skriva över)
+  const latest = useRef(0);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
   const search = (q: string) => {
     setQuery(q);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
+      const id = ++latest.current;
       const found = await searchTasks(q, undefined, projectId);
+      if (id !== latest.current) return;
       setResults(found.filter((t) => !excludeIds.includes(t.id)));
       setActive(0);
     }, 180);

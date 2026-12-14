@@ -29,6 +29,7 @@ import { AbsenceList } from "./AbsenceList";
 import { WeekBoard, type WeekDay } from "./WeekBoard";
 import { WeekNav } from "./WeekNav";
 import { fmtHours } from "@/lib/format";
+import { isNonBillable } from "@/lib/billing";
 import { holidayName, isHolidayEve } from "@/lib/holidays";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
@@ -130,7 +131,11 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   // Röda dagar på vardagar minskar veckans mål i stället för att fyllas i
   const weekHoliday = days.reduce((s, d) => s + d.holidayHours + d.eveHours, 0);
   const target = Math.max(0, weeklyHours - weekAway - weekHoliday);
-  const billableHours = entries.filter((e) => e.billable && e.project_id).reduce((s, e) => s + e.hours, 0);
+  // Samma regel som "Ej deb."-märkningen på raden: 0 kr i timpris räknas inte som debiterbart
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const billableHours = entries
+    .filter((e) => e.billable && e.project_id && !isNonBillable(projectById.get(e.project_id), e.subproject_id))
+    .reduce((s, e) => s + e.hours, 0);
 
   return (
     <div className="page">

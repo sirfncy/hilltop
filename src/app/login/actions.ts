@@ -7,11 +7,18 @@ import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/config";
 import { safeNext } from "@/lib/mcp/oauth";
 import { getT } from "@/lib/locale";
 import { GOOGLE_SCOPES } from "@/lib/google";
+import { rateLimited } from "@/lib/rateLimit";
+import { actionIp } from "@/lib/appOrigin";
 
 export async function signIn(_: unknown, formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  // Spärr mot gissning av lösenord: högst 10 försök per kvart per IP och per konto
+  if (rateLimited(`login-ip:${await actionIp()}`, 10, 15 * 60_000) || rateLimited(`login-mail:${email}`, 10, 15 * 60_000)) {
+    return { error: (await getT())("För många försök. Vänta en stund och prova igen.") };
+  }
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
-    email: String(formData.get("email")),
+    email,
     password: String(formData.get("password")),
   });
   if (error) return { error: (await getT())("Fel e-post eller lösenord.") };

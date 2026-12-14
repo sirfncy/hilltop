@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Check, ChevronRight, Search } from "lucide-react";
 import type { ProjectWithTasks } from "@/lib/data/time";
 import { useT } from "@/components/LocaleProvider";
@@ -24,6 +24,7 @@ export function CustomerSelect({
 }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
+  const listId = useId();
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -61,6 +62,7 @@ export function CustomerSelect({
         role="combobox"
         aria-label={tr("Kund")}
         aria-expanded={open}
+        aria-controls={listId}
         value={open ? query : selectedText}
         placeholder={open ? selectedText || tr("Välj kund…") : tr("Välj kund…")}
         onFocus={() => setOpen(true)}
@@ -76,7 +78,7 @@ export function CustomerSelect({
       />
 
       {open && (
-        <ul role="listbox" className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg">
+        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg">
           {filtered.length === 0 && <li className="px-3 py-2 text-sm text-muted">{tr("Inga träffar")}</li>}
           {filtered.map((p) => {
             const isExpanded = expanded === p.id || (!!q && p.subprojects.some((s) => s.name.toLowerCase().includes(q)));

@@ -1,8 +1,8 @@
 "use server";
+import { appOriginForLinks } from "@/lib/appOrigin";
 
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured, supabaseUrl } from "@/lib/supabase/config";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
@@ -130,8 +130,7 @@ export async function inviteUser(input: {
   }
   if (!serviceConfigured) return { error: tr("SUPABASE_SECRET_KEY saknas i .env.local – den behövs för inbjudningar.") };
 
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const origin = await appOriginForLinks();
   const admin = createServiceClient();
   // Med Postmark skickar vi eget välkomstmejl; utan faller vi tillbaka på Supabases egna inbjudningsmejl.
   const ownMail = postmarkConfigured;

@@ -51,7 +51,7 @@ export async function getMyAbsence(weekStart: Date, calendarYear: number): Promi
     .select("id, kind, start_date, end_date, hours_per_day, note, status")
     .eq("user_id", auth.user.id)
     .gte("end_date", lowerBound)
-    .lte("start_date", [period.end, calEnd].sort().reverse()[0])
+    .lte("start_date", [period.end, calEnd, weekEnd].sort().reverse()[0])
     .order("start_date", { ascending: false })
     .limit(200);
   if (error) {

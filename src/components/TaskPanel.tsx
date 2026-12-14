@@ -97,7 +97,9 @@ export function TaskPanel({
   const [quickSubproject, setQuickSubproject] = useState("");
   const [quickSaving, setQuickSaving] = useState(false);
   const [quickError, setQuickError] = useState<string | null>(null);
-  const [loggedHours, setLoggedHours] = useState(0);
+  // Nyss loggad tid, tills sidan har hämtat om ärendet (då ingår den redan i card.time_spent)
+  const [logged, setLogged] = useState({ base: card.time_spent, hours: 0 });
+  const loggedHours = logged.base === card.time_spent ? logged.hours : 0;
   const quickInput = useRef<HTMLInputElement>(null);
 
   // Löpande klocka på ärendet (starta/pausa/logga)
@@ -106,6 +108,22 @@ export function TaskPanel({
   const [stoppingTimer, setStoppingTimer] = useState(false);
   const [timerSubproject, setTimerSubproject] = useState("");
   const [now, setNow] = useState(() => Date.now());
+
+  // Byter panelen ärende (deluppgift, länkat ärende …)? Börja om – inget ska följa med från förra ärendet.
+  const [shownId, setShownId] = useState(card.id);
+  if (shownId !== card.id) {
+    setShownId(card.id);
+    setDetail(null);
+    setLoading(isSupabaseConfigured);
+    setAdding(null);
+    setQuickEntry(false);
+    setQuickHours("");
+    setQuickSubproject("");
+    setQuickError(null);
+    setLogged({ base: card.time_spent, hours: 0 });
+    setStoppingTimer(false);
+    setTimerSubproject("");
+  }
 
   useEffect(() => {
     if (timer?.status !== "running") return;
@@ -173,7 +191,7 @@ export function TaskPanel({
     const res = await quickLogTime(card.id, hours, quickSubproject || null);
     setQuickSaving(false);
     if (res.error) return setQuickError(res.error);
-    setLoggedHours((h) => h + hours);
+    setLogged((l) => ({ base: card.time_spent, hours: (l.base === card.time_spent ? l.hours : 0) + hours }));
     setQuickEntry(false);
     setQuickHours("");
     setQuickSubproject("");
