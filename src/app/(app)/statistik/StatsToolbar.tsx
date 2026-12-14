@@ -19,7 +19,7 @@ type Props = {
   isCurrent: boolean;
 };
 
-const navBtn = "rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink";
+const navBtn = "inline-grid size-[34px] shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink";
 
 export function StatsToolbar({ locale, view, anchor, prev, next, person, people, isCurrent }: Props) {
   const router = useRouter();

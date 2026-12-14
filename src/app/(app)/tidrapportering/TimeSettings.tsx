@@ -22,7 +22,7 @@ export function TimeSettings({ weeklyHours, vacationMonth, halfDayBeforeHoliday 
         onClick={() => setOpen(true)}
         aria-label={tr("Inställningar för tidrapportering")}
         title={tr("Inställningar")}
-        className="rounded-md border border-line bg-surface p-1.5 text-ink-2 hover:bg-subtle hover:text-ink"
+        className="inline-grid size-[34px] shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink"
       >
         <Settings size={16} />
       </button>

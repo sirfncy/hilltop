@@ -33,7 +33,7 @@ export function NewProject() {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
+        className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
       >
         <Plus size={16} />
         {tr("Ny kund")}

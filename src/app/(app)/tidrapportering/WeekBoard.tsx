@@ -240,16 +240,11 @@ function AwayRow({ item, todayISO, dailyHours }: { item: Absence; todayISO: stri
   );
 }
 
-function projectLabel(projects: ProjectWithTasks[], projectId: string | null) {
-  if (!projectId) return null;
-  return projects.find((p) => p.id === projectId)?.name ?? null;
-}
-
 type SuggestionData = { kind: "pending"; item: Pending } | { kind: "comment"; item: TimeSuggestion };
 
 /**
  * En rad i "Föreslagen tidsrapportering": klara ärenden, kalendermöten och ärenden du kommenterat
- * ser likadana ut (ikon, kund, ärendenamn, estimat, registrera tid och spara, kryss).
+ * ser likadana ut (ikon, nyckel, ärendenamn, estimat, registrera tid och spara, kryss).
  */
 function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionData; projects: ProjectWithTasks[]; workTypeId: string | null; onDone: () => void }) {
   const tr = useT();
@@ -266,7 +261,8 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
   const estimateHours = isPending ? p!.estimate_hours : null;
   const projectId = isPending ? p!.project_id : s!.project_id;
   const needsProject = isPending && !p!.project_id;
-  const kund = !needsProject ? projectLabel(projects, projectId) : null;
+  // Bara nyckeln visas: ärendets (WEB-12) eller, utan ärende, kundens (WEB)
+  const key = taskKey ?? (!needsProject ? (projects.find((pr) => pr.id === projectId)?.code ?? null) : null);
   const autoFocusHours = isPending && p!.needs_hours;
   const needsHoursNote = isPending && p!.needs_hours;
 
@@ -306,8 +302,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
     <li className={`rounded-lg border border-line bg-surface px-2.5 py-2 ${pending ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
         <Icon size={14} className={`shrink-0 ${iconTone}`} aria-hidden />
-        {kund && <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] text-ink-2">{kund}</span>}
-        {taskKey && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{taskKey}</span>}
+        {key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{key}</span>}
         <span className="min-w-0 flex-1 truncate text-sm">
           {title}
           {action && <span className="text-muted"> · {action}</span>}

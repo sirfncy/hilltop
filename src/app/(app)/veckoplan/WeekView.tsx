@@ -149,7 +149,7 @@ export function WeekView({
         actions={
           <>
             <div className="mr-1 flex items-center gap-1">
-              <Link href={`/veckoplan?v=${prevWeek}`} aria-label={tr("Föregående vecka")} className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
+              <Link href={`/veckoplan?v=${prevWeek}`} aria-label={tr("Föregående vecka")} className="inline-grid size-[34px] place-items-center rounded-md text-ink-2 hover:bg-subtle hover:text-ink">
                 <LinkSpinner size={18}>
                   <ChevronLeft size={18} />
                 </LinkSpinner>
@@ -157,11 +157,11 @@ export function WeekView({
               <Link
                 href="/veckoplan"
                 aria-current={isCurrentWeek ? "page" : undefined}
-                className={`rounded-md px-2.5 py-1.5 text-sm hover:bg-subtle ${isCurrentWeek ? "text-muted" : "text-ink-2 hover:text-ink"}`}
+                className={`inline-flex h-[34px] items-center rounded-md px-2.5 text-sm hover:bg-subtle ${isCurrentWeek ? "text-muted" : "text-ink-2 hover:text-ink"}`}
               >
                 <LinkSpinner size={14}>{tr("Idag")}</LinkSpinner>
               </Link>
-              <Link href={`/veckoplan?v=${nextWeek}`} aria-label={tr("Nästa vecka")} className="rounded-md p-1.5 text-ink-2 hover:bg-subtle hover:text-ink">
+              <Link href={`/veckoplan?v=${nextWeek}`} aria-label={tr("Nästa vecka")} className="inline-grid size-[34px] place-items-center rounded-md text-ink-2 hover:bg-subtle hover:text-ink">
                 <LinkSpinner size={18}>
                   <ChevronRight size={18} />
                 </LinkSpinner>
