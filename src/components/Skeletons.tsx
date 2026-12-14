@@ -729,7 +729,7 @@ export function SupportSkeleton() {
         <IconBtn />
       </header>
       <div className="flex flex-col gap-10">
-        <div className="order-last grid gap-4 lg:order-none lg:grid-cols-3">
+        <div className="order-last grid gap-4 md:order-none md:grid-cols-3">
           <ChartCard />
           <ChartCard />
           <ChartCard bars />

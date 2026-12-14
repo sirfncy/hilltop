@@ -75,7 +75,7 @@ export function CustomerSidebar({
   return (
     <>
       {/* Mobil: liten toppbalk med menyknapp */}
-      <div className="grain sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-nav px-4 py-3 md:hidden">
+      <div className="grain sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-nav px-4 py-3 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
@@ -88,11 +88,11 @@ export function CustomerSidebar({
         {brand}
         {demoBadge}
       </div>
-      {mobileOpen && <div className="fixed inset-0 z-40 bg-scrim/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
+      {mobileOpen && <div className="fixed inset-0 z-40 bg-scrim/30 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
       <aside
         data-customer-nav
-        className={`grain fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-nav transition-transform md:static md:z-auto md:w-60 md:max-w-none md:translate-none md:transition-none xl:w-64 ${
+        className={`grain fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-nav transition-transform lg:static lg:z-auto lg:w-60 lg:max-w-none lg:translate-none lg:transition-none xl:w-64 ${
           mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
@@ -103,7 +103,7 @@ export function CustomerSidebar({
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label={t(locale, "Stäng menyn")}
-            className="-mr-1.5 ml-auto rounded-md p-1.5 text-muted hover:text-ink md:hidden"
+            className="-mr-1.5 ml-auto rounded-md p-1.5 text-muted hover:text-ink lg:hidden"
           >
             <X size={18} />
           </button>

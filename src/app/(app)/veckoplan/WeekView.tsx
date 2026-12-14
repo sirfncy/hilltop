@@ -232,7 +232,7 @@ export function WeekView({
       <div className="flex min-h-0 flex-1 gap-4">
         {/* Veckogrid */}
         <div className="min-w-0 flex-1 overflow-auto rounded-xl border border-line bg-surface">
-          <div className="grid grid-cols-[48px_1fr] md:min-w-[760px] md:grid-cols-[56px_repeat(5,1fr)]">
+          <div className="grid grid-cols-[48px_1fr] md:grid-cols-[56px_repeat(5,1fr)]">
             {/* Rubrikrad */}
             <div className="sticky top-0 z-10 border-b border-line bg-surface" />
             {days.map((d) => {

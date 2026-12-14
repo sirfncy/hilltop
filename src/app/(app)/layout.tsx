@@ -26,9 +26,9 @@ import type { Profile } from "@/lib/types";
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="group/app relative isolate flex h-full flex-col overflow-hidden md:flex-row">
+    <div className="group/app relative isolate flex h-full flex-col overflow-hidden lg:flex-row">
       <CloudDecoration className="pointer-events-none absolute bottom-0 right-[-8%] -z-10 w-[120%] text-[var(--color-cloud)] opacity-60" />
-      <Suspense fallback={<aside className="grain hidden w-60 shrink-0 border-r border-line bg-nav md:block xl:w-64" />}>
+      <Suspense fallback={<aside className="grain hidden w-60 shrink-0 border-r border-line bg-nav lg:block xl:w-64" />}>
         <SidebarWithProfile />
       </Suspense>
       <main className="relative z-10 min-w-0 flex-1 overflow-auto group-has-[[data-page-loading]]/app:pointer-events-none [&>:not([data-route-spinner])]:transition-opacity [&>:not([data-route-spinner])]:duration-150 group-has-[[data-page-loading]]/app:[&>:not([data-route-spinner])]:opacity-40">

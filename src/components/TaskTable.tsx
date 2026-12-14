@@ -29,8 +29,8 @@ export type TaskEditing = {
 export const TASK_COL = {
   key: "hidden w-20 shrink-0 sm:block",
   epic: "hidden w-28 shrink-0 lg:block",
-  estimate: "hidden w-14 shrink-0 lg:block",
-  prio: "hidden w-10 shrink-0 lg:block",
+  estimate: "hidden w-14 shrink-0 md:block",
+  prio: "hidden w-10 shrink-0 md:block",
   due: "hidden w-20 shrink-0 2xl:block",
   status: "w-auto shrink-0 sm:w-24",
   person: "w-auto shrink-0 sm:w-14",
