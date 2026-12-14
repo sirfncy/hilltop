@@ -72,8 +72,14 @@ const LINK = "hover:underline focus-visible:underline";
 function Meta({ name, avatar, time, size }: { name?: string | null; avatar?: string | null; time: string; size: "sm" | "md" }) {
   return (
     <span className="inline-flex items-center gap-2">
-      {name && <Avatar name={name} src={avatar} size={size} />}
-      <span>{name ? `${name} · ${time}` : time}</span>
+      {/* Bara avataren – namnet syns vid hovring och läses upp av skärmläsare */}
+      {name && (
+        <span title={name} className="inline-flex">
+          <Avatar name={name} src={avatar} size={size} />
+          <span className="sr-only">{name}</span>
+        </span>
+      )}
+      <span>{time}</span>
     </span>
   );
 }
