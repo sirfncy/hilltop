@@ -92,7 +92,7 @@ export async function setSupportType(taskId: string, type: SupportType): Promise
   return {};
 }
 
-/** Supportschema: vem som har supporten en vecka (null = ingen, reserven tar den). Alla medarbetare. */
+/** Supportschema: vem som har supporten en vecka (null = ingen, reserven tar den). Bara admin. */
 export async function setSupportWeek(weekStart: string, userId: string | null): Promise<Result> {
   const tr = await getT();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart) || new Date(weekStart + "T12:00:00Z").getUTCDay() !== 1) return { error: tr("Välj en vecka.") };
@@ -101,24 +101,12 @@ export async function setSupportWeek(weekStart: string, userId: string | null): 
   const { error } = userId
     ? await supabase.from("support_weeks").upsert({ week_start: weekStart, user_id: userId }, { onConflict: "week_start" })
     : await supabase.from("support_weeks").delete().eq("week_start", weekStart);
-  if (error) return { error: tr("Schemat kunde inte sparas.") };
+  if (error) return { error: tr("Bara admin kan ändra supportschemat.") };
   revalidatePath("/support");
   return {};
 }
 
-/** Reserven: tar supporten veckor där ingen är vald. Alla medarbetare får ändra. */
-export async function setSupportFallback(userId: string): Promise<Result> {
-  const tr = await getT();
-  if (!userId) return { error: tr("Välj en person.") };
-  if (!isSupabaseConfigured) return {};
-  const { supabase } = await requireUser();
-  const { error } = await supabase.rpc("set_support_fallback", { p_user: userId });
-  if (error) return { error: tr("Reserven kunde inte sparas.") };
-  revalidatePath("/support");
-  return {};
-}
-
-/** Admin: svarstider per prioritet (timmar). */
+/** Admin: svarstider per prioritet (timmar) och reservperson. */
 export async function updateSupportSettings(patch: { sla_hours?: Record<Priority, number>; fallback_user_id?: string | null }): Promise<Result> {
   const tr = await getT();
   if (patch.sla_hours) {

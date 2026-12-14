@@ -1,20 +1,21 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Settings, X } from "lucide-react";
+import { Building2, Flag, Settings, Tag, X } from "lucide-react";
+import { TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { Segmented } from "@/components/Segmented";
 import { FilterMenu } from "@/components/FilterMenu";
 import { AssigneeMenu, Avatar } from "@/components/AssigneeMenu";
 import { TaskPanel } from "@/components/TaskPanel";
-import { PriorityIcon } from "@/components/TaskBits";
+import { PRIORITY_LABEL, PriorityIcon } from "@/components/TaskBits";
 import { SlaBadge, SupportTypeChip, useNow } from "@/components/SupportBits";
 import { Notice } from "@/components/Notice";
 import { useT, useLocale } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { SUPPORT_TYPES, addDaysISO, isoWeek, mondayOf, shortDuration } from "@/lib/support";
-import { setSupportFallback, setSupportWeek, updateSupportSettings } from "@/lib/actions/support";
+import { setSupportWeek, updateSupportSettings } from "@/lib/actions/support";
 import { dateLocale } from "@/lib/i18n";
 import type { SupportDashboard, SupportTicket, SupportWeek } from "@/lib/data/support";
 import type { Person, Priority, SupportType } from "@/lib/types";
@@ -41,10 +42,21 @@ export function SupportDesk({
   const tickets = cards as SupportTicket[];
   const [view, setView] = useState<View>("open");
   const [customer, setCustomer] = useState("");
+  const [priority, setPriority] = useState("");
+  const [type, setType] = useState("");
+  const [query, setQuery] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
 
-  const filtered = tickets.filter((t) => !customer || t.project_id === customer);
+  const filtered = tickets.filter(
+    (t) =>
+      matchesSearch(t, query) &&
+      (!customer || t.project_id === customer) &&
+      (!priority || t.priority === priority) &&
+      (!type || t.support.type === type),
+  );
+  const priorityOptions = (["high", "medium", "low"] as Priority[]).map((p) => ({ value: p, label: tr(PRIORITY_LABEL[p]) }));
+  const typeOptions = SUPPORT_TYPES.map((x) => ({ value: x.key, label: tr(x.label) }));
   const lists: Record<View, SupportTicket[]> = {
     // Det som går ut först överst: försenat, sedan minst tid kvar
     open: filtered.filter((t) => t.status !== "done").sort(bySla),
@@ -72,16 +84,18 @@ export function SupportDesk({
             </p>
           )}
         </div>
-        <button
-          ref={settingsButton}
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          aria-label={tr("Inställningar för support")}
-          title={tr("Inställningar")}
-          className="inline-grid size-[34px] shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink"
-        >
-          <Settings size={16} />
-        </button>
+        {isAdmin && (
+          <button
+            ref={settingsButton}
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={tr("Inställningar för support")}
+            title={tr("Inställningar")}
+            className="inline-grid size-[34px] shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink"
+          >
+            <Settings size={16} />
+          </button>
+        )}
       </header>
 
       {error && (
@@ -114,14 +128,34 @@ export function SupportDesk({
               { value: "resolved", label: tr("Lösta"), count: lists.resolved.length },
             ]}
           />
+          <TaskSearch value={query} onChange={setQuery} />
           <FilterMenu
             label={tr("Kund")}
+            icon={<Building2 size={14} className="shrink-0" />}
             allLabel={tr("Alla kunder")}
             emptyLabel={tr("Kund")}
             options={customers}
             value={customer}
             onChange={setCustomer}
             searchPlaceholder={tr("Sök kund")}
+          />
+          <FilterMenu
+            label={tr("Prioritet")}
+            icon={<Flag size={14} className="shrink-0" />}
+            allLabel={tr("Alla prioriteter")}
+            emptyLabel={tr("Prio")}
+            options={priorityOptions}
+            value={priority}
+            onChange={setPriority}
+          />
+          <FilterMenu
+            label={tr("Typ")}
+            icon={<Tag size={14} className="shrink-0" />}
+            allLabel={tr("Alla typer")}
+            emptyLabel={tr("Typ")}
+            options={typeOptions}
+            value={type}
+            onChange={setType}
           />
         </div>
 
@@ -156,7 +190,7 @@ export function SupportDesk({
         <div className="h-6" aria-hidden />
       </section>
 
-      {settingsOpen && (
+      {isAdmin && settingsOpen && (
         <SupportSettingsPanel
           data={data}
           todayISO={todayISO}
@@ -504,7 +538,7 @@ function Schedule({
     const next = { ...settings, fallback_user_id: id || null };
     onSettings(next);
     start(async () => {
-      const res = await setSupportFallback(id);
+      const res = await updateSupportSettings({ fallback_user_id: next.fallback_user_id });
       if (res.error) {
         setErr(res.error);
         onSettings(before);

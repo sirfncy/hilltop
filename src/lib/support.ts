@@ -56,15 +56,11 @@ export function slaState(info: SupportInfo, status: Task["status"], createdAt: s
   return { kind: "ok", ms: left };
 }
 
-/** Kort tid: "45 min", "3 h", "2 d 4 h". */
+/** Kort tid i hela timmar: "3 h", "42 h". */
 export function shortDuration(ms: number): string {
-  const min = Math.max(0, Math.round(ms / 60_000));
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${h} h`;
-  const d = Math.floor(h / 24);
-  const rest = h % 24;
-  return rest ? `${d} d ${rest} h` : `${d} d`;
+  // Vi räknar bara hela timmar – påbörjad timme räknas som en hel ("20 min kvar" blir "1 h kvar")
+  const h = Math.max(1, Math.ceil(Math.max(0, ms) / 3_600_000));
+  return `${h} h`;
 }
 
 /** Median av en lista (null om tom). */
