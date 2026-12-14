@@ -7,6 +7,7 @@ import { CheckCircle2, FileText, Inbox, KanbanSquare, FolderKanban, ListChecks, 
 import type { Profile, ProjectSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 import { ProfileMenu } from "./Sidebar";
+import { useInboxUnread } from "@/lib/inboxUnreadStore";
 import { SearchMenu } from "./SearchMenu";
 import { CreateMenu } from "./CreateMenu";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
@@ -36,7 +37,7 @@ export function CustomerSidebar({
   demo,
   projects,
   devAccounts,
-  inboxUnread = 0,
+  inboxUnread: inboxUnreadServer = 0,
   locale = "sv",
 }: {
   profile: Profile;
@@ -47,6 +48,7 @@ export function CustomerSidebar({
   inboxUnread?: number;
   locale?: Locale;
 }) {
+  const inboxUnread = useInboxUnread(inboxUnreadServer);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [mobileOpen, setMobileOpen] = useState(false);

@@ -2,14 +2,15 @@
 
 import { LinkSpinner } from "@/components/Spinner";
 import { MailTaskDialog } from "./MailTaskDialog";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { setInboxUnread } from "@/lib/inboxUnreadStore";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
-import { hideInboxItem, respondToInvite } from "@/lib/actions/inbox";
+import { hideInboxItem, markInboxSeen, respondToInvite } from "@/lib/actions/inbox";
 import type { InboxData, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
@@ -140,6 +141,18 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
     () => data.items.filter((i) => !cleared.has(i.id) && !off.has(sourceOf(i)) && !(i.kind === "notification" && off.has(`n:${i.n.type}`))),
     [data.items, off, cleared],
   );
+  // Notiser som blivit sedda här (hovrade eller öppnade) – för pricken vid Inbox i menyn
+  // Övriga kort (påminnelser, mejl, inbjudningar …) som du sett sparas per användare
+  const [seen, setSeen] = useState<Set<string>>(() => new Set(data.seen));
+  const markSeen = (item: InboxItem) => {
+    if (seen.has(item.id)) return;
+    setSeen((cur) => new Set([...cur, item.id]));
+    if (item.kind !== "notification") void markInboxSeen(item.id); // notiser sparas av NotificationRow
+  };
+  const isSeen = (i: InboxItem) => seen.has(i.id) || (i.kind === "notification" && i.n.read);
+  // Samma regel som servern: allt i Inbox som du inte sett ännu
+  const unread = visible.filter((i) => !isSeen(i)).length;
+  useEffect(() => setInboxUnread(unread), [unread]);
   const groups = useMemo(() => {
     const map = new Map<string, InboxItem[]>();
     for (const i of visible) {
@@ -244,7 +257,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
                     className={`grid ${leaving.has(i.id) ? "pointer-events-none grid-rows-[0fr] opacity-0 !mb-0" : "grid-rows-[1fr]"}`}
                   >
                     <div className={leaving.has(i.id) ? "min-h-0 overflow-hidden" : "min-h-0"}>
-                      <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => exit([i.id], () => clearIds([i.id]))} onHide={() => exit([i.id], () => hide(i.id))} onMail={(mail, mode) => setDialog({ mail, mode })} />
+                      <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => exit([i.id], () => clearIds([i.id]))} onHide={() => exit([i.id], () => hide(i.id))} onMail={(mail, mode) => setDialog({ mail, mode })} onSeen={() => markSeen(i)} seen={isSeen(i)} />
                     </div>
                   </li>
                 ))}
@@ -289,6 +302,9 @@ function CaughtUp({ locale }: { locale: Locale }) {
   );
 }
 
+/** Sedd eller inte för ett kort i Inbox – ikonen tonas ner och pricken försvinner när kortet är sett. */
+const SeenCtx = createContext<{ seen: boolean; onSeen: () => void } | null>(null);
+
 function Shell({
   icon: Icon,
   tone,
@@ -296,8 +312,8 @@ function Shell({
   meta,
   action,
   dismiss,
-  unread = false,
-  onSeen,
+  unread: unreadProp,
+  onSeen: onSeenProp,
 }: {
   icon: typeof Bell;
   /** Färg på ikonrutan */
@@ -313,6 +329,11 @@ function Shell({
   /** Anropas när man hovrat en stund över kortet – det räknas som sett */
   onSeen?: () => void;
 }) {
+  // Kort som inte själva håller reda på läst/oläst får det från raden runt omkring
+  const ctx = useContext(SeenCtx);
+  const unread = unreadProp ?? (ctx ? !ctx.seen : false);
+  const onSeen = onSeenProp ?? ctx?.onSeen;
+  const toneClass = unreadProp === undefined && ctx?.seen ? TONE.read : tone;
   // En kort fördröjning, så att kort man bara drar musen förbi inte räknas som sedda
   const seenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startSeen = () => {
@@ -333,7 +354,7 @@ function Shell({
       >
         {unread && <span aria-hidden className="absolute -left-1 -top-1 size-3 rounded-full bg-alert ring-2 ring-surface" />}
         <div className="flex min-w-0 flex-1 items-start gap-4 @3xl:items-center">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-xl transition-transform duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${tone}`}>
+        <span className={`grid size-12 shrink-0 place-items-center rounded-xl transition-transform duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${toneClass}`}>
           <Icon size={22} strokeWidth={1.8} />
         </span>
         <div className="min-w-0 flex-1">
@@ -366,6 +387,8 @@ function Row({
   onClear,
   onHide,
   onMail,
+  onSeen,
+  seen,
 }: {
   item: InboxItem;
   todayISO: string;
@@ -373,12 +396,38 @@ function Row({
   onClear: () => void;
   onHide: () => void;
   onMail: (mail: Extract<InboxItem, { kind: "mail" }>, mode: "task" | "plan") => void;
+  onSeen: () => void;
+  seen: boolean;
+}) {
+  return (
+    <SeenCtx.Provider value={{ seen, onSeen }}>
+      <RowBody item={item} todayISO={todayISO} locale={locale} onClear={onClear} onHide={onHide} onMail={onMail} onSeen={onSeen} />
+    </SeenCtx.Provider>
+  );
+}
+
+function RowBody({
+  item,
+  todayISO,
+  locale,
+  onClear,
+  onHide,
+  onMail,
+  onSeen,
+}: {
+  item: InboxItem;
+  todayISO: string;
+  locale: Locale;
+  onClear: () => void;
+  onHide: () => void;
+  onMail: (mail: Extract<InboxItem, { kind: "mail" }>, mode: "task" | "plan") => void;
+  onSeen: () => void;
 }) {
   const tz = useTimeZone();
   const dismiss = <HideButton onClick={onHide} locale={locale} />;
   switch (item.kind) {
     case "notification":
-      return <NotificationRow n={item.n} at={item.at} locale={locale} onClear={onClear} />;
+      return <NotificationRow n={item.n} at={item.at} locale={locale} onClear={onClear} onSeen={onSeen} />;
     case "invite":
       return <InviteRow item={item} locale={locale} onHide={onHide} />;
     case "reminder":
@@ -447,7 +496,7 @@ function Row({
   }
 }
 
-function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: string; locale: Locale; onClear: () => void }) {
+function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotification; at: string; locale: Locale; onClear: () => void; onSeen: () => void }) {
   const tz = useTimeZone();
   const [read, setRead] = useState(n.read);
   const [reactions, setReactions] = useState(n.comment?.reactions ?? []);
@@ -460,6 +509,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
   const open = () => {
     if (!read) {
       setRead(true);
+      onSeen();
       markNotificationsRead(n.id);
     }
     if (href) router.push(href);
@@ -469,6 +519,7 @@ function NotificationRow({ n, at, locale, onClear }: { n: AppNotification; at: s
   const markRead = () => {
     if (!read) {
       setRead(true);
+      onSeen();
       markNotificationsRead(n.id);
     }
   };

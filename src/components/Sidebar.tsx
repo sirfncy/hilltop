@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { reconcileStarOverrides, useStarOverrides } from "@/lib/starStore";
+import { useInboxUnread } from "@/lib/inboxUnreadStore";
 import { ChevronsUpDown, LogOut, Menu, Settings, Star, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
@@ -15,7 +16,7 @@ export function Sidebar({
   profile,
   demo,
   devAccounts,
-  inboxUnread = 0,
+  inboxUnread: inboxUnreadServer = 0,
   starred: serverStarred = [],
   locale = "sv",
 }: {
@@ -30,6 +31,7 @@ export function Sidebar({
   locale?: Locale;
 }) {
   const pathname = usePathname();
+  const inboxUnread = useInboxUnread(inboxUnreadServer);
   const [mobileOpen, setMobileOpen] = useState(false);
   // Stäng mobilmenyn när man byter sida
   const [lastPath, setLastPath] = useState(pathname);

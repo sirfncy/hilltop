@@ -36,6 +36,8 @@ export type InboxData = {
   todayISO: string;
   google: boolean;
   off: string[];
+  /** Kort (utom notiser, som har eget lästläge) som du redan sett – id:n bland items */
+  seen: string[];
   mailProblem?: MailProblem | null;
   projects: { id: string; name: string; code: string | null }[];
   people: Person[];
@@ -61,13 +63,16 @@ export async function getTodos(): Promise<InboxTodo[]> {
   return (data ?? []) as InboxTodo[];
 }
 
-/** Sådant du dolt i Inbox (id:n). */
-async function getHidden(): Promise<string[]> {
-  if (!isSupabaseConfigured) return [];
+/** Sådant du dolt respektive sett i Inbox (id:n). */
+async function getHiddenAndSeen(): Promise<{ hidden: string[]; seen: string[] }> {
+  if (!isSupabaseConfigured) return { hidden: [], seen: [] };
   const supabase = await createClient();
-  const { data } = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
-  const hidden = data?.inbox_hidden;
-  return Array.isArray(hidden) ? (hidden as string[]) : [];
+  const list = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
+  const { data, error } = await supabase.from("user_settings").select("inbox_hidden, inbox_seen").maybeSingle();
+  if (!error) return { hidden: list(data?.inbox_hidden), seen: list(data?.inbox_seen) };
+  // Innan migreringen för inbox_seen körts: dolda kort ska ändå fortsätta vara dolda
+  const fallback = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
+  return { hidden: list(fallback.data?.inbox_hidden), seen: [] };
 }
 
 async function reminders(now: Date, todayISO: string, tz: string, tr: Tr): Promise<InboxItem[]> {
@@ -221,6 +226,7 @@ function demo(now: Date, todayISO: string, tr: Tr): InboxData {
     todayISO,
     google: true,
     off: [],
+    seen: [],
     projects: [{ id: "p1", name: "Hilltop", code: "HT" }],
     people: [],
     me: null,
@@ -318,20 +324,20 @@ async function getInboxUncached(): Promise<InboxData> {
 
   const customer = (await getCurrentProfile().catch(() => null))?.user_type === "kund";
   const token = !customer && googleConfigured ? await getGoogleAccessToken() : null;
-  const [notis, rem, inv, mails, off, hidden, projects, people, auth, bdays, awayItems] = await Promise.all([
+  const [notis, rem, inv, mails, off, marks, projects, people, auth, bdays, awayItems] = await Promise.all([
     getNotifications().catch(() => ({ items: [] as AppNotification[] })),
     customer ? [] : reminders(now, todayISO, tz, tr).catch(() => []),
     token ? invites(token, now, tr).catch(() => []) : [],
     token ? mail(token, tr).catch(() => ({ items: [], problem: "failed" as const })) : { items: [], problem: null },
     getOff(),
-    getHidden(),
+    getHiddenAndSeen(),
     getProjects().catch(() => []),
     getPeople().catch(() => []),
     createClient().then((c) => c.auth.getUser()),
     customer ? [] : birthdays(todayISO, tz).catch(() => []),
     customer ? [] : away(todayISO, tz).catch(() => []),
   ]);
-  const hide = new Set(hidden);
+  const hide = new Set(marks.hidden);
   const myNotis = customer ? notis.items.filter((n) => CUSTOMER_NOTIFICATIONS.includes(n.type)) : notis.items;
   const notisWithTasks = await withTasks(myNotis).catch(() => myNotis);
   const notisWithComments = await withComments(notisWithTasks, auth.data.user?.id ?? null).catch(() => notisWithTasks);
@@ -350,6 +356,7 @@ async function getInboxUncached(): Promise<InboxData> {
     todayISO,
     google: Boolean(token),
     off,
+    seen: marks.seen.filter((id) => items.some((i) => i.id === id)),
     mailProblem: mails.problem,
     projects: projects.map((p) => ({ id: p.id, name: p.name, code: p.code })),
     people,
@@ -357,16 +364,15 @@ async function getInboxUncached(): Promise<InboxData> {
   };
 }
 
-/** Antal som kräver något av dig, till märket vid Inbox: olästa notiser, mejl, obesvarade inbjudningar och påminnelser. */
+/** Antal till märket vid Inbox: allt du inte sett ännu (olästa notiser och kort du inte hovrat över). */
 export async function getInboxUnread(): Promise<number> {
   const data = await getInbox().catch(() => null);
   if (!data) return 0;
   const off = new Set(data.off);
+  const seen = new Set(data.seen);
+  const SOURCE = { invite: "invites", reminder: "reminders", mail: "mail", birthday: "birthdays", away: "away" } as const;
   return data.items.filter((i) => {
     if (i.kind === "notification") return !i.n.read && !off.has("notifications") && !off.has(`n:${i.n.type}`);
-    if (i.kind === "invite") return i.response === "needsAction" && !off.has("invites");
-    if (i.kind === "reminder") return !off.has("reminders");
-    if (i.kind === "mail") return !off.has("mail");
-    return false;
+    return !seen.has(i.id) && !off.has(SOURCE[i.kind]);
   }).length;
 }

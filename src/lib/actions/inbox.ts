@@ -42,11 +42,30 @@ export async function respondToInvite(eventId: string, response: "accepted" | "t
   return {};
 }
 
+/** Markerar ett kort i Inbox (mejl, inbjudan, påminnelse, födelsedag, ledighet) som sett – ikonen tonas ner och märket vid Inbox räknas om. */
+export async function markInboxSeen(id: string): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return {};
+  if (!/^(mail|invite|time|birthday|away)-[\w-]+$/.test(id)) return { error: tr("Ogiltig post.") };
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { error: tr("Inte inloggad.") };
+  const { data } = await supabase.from("user_settings").select("inbox_seen").maybeSingle();
+  const current = Array.isArray(data?.inbox_seen) ? (data!.inbox_seen as string[]) : [];
+  if (current.includes(id)) return {};
+  // Inbox visar bara färska saker, så listan behöver bara minnas de senaste
+  const next = [...current, id].slice(-300);
+  const { error } = await supabase.from("user_settings").upsert({ user_id: auth.user.id, inbox_seen: next }, { onConflict: "user_id" });
+  if (error) return { error: tr("Kunde inte spara.") };
+  revalidatePath("/", "layout"); // uppdaterar märket vid Inbox
+  return {};
+}
+
 /** Döljer en sak i Inbox (mejl, inbjudan eller påminnelse) utan att den behöver läsas. */
 export async function hideInboxItem(id: string): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return {};
-  if (!/^(mail|invite|time)-[\w-]+$/.test(id)) return { error: tr("Ogiltig post.") };
+  if (!/^(mail|invite|time|birthday|away)-[\w-]+$/.test(id)) return { error: tr("Ogiltig post.") };
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return { error: tr("Inte inloggad.") };
