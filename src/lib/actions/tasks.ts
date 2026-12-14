@@ -2,7 +2,7 @@
 
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { getBoardView } from "@/lib/data/projects";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
@@ -23,7 +23,7 @@ const LINK_SECONDS = 60 * 60; // nedladdningslänkar gäller en timme
 
 async function requireUser() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
+  const data = await getAuth();
   if (!data.user) throw new Error("Inte inloggad");
   return { supabase, user: data.user };
 }

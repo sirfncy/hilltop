@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 import { themeBootScript } from "@/lib/theme";
+import { StaleVersionGuard } from "@/components/StaleVersionGuard";
 
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
 
@@ -16,7 +17,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
-      <body className="h-full text-[14px] xl:text-[15px]">{children}</body>
+      <body className="h-full text-[14px] xl:text-[15px]">
+        {children}
+        <StaleVersionGuard />
+      </body>
     </html>
   );
 }

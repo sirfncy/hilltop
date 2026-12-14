@@ -2,7 +2,7 @@
 
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 type Result = { error?: string };
@@ -79,7 +79,7 @@ export async function setTaskSprint(projectId: string, taskId: string, sprintId:
 /** Lägger till en befintlig användare i projektet. */
 /** Kunder hanterar inte medlemmar, och en kund är låst till sitt projekt (kan varken läggas till i andra eller tas bort). */
 async function memberGuard(supabase: Awaited<ReturnType<typeof createClient>>, targetId: string): Promise<string | null> {
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   const { data: rows } = await supabase.from("profiles").select("id, user_type").in("id", [auth.user?.id ?? "", targetId]);
   if (rows?.find((r) => r.id === auth.user?.id)?.user_type === "kund") return "Kunder kan inte ändra projektets medlemmar.";
   if (rows?.find((r) => r.id === targetId)?.user_type === "kund") return "En kund tillhör ett enda projekt och kan inte flyttas eller läggas till i andra.";
@@ -157,7 +157,7 @@ export async function createProjectTask(
   if (!title) return { error: tr("Skriv en titel.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   // Kunder får bara skapa ärenden i projekt de har tillgång till (RLS släpper bara igenom deras egna projekt)
   const { data: mine } = await supabase.from("profiles").select("user_type").eq("id", auth.user?.id ?? "").maybeSingle();
   if (mine?.user_type === "kund") {

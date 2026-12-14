@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { getNotifications, type AppNotification } from "@/lib/actions/notifications";
 import { getReminderStatus } from "@/lib/actions/settings";
 import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
@@ -310,22 +310,23 @@ async function getInboxUncached(): Promise<InboxData> {
   const customer = (await getCurrentProfile().catch(() => null))?.user_type === "kund";
   const token = !customer && googleConfigured ? await getGoogleAccessToken() : null;
   const [notis, rem, inv, mails, off, marks, projects, people, auth, bdays, awayItems] = await Promise.all([
-    getNotifications().catch(() => ({ items: [] as AppNotification[] })),
+    notificationsOnce().catch(() => ({ items: [] as AppNotification[] })),
     customer ? [] : reminders(now, todayISO, tz, tr).catch(() => []),
     token ? invites(token, now, tr).catch(() => []) : [],
     token ? mail(token, tr).catch(() => ({ items: [], problem: "failed" as const })) : { items: [], problem: null },
-    getOff(),
-    getHiddenAndSeen(),
+    offOnce(),
+    hiddenAndSeenOnce(),
     getProjects().catch(() => []),
     getPeople().catch(() => []),
-    createClient().then((c) => c.auth.getUser()),
+    getAuth(),
     customer ? [] : birthdays(todayISO, tz).catch(() => []),
     customer ? [] : away(todayISO, tz).catch(() => []),
   ]);
+  if (token && auth.user) googleCache.set(auth.user.id, { at: Date.now(), items: [...inv, ...mails.items] }); // pricken i menyn använder samma färska svar
   const hide = new Set(marks.hidden);
   const myNotis = customer ? notis.items.filter((n) => CUSTOMER_NOTIFICATIONS.includes(n.type)) : notis.items;
   const notisWithTasks = await withTasks(myNotis).catch(() => myNotis);
-  const notisWithComments = await withComments(notisWithTasks, auth.data.user?.id ?? null).catch(() => notisWithTasks);
+  const notisWithComments = await withComments(notisWithTasks, auth.user?.id ?? null).catch(() => notisWithTasks);
   const items: InboxItem[] = [
     ...notisWithComments.map((n): InboxItem => ({ kind: "notification", id: `n-${n.id}`, at: n.created_at, n })),
     ...rem,
@@ -345,17 +346,79 @@ async function getInboxUncached(): Promise<InboxData> {
     mailProblem: mails.problem,
     projects: projects.map((p) => ({ id: p.id, name: p.name, code: p.code })),
     people,
-    me: auth.data.user?.id ?? null,
+    me: auth.user?.id ?? null,
   };
 }
 
-/** Antal till märket vid Inbox: allt du inte sett ännu (olästa notiser och kort du inte hovrat över). */
+/** Notiserna hämtas en gång per sidladdning, även när både Inbox och pricken i menyn behöver dem. */
+const notificationsOnce = cache(getNotifications);
+const offOnce = cache(getOff);
+const hiddenAndSeenOnce = cache(getHiddenAndSeen);
+
+/** Senaste mötesinbjudningar och mejl per användare – bara för pricken i menyn (minne per serverinstans). */
+const googleCache = new Map<string, { at: number; items: InboxItem[] }>();
+const GOOGLE_CACHE_MS = 5 * 60_000;
+
+const SOURCE = { invite: "invites", reminder: "reminders", mail: "mail", birthday: "birthdays", away: "away" } as const;
+
+/**
+ * Pricken vid Inbox i menyn: 1 om det finns något du inte sett, annars 0. Visas på varje sida, så den
+ * ska vara billig: källorna kollas billigast först och letandet slutar så fort något hittas.
+ * Google (mejl och inbjudningar) frågas bara när inget annat lyser, och då högst var femte minut.
+ */
 export async function getInboxUnread(): Promise<number> {
-  const data = await getInbox().catch(() => null);
-  if (!data) return 0;
+  try {
+    if (!isSupabaseConfigured) return countUnseen(await getInbox()) > 0 ? 1 : 0;
+    const [auth, profile, off, marks, notis] = await Promise.all([getAuth(), getCurrentProfile().catch(() => null), offOnce(), hiddenAndSeenOnce(), notificationsOnce()]);
+    if (!auth.user) return 0;
+    const offSet = new Set(off);
+    const hide = new Set(marks.hidden);
+    const seen = new Set(marks.seen);
+    const customer = profile?.user_type === "kund";
+
+    // 1. Olästa notiser – vanligast och billigast
+    const myNotis = customer ? notis.items.filter((n) => CUSTOMER_NOTIFICATIONS.includes(n.type)) : notis.items;
+    const unreadNotis = !offSet.has("notifications") && myNotis.some((n) => !n.read && !hide.has(`n-${n.id}`) && !offSet.has(`n:${n.type}`));
+    if (unreadNotis) return 1;
+    if (customer) return 0; // kunder ser bara notiser
+
+    const unseen = (items: InboxItem[]) =>
+      items.some((i) => i.kind !== "notification" && !hide.has(i.id) && !seen.has(i.id) && !offSet.has(SOURCE[i.kind]));
+
+    // 2. Påminnelse, födelsedagar och ledighet (vår egen databas)
+    const tz = await getTimeZone();
+    const todayISO = todayInTz(tz);
+    const tr = await getT();
+    const local = await Promise.all([
+      offSet.has("reminders") ? [] : reminders(new Date(), todayISO, tz, tr).catch(() => []),
+      offSet.has("birthdays") ? [] : birthdays(todayISO, tz).catch(() => []),
+      offSet.has("away") ? [] : away(todayISO, tz).catch(() => []),
+    ]);
+    if (unseen(local.flat())) return 1;
+
+    // 3. Google – ur minnet om det är färskt
+    if (!googleConfigured || (offSet.has("invites") && offSet.has("mail"))) return 0;
+    const cached = googleCache.get(auth.user.id);
+    if (cached && Date.now() - cached.at < GOOGLE_CACHE_MS) return unseen(cached.items) ? 1 : 0;
+    const token = await getGoogleAccessToken();
+    if (!token) return 0;
+    const now = new Date();
+    const [inv, mails] = await Promise.all([
+      offSet.has("invites") ? [] : invites(token, now, tr).catch(() => []),
+      offSet.has("mail") ? { items: [] } : mail(token, tr).catch(() => ({ items: [] })),
+    ]);
+    const items = [...inv, ...mails.items];
+    googleCache.set(auth.user.id, { at: Date.now(), items });
+    return unseen(items) ? 1 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Antal du inte sett i en färdig inkorg (demoläget). */
+function countUnseen(data: InboxData): number {
   const off = new Set(data.off);
   const seen = new Set(data.seen);
-  const SOURCE = { invite: "invites", reminder: "reminders", mail: "mail", birthday: "birthdays", away: "away" } as const;
   return data.items.filter((i) => {
     if (i.kind === "notification") return !i.n.read && !off.has("notifications") && !off.has(`n:${i.n.type}`);
     return !seen.has(i.id) && !off.has(SOURCE[i.kind]);

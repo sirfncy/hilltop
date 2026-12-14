@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Person, Profile } from "@/lib/types";
 
@@ -33,7 +33,7 @@ export const getPeople = cache(async (): Promise<Person[]> => {
 export async function getMyRole(): Promise<Profile["role"] | null> {
   if (!isSupabaseConfigured) return "admin";
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return null;
   const { data } = await supabase.from("profiles").select("role").eq("id", auth.user.id).maybeSingle();
   return (data?.role as Profile["role"] | undefined) ?? null;

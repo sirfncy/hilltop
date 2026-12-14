@@ -1,7 +1,7 @@
 "use server";
 
 import { getT } from "@/lib/locale";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { revalidatePath } from "next/cache";
 import { getGoogleAccessToken } from "@/lib/google";
@@ -13,7 +13,7 @@ export async function saveInboxPrefs(off: string[]): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const clean = off.filter((k) => /^(notifications|invites|reminders|mail|birthdays|away|n:[a-z_]+)$/.test(k));
   const { error } = await supabase.from("user_settings").upsert({ user_id: auth.user.id, inbox_prefs: { off: clean } }, { onConflict: "user_id" });
@@ -48,7 +48,7 @@ export async function markInboxSeen(id: string): Promise<Result> {
   if (!isSupabaseConfigured) return {};
   if (!/^(mail|invite|time|birthday|away)-[\w-]+$/.test(id)) return { error: tr("Ogiltig post.") };
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const { data } = await supabase.from("user_settings").select("inbox_seen").maybeSingle();
   const current = Array.isArray(data?.inbox_seen) ? (data!.inbox_seen as string[]) : [];
@@ -67,7 +67,7 @@ export async function hideInboxItem(id: string): Promise<Result> {
   if (!isSupabaseConfigured) return {};
   if (!/^(mail|invite|time|birthday|away)-[\w-]+$/.test(id)) return { error: tr("Ogiltig post.") };
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const { data } = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
   const current = Array.isArray(data?.inbox_hidden) ? (data!.inbox_hidden as string[]) : [];
@@ -147,7 +147,7 @@ export async function createTaskFromMail(input: MailTaskInput): Promise<Result &
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
 
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const token = await getGoogleAccessToken();
   if (!token) return { error: tr("Koppla Google under Inställningar först.") };
@@ -232,7 +232,7 @@ export async function planInboxTodo(id: string, projectId: string): Promise<Resu
   if (!TODO_ID.test(id) || !TODO_ID.test(projectId)) return { error: tr("Ogiltig post.") };
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const { data: todo } = await supabase.from("inbox_todos").select("title, description, estimate_hours").eq("id", id).maybeSingle();
   if (!todo) return { error: tr("Hittade inte saken.") };

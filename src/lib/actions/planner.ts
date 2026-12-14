@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -13,7 +13,7 @@ const DEMO = "Demoläge – inget sparas.";
 
 async function requireUser() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
+  const data = await getAuth();
   if (!data.user) throw new Error("Inte inloggad");
   return { supabase, user: data.user };
 }

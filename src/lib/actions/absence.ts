@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { AbsenceKind } from "@/lib/absence";
 import { getT } from "@/lib/locale";
@@ -12,7 +12,7 @@ const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 async function requireUser() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
+  const data = await getAuth();
   if (!data.user) throw new Error("Inte inloggad");
   return { supabase, user: data.user };
 }

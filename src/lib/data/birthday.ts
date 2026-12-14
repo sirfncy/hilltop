@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { AbsenceKind } from "@/lib/absence";
 
@@ -6,7 +6,7 @@ import type { AbsenceKind } from "@/lib/absence";
 export async function getMyBirthday(): Promise<{ month: number; day: number } | null> {
   if (!isSupabaseConfigured) return null;
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return null;
   const { data, error } = await supabase.from("profiles").select("birthday").eq("id", auth.user.id).maybeSingle();
   if (error || !data?.birthday) return null;
@@ -19,7 +19,7 @@ export type Birthday = { id: string; name: string; avatar: string | null };
 /** Kollegor som fyller år på det givna datumet (YYYY-MM-DD, i din tidszon). Du själv räknas inte. */
 export async function getBirthdaysOn(todayISO: string): Promise<Birthday[]> {
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   const md = todayISO.slice(5);
   const year = Number(todayISO.slice(0, 4));
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;

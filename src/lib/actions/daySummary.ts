@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { summarizeMyDay } from "@/lib/daySummary";
 import { getT } from "@/lib/locale";
@@ -18,7 +18,7 @@ export async function createSuggestedTask(projectId: string, title: string): Pro
   if (!clean) return { error: tr("Ärendet behöver en titel.") };
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const { data, error } = await supabase
     .from("tasks")

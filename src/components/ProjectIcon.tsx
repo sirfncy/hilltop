@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2 } from "lucide-react";
 import { setProjectIcon } from "@/app/(app)/projekt/actions";
-import { createClient } from "@/lib/supabase/client";
 
 const MAX_MB = 5;
 const SIZE = { sm: "size-7 text-xs", md: "size-5 text-[10px]", lg: "size-11 text-base" } as const;
@@ -37,6 +36,8 @@ export function ProjectIconUpload({ projectId, userId, name, src }: { projectId:
     if (file.size > MAX_MB * 1024 * 1024) return setError(tr("Bilden får vara högst {mb} MB.", { mb: MAX_MB }));
     setBusy(true);
     setError(null);
+    // Databasbiblioteket laddas först när något faktiskt laddas upp, så att det inte följer med varje sida
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
     const path = `${userId}/projekt-${projectId}-${crypto.randomUUID()}.${ext}`;

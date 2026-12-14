@@ -34,6 +34,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // En sida man nyss besökt visas direkt från webbläsarens minne i 30 sekunder i stället för att
+    // hämtas om. Egna ändringar (server actions) tömmer minnet, så det man själv sparat syns ändå direkt.
+    staleTimes: { dynamic: 30 },
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

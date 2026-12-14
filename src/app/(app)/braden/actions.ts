@@ -2,7 +2,7 @@
 
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { sendEmailsSoon } from "@/lib/email/notifications";
 import { suggestTimeOnDone } from "@/lib/actions/tasks";
@@ -12,7 +12,7 @@ type Result = { error?: string; moved?: boolean };
 
 async function requireUser() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
+  const data = await getAuth();
   if (!data.user) throw new Error("Inte inloggad");
   return { supabase, user: data.user };
 }

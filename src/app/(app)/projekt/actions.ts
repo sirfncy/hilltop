@@ -3,7 +3,7 @@
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured, supabaseUrl } from "@/lib/supabase/config";
 import { driveFolderId, getDriveFolderName, getGoogleAccessToken } from "@/lib/google";
 import type { ProjectSettings } from "@/lib/types";
@@ -14,7 +14,7 @@ const DEMO_ERROR = "Demoläge – inget sparas. Koppla Supabase för att skapa p
 
 async function requireUser() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
+  const data = await getAuth();
   if (!data.user) throw new Error("Inte inloggad");
   return { supabase, user: data.user };
 }

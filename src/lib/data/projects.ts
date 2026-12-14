@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { DEMO_PEOPLE } from "./people";
 import { supportInfoFromRow } from "@/lib/support";
@@ -434,7 +434,7 @@ export async function getStarredProjects(): Promise<Pick<ProjectSummary, "id" | 
     return DEMO_PROJECTS.filter((p) => DEMO_STARRED.includes(p.id)).map((p) => ({ id: p.id, name: p.name, icon_url: null }));
   }
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return [];
   const { data } = await supabase
     .from("project_stars")
@@ -452,7 +452,7 @@ export async function getStarredProjects(): Promise<Pick<ProjectSummary, "id" | 
 export async function isProjectStarred(projectId: string): Promise<boolean> {
   if (!isSupabaseConfigured) return DEMO_STARRED.includes(projectId);
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return false;
   const { data } = await supabase.from("project_stars").select("project_id").eq("user_id", auth.user.id).eq("project_id", projectId).maybeSingle();
   return Boolean(data);

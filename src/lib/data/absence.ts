@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getCurrentProfile } from "@/lib/auth";
 import { addDays, toISODate } from "@/lib/week";
@@ -39,7 +39,7 @@ const map = (r: Row): Absence => ({
 export async function getMyAbsence(weekStart: Date, calendarYear: number): Promise<{ week: Absence[]; vacation: Absence[]; year: Absence[] }> {
   if (!isSupabaseConfigured) return demo(weekStart, calendarYear);
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { week: [], vacation: [], year: [] };
   const weekEnd = toISODate(addDays(weekStart, 6));
   const period = vacationPeriod(todayInTz(await getTimeZone()), await getVacationMonth()); // nuvarande semesterperiod, i din tidszon

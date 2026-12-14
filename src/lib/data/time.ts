@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
 import { getRecentMeetings } from "@/lib/google";
@@ -53,7 +53,7 @@ export async function getWorkTypes(): Promise<WorkType[]> {
 export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
   if (!isSupabaseConfigured) return demo(weekStart);
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   const { data, error } = await supabase
     .from("time_entries")
     // "*" så att sidan fungerar även innan subproject_id/work_type_id finns
@@ -260,7 +260,7 @@ function demoPending(today: string): PendingTime[] {
 export async function getPendingTime(sync = true): Promise<PendingTime[]> {
   if (!isSupabaseConfigured) return demoPending(todayInTz(await getTimeZone()));
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return [];
   if (sync) await importMeetings(supabase, auth.user.id);
   const { data, error } = await supabase
@@ -337,7 +337,7 @@ export async function getMyFlex(dailyHours: number): Promise<FlexBalance | null>
   const supabase = await createClient();
   const tz = await getTimeZone();
   const today = todayInTz(tz);
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   const [{ data, error }, { data: todayRows }, { data: awayRows }] = await Promise.all([
     supabase.rpc("my_flex"),
     supabase.from("time_entries").select("hours").eq("user_id", auth.user?.id ?? "").eq("status", "approved").eq("date", today),
@@ -386,7 +386,7 @@ export async function getMyWeekAllocation(weekStart: Date, entries: TimeEntry[])
     ];
   }
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   const { data, error } = await supabase
     .from("allocations")
     .select("project_id, hours, projects(name, code)")
@@ -434,7 +434,7 @@ export async function getCommentSuggestions(weekStart: Date, entries: TimeEntry[
     return inWeek ? [{ date: today, project_id: "demo-web", task_id: "demo-t12", task_key: "WEB-12", task_title: "Ny startsida", comments: 2 }] : [];
   }
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return [];
   // Veckan i användarens tidszon: måndag 00:00 till nästa måndag 00:00 lokal tid
   const from = dayRangeUtc(toISODate(weekStart), tz).from;

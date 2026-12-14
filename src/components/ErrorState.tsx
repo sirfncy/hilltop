@@ -5,11 +5,13 @@ import { useEffect } from "react";
 import { RotateCcw } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { useClientLocale } from "@/lib/clientLocale";
+import { reloadIfStaleVersion } from "@/lib/staleVersion";
 
 /** Vänligt felmeddelande med "Försök igen" – används av felsidorna. */
 export function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
   const locale = useClientLocale();
   useEffect(() => {
+    if (reloadIfStaleVersion(error)) return; // appen har publicerats om – hämta den nya versionen
     console.error(error);
   }, [error]);
   const digest = error instanceof Error && "digest" in error ? String((error as Error & { digest?: string }).digest ?? "") : "";

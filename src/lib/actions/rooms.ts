@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { syncRooms } from "@/lib/rooms";
 import { getT } from "@/lib/locale";
@@ -14,7 +14,7 @@ export async function syncRoomsNow(): Promise<{ count?: number; error?: string; 
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inga rum hämtas.") };
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", auth.user.id).maybeSingle();
   if (profile?.role !== "admin") return { error: tr("Bara admin kan hämta rum.") };

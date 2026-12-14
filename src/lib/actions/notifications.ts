@@ -2,9 +2,13 @@
 
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Reaction } from "@/lib/types";
+
+/** När deadline-notiserna senast skapades för en användare (minne per serverinstans). */
+const deadlinesEnsuredAt = new Map<string, number>();
+const DEADLINE_CHECK_MS = 10 * 60_000;
 
 export type NotificationType =
   | "assigned"
@@ -47,9 +51,14 @@ export type AppNotification = {
 export async function getNotifications(): Promise<{ items: AppNotification[]; unread: number }> {
   if (!isSupabaseConfigured) return { items: [], unread: 0 };
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { items: [], unread: 0 };
-  await supabase.rpc("ensure_deadline_notifications");
+  // Dagens deadline-notiser skapas högst var tionde minut per användare (de är ändå bara en per ärende och dag)
+  const last = deadlinesEnsuredAt.get(auth.user.id) ?? 0;
+  if (Date.now() - last > DEADLINE_CHECK_MS) {
+    deadlinesEnsuredAt.set(auth.user.id, Date.now());
+    await supabase.rpc("ensure_deadline_notifications");
+  }
   const base = "id, type, title, body, task_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email, avatar_url)";
   const query = (sel: string) => supabase.from("notifications").select(sel).eq("user_id", auth.user!.id).order("created_at", { ascending: false }).limit(30);
   let { data, error } = await query(`${base}, note_id, absence:absence_requests(id, status, decision_note)`);
@@ -111,7 +120,7 @@ export async function deleteNotifications(ids: string[]): Promise<{ error?: stri
   const clean = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 500);
   if (clean.length === 0) return {};
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const { error } = await supabase.from("notifications").delete().eq("user_id", auth.user.id).in("id", clean);
   if (error) {

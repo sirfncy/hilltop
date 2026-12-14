@@ -3,7 +3,7 @@
  * ärenden att lägga tid på – befintliga eller nya. Claude rapporterar ingen tid själv; du fyller i själv.
  * Visas på Tidrapportering när Claude är kopplat (minst en nyckel). Kräver ANTHROPIC_API_KEY.
  */
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getRecentMeetings } from "@/lib/google";
@@ -85,7 +85,7 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
   if (!anthropicConfigured()) return { error: "Claude är inte uppsatt än (ANTHROPIC_API_KEY saknas)." };
 
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   if (!auth.user) return { error: "Inte inloggad." };
   const me = auth.user.id;
   // Dagen i användarens tidszon (00:00–24:00 lokal tid) som UTC-tidpunkter

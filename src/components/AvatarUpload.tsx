@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2 } from "lucide-react";
 import { setAvatarUrl } from "@/lib/actions/users";
-import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "./AssigneeMenu";
 import { useT } from "./LocaleProvider";
 
@@ -23,6 +22,8 @@ export function AvatarUpload({ userId, name, src, size = "md" }: { userId: strin
     if (file.size > MAX_MB * 1024 * 1024) return setError(tr("Bilden får vara högst {n} MB.", { n: MAX_MB }));
     setBusy(true);
     setError(null);
+    // Databasbiblioteket laddas först när något faktiskt laddas upp, så att det inte följer med varje sida
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
     const path = `${userId}/${crypto.randomUUID()}.${ext}`;

@@ -2,7 +2,7 @@
 
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours, getHalfDayBeforeHoliday, getReminderSettings } from "@/lib/settings";
 import { isHolidayEve, isWorkday } from "@/lib/holidays";
@@ -11,7 +11,7 @@ type Result = { error?: string };
 
 async function requireUser() {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
+  const data = await getAuth();
   if (!data.user) throw new Error("Inte inloggad");
   return { supabase, user: data.user };
 }

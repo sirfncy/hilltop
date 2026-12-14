@@ -16,7 +16,6 @@ import {
   type TaskPatch,
   type UploadedFile,
 } from "@/lib/actions/tasks";
-import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { EpicColor } from "@/lib/epicColors";
 import { type BoardCard, type Comment, type Epic, type Person, type StatusColumn, type SupportInfo, type SupportType, type TaskDetail, type TaskRef } from "@/lib/types";
@@ -1131,6 +1130,8 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
     startTransition(async () => {
       setError(null);
       // 1. Ladda upp filerna direkt till Supabase Storage
+      // Databasbiblioteket laddas först när något faktiskt laddas upp, så att det inte följer med varje sida
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const uploaded: UploadedFile[] = [];
       for (const file of files) {

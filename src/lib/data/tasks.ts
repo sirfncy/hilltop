@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
 import type { Task } from "@/lib/types";
@@ -8,7 +8,7 @@ export async function getWeekTasks(weekStart: Date): Promise<Task[]> {
   if (!isSupabaseConfigured) return demoTasks(weekStart);
 
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  const auth = await getAuth();
   const { data, error } = await supabase
     .from("tasks")
     .select("id, title, status, source, scheduled_date, start_at, end_at, is_event")

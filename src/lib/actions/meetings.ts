@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createMeeting, getBusy, getMeetingRooms, type MeetingRoom } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createClient } from "@/lib/supabase/server";
+import { getAuth } from "@/lib/supabase/server";
 import { getRooms } from "@/lib/data/rooms";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { ROOM_SYNC_MAX_AGE_MS, syncRooms } from "@/lib/rooms";
@@ -71,7 +71,7 @@ export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: 
 /** Rum att välja bland vid "På plats": de admin lagt in, plus rum i din egen Google-kalenderlista. */
 export async function listMeetingRooms(): Promise<MeetingRoom[]> {
   if (isSupabaseConfigured) {
-    const { data } = await (await createClient()).auth.getUser();
+    const data = await getAuth();
     if (!data.user) return [];
   }
   await refreshRoomsIfOld();

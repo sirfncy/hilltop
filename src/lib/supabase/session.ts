@@ -39,8 +39,14 @@ export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const customerAllowed = ["/projekt", "/inbox", "/installningar", "/api", "/oauth", "/_next"].some((p) => path === p || path.startsWith(p + "/"));
   if (data?.claims && !isPublic && !customerAllowed) {
-    const { data: profile } = await supabase.from("profiles").select("user_type").eq("id", data.claims.sub).maybeSingle();
-    if (profile?.user_type === "kund") {
+    // Kund eller anställd följer med i inloggningen (app_metadata, se migreringen user_type_claim).
+    // Äldre inloggningar utan uppgiften frågar databasen tills de förnyats.
+    const meta = data.claims.app_metadata as { user_type?: string } | undefined;
+    const userType =
+      meta && "user_type" in meta
+        ? meta.user_type
+        : (await supabase.from("profiles").select("user_type").eq("id", data.claims.sub).maybeSingle()).data?.user_type;
+    if (userType === "kund") {
       const url = request.nextUrl.clone();
       url.pathname = "/projekt";
       url.search = "";
