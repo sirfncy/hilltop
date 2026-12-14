@@ -6,9 +6,10 @@ import { useState } from "react";
 import { CheckCircle2, FileText, Inbox, KanbanSquare, FolderKanban, ListChecks, Menu, Rocket, Users, X, Layers, LifeBuoy, type LucideIcon } from "lucide-react";
 import type { Profile, ProjectSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
-import { ProfileMenu } from "./Sidebar";
-import { useInboxUnread } from "@/lib/inboxUnreadStore";
+import { InboxDot, ProfileMenu } from "./Sidebar";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
+
+const ZERO = Promise.resolve(0);
 
 /** Flikarna inne i ett projekt – för kunder ligger de i sidomenyn i stället för överst på sidan. */
 const PROJECT_TABS: { key: string; label: string; icon: LucideIcon }[] = [
@@ -42,7 +43,7 @@ export function CustomerSidebar({
   demo,
   projects,
   devAccounts,
-  inboxUnread: inboxUnreadServer = 0,
+  inboxUnread = ZERO,
   locale = "sv",
 }: {
   profile: Profile;
@@ -50,10 +51,9 @@ export function CustomerSidebar({
   projects: ProjectSummary[];
   /** I demoläge: de tre demorollerna att växla mellan. */
   devAccounts?: Profile[] | null;
-  inboxUnread?: number;
+  inboxUnread?: Promise<number>;
   locale?: Locale;
 }) {
-  const inboxUnread = useInboxUnread(inboxUnreadServer);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -115,11 +115,7 @@ export function CustomerSidebar({
               <Link href="/inbox" aria-current={pathname === "/inbox" ? "page" : undefined} className={itemClass(pathname === "/inbox")}>
                 <Inbox size={18} strokeWidth={1.8} className={pathname === "/inbox" ? "text-primary" : "text-muted"} />
                 {t(locale, "Inbox")}
-                {inboxUnread > 0 && (
-                  <span className="ml-auto size-2 rounded-full bg-alert">
-                    <span className="sr-only">{t(locale, "olästa")}</span>
-                  </span>
-                )}
+                <InboxDot count={inboxUnread} locale={locale} />
               </Link>
             </li>
             {projects.length === 1

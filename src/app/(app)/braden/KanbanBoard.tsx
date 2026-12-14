@@ -8,7 +8,7 @@ import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilt
 import { FilterMenu } from "@/components/FilterMenu";
 import { EpicChip } from "@/components/EpicMenu";
 import { SeenIcon, formatSeen } from "@/components/Seen";
-import { TaskPanel } from "@/components/TaskPanel";
+import { TaskPanel } from "@/components/LazyPanels";
 import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/components/TaskTable";
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
 import { AiBadge, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";

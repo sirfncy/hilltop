@@ -2,7 +2,7 @@
 
 import { Notice } from "@/components/Notice";
 import { TaskColumnsHeader, TaskList, TaskRow } from "@/components/TaskTable";
-import { TaskPanel } from "@/components/TaskPanel";
+import { TaskPanel } from "@/components/LazyPanels";
 import type { MyWorkCard } from "@/lib/data/myWork";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import type { Epic, Person } from "@/lib/types";

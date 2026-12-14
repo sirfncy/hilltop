@@ -6,7 +6,8 @@ import type { PendingTime as Pending, ProjectWithTasks, TimeEntry, TimeSuggestio
 import type { WorkType } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
 import { cancelAbsence } from "@/lib/actions/absence";
-import { TimeEntryPanel, type PanelStart } from "./TimeEntryPanel";
+import type { PanelStart } from "./TimeEntryPanel";
+import { TimeEntryPanel } from "@/components/LazyPanels";
 import { fmtHours } from "@/lib/format";
 import { approveTime, createTimeEntry, dismissTime } from "@/lib/actions/planner";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -304,7 +305,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
         <Icon size={14} className={`mr-1 shrink-0 ${iconTone}`} aria-hidden />
         {key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{key}</span>}
-        <span className="min-w-0 flex-1 truncate text-sm">
+        <span className="min-w-[55%] flex-1 truncate text-sm sm:min-w-0">
           {title}
           {action && <span className="text-muted"> · {action}</span>}
         </span>

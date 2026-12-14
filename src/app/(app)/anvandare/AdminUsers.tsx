@@ -25,11 +25,11 @@ function useRun() {
 }
 
 /** Samma kolumner i rubrikraden och raderna, så att allt linjerar */
-const ROW = "flex items-center gap-4 px-5";
+const ROW = "flex items-center gap-3 px-4 sm:gap-4 sm:px-5";
 const COL = {
   seen: "hidden w-32 shrink-0 md:block",
-  type: "w-20 shrink-0",
-  role: "w-32 shrink-0",
+  type: "hidden w-20 shrink-0 sm:block",
+  role: "w-28 shrink-0 sm:w-32",
   trail: "w-8 shrink-0",
 } as const;
 

@@ -8,7 +8,7 @@ import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { Segmented } from "@/components/Segmented";
 import { FilterMenu } from "@/components/FilterMenu";
 import { AssigneeMenu, Avatar } from "@/components/AssigneeMenu";
-import { TaskPanel } from "@/components/TaskPanel";
+import { TaskPanel } from "@/components/LazyPanels";
 import { PRIORITY_LABEL, PriorityIcon } from "@/components/TaskBits";
 import { SlaBadge, SupportTypeChip, useNow } from "@/components/SupportBits";
 import { Notice } from "@/components/Notice";
@@ -173,7 +173,7 @@ export function SupportDesk({
               <span className="hidden lg:block">{tr("Kund")}</span>
               <span className="hidden 2xl:block">{tr("Typ")}</span>
               <span className="hidden md:block">{tr("Status")}</span>
-              <span>{view === "open" ? tr("Tid kvar") : tr("Tid")}</span>
+              <span className="hidden sm:block">{view === "open" ? tr("Tid kvar") : tr("Tid")}</span>
               <span />
             </div>
             <ul className="divide-y divide-line">
@@ -214,7 +214,7 @@ export function SupportDesk({
 }
 
 /** Kolumnerna i ärendelistan: prio, ärende, kund, typ, status, tid kvar, ansvarig */
-const ROW = "grid grid-cols-[16px_minmax(0,1fr)_112px_28px] items-center gap-4 px-4 md:grid-cols-[16px_minmax(0,1fr)_104px_112px_28px] lg:grid-cols-[16px_minmax(0,1fr)_120px_104px_112px_28px] 2xl:grid-cols-[16px_minmax(0,1fr)_120px_120px_104px_112px_28px]";
+const ROW = "grid grid-cols-[16px_minmax(0,1fr)_28px] items-center gap-3 px-4 sm:grid-cols-[16px_minmax(0,1fr)_112px_28px] sm:gap-4 md:grid-cols-[16px_minmax(0,1fr)_104px_112px_28px] lg:grid-cols-[16px_minmax(0,1fr)_120px_104px_112px_28px] 2xl:grid-cols-[16px_minmax(0,1fr)_120px_120px_104px_112px_28px]";
 
 /** Temats färg i olika styrkor – fast ordning per typ (färgen följer typen, aldrig storleken). */
 const shade = (pct: number) => `color-mix(in oklab, var(--color-primary) ${pct}%, var(--color-surface))`;
@@ -388,6 +388,10 @@ function TicketRow({
       <button type="button" onClick={onOpen} className="min-w-0 text-left text-sm after:absolute after:inset-0 md:truncate">
         {t.key && <span className="block text-xs text-muted md:mr-2 md:inline md:text-sm">{t.key}</span>}
         <span className="line-clamp-2 break-words font-medium md:inline">{t.title}</span>
+        {/* Mobil: tiden står under titeln i stället för i en egen kolumn */}
+        <span className="mt-1.5 block sm:hidden">
+          <SlaBadge support={t.support} status={t.status} createdAt={t.created_at} />
+        </span>
       </button>
       <span className="hidden truncate text-sm text-ink-2 lg:block">{t.project_name}</span>
       <span className="hidden 2xl:block">
@@ -396,7 +400,7 @@ function TicketRow({
       <span className="relative z-10 hidden focus-within:z-30 md:block">
         <StatusCell card={t} onMove={onMove} />
       </span>
-      <span>
+      <span className="hidden sm:block">
         <SlaBadge support={t.support} status={t.status} createdAt={t.created_at} />
       </span>
       <span className="relative z-10 focus-within:z-30">

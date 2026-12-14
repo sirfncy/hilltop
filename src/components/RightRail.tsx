@@ -9,7 +9,7 @@ import { CreateMenu } from "./CreateMenu";
 import { SearchMenu } from "./SearchMenu";
 import { NotesPanel } from "./NotesPanel";
 import { useLocale, useT } from "./LocaleProvider";
-import { TimeEntryPanel } from "@/app/(app)/tidrapportering/TimeEntryPanel";
+import { TimeEntryPanel } from "./LazyPanels";
 import { discardTaskTimer, getMyTimers, pauseTaskTimer, startTaskTimer, stopTaskTimer } from "@/lib/actions/tasks";
 import { getQuickTimeOptions, type QuickTimeOptions } from "@/lib/actions/quickTime";
 import { OPEN_NOTE, TIMERS_CHANGED, notifyTimersChanged } from "@/lib/dockEvents";
@@ -79,7 +79,7 @@ function CustomerDock({ meId, role }: { meId: string; role: AppRole }) {
   // Projektet du är i är förvalt när du skapar ett ärende
   const projectId = pathname.match(/^\/projekt\/([^/]+)/)?.[1] ?? "";
   return (
-    <div className="fixed bottom-5 right-5 z-30 flex items-center gap-1 rounded-full border border-line bg-surface p-1.5 shadow-float">
+    <div className="fixed bottom-4 right-4 z-30 flex items-center gap-1 sm:bottom-5 sm:right-5 rounded-full border border-line bg-surface p-1.5 shadow-float">
       <SearchMenu
         role={role}
         locale={locale}
@@ -177,7 +177,7 @@ function StaffRail({ meId, role }: { meId: string; role: AppRole }) {
       </aside>
 
       <div
-        className={`fixed bottom-5 right-5 z-30 flex items-center gap-1 rounded-full border border-line bg-surface p-1.5 shadow-float transition-[right] duration-200 ease-out ${
+        className={`fixed bottom-4 right-4 z-30 flex items-center gap-1 sm:bottom-5 sm:right-5 rounded-full border border-line bg-surface p-1.5 shadow-float transition-[right] duration-200 ease-out ${
           notesOpen ? "max-lg:hidden lg:right-[calc(var(--panel-w)+1.25rem)]" : ""
         }`}
         style={{ ["--panel-w" as string]: `${PANEL_W}px` }}

@@ -350,11 +350,11 @@ function Shell({
       <div
         onMouseEnter={startSeen}
         onMouseLeave={cancelSeen}
-        className="group/card relative flex min-w-0 flex-1 flex-col gap-4 rounded-xl border border-line bg-surface px-5 py-5 transition-[transform,box-shadow,border-color] duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center"
+        className="group/card relative flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-line bg-surface p-4 transition-[transform,box-shadow,border-color] duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center @md:gap-4 @md:p-5"
       >
         {unread && <span aria-hidden className="absolute -left-1 -top-1 size-3 rounded-full bg-alert ring-2 ring-surface" />}
-        <div className="flex min-w-0 flex-1 items-start gap-4 @3xl:items-center">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-xl transition-transform duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${toneClass}`}>
+        <div className="flex min-w-0 flex-1 items-start gap-3 @md:gap-4 @3xl:items-center">
+        <span className={`grid size-10 shrink-0 place-items-center rounded-xl transition-transform duration-1000 @md:size-12 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${toneClass}`}>
           <Icon size={22} strokeWidth={1.8} />
         </span>
         <div className="min-w-0 flex-1">
@@ -364,7 +364,7 @@ function Shell({
         </div>
         {meta && <p className="hidden shrink-0 whitespace-nowrap text-right text-sm text-muted @3xl:block">{meta("md")}</p>}
         {action && (
-          <div className="min-w-0 pl-16 @3xl:shrink-0 @3xl:pl-0 [&>span]:flex-wrap [&>span]:justify-start @3xl:[&>span]:justify-end">{action}</div>
+          <div className="min-w-0 pl-[52px] @md:pl-16 @3xl:shrink-0 @3xl:pl-0 [&>span]:flex-wrap [&>span]:justify-start @3xl:[&>span]:justify-end">{action}</div>
         )}
       </div>
       {dismiss}

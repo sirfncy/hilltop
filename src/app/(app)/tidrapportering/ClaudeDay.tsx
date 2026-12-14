@@ -10,7 +10,8 @@ import type { ProjectWithTasks, TimeSuggestion } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
 import { clockInTz, shiftISODate } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
-import { TimeEntryPanel, type PanelStart } from "./TimeEntryPanel";
+import type { PanelStart } from "./TimeEntryPanel";
+import { TimeEntryPanel } from "@/components/LazyPanels";
 
 type Saved = DaySummaryResult & { at: number };
 

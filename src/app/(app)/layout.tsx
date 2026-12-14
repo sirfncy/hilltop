@@ -48,25 +48,24 @@ async function SidebarWithProfile() {
   await connection(); // inloggningen läses per besök, inte vid bygget
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
+  // Antalet olästa hämtas vid sidan av (det kan innebära ett anrop till Gmail) – menyn väntar inte på det
+  const inboxUnread = getInboxUnread();
   if (profile.user_type === "kund") {
     // Kunden får en egen, avskalad meny: bara sina projekt och projektets flikar
-    let projects = await getProjects(true);
+    const [allProjects, devAccounts, locale] = await Promise.all([getProjects(true), getDevAccounts(), getLocale()]);
     // I demoläge har demokunden bara sitt eget projekt, precis som en riktig kund
-    if (!isSupabaseConfigured) projects = projects.filter((p) => p.id === DEMO_CUSTOMER_PROJECT_ID);
+    const projects = isSupabaseConfigured ? allProjects : allProjects.filter((p) => p.id === DEMO_CUSTOMER_PROJECT_ID);
     return (
-      <LocaleProvider locale={await getLocale()}>
-      <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
-        <CustomerSidebar profile={profile} demo={!isSupabaseConfigured} projects={projects} devAccounts={await getDevAccounts()} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
-      </TimeZoneProvider>
-      </LocaleProvider>
+      <Providers sync={false}>
+        <CustomerSidebar profile={profile} demo={!isSupabaseConfigured} projects={projects} devAccounts={devAccounts} inboxUnread={inboxUnread} locale={locale} />
+      </Providers>
     );
   }
+  const [starred, devAccounts, locale] = await Promise.all([getStarredProjects(), getDevAccounts(), getLocale()]);
   return (
-    <LocaleProvider locale={await getLocale()}>
-    <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
-      <Sidebar starred={await getStarredProjects()} profile={profile} demo={!isSupabaseConfigured} devAccounts={await getDevAccounts()} inboxUnread={await getInboxUnread()} locale={await getLocale()} />
-    </TimeZoneProvider>
-    </LocaleProvider>
+    <Providers sync={false}>
+      <Sidebar starred={starred} profile={profile} demo={!isSupabaseConfigured} devAccounts={devAccounts} inboxUnread={inboxUnread} locale={locale} />
+    </Providers>
   );
 }
 
@@ -76,20 +75,29 @@ async function RailWithProfile() {
   const profile = await getCurrentProfile();
   if (!profile) return null;
   return (
-    <LocaleProvider locale={await getLocale()}>
-      <TimeZoneProvider timeZone={await getTimeZone()} sync={false}>
-        <RightRail meId={profile.id} role={profile.role} customer={profile.user_type === "kund"} />
-      </TimeZoneProvider>
-    </LocaleProvider>
+    <Providers sync={false}>
+      <RightRail meId={profile.id} role={profile.role} customer={profile.user_type === "kund"} />
+    </Providers>
   );
 }
 
 /** Användarens tidszon och språk till alla klientkomponenter (useTimeZone, useLocale, useT). */
 async function WithTimeZone({ children }: { children: React.ReactNode }) {
   await connection();
+  return <Providers>{children}</Providers>;
+}
+
+/**
+ * Språk och tidszon för klientkomponenterna under – samma omslag för meny, innehåll och verktygsrad.
+ * `sync` styr om webbläsarens tidszon ska sparas (görs bara en gång, av innehållet).
+ */
+async function Providers({ sync = true, children }: { sync?: boolean; children: React.ReactNode }) {
+  const [locale, timeZone] = await Promise.all([getLocale(), getTimeZone()]);
   return (
-    <LocaleProvider locale={await getLocale()}>
-      <TimeZoneProvider timeZone={await getTimeZone()}>{children}</TimeZoneProvider>
+    <LocaleProvider locale={locale}>
+      <TimeZoneProvider timeZone={timeZone} sync={sync}>
+        {children}
+      </TimeZoneProvider>
     </LocaleProvider>
   );
 }

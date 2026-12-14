@@ -8,7 +8,7 @@ import { ArrowRightLeft, GripVertical, KanbanSquare, Layers, Plus, Trash2 } from
 import { Avatar } from "@/components/AssigneeMenu";
 import { FilterMenu } from "@/components/FilterMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
-import { TaskPanel } from "@/components/TaskPanel";
+import { TaskPanel } from "@/components/LazyPanels";
 import { useClickOutside } from "@/components/TaskBits";
 import { TaskColumnsHeader, TaskRow } from "@/components/TaskTable";
 import { deletePlannedSprint, planNextSprint, setTaskSprint, updatePlannedSprint } from "@/lib/actions/projectExtras";

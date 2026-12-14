@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Inbox, LifeBuoy, MessageSquare, Plus } from "lucide-react";
-import { TaskPanel } from "@/components/TaskPanel";
+import { TaskPanel } from "@/components/LazyPanels";
 import { SupportForm } from "@/components/SupportForm";
 import { SupportTypeChip } from "@/components/SupportBits";
 import { Avatar } from "@/components/AssigneeMenu";

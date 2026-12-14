@@ -27,13 +27,13 @@ export type TaskEditing = {
 
 /** Gemensamma kolumnbredder för alla ärendelistor (Mitt arbete, projektets ärenden, brädets tabell). */
 export const TASK_COL = {
-  key: "w-20 shrink-0",
+  key: "hidden w-20 shrink-0 sm:block",
   epic: "hidden w-28 shrink-0 lg:block",
   estimate: "hidden w-14 shrink-0 lg:block",
   prio: "hidden w-10 shrink-0 lg:block",
   due: "hidden w-20 shrink-0 2xl:block",
-  status: "w-24 shrink-0",
-  person: "w-14 shrink-0",
+  status: "w-auto shrink-0 sm:w-24",
+  person: "w-auto shrink-0 sm:w-14",
 } as const;
 
 const STATUS = TASK_STATUS;
@@ -45,7 +45,7 @@ export function TaskColumnsHeader({ lead = false, trail = false }: { lead?: bool
   const tr = useT();
   const h = "text-xs font-medium text-muted";
   return (
-    <div aria-hidden className={`flex items-center gap-3 rounded-t-xl border-b border-line bg-subtle/50 py-2 pr-4 ${lead ? "pl-2" : "pl-5"}`}>
+    <div aria-hidden className={`hidden items-center gap-3 rounded-t-xl sm:flex border-b border-line bg-subtle/50 py-2 pr-4 ${lead ? "pl-2" : "pl-5"}`}>
       {lead && <span className="w-3.5 shrink-0" />}
       <span className={`${TASK_COL.key} ${h}`}>{tr("Nyckel")}</span>
       <span className={`min-w-0 flex-1 ${h}`}>{tr("Ärende")}</span>
@@ -121,10 +121,10 @@ export function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column:
         aria-expanded={open}
         aria-label={tr("Status: {name}. Byt status", { name: label })}
         onClick={toggle}
-        className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow hover:shadow-sm hover:ring-2 hover:ring-primary-200 ${tone.tag}`}
+        className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-1.5 py-1 text-xs font-medium sm:px-2.5 sm:py-0.5 transition-shadow hover:shadow-sm hover:ring-2 hover:ring-primary-200 ${tone.tag}`}
       >
         <span className={`size-2 shrink-0 rounded-full ${tone.dot}`} aria-hidden />
-        <span className="truncate">{label}</span>
+        <span className="hidden truncate sm:inline">{label}</span>
       </button>
       {open && (
         <ul role="listbox" aria-label={tr("Välj status")} className="absolute right-0 z-30 mt-1 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg">
@@ -263,7 +263,7 @@ export function TaskRow({
         drag.onDragStart();
       }}
       onDragEnd={drag?.onDragEnd}
-      className={`group flex cursor-pointer items-center gap-3 py-2 pr-4 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none ${lead ? "pl-2" : "pl-5"} ${
+      className={`group flex cursor-pointer items-center gap-2.5 py-2.5 pr-3 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none sm:gap-3 sm:py-2 sm:pr-4 ${lead ? "pl-2" : "pl-4 sm:pl-5"} ${
         open ? "bg-subtle" : ""
       } ${drag?.dragging ? "opacity-40" : ""}`}
     >
@@ -271,8 +271,10 @@ export function TaskRow({
       <span className={TASK_COL.key}>
         {t.key && !hideKey && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
       </span>
-      <span className="flex min-w-0 flex-1 items-center gap-2">
-        <span className={`truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 sm:flex-nowrap">
+        {/* Mobil: nyckeln står ovanför titeln i stället för i en egen kolumn */}
+        {t.key && !hideKey && <span className="w-full text-[11px] font-medium text-primary sm:hidden">{t.key}</span>}
+        <span className={`min-w-0 line-clamp-2 sm:truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
         {t.ai_generated && <AiBadge />}
         {t.subtasks.total > 0 && (
           <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted" title={tr("{done} av {total} deluppgifter klara", { done: t.subtasks.done, total: t.subtasks.total })}>

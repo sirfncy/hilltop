@@ -264,7 +264,7 @@ export function TaskPanel({
   return (
     <>
       <Slideover onClose={onClose} closing={closing} label={card.title} width={960}>
-        <header className="flex items-center gap-2 border-b border-line px-6 py-3">
+        <header className="flex items-center gap-2 border-b border-line px-4 py-3 sm:px-6">
           {card.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
           <span className="truncate text-xs text-muted">{detail?.project_name}</span>
           {(detail?.ai_generated ?? card.ai_generated) && <AiBadge withLabel />}
@@ -280,10 +280,11 @@ export function TaskPanel({
           </button>
         </header>
 
-        <div className="flex min-h-0 flex-1">
+        {/* Mobil: en enda kolumn som rullar i sin helhet (fälten under texten). Större skärmar: två kolumner med egen scroll. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
           {/* Vänster kolumn: titel, beskrivning, deluppgifter/checklista/länkar, sen kommentarerna – egen scroll */}
-          <div className="flex min-w-0 flex-1 flex-col border-r border-line">
-            <div ref={scroller} className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="flex min-w-0 flex-col md:flex-1 md:border-r md:border-line">
+            <div ref={scroller} className="px-4 py-5 sm:px-6 md:flex-1 md:overflow-y-auto">
               {detail?.parent && (
                 <div className="mb-2 flex max-w-full items-center gap-2 text-xs text-muted">
                   <CornerLeftUp size={12} className="shrink-0" aria-hidden />
@@ -485,7 +486,7 @@ export function TaskPanel({
           </div>
 
           {/* Höger kolumn: status och övriga fält – egen scroll */}
-          <div className="w-[300px] shrink-0 overflow-y-auto px-5 py-5">
+          <div className="shrink-0 border-t border-line px-4 py-5 sm:px-5 md:w-[300px] md:overflow-y-auto md:border-t-0">
             {!customerView && detail && onSetSprint && !detail.parent && card.status !== "done" && detail.active_sprint_id && detail.sprint_id !== detail.active_sprint_id && (
               <button
                 type="button"
@@ -1157,7 +1158,7 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
 
   return (
     <form
-      className="border-t border-line px-6 py-4"
+      className="border-t border-line px-4 py-4 sm:px-6"
       onSubmit={(e) => {
         e.preventDefault();
         submit();

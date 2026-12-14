@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { reconcileStarOverrides, useStarOverrides } from "@/lib/starStore";
 import { useInboxUnread } from "@/lib/inboxUnreadStore";
 import { ChevronsUpDown, LogOut, Menu, Settings, Star, X } from "lucide-react";
@@ -16,7 +16,7 @@ export function Sidebar({
   profile,
   demo,
   devAccounts,
-  inboxUnread: inboxUnreadServer = 0,
+  inboxUnread = ZERO,
   starred: serverStarred = [],
   locale = "sv",
 }: {
@@ -25,13 +25,12 @@ export function Sidebar({
   /** Bara under lokal utveckling: konton att växla mellan. */
   devAccounts?: Profile[] | null;
   /** Antal olästa i Inbox. Visas som en röd prick (utan siffra) vid menyvalet när det är fler än noll. */
-  inboxUnread?: number;
+  inboxUnread?: Promise<number>;
   /** Stjärnmarkerade projekt – visas under Projekt */
   starred?: { id: string; name: string }[];
   locale?: Locale;
 }) {
   const pathname = usePathname();
-  const inboxUnread = useInboxUnread(inboxUnreadServer);
   const [mobileOpen, setMobileOpen] = useState(false);
   // Stäng mobilmenyn när man byter sida
   const [lastPath, setLastPath] = useState(pathname);
@@ -89,11 +88,7 @@ export function Sidebar({
               }`}
             />
           {t(locale, item.label)}
-          {item.href === "/inbox" && inboxUnread > 0 && (
-            <span className="ml-auto size-2 rounded-full bg-alert">
-              <span className="sr-only">{t(locale, "olästa")}</span>
-            </span>
-          )}
+          {item.href === "/inbox" && <InboxDot count={inboxUnread} locale={locale} />}
         </Link>
         {item.href === "/projekt" && starred.length > 0 && (
           <ul aria-label={t(locale, "Stjärnmarkerade projekt")} className="mb-1 mt-0.5">
@@ -183,6 +178,30 @@ export function Sidebar({
     </aside>
       {!demo && <TimeReminder />}
     </>
+  );
+}
+
+const ZERO = Promise.resolve(0);
+
+/**
+ * Röd prick vid Inbox när något är oläst. Antalet kommer som ett löfte från servern,
+ * så att menyn kan visas direkt och pricken dyker upp när antalet är klart.
+ */
+export function InboxDot({ count, locale }: { count: Promise<number>; locale: Locale }) {
+  return (
+    <Suspense fallback={null}>
+      <InboxDotInner count={count} locale={locale} />
+    </Suspense>
+  );
+}
+
+function InboxDotInner({ count, locale }: { count: Promise<number>; locale: Locale }) {
+  const unread = useInboxUnread(use(count));
+  if (unread <= 0) return null;
+  return (
+    <span className="ml-auto size-2 rounded-full bg-alert">
+      <span className="sr-only">{t(locale, "olästa")}</span>
+    </span>
   );
 }
 
