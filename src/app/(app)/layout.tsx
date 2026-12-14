@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CloudDecoration } from "@/components/CloudDecoration";
 import { RouteSkeleton } from "@/components/RouteSkeleton";
+import { PageLoading } from "@/components/Spinner";
 import { Sidebar } from "@/components/Sidebar";
 import { CustomerSidebar } from "@/components/CustomerSidebar";
 import { RightRail } from "@/components/RightRail";
@@ -30,7 +31,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={<aside className="grain hidden w-60 shrink-0 border-r border-line bg-nav md:block xl:w-64" />}>
         <SidebarWithProfile />
       </Suspense>
-      <main className="relative z-10 min-w-0 flex-1 overflow-auto transition-opacity duration-150 group-has-[[data-page-loading]]/app:pointer-events-none group-has-[[data-page-loading]]/app:opacity-50">
+      <main className="relative z-10 min-w-0 flex-1 overflow-auto group-has-[[data-page-loading]]/app:pointer-events-none [&>:not([data-route-spinner])]:transition-opacity [&>:not([data-route-spinner])]:duration-150 group-has-[[data-page-loading]]/app:[&>:not([data-route-spinner])]:opacity-40">
+        <PageLoading />
         <Suspense fallback={<RouteSkeleton />}>
           <WithTimeZone>{children}</WithTimeZone>
         </Suspense>
