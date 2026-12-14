@@ -14,7 +14,7 @@ import { useT, useLocale } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { SUPPORT_TYPES, addDaysISO, isoWeek, mondayOf, shortDuration } from "@/lib/support";
-import { setSupportWeek, updateSupportSettings } from "@/lib/actions/support";
+import { setSupportFallback, setSupportWeek, updateSupportSettings } from "@/lib/actions/support";
 import { dateLocale } from "@/lib/i18n";
 import type { SupportDashboard, SupportTicket, SupportWeek } from "@/lib/data/support";
 import type { Person, Priority, SupportType } from "@/lib/types";
@@ -422,7 +422,7 @@ function SupportSettingsPanel({
   const [tab, setTab] = useState<SettingsTab>("schedule");
   const [settings, setSettings] = useState(data.settings);
   const tabs: { key: SettingsTab; label: string }[] = [
-    { key: "schedule", label: tr("Ansvarig per vecka") },
+    { key: "schedule", label: tr("Ansvarig") },
     { key: "sla", label: tr("Lösningstider") },
   ];
   return (
@@ -461,7 +461,7 @@ function SupportSettingsPanel({
             canEdit={canSchedule}
             settings={settings}
             onSettings={setSettings}
-            canEditFallback={isAdmin}
+            canEditFallback
           />
         ) : (
           <SlaSettings settings={settings} onSettings={setSettings} canEdit={isAdmin} />
@@ -504,7 +504,7 @@ function Schedule({
     const next = { ...settings, fallback_user_id: id || null };
     onSettings(next);
     start(async () => {
-      const res = await updateSupportSettings(next);
+      const res = await setSupportFallback(id);
       if (res.error) {
         setErr(res.error);
         onSettings(before);
@@ -539,7 +539,7 @@ function Schedule({
   }
 
   return (
-    <section aria-label={tr("Ansvarig per vecka")} className="space-y-6">
+    <section aria-label={tr("Ansvarig")} className="space-y-6">
       {err && <p className="mb-2 text-xs text-sla-late-fg">{err}</p>}
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {list.map((week) => {

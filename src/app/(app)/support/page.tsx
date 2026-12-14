@@ -33,7 +33,7 @@ async function Support() {
       data={data}
       meId={me.id}
       todayISO={todayISO}
-      canSchedule={me.role === "admin" || me.role === "projektledare"}
+      canSchedule
       isAdmin={me.role === "admin"}
     />
   );
