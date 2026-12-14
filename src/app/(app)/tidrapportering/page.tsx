@@ -11,6 +11,8 @@ import {
   getWorkTypes,
   type FlexBalance,
 } from "@/lib/data/time";
+import { getMyTimers } from "@/lib/actions/tasks";
+import { ActiveTimers } from "./ActiveTimers";
 import { WORK_ROLE_DEFAULT_TYPE } from "@/lib/workTypes";
 import type { WorkRole } from "@/lib/types";
 import { getHalfDayBeforeHoliday, getVacationMonth, getWeeklyHours } from "@/lib/settings";
@@ -64,23 +66,25 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
   // de väntar på sitt eget underlag i stället för på hela den första omgången.
   const weeklyHoursP = getWeeklyHours();
   const entriesP = getWeekTime(weekStart);
-  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale, vacationMonth, halfEve, workTypes] = await Promise.all([
-    entriesP,
-    projectsOnce(),
-    weeklyHoursP,
-    getPendingTime(true),
-    getCurrentProfile(),
-    getMyAbsence(weekStart, year),
-    getAbsenceToDecide(),
-    daySummaryEnabled(),
-    getMyVacation(),
-    entriesP.then((e) => getCommentSuggestions(weekStart, e)),
-    weeklyHoursP.then((h) => getMyFlex(h / 5)),
-    getLocale(),
-    getVacationMonth(),
-    getHalfDayBeforeHoliday(),
-    getWorkTypes(),
-  ]);
+  const [entries, projects, weeklyHours, pending, profile, absence, toDecide, claudeOn, vacation, commented, flex, locale, vacationMonth, halfEve, workTypes, timers] =
+    await Promise.all([
+      entriesP,
+      projectsOnce(),
+      weeklyHoursP,
+      getPendingTime(true),
+      getCurrentProfile(),
+      getMyAbsence(weekStart, year),
+      getAbsenceToDecide(),
+      daySummaryEnabled(),
+      getMyVacation(),
+      entriesP.then((e) => getCommentSuggestions(weekStart, e)),
+      weeklyHoursP.then((h) => getMyFlex(h / 5)),
+      getLocale(),
+      getVacationMonth(),
+      getHalfDayBeforeHoliday(),
+      getWorkTypes(),
+      getMyTimers(),
+    ]);
   // Föreslå inte ett ärende som redan väntar under "Att godkänna" samma dag
   const suggestions = commented.filter((s) => !pending.some((p) => p.task_id === s.task_id && p.date === s.date));
   // Förvald arbetstyp utifrån din arbetsroll (t.ex. Backend → backend)
@@ -150,6 +154,7 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
       />
 
       <div>
+      <ActiveTimers timers={timers} projects={projects} />
       <WeekStats total={weekTotal} worked={workedTotal} target={target} billable={billableHours} flex={flex} locale={locale} />
 
       <WeekBoard

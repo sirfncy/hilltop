@@ -221,6 +221,25 @@ export type TaskDetail = {
   reads: TaskRead[];
   /** Kolumnerna på projektets bräde – det man kan välja som status */
   columns: StatusColumn[];
+  /** Din löpande klocka på det här ärendet, om du har startat en (null = ingen) */
+  active_timer: TaskTimerState | null;
+};
+
+/** Status för en löpande klocka: hur mycket tid som är sparad sen innan, och om den tickar just nu. */
+export type TaskTimerState = {
+  status: "running" | "paused";
+  /** ISO – när den senaste löpningen startade. null när pausad. */
+  started_at: string | null;
+  /** Sekunder sparade från tidigare löpningar (före `started_at`) */
+  accumulated_seconds: number;
+};
+
+/** En löpande klocka med info om vilket ärende den gäller – för listan i Tidrapportering. */
+export type ActiveTimer = TaskTimerState & {
+  task_id: string;
+  task_key: string | null;
+  task_title: string;
+  project_id: string | null;
 };
 
 export type StatusColumn = { id: string; name: string; task_status: Task["status"] | null };

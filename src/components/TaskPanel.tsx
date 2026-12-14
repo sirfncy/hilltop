@@ -2,8 +2,19 @@
 
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDownUp, Bold, Check, ChevronDown, Clock, CornerLeftUp, Copy, FileText, KanbanSquare, List as ListIcon, Paperclip, Pencil, X } from "lucide-react";
-import { addComment, getTaskDetail, notifyMentions, quickLogTime, type TaskPatch, type UploadedFile } from "@/lib/actions/tasks";
+import { ArrowDownUp, Bold, Check, ChevronDown, CornerLeftUp, Copy, FileText, KanbanSquare, List as ListIcon, Pause, Paperclip, Pencil, Play, Plus, Timer, X } from "lucide-react";
+import {
+  addComment,
+  discardTaskTimer,
+  getTaskDetail,
+  notifyMentions,
+  pauseTaskTimer,
+  quickLogTime,
+  startTaskTimer,
+  stopTaskTimer,
+  type TaskPatch,
+  type UploadedFile,
+} from "@/lib/actions/tasks";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { EpicColor } from "@/lib/epicColors";
@@ -47,6 +58,7 @@ export function TaskPanel({
   onOpenTask,
   onSetSprint,
   meId = null,
+  canLogTime = true,
 }: {
   card: BoardCard;
   /** Språk (används inte längre – panelen läser språket själv via useLocale) */
@@ -64,6 +76,8 @@ export function TaskPanel({
   onSetSprint?: (sprintId: string | null) => Promise<void>;
   /** Den inloggades id – förvald person på nya deluppgifter */
   meId?: string | null;
+  /** Kunder kan se nedlagd tid men inte registrera själva */
+  canLogTime?: boolean;
 }) {
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const tz = useTimeZone();
@@ -85,6 +99,62 @@ export function TaskPanel({
   const [quickError, setQuickError] = useState<string | null>(null);
   const [loggedHours, setLoggedHours] = useState(0);
   const quickInput = useRef<HTMLInputElement>(null);
+
+  // Löpande klocka på ärendet (starta/pausa/logga)
+  const timer = detail?.active_timer ?? null;
+  const [timerBusy, setTimerBusy] = useState(false);
+  const [stoppingTimer, setStoppingTimer] = useState(false);
+  const [timerSubproject, setTimerSubproject] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (timer?.status !== "running") return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [timer?.status]);
+
+  const elapsedSeconds = timer
+    ? timer.accumulated_seconds + (timer.status === "running" && timer.started_at && now ? Math.max(0, (now - new Date(timer.started_at).getTime()) / 1000) : 0)
+    : 0;
+
+  const handleStartTimer = async () => {
+    setTimerBusy(true);
+    const res = await startTaskTimer(card.id);
+    setTimerBusy(false);
+    if (res.error) return setQuickError(res.error);
+    await reload();
+  };
+
+  const handlePauseTimer = async () => {
+    setTimerBusy(true);
+    await pauseTaskTimer(card.id);
+    setTimerBusy(false);
+    await reload();
+  };
+
+  const handleStopTimer = async () => {
+    setTimerBusy(true);
+    const res = await stopTaskTimer(card.id, timerSubproject || null);
+    setTimerBusy(false);
+    if (res.error) return setQuickError(res.error);
+    setStoppingTimer(false);
+    setTimerSubproject("");
+    setQuickError(null);
+    await reload();
+  };
+
+  const handleStopOrAskSubproject = () => {
+    if ((detail?.subprojects.length ?? 0) > 1) setStoppingTimer(true);
+    else handleStopTimer();
+  };
+
+  const handleDiscardTimer = async () => {
+    setTimerBusy(true);
+    await discardTaskTimer(card.id);
+    setTimerBusy(false);
+    setStoppingTimer(false);
+    await reload();
+  };
 
   useEffect(() => {
     if (quickEntry) {
@@ -447,7 +517,90 @@ export function TaskPanel({
 
               <Field label={tr("Tid registrerad")}>
                 <div className="flex h-7 flex-wrap items-center gap-1.5">
-                  {quickEntry ? (
+                  {timer && canLogTime ? (
+                    <>
+                      <span className="font-mono text-sm tabular-nums">{formatElapsed(elapsedSeconds)}</span>
+                      {stoppingTimer ? (
+                        <>
+                          <select
+                            value={timerSubproject}
+                            onChange={(e) => setTimerSubproject(e.target.value)}
+                            aria-label={tr("Projekt")}
+                            className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs outline-none focus:border-primary"
+                          >
+                            <option value="">{tr("Välj projekt…")}</option>
+                            {detail?.subprojects.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={handleStopTimer}
+                            disabled={timerBusy || !timerSubproject}
+                            className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                          >
+                            {tr("Logga")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setStoppingTimer(false)}
+                            aria-label={tr("Avbryt")}
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+                          >
+                            <X size={14} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          {timer.status === "running" ? (
+                            <button
+                              type="button"
+                              onClick={handlePauseTimer}
+                              disabled={timerBusy}
+                              aria-label={tr("Pausa klockan")}
+                              title={tr("Pausa klockan")}
+                              className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+                            >
+                              <Pause size={14} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleStartTimer}
+                              disabled={timerBusy}
+                              aria-label={tr("Återuppta klockan")}
+                              title={tr("Återuppta klockan")}
+                              className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+                            >
+                              <Play size={14} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={handleStopOrAskSubproject}
+                            disabled={timerBusy}
+                            aria-label={tr("Logga tid och stoppa klockan")}
+                            title={tr("Logga tid och stoppa klockan")}
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-primary"
+                          >
+                            <Check size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleDiscardTimer}
+                            disabled={timerBusy}
+                            aria-label={tr("Ta bort klockan utan att logga tid")}
+                            title={tr("Ta bort klockan utan att logga tid")}
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+                          >
+                            <X size={14} />
+                          </button>
+                        </>
+                      )}
+                    </>
+                  ) : quickEntry && canLogTime ? (
                     <form
                       className="flex flex-wrap items-center gap-1.5"
                       onSubmit={(e) => {
@@ -514,20 +667,35 @@ export function TaskPanel({
                       {card.estimate_hours != null && card.estimate_hours > 0 && (
                         <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setQuickEntry(true)}
-                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line px-2 text-xs text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
-                      >
-                        <Clock size={13} />
-                        {tr("Registrera")}
-                      </button>
+                      {canLogTime && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setQuickEntry(true)}
+                            aria-label={tr("Rapportera tid")}
+                            title={tr("Rapportera tid")}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
+                          >
+                            <Plus size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleStartTimer}
+                            disabled={timerBusy}
+                            aria-label={tr("Starta klockan")}
+                            title={tr("Starta klockan")}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
+                          >
+                            <Timer size={14} />
+                          </button>
+                        </>
+                      )}
                     </>
                   )}
                 </div>
                 {card.estimate_hours != null && card.estimate_hours > 0 && (
                   <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-subtle" aria-hidden>
-                    {!quickEntry && (
+                    {!quickEntry && !timer && (
                       <span
                         className={`block h-full rounded-full ${card.time_spent + loggedHours > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
                         style={{ width: `${Math.min(100, ((card.time_spent + loggedHours) / card.estimate_hours) * 100)}%` }}
@@ -932,6 +1100,17 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
       </div>
     </form>
   );
+}
+
+/** Sekunder till en tickande klocka: "12:34" eller "1:02:03" efter en timme. */
+function formatElapsed(totalSeconds: number) {
+  const s = Math.max(0, Math.round(totalSeconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const mm = String(m).padStart(2, "0");
+  const ss = String(sec).padStart(2, "0");
+  return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
 }
 
 function formatTime(iso: string, tz: string, locale: Locale) {

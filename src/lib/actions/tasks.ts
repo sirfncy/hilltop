@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getBoardView } from "@/lib/data/projects";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
-import type { ChecklistItem, Comment, Epic, Priority, StatusColumn, Subproject, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
+import type { ActiveTimer, ChecklistItem, Comment, Epic, Priority, StatusColumn, Subproject, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
 import { sendEmailsSoon } from "@/lib/email/notifications";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -152,6 +152,123 @@ export async function quickLogTime(taskId: string, hours: number, subprojectId?:
   return {};
 }
 
+/** Pausar (sparar ner) alla andra ärenden där du har klockan igång – bara en kan tickas åt gången. */
+async function pauseOtherRunningTimers(supabase: Awaited<ReturnType<typeof createClient>>, userId: string, exceptTaskId: string) {
+  const { data: running } = await supabase
+    .from("task_timers")
+    .select("id, started_at, accumulated_seconds")
+    .eq("user_id", userId)
+    .eq("status", "running")
+    .neq("task_id", exceptTaskId);
+  for (const row of running ?? []) {
+    const elapsed = row.started_at ? Math.max(0, (Date.now() - new Date(row.started_at).getTime()) / 1000) : 0;
+    await supabase
+      .from("task_timers")
+      .update({ status: "paused", started_at: null, accumulated_seconds: row.accumulated_seconds + Math.round(elapsed) })
+      .eq("id", row.id);
+  }
+}
+
+/** Startar klockan på ett ärende (eller återupptar den efter en paus). Pausar ev. annan ärendes klocka. */
+export async function startTaskTimer(taskId: string): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – klockan sparas inte.") };
+  const { supabase, user } = await requireUser();
+  await pauseOtherRunningTimers(supabase, user.id, taskId);
+  const { data: existing } = await supabase.from("task_timers").select("accumulated_seconds").eq("user_id", user.id).eq("task_id", taskId).maybeSingle();
+  const { error } = await supabase
+    .from("task_timers")
+    .upsert(
+      { user_id: user.id, task_id: taskId, started_at: new Date().toISOString(), accumulated_seconds: existing?.accumulated_seconds ?? 0, status: "running" },
+      { onConflict: "user_id,task_id" },
+    );
+  if (error) {
+    console.error("startTaskTimer:", error.message);
+    return { error: tr("Klockan kunde inte startas.") };
+  }
+  revalidatePath("/tidrapportering");
+  refresh();
+  return {};
+}
+
+/** Pausar klockan – tiden som gått sparas, men loggas inte som tid förrän du trycker klart. */
+export async function pauseTaskTimer(taskId: string): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return {};
+  const { supabase, user } = await requireUser();
+  const { data: row } = await supabase.from("task_timers").select("started_at, accumulated_seconds").eq("user_id", user.id).eq("task_id", taskId).maybeSingle();
+  if (!row?.started_at) return {};
+  const elapsed = Math.max(0, (Date.now() - new Date(row.started_at).getTime()) / 1000);
+  const { error } = await supabase
+    .from("task_timers")
+    .update({ status: "paused", started_at: null, accumulated_seconds: row.accumulated_seconds + Math.round(elapsed) })
+    .eq("user_id", user.id)
+    .eq("task_id", taskId);
+  if (error) return { error: tr("Klockan kunde inte pausas.") };
+  revalidatePath("/tidrapportering");
+  return {};
+}
+
+/** Tar bort klockan utan att logga någon tid. */
+export async function discardTaskTimer(taskId: string): Promise<Result> {
+  if (!isSupabaseConfigured) return {};
+  const { supabase, user } = await requireUser();
+  await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
+  revalidatePath("/tidrapportering");
+  return {};
+}
+
+/**
+ * Stoppar klockan och loggar tiden som gått (avrundat till närmaste kvart) på ärendets projekt.
+ * Har projektet delprojekt måste `subprojectId` anges – precis som quickLogTime.
+ */
+export async function stopTaskTimer(taskId: string, subprojectId?: string | null): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – tid sparas inte.") };
+  const { supabase, user } = await requireUser();
+  const { data: row } = await supabase.from("task_timers").select("started_at, accumulated_seconds").eq("user_id", user.id).eq("task_id", taskId).maybeSingle();
+  if (!row) return { error: tr("Klockan är inte igång.") };
+  const running = row.started_at ? Math.max(0, (Date.now() - new Date(row.started_at).getTime()) / 1000) : 0;
+  const totalSeconds = row.accumulated_seconds + running;
+  const hours = Math.round((totalSeconds / 3600) * 4) / 4;
+  if (hours <= 0) {
+    await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
+    return { error: tr("Mindre än en kvart har gått – ingen tid loggades.") };
+  }
+  const res = await quickLogTime(taskId, hours, subprojectId);
+  if (res.error) return res;
+  await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
+  revalidatePath("/tidrapportering");
+  return {};
+}
+
+/** Dina pågående och pausade klockor, med ärendets namn – för listan i Tidrapportering. */
+export async function getMyTimers(): Promise<ActiveTimer[]> {
+  if (!isSupabaseConfigured) return [];
+  const { supabase, user } = await requireUser();
+  const { data, error } = await supabase
+    .from("task_timers")
+    .select("task_id, started_at, accumulated_seconds, status, tasks(number, title, project_id, projects(code))")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error("getMyTimers:", error.message);
+    return [];
+  }
+  return data.map((r) => {
+    const t = r.tasks as unknown as { number: number | null; title: string; project_id: string | null; projects: { code: string | null } | null } | null;
+    return {
+      task_id: r.task_id,
+      task_key: t?.projects?.code && t?.number ? `${t.projects.code}-${t.number}` : null,
+      task_title: t?.title ?? "",
+      project_id: t?.project_id ?? null,
+      status: r.status as "running" | "paused",
+      started_at: r.started_at,
+      accumulated_seconds: r.accumulated_seconds,
+    };
+  });
+}
+
 export async function getTaskDetail(taskId: string, { markSeen = false }: { markSeen?: boolean } = {}): Promise<TaskDetail | null> {
   if (!isSupabaseConfigured) return null;
   const { supabase, user } = await requireUser();
@@ -179,6 +296,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     { data: docRows },
     { data: activeSprint },
     { data: subprojectRows },
+    { data: timerRow },
   ] = await Promise.all([
     supabase
       .from("task_comments")
@@ -213,6 +331,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     task.project_id
       ? supabase.from("subprojects").select("id, project_id, name, active").eq("project_id", task.project_id).eq("active", true).order("name")
       : Promise.resolve({ data: [] }),
+    supabase.from("task_timers").select("started_at, accumulated_seconds, status").eq("user_id", user.id).eq("task_id", taskId).maybeSingle(),
   ]);
   const links = [...(linkA ?? []), ...(linkB ?? [])]
     .map((l) => l.other as unknown as RefRow | null)
@@ -267,6 +386,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     sprint_id: task.sprint_id,
     active_sprint_id: activeSprint?.id ?? null,
     subprojects: (subprojectRows ?? []) as Subproject[],
+    active_timer: timerRow ? { status: timerRow.status as "running" | "paused", started_at: timerRow.started_at, accumulated_seconds: timerRow.accumulated_seconds } : null,
     reads,
     columns,
     comments: (comments ?? []).map(
