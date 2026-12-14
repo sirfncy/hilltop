@@ -264,15 +264,15 @@ function Donut({
         </g>
         {hovered ? (
           <>
-            <text x="60" y="55" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[16px] font-medium tabular-nums">
+            <text x="60" y="56" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[13px] font-medium tabular-nums">
               {pct(hovered.value)} %
             </text>
-            <text x="60" y="71" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-muted text-[7px]">
+            <text x="60" y="69" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-muted text-[6px]">
               {hovered.label} · {hovered.value}
             </text>
           </>
         ) : (
-          <text x="60" y="60" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[17px] font-medium tabular-nums">
+          <text x="60" y="60" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[13px] font-medium tabular-nums">
             {center}
           </text>
         )}
