@@ -22,11 +22,13 @@ async function Allocation() {
   await connection(); // "denna vecka" räknas vid varje besök
   const profile = await getCurrentProfile();
   const isAdmin = profile?.role === "admin";
+  // Admin/projektledare planerar allokering; medarbetare och ekonomi ser bara
+  const canManage = isAdmin || profile?.role === "projektledare";
   // Admin ser allas allokering, andra bara sin egen
   const view = await getAllocationView(
     todayDateInTz(await getTimeZone()),
     isAdmin ? null : (profile?.id ?? "00000000-0000-0000-0000-000000000000"),
     await getLocale(),
   );
-  return <AllocationGrid view={view} isAdmin={isAdmin} />;
+  return <AllocationGrid view={view} isAdmin={isAdmin} canManage={canManage} />;
 }

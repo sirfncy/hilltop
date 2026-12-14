@@ -89,18 +89,18 @@ export async function getTaskRef(id: string): Promise<(import("@/lib/types").Tas
 /** Projektets subprojekt (för fakturering och tidrapportering). */
 export async function getSubprojects(projectId: string): Promise<Subproject[]> {
   if (!isSupabaseConfigured) {
-    // Demoläge: Kund AB har två delprojekt
+    // Demoläge: Kund AB har två delprojekt, med olika timpris – Retainer faktureras inte
     return projectId === "webb"
       ? [
-          { id: "demo-sub-1", project_id: "webb", name: "Ny webbplats", active: true },
-          { id: "demo-sub-2", project_id: "webb", name: "Retainer", active: true },
+          { id: "demo-sub-1", project_id: "webb", name: "Ny webbplats", active: true, hourly_rate: null },
+          { id: "demo-sub-2", project_id: "webb", name: "Retainer", active: true, hourly_rate: 0 },
         ]
       : [];
   }
   const supabase = await createClient();
-  const { data, error } = await supabase.from("subprojects").select("id, project_id, name, active").eq("project_id", projectId).order("name");
+  const { data, error } = await supabase.from("subprojects").select("id, project_id, name, active, hourly_rate").eq("project_id", projectId).order("name");
   if (error) console.error("getSubprojects:", error.message);
-  return (data ?? []) as Subproject[];
+  return (data ?? []).map((sp) => ({ ...sp, hourly_rate: sp.hourly_rate == null ? null : Number(sp.hourly_rate) })) as Subproject[];
 }
 
 export type DriveListing = {

@@ -46,6 +46,7 @@ export function ProjectTasks({
   sprints,
   workMode,
   sprintCount,
+  canManageSprint = true,
 }: {
   projectId: string;
   /** backlog = ärenden att göra (med sprintar), avslutade = klara ärenden */
@@ -57,6 +58,8 @@ export function ProjectTasks({
   sprints: ProjectSprints;
   workMode: "sprint" | "continuous";
   sprintCount: number;
+  /** Kunder kan se sprintar men inte skapa nya */
+  canManageSprint?: boolean;
 }) {
   const { cards, setCards, epics, patch, move, setSprint, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const tr = useT();
@@ -162,7 +165,7 @@ export function ProjectTasks({
         <div className="ml-1">
           <PersonFilter people={people} assigned={assigned} value={personFilter} onChange={setPersonFilter} />
         </div>
-        {usesSprints && show !== "done" && (
+        {usesSprints && show !== "done" && canManageSprint && (
           <NewSprint
             disabled={pending}
             onCreate={() =>
@@ -283,7 +286,7 @@ export function ProjectTasks({
       </div>
 
       {panel && (
-        <TaskPanel {...panel} people={people} epics={epics} meId={meId} onCreateEpic={(name, color) => addEpic(projectId, name, color)} />
+        <TaskPanel {...panel} people={people} epics={epics} meId={meId} canLogTime={canManageSprint} onCreateEpic={(name, color) => addEpic(projectId, name, color)} />
       )}
     </>
   );

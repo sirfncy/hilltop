@@ -10,10 +10,12 @@ type Props = {
   subs: { id: string; name: string; worked: string }[];
   showLabel: string;
   hideLabel: string;
+  /** Satt bara när projektet har en budget */
+  budget?: { label: string; overBudget: boolean } | null;
 };
 
 /** Projektrad som kan fällas ut för att visa timmar per delprojekt. */
-export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hideLabel }: Props) {
+export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hideLabel, budget }: Props) {
   const [open, setOpen] = useState(false);
   const expandable = subs.length > 0;
   return (
@@ -37,6 +39,7 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
             <span className="pl-[18px]">{row.name}</span>
           )}
           {row.code && <span className="ml-2 text-xs text-muted">{row.code}</span>}
+          {budget && <span className={`ml-2 text-xs ${budget.overBudget ? "text-alert" : "text-muted"}`}>{budget.label}</span>}
         </td>
         <td className="px-5 py-3 text-right tabular-nums text-ink-2">{planned}</td>
         <td className="px-5 py-3 text-right tabular-nums">{worked}</td>

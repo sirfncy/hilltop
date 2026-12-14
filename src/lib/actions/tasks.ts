@@ -329,7 +329,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
       ? supabase.from("sprints").select("id").eq("project_id", task.project_id).eq("status", "active").maybeSingle()
       : Promise.resolve({ data: null }),
     task.project_id
-      ? supabase.from("subprojects").select("id, project_id, name, active").eq("project_id", task.project_id).eq("active", true).order("name")
+      ? supabase.from("subprojects").select("id, project_id, name, active, hourly_rate").eq("project_id", task.project_id).eq("active", true).order("name")
       : Promise.resolve({ data: [] }),
     supabase.from("task_timers").select("started_at, accumulated_seconds, status").eq("user_id", user.id).eq("task_id", taskId).maybeSingle(),
   ]);
@@ -385,7 +385,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     documents: (docRows ?? []) as TaskDocument[],
     sprint_id: task.sprint_id,
     active_sprint_id: activeSprint?.id ?? null,
-    subprojects: (subprojectRows ?? []) as Subproject[],
+    subprojects: (subprojectRows ?? []).map((sp) => ({ ...sp, hourly_rate: sp.hourly_rate == null ? null : Number(sp.hourly_rate) })) as Subproject[],
     active_timer: timerRow ? { status: timerRow.status as "running" | "paused", started_at: timerRow.started_at, accumulated_seconds: timerRow.accumulated_seconds } : null,
     reads,
     columns,

@@ -5,6 +5,7 @@ export const tasks: Record<string, string> = {
   "Ingen annan ännu": "No one else yet",
   "okänd": "unknown",
   "Prioritet": "Priority",
+  "Alla prioriteter": "All priorities",
   "Deadline": "Deadline",
   "Estimat": "Estimate",
   "t.ex. 1,5 eller 1:15": "e.g. 1.5 or 1:15",

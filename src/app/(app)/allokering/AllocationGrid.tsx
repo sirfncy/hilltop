@@ -16,7 +16,7 @@ const num = (h: number) => String(Math.round(h * 10) / 10).replace(".", ",");
 
 type Open = { person: AllocationPerson; week: AllocationWeek; rect: DOMRect };
 
-export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmin: boolean }) {
+export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: AllocationView; isAdmin: boolean; /** Admin/projektledare planerar; andra ser bara */ canManage?: boolean }) {
   const tr = useT();
   const [open, setOpen] = useState<Open | null>(null);
   const [blocking, setBlocking] = useState<{ personId: string; week: string } | null>(null);
@@ -85,6 +85,7 @@ export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmi
           items={itemsFor(open.person.id, open.week.start)}
           projects={view.projects}
           tasks={view.tasks}
+          canManage={canManage}
           onBlock={() => {
             setBlocking({ personId: open.person.id, week: open.week.start });
             setOpen(null);
@@ -93,7 +94,7 @@ export function AllocationGrid({ view, isAdmin }: { view: AllocationView; isAdmi
         />
       )}
 
-      {blocking && <BlockDialog view={view} isAdmin={isAdmin} initial={blocking} onClose={() => setBlocking(null)} />}
+      {canManage && blocking && <BlockDialog view={view} isAdmin={isAdmin} initial={blocking} onClose={() => setBlocking(null)} />}
     </div>
   );
 }
@@ -151,6 +152,7 @@ function CellPopover({
   items,
   projects,
   tasks,
+  canManage,
   onBlock,
   onClose,
 }: {
@@ -158,6 +160,7 @@ function CellPopover({
   items: AllocationItem[];
   projects: AllocationView["projects"];
   tasks: AllocationView["tasks"];
+  canManage: boolean;
   onBlock: () => void;
   onClose: () => void;
 }) {
@@ -241,7 +244,7 @@ function CellPopover({
                   item={i}
                   name={nameOf(i.projectId)}
                   max={Math.max(person.capacity, i.sprint, i.sprintAuto)}
-                  disabled={pending}
+                  disabled={pending || !canManage}
                   onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h))}
                 />
               </li>
@@ -263,17 +266,19 @@ function CellPopover({
                   )}
                   {b.note && <div className="truncate text-xs text-muted">{b.note}</div>}
                 </div>
-                <BlockInput key={b.hours} value={b.hours} disabled={pending} onSave={(h) => run(() => updateBlock(b.id, h))} />
+                <BlockInput key={b.hours} value={b.hours} disabled={pending || !canManage} onSave={(h) => run(() => updateBlock(b.id, h))} />
                 <span className="text-xs text-muted">h</span>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => run(() => deleteBlock(b.id))}
-                  aria-label={tr("Ta bort allokering för {name}", { name: nameOf(b.projectId) })}
-                  className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
-                >
-                  <Trash2 size={14} />
-                </button>
+                {canManage && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => run(() => deleteBlock(b.id))}
+                    aria-label={tr("Ta bort allokering för {name}", { name: nameOf(b.projectId) })}
+                    className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -284,13 +289,15 @@ function CellPopover({
 
       {error && <Notice tone="error" className="mt-3">{error}</Notice>}
 
-      <button
-        type="button"
-        onClick={onBlock}
-        className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-subtle"
-      >
-        <Plus size={14} aria-hidden /> {tr("Allokera tid")}
-      </button>
+      {canManage && (
+        <button
+          type="button"
+          onClick={onBlock}
+          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm text-ink hover:bg-subtle"
+        >
+          <Plus size={14} aria-hidden /> {tr("Allokera tid")}
+        </button>
+      )}
     </div>
   );
 }

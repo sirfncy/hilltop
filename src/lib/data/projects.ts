@@ -72,6 +72,7 @@ export async function getProject(id: string): Promise<Project | null> {
           drive_folder_id: null,
           drive_folder_name: null,
           hourly_rate: p.rate,
+          budget: p.budget ?? null,
         }
       : null;
   }
@@ -101,6 +102,7 @@ export async function getProject(id: string): Promise<Project | null> {
     drive_folder_id: (row.drive_folder_id as string | null) ?? null,
     drive_folder_name: (row.drive_folder_name as string | null) ?? null,
     hourly_rate: row.hourly_rate == null ? null : Number(row.hourly_rate),
+    budget: row.budget == null ? null : Number(row.budget),
     task_count: list.length,
     open_count: list.filter((t) => t.status !== "done").length,
   };
@@ -273,6 +275,8 @@ type DemoTask = ProjectTask & {
   subs?: [done: number, total: number];
   comments?: number;
   sprint?: boolean;
+  /** Timmar sedan tilldelad person senast öppnade ärendet (visas som "sedd av") */
+  seenHoursAgo?: number;
 };
 
 function demoProject(
@@ -280,7 +284,7 @@ function demoProject(
   name: string,
   code: string,
   tasks: Omit<DemoTask, "id" | "key" | "status">[],
-  extra: { status?: "aktivt" | "pausat"; epics?: [name: string, color: string][]; mode?: "sprint" | "continuous"; rate?: number | null } = {},
+  extra: { status?: "aktivt" | "pausat"; epics?: [name: string, color: string][]; mode?: "sprint" | "continuous"; rate?: number | null; budget?: number | null } = {},
 ) {
   const list = tasks.map((t, i) => ({
     ...t,
@@ -295,6 +299,7 @@ function demoProject(
     status: (extra.status ?? "aktivt") as "aktivt" | "pausat",
     mode: extra.mode ?? ("sprint" as const),
     rate: extra.rate === undefined ? 1100 : extra.rate,
+    budget: extra.budget ?? null,
     epics: (extra.epics ?? []).map(([n, color], i): Epic => ({ id: `${id}-epic${i}`, project_id: id, name: n, color })),
     task_count: list.length,
     open_count: list.filter((t) => t.status !== "done").length,
@@ -325,7 +330,7 @@ const DEMO_PROJECTS = [
   demoProject("webb", "Kund AB", "WEB", [
     t("Förbered kundgenomgång", 0, { due_date: "2026-12-11", assignee_name: "Omar Khan", priority: "high", estimate_hours: 2, sprint: true }),
     t("Formulär för offertförfrågan", 0, { assignee_name: "Erik Lund", estimate_hours: 6, epic: "Konvertering", sprint: true }),
-    t("Startsida – wireframes", 1, { assignee_name: "Anna Berg", estimate_hours: 8, spent: 5, subs: [2, 4], comments: 3, priority: "high", epic: "Design", sprint: true }),
+    t("Startsida – wireframes", 1, { assignee_name: "Anna Berg", estimate_hours: 8, spent: 5, subs: [2, 4], comments: 3, priority: "high", epic: "Design", sprint: true, seenHoursAgo: 2 }),
     t("Responsiv navigation", 1, { assignee_name: "Erik Lund", estimate_hours: 10, spent: 6.5, subs: [1, 2], epic: "Utveckling", sprint: true }),
     t("Film: uppdateringar", 2, { assignee_name: "Erik Lund", estimate_hours: 2, spent: 2, comments: 1, epic: "Innehåll", sprint: true }),
     t("Bildformat i hero", 2, { assignee_name: "Anna Berg", estimate_hours: 3, spent: 2.5, epic: "Design", sprint: true }),
@@ -333,10 +338,10 @@ const DEMO_PROJECTS = [
     t("Sitemap och 301-omdirigeringar", 3, { assignee_name: "Sara Holm", estimate_hours: 4, spent: 3, epic: "Utveckling", sprint: true }),
     t("Tillgänglighetsgranskning", 0, { estimate_hours: 6, priority: "low", epic: "Design" }),
     t("Cookiebanner enligt GDPR", 0, { estimate_hours: 3, priority: "low", epic: "Utveckling" }),
-  ], { epics: [["Design", "violet"], ["Utveckling", "blue"], ["Innehåll", "orange"], ["Konvertering", "green"]] }),
+  ], { epics: [["Design", "violet"], ["Utveckling", "blue"], ["Innehåll", "orange"], ["Konvertering", "green"]], budget: 180000 }),
   demoProject("app", "Fjällstugan", "APP", [
     t("Onboarding-flöde i Figma", 3, { assignee_name: "Anna Berg", estimate_hours: 12, spent: 11, comments: 4, epic: "Design", sprint: true }),
-    t("Bokningskalender", 1, { assignee_name: "Erik Lund", estimate_hours: 20, spent: 9, subs: [2, 5], priority: "high", epic: "Utveckling", sprint: true }),
+    t("Bokningskalender", 1, { assignee_name: "Erik Lund", estimate_hours: 20, spent: 9, subs: [2, 5], priority: "high", epic: "Utveckling", sprint: true, seenHoursAgo: 20 }),
     t("Pushnotiser vid bokning", 0, { assignee_name: "Erik Lund", estimate_hours: 8, epic: "Utveckling", sprint: true }),
     t("Betalning med Swish", 2, { assignee_name: "Omar Khan", estimate_hours: 10, spent: 8, comments: 2, priority: "high", epic: "Utveckling", sprint: true }),
     t("Texter till apphandlarna", 0, { assignee_name: "Maja Ek", estimate_hours: 3, due_date: "2026-12-18", epic: "Innehåll", sprint: true }),
@@ -388,7 +393,7 @@ function demoBoardView(projectId: string | null): BoardView {
         assignee_name: task.assignee_name,
         epic_id: epic?.id ?? null,
         epic_name: epic?.name ?? null,
-        assignee_seen_at: null,
+        assignee_seen_at: task.seenHoursAgo != null ? new Date(Date.now() - task.seenHoursAgo * 3600 * 1000).toISOString() : null,
         time_spent: task.spent ?? 0,
         sprint_id: task.sprint && p.mode === "sprint" ? DEMO_SPRINT.id : null,
         priority: task.priority ?? ("medium" as const),
@@ -410,9 +415,14 @@ function demoBoardView(projectId: string | null): BoardView {
   };
 }
 
+/** Demo: Kund AB och Fjällstugan visas som stjärnmarkerade i sidomenyn. */
+const DEMO_STARRED = ["webb", "app"];
+
 /** Projekten du har stjärnmarkerat (för sidomenyn). Pausade syns inte. */
 export async function getStarredProjects(): Promise<Pick<ProjectSummary, "id" | "name" | "icon_url">[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured) {
+    return DEMO_PROJECTS.filter((p) => DEMO_STARRED.includes(p.id)).map((p) => ({ id: p.id, name: p.name, icon_url: null }));
+  }
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return [];
@@ -430,7 +440,7 @@ export async function getStarredProjects(): Promise<Pick<ProjectSummary, "id" | 
 
 /** Har du stjärnmarkerat projektet? */
 export async function isProjectStarred(projectId: string): Promise<boolean> {
-  if (!isSupabaseConfigured) return false;
+  if (!isSupabaseConfigured) return DEMO_STARRED.includes(projectId);
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return false;

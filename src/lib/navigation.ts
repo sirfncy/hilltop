@@ -31,7 +31,7 @@ export const mainNav: NavItem[] = [
   { label: "Anteckningar", href: "/anteckningar", icon: StickyNote },
   { label: "Veckoplan", href: "/veckoplan", icon: CalendarDays },
   { label: "Kunder", href: "/projekt", icon: Building2 },
-  { label: "Allokering & Prognosering", href: "/allokering", icon: Users },
+  { label: "Allokering", href: "/allokering", icon: Users },
   { label: "Tidrapportering", href: "/tidrapportering", icon: Clock },
   { label: "Fakturering", href: "/fakturering", icon: Receipt, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
   { label: "Support", href: "/support", icon: LifeBuoy, comingSoon: true },

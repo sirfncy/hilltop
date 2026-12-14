@@ -2,7 +2,7 @@
 
 import { Segmented } from "@/components/Segmented";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { CalendarDays, Columns3, Download, ExternalLink, Layers, ListTree, Plus, Table2, Undo2 } from "lucide-react";
+import { CalendarDays, Columns3, Download, ExternalLink, Flag, Layers, ListTree, Plus, Table2, Undo2 } from "lucide-react";
 import { AssigneeMenu } from "@/components/AssigneeMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { FilterMenu } from "@/components/FilterMenu";
@@ -11,10 +11,10 @@ import { SeenIcon, formatSeen } from "@/components/Seen";
 import { TaskPanel } from "@/components/TaskPanel";
 import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/components/TaskTable";
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
-import { AiBadge, PriorityIcon, useClickOutside } from "@/components/TaskBits";
+import { AiBadge, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
-import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Sprint, TaskRef } from "@/lib/types";
+import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Priority, Sprint, TaskRef } from "@/lib/types";
 import { SprintControl } from "./SprintControl";
 import { SprintPrepPanel } from "./SprintPrepPanel";
 import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
@@ -42,6 +42,7 @@ export function KanbanBoard({
   plannedSprint = null,
   sprintCount,
   canManageSprint,
+  canLogTime = true,
   workMode = "sprint",
   meId,
   todayISO,
@@ -58,6 +59,8 @@ export function KanbanBoard({
   plannedSprint?: Sprint | null;
   sprintCount: number;
   canManageSprint: boolean;
+  /** Kunder kan se nedlagd tid men inte registrera själva */
+  canLogTime?: boolean;
   /** Löpande arbete = inga sprintar */
   workMode?: "sprint" | "continuous";
   meId: string | null;
@@ -71,6 +74,7 @@ export function KanbanBoard({
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   const [epicFilter, setEpicFilter] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("");
   // Valda personer. Tom = alla. "none" = ej tilldelade.
   const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
@@ -101,6 +105,7 @@ export function KanbanBoard({
   const visible = (c: BoardCard) =>
     matchesSearch(c, query) &&
     (!epicFilter || c.epic_id === epicFilter) &&
+    (!priorityFilter || c.priority === priorityFilter) &&
     (personFilter.size === 0 || personFilter.has(c.assignee_id ?? "none"));
 
   // Det som visas (filtrerat)
@@ -118,6 +123,7 @@ export function KanbanBoard({
   const epicOptions = epics
     .filter((e) => !projectId || e.project_id === projectId)
     .map((e) => ({ value: e.id, label: e.name, hint: projectId ? null : codeOf.get(e.project_id) }));
+  const priorityOptions = (["high", "medium", "low"] as Priority[]).map((p) => ({ value: p, label: t(locale, PRIORITY_LABEL[p]) }));
 
   function drop() {
     const card = cards.find((c) => c.id === dragId);
@@ -310,6 +316,14 @@ export function KanbanBoard({
           options={epicOptions}
           onChange={setEpicFilter}
         />
+        <FilterMenu
+          label={t(locale, "Prioritet")}
+          icon={<Flag size={14} className="shrink-0" />}
+          allLabel={t(locale, "Alla prioriteter")}
+          value={priorityFilter}
+          options={priorityOptions}
+          onChange={setPriorityFilter}
+        />
         <div className="ml-2">
           <PersonFilter people={people} assigned={assigned} value={personFilter} onChange={setPersonFilter} />
         </div>
@@ -466,6 +480,7 @@ export function KanbanBoard({
           people={people}
           epics={epics}
           meId={meId}
+          canLogTime={canLogTime}
           onCreateEpic={(name, color) => addEpic(panel.card.project_id, name, color)}
         />
       )}

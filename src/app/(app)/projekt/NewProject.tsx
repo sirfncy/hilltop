@@ -36,7 +36,7 @@ export function NewProject() {
         className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
       >
         <Plus size={16} />
-        {tr("Nytt projekt")}
+        {tr("Ny kund")}
       </button>
 
       <dialog
@@ -47,7 +47,7 @@ export function NewProject() {
         <form action={action} className="p-6">
           <div className="flex items-start justify-between">
             <h2 id="new-project-title" className="font-display text-lg font-medium">
-              {tr("Nytt projekt")}
+              {tr("Ny kund")}
             </h2>
             <button
               type="button"
@@ -111,7 +111,7 @@ export function NewProject() {
               disabled={pending}
               className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
             >
-              {pending ? tr("Skapar…") : tr("Skapa projekt")}
+              {pending ? tr("Skapar…") : tr("Skapa kund")}
             </button>
           </div>
         </form>

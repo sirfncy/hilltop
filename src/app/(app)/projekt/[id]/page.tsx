@@ -65,8 +65,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   const people = me?.user_type === "kund" ? allPeople.filter((p) => members.members.some((m) => m.id === p.id)) : allPeople;
   const isCustomer = me?.user_type === "kund";
   const starred = isCustomer ? false : await isProjectStarred(id);
-  const isAdmin = role === "admin";
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
+  const canSeeSettings = role === "admin" || role === "projektledare";
   const paused = project.status === "pausat";
   const openCount = view.cards.filter((c) => c.status !== "done").length;
   const doneCount = view.cards.length - openCount;
@@ -90,9 +90,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             <ProjectName key={project.name} projectId={project.id} name={project.name} canEdit={canEdit} />
             {!isCustomer && <StarButton projectId={project.id} name={project.name} starred={starred} />}
           </div>
-          {project.work_mode === "continuous" && <p className="mt-1 text-xs text-muted">{tr("Löpande arbete")}</p>}
         </div>
-        {isAdmin && <ProjectSettingsButton project={project} people={people} subprojects={subprojects} />}
+        {canSeeSettings && <ProjectSettingsButton project={project} people={people} subprojects={subprojects} />}
       </header>
 
       {paused && (
@@ -143,6 +142,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
                 plannedSprint={board.plannedSprint ?? null}
                 sprintCount={board.sprintCount}
                 canManageSprint={canEdit}
+                canLogTime={canEdit}
                 workMode={project.work_mode}
                 meId={me?.id ?? null}
                 initialOpen={openRef}
@@ -164,6 +164,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
               sprints={sprints}
               workMode={project.work_mode}
               sprintCount={view.sprintCount}
+              canManageSprint={canEdit}
             />
           </>
         )}
@@ -173,6 +174,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             releases={releases}
             tasks={releaseTasks}
             activeSprintTaskIds={view.cards.filter((c) => sprints.active && c.sprint_id === sprints.active.id).map((c) => c.id)}
+            canManage={!isCustomer}
           />
         )}
         {tab === "dokument" && <ProjectDocuments projectId={project.id} documents={documents} notes={notes} drive={drive} driveFolder={project.drive_folder_id ? { id: project.drive_folder_id, name: project.drive_folder_name } : null} />}

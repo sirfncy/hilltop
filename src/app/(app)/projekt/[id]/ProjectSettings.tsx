@@ -90,7 +90,7 @@ function SettingsPanel({
         />
       </Field>
 
-      <Field label={tr("Arbetssätt")} hint={project.work_mode === "continuous" ? tr("Inga sprintar – allt som inte är klart ligger på brädet.") : tr("Ärenden planeras i sprintar.")}>
+      <Field label={tr("Arbetssätt")} hint={project.work_mode === "continuous" ? tr("Inga sprintar – allt som inte är klart ligger på brädet.") : undefined}>
         <Choice
           label={tr("Arbetssätt")}
           value={project.work_mode}
@@ -126,6 +126,8 @@ function SettingsPanel({
       </label>
 
       {project.billable && <HourlyRate key={project.hourly_rate ?? "none"} project={project} run={run} />}
+
+      <Budget key={project.budget ?? "none"} project={project} run={run} />
 
       <Field label={tr("Projektledare")}>
         <SearchSelect
@@ -184,6 +186,35 @@ function HourlyRate({ project, run }: { project: Project; run: Run }) {
           className="w-full rounded-lg border border-line py-1.5 pl-3 pr-16 text-sm tabular-nums outline-none focus:border-primary"
         />
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{tr("kr/timme")}</span>
+      </div>
+    </Field>
+  );
+}
+
+/** Budget i kr. Går att överskrida – intäkten jämförs med budgeten under Statistik. */
+function Budget({ project, run }: { project: Project; run: Run }) {
+  const tr = useT();
+  const [text, setText] = useState(project.budget == null ? "" : String(project.budget).replace(".", ","));
+  const save = () => {
+    const clean = text.trim().replace(/\s/g, "").replace(",", ".");
+    const value = clean === "" ? null : Number(clean);
+    if (value === project.budget || (value !== null && Number.isNaN(value))) return;
+    run(() => updateProjectSettings(project.id, { budget: value }));
+  };
+  return (
+    <Field label={tr("Budget")} hint={tr("Går att överskrida – syns under Statistik när den gör det.")}>
+      <div className="relative">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          inputMode="decimal"
+          placeholder="0"
+          aria-label={tr("Budget")}
+          className="w-full rounded-lg border border-line py-1.5 pl-3 pr-10 text-sm tabular-nums outline-none focus:border-primary"
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{tr("kr")}</span>
       </div>
     </Field>
   );
@@ -266,6 +297,7 @@ function Subprojects({ projectId, items, run }: { projectId: string; items: Subp
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                 className={`min-w-0 flex-1 rounded px-1 py-0.5 outline-none hover:bg-subtle focus:bg-subtle ${sp.active ? "" : "text-muted line-through"}`}
               />
+              <SubprojectRate key={sp.hourly_rate ?? "none"} projectId={projectId} subproject={sp} run={run} />
               <button
                 type="button"
                 onClick={() => run(() => updateSubproject(projectId, sp.id, { active: !sp.active }))}
@@ -323,6 +355,33 @@ function Subprojects({ projectId, items, run }: { projectId: string; items: Subp
           {tr("Lägg till projekt")}
         </button>
       )}
+    </div>
+  );
+}
+
+/** Eget timpris per subprojekt – tomt ärver projektets. 0 kr gör att "Ej deb." syns vid tidrapportering. */
+function SubprojectRate({ projectId, subproject, run }: { projectId: string; subproject: Subproject; run: Run }) {
+  const tr = useT();
+  const [text, setText] = useState(subproject.hourly_rate == null ? "" : String(subproject.hourly_rate).replace(".", ","));
+  const save = () => {
+    const clean = text.trim().replace(/\s/g, "").replace(",", ".");
+    const value = clean === "" ? null : Number(clean);
+    if (value === subproject.hourly_rate || (value !== null && Number.isNaN(value))) return;
+    run(() => updateSubproject(projectId, subproject.id, { hourly_rate: value }));
+  };
+  return (
+    <div className="relative shrink-0">
+      <input
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        inputMode="decimal"
+        placeholder={tr("Ärver")}
+        title={tr("Eget timpris – tomt ärver projektets")}
+        aria-label={tr("Timpris för {name}", { name: subproject.name })}
+        className="w-20 rounded px-1.5 py-0.5 text-right text-xs tabular-nums outline-none hover:bg-subtle focus:bg-subtle"
+      />
     </div>
   );
 }

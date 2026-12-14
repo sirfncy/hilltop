@@ -129,7 +129,6 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
-            <span className="mt-1 block text-muted">{tr("Kunden ser bara det här projektet och kan inte flyttas till ett annat.")}</span>
           </label>
           <p className="rounded-lg bg-subtle px-3 py-2 text-xs text-ink-2">
             {tr("Kund kan {desc}", { desc: tr("se och arbeta med bara det här projektet – inget annat i Hilltop.") })}

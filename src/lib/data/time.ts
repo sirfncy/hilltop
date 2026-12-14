@@ -95,14 +95,14 @@ export async function getWeekTime(weekStart: Date): Promise<TimeEntry[]> {
 }
 
 function demo(weekStart: Date): TimeEntry[] {
-  const e = (i: number, day: number, hours: number, description: string, web = false, app = false): TimeEntry => ({
+  const e = (i: number, day: number, hours: number, description: string, web = false, app = false, retainer = false): TimeEntry => ({
     id: String(i),
     date: toISODate(addDays(weekStart, day)),
     hours,
     description: app ? description : web ? "Startsidans bildformat" : description,
     project_id: app ? "demo-app" : web ? "demo-web" : "demo-int",
     task_id: app ? "demo-a2" : null,
-    subproject_id: web ? "demo-sub-1" : null,
+    subproject_id: web ? (retainer ? "demo-sub-2" : "demo-sub-1") : null,
     billable: web || app,
     project_name: app ? "Fjällstugan" : web ? "Kund AB" : "Internt",
     project_code: app ? "APP" : web ? "WEB" : "INT",
@@ -118,7 +118,7 @@ function demo(weekStart: Date): TimeEntry[] {
     e(2, 0, 3, "Workshop: vision till strategi"),
     e(4, 0, 4.5, "", true),
     e(3, 1, 1, "Prepp fakturering"),
-    e(5, 1, 6.5, "", true),
+    e(5, 1, 6.5, "", true, false, true),
     e(6, 2, 4, "", true),
     e(7, 2, 4, "Kalendervy och dagsval", false, true),
     e(8, 3, 2, "Daily och planering"),
@@ -132,8 +132,10 @@ export type ProjectWithTasks = {
   code: string | null;
   /** false = tid på projektet är aldrig debiterbar (då visas inte valet) */
   billable: boolean;
+  /** Timpris i kr (null = inget satt) */
+  hourly_rate: number | null;
   /** Finns subprojekt måste tiden läggas på ett av dem */
-  subprojects: { id: string; name: string }[];
+  subprojects: { id: string; name: string; hourly_rate: number | null }[];
   tasks: { id: string; key: string | null; title: string; done: boolean }[];
 };
 
@@ -141,12 +143,13 @@ export type ProjectWithTasks = {
 export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   if (!isSupabaseConfigured) {
     return [
-      { id: "demo-int", name: "Internt", code: "INT", billable: false, subprojects: [], tasks: [] },
+      { id: "demo-int", name: "Internt", code: "INT", billable: false, hourly_rate: null, subprojects: [], tasks: [] },
       {
         id: "demo-app",
         name: "Fjällstugan",
         code: "APP",
         billable: true,
+        hourly_rate: 1100,
         subprojects: [],
         tasks: [
           { id: "demo-a2", key: "APP-2", title: "Bokningskalender", done: false },
@@ -158,9 +161,10 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
         name: "Kund AB",
         code: "WEB",
         billable: true,
+        hourly_rate: 1100,
         subprojects: [
-          { id: "demo-sub-1", name: "Ny webbplats" },
-          { id: "demo-sub-2", name: "Retainer" },
+          { id: "demo-sub-1", name: "Ny webbplats", hourly_rate: null },
+          { id: "demo-sub-2", name: "Retainer", hourly_rate: 0 },
         ],
         tasks: [
           { id: "demo-t12", key: "WEB-12", title: "Ny startsida", done: false },
@@ -174,7 +178,7 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   const [{ data, error }, { data: subRows }] = await Promise.all([
     // Pausade projekt går inte att registrera tid på
     supabase.from("projects").select("*, tasks(id, number, title, status)").neq("status", "pausat").order("name"),
-    supabase.from("subprojects").select("id, project_id, name").eq("active", true).order("name"),
+    supabase.from("subprojects").select("id, project_id, name, hourly_rate").eq("active", true).order("name"),
   ]);
   if (error || !data) {
     console.error("getProjectsWithTasks:", error?.message);
@@ -185,7 +189,10 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
     name: p.name,
     code: p.code,
     billable: (p as { billable?: boolean }).billable !== false,
-    subprojects: (subRows ?? []).filter((sp) => sp.project_id === p.id).map((sp) => ({ id: sp.id, name: sp.name })),
+    hourly_rate: (p as { hourly_rate?: number | string | null }).hourly_rate == null ? null : Number((p as { hourly_rate?: number | string | null }).hourly_rate),
+    subprojects: (subRows ?? [])
+      .filter((sp) => sp.project_id === p.id)
+      .map((sp) => ({ id: sp.id, name: sp.name, hourly_rate: sp.hourly_rate == null ? null : Number(sp.hourly_rate) })),
     tasks: ((p.tasks ?? []) as { id: string; number: number | null; title: string; status: string }[])
       .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
       .map((t) => ({

@@ -56,10 +56,19 @@ export type ProjectSettings = {
   drive_folder_name: string | null;
   /** Timpris i kr (null = inget satt) */
   hourly_rate: number | null;
+  /** Budget i kr (null = ingen budget satt). Kan överskridas – syns i statistiken. */
+  budget: number | null;
 };
 
 /** Underprojekt för fakturering och tidrapportering, t.ex. "Bolån" och "Retainer". */
-export type Subproject = { id: string; project_id: string; name: string; active: boolean };
+export type Subproject = {
+  id: string;
+  project_id: string;
+  name: string;
+  active: boolean;
+  /** Eget timpris (null = ärver projektets timpris) */
+  hourly_rate: number | null;
+};
 
 export type ProjectTask = {
   id: string;

@@ -31,8 +31,8 @@ export async function createProject(_: FormState, formData: FormData): Promise<F
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
 
   const { supabase, user } = await requireUser();
-  const { data: me } = await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle();
-  if (me?.user_type === "kund") return { error: tr("Du har inte behörighet att skapa projekt.") };
+  const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (me?.role !== "admin") return { error: tr("Du har inte behörighet att skapa projekt.") };
   // Id skapas här: du blir medlem först när raden finns, så den kan inte läsas tillbaka i samma anrop
   const data = { id: crypto.randomUUID() };
   const { error } = await supabase.from("projects").insert({ id: data.id, name, code, project_manager_id: user.id });
@@ -100,14 +100,15 @@ function refreshProject(projectId: string) {
   revalidatePath("/allokering");
 }
 
-type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "project_manager_id" | "work_mode" | "hourly_rate">>;
+type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "project_manager_id" | "work_mode" | "hourly_rate" | "budget">>;
 
-/** Admin: debiterbart, aktivt/pausat, projektledare och sprintar/löpande. */
+/** Admin: debiterbart, aktivt/pausat, projektledare, sprintar/löpande, timpris och budget. */
 export async function updateProjectSettings(projectId: string, patch: SettingsPatch): Promise<{ error?: string }> {
   const tr = await getT();
   if (patch.status && !["aktivt", "pausat"].includes(patch.status)) return { error: tr("Okänd status.") };
   if (patch.work_mode && !["sprint", "continuous"].includes(patch.work_mode)) return { error: tr("Okänt arbetssätt.") };
   if (patch.hourly_rate !== undefined && patch.hourly_rate !== null && !(Number.isFinite(patch.hourly_rate) && patch.hourly_rate >= 0 && patch.hourly_rate < 100000)) return { error: tr("Ange ett timpris mellan 0 och 99 999 kr.") };
+  if (patch.budget !== undefined && patch.budget !== null && !(Number.isFinite(patch.budget) && patch.budget >= 0 && patch.budget < 100000000)) return { error: tr("Ange en budget mellan 0 och 99 999 999 kr.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
   if (!admin) return { error: tr("Bara admin kan ändra projektets inställningar.") };
@@ -162,9 +163,16 @@ export async function createSubproject(projectId: string, name: string): Promise
   return {};
 }
 
-export async function updateSubproject(projectId: string, id: string, change: { name?: string; active?: boolean }): Promise<{ error?: string }> {
+export async function updateSubproject(
+  projectId: string,
+  id: string,
+  change: { name?: string; active?: boolean; hourly_rate?: number | null },
+): Promise<{ error?: string }> {
   const tr = await getT();
   if (change.name !== undefined && !change.name.trim()) return { error: tr("Projektet måste ha ett namn.") };
+  if (change.hourly_rate !== undefined && change.hourly_rate !== null && !(Number.isFinite(change.hourly_rate) && change.hourly_rate >= 0 && change.hourly_rate < 100000)) {
+    return { error: tr("Ange ett timpris mellan 0 och 99 999 kr.") };
+  }
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();
   if (!admin) return { error: tr("Bara admin kan ändra projekt.") };

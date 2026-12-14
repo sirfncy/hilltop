@@ -78,7 +78,17 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
           </thead>
           <tbody>
             {rows.map((r) => (
-              <StatsRowItem key={r.id} row={r} planned={cell(r.planned)} worked={cell(r.worked)} amount={money(r.amount)} subs={r.subs.map((x) => ({ id: x.id, name: t(locale, x.name), worked: cell(x.worked) }))} showLabel={t(locale, "Visa delprojekt")} hideLabel={t(locale, "Dölj delprojekt")} />
+              <StatsRowItem
+                key={r.id}
+                row={r}
+                planned={cell(r.planned)}
+                worked={cell(r.worked)}
+                amount={money(r.amount)}
+                subs={r.subs.map((x) => ({ id: x.id, name: t(locale, x.name), worked: cell(x.worked) }))}
+                showLabel={t(locale, "Visa delprojekt")}
+                hideLabel={t(locale, "Dölj delprojekt")}
+                budget={r.budget != null ? { label: t(locale, "{spent} av {budget} budget", { spent: money(r.totalAmount), budget: money(r.budget) }), overBudget: r.totalAmount > r.budget } : null}
+              />
             ))}
             {rows.length === 0 && (
               <tr>

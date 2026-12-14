@@ -57,6 +57,7 @@ export function Releases({
   releases,
   tasks,
   activeSprintTaskIds = [],
+  canManage = true,
 }: {
   projectId: string;
   releases: Release[];
@@ -64,6 +65,8 @@ export function Releases({
   tasks: ReleaseTaskOption[];
   /** Ärenden i pågående sprint – föreslås först när en release skapas */
   activeSprintTaskIds?: string[];
+  /** Kunder kan bara se releaser, inte skapa nya */
+  canManage?: boolean;
 }) {
   const tr = useT();
   const [error, setError] = useState<string | null>(null);
@@ -97,18 +100,20 @@ export function Releases({
             run={run}
           />
         ))}
-        <li>
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="flex w-full items-center gap-1.5 rounded-b-xl px-5 py-3 text-left text-sm text-muted hover:bg-subtle hover:text-ink"
-          >
-            <Plus size={15} />
-            {tr("Ny release")}
-          </button>
-        </li>
+        {canManage && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="flex w-full items-center gap-1.5 rounded-b-xl px-5 py-3 text-left text-sm text-muted hover:bg-subtle hover:text-ink"
+            >
+              <Plus size={15} />
+              {tr("Ny release")}
+            </button>
+          </li>
+        )}
       </ul>
-      {creating && (
+      {canManage && creating && (
         <NewReleasePanel
           projectId={projectId}
           tasks={free}

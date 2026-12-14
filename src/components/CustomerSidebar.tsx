@@ -59,7 +59,8 @@ export function CustomerSidebar({
 
   const activeProjectId = pathname.match(/^\/projekt\/([^/]+)/)?.[1] ?? null;
   const flik = searchParams.get("flik");
-  const activeTab = PROJECT_TABS.find((x) => x.key === flik)?.key ?? "bradet";
+  // Bara satt när vi faktiskt är inne på ett projekt – annars ska ingen flik vara markerad (t.ex. på Inbox)
+  const activeTab = activeProjectId ? (PROJECT_TABS.find((x) => x.key === flik)?.key ?? "bradet") : null;
 
   const brand = <span className="font-display text-xl font-bold tracking-tight">Hilltop</span>;
   const demoBadge = demo && <span className="ml-2 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] text-sun-900">Demo</span>;
