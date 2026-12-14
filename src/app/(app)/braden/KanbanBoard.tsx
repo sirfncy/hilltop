@@ -558,7 +558,7 @@ function Card({
     >
       {card.support && (
         // Supportkort: tonad rubrikrad överst, med tiden kvar till höger tills ärendet påbörjas
-        <div className="-mx-3 mb-2 flex items-center gap-1.5 bg-support-soft px-3 py-1.5 text-[11px] font-medium text-support-ink">
+        <div className="-mx-3 mb-2 flex items-center gap-1.5 bg-primary-soft px-3 py-1.5 text-[11px] font-medium text-primary">
           <LifeBuoy size={12} aria-hidden />
           {t(locale, "Support")}
           {card.status !== "in_progress" && !done && !card.support.started_at && (
