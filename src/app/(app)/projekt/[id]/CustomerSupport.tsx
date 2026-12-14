@@ -143,10 +143,10 @@ function Row({ ticket: t, meId, onOpen }: { ticket: SupportTicket; meId: string 
                 <span>{t.support.reporter_name}</span>
               </>
             )}
-            {t.status !== "done" && t.support.sla_due_at && (
+            {t.status !== "done" && t.status !== "in_progress" && !t.support.started_at && t.support.sla_due_at && (
               <>
                 <span aria-hidden>·</span>
-                <span>{tr("Klart senast {date}", { date: when(t.support.sla_due_at, true) })}</span>
+                <span>{tr("Påbörjas senast {date}", { date: when(t.support.sla_due_at, true) })}</span>
               </>
             )}
             {t.comment_count ? (

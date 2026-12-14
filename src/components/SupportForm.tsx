@@ -86,7 +86,7 @@ export function SupportForm({
             <CheckCircle2 size={20} className="mt-0.5 shrink-0" aria-hidden />
             <p className="text-sm leading-relaxed">
               {done.key && <span className="font-medium">{done.key} · </span>}
-              {tr("Du får ett mejl nu som bekräftelse, ett när vi har börjat och ett när ärendet är löst. Vi siktar på att lösa det inom {time}.", { time: target })}
+              {tr("Du får ett mejl nu som bekräftelse, ett när vi har börjat och ett när ärendet är löst. Vi börjar på det inom {time}.", { time: target })}
             </p>
           </div>
           <p className="mt-4 text-sm text-ink-2">{tr("Har du skärmdumpar? Lägg till dem som en kommentar på ärendet.")}</p>
@@ -166,7 +166,7 @@ export function SupportForm({
                       {tr(PRIORITY_LABEL[p])}
                     </span>
                     <span className="text-xs text-muted">{tr(PRIORITY_HINT[p])}</span>
-                    <span className="text-xs text-ink-2">{tr("Löses inom {time}", { time: shortDuration(slaHours[p] * 3600_000) })}</span>
+                    <span className="text-xs text-ink-2">{tr("Påbörjas inom {time}", { time: shortDuration(slaHours[p] * 3600_000) })}</span>
                   </label>
                 );
               })}

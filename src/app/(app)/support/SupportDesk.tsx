@@ -229,8 +229,10 @@ const TYPE_COLOR: Record<SupportType, string> = {
   ovrigt: "var(--color-line-strong)",
 };
 
+/** Ej påbörjade först (tiden tickar), sedan påbörjade – båda efter svarstid. */
 function bySla(a: SupportTicket, b: SupportTicket) {
-  return (a.support.sla_due_at ?? "9999").localeCompare(b.support.sla_due_at ?? "9999");
+  const key = (t: SupportTicket) => (t.status === "in_progress" || t.support.started_at ? "1" : "0") + (t.support.sla_due_at ?? "9999");
+  return key(a).localeCompare(key(b));
 }
 
 /** Vit box runt varje diagram – samma utseende överallt. */
@@ -343,13 +345,13 @@ function TypeChart({ tickets, now }: { tickets: SupportTicket[]; now: number }) 
   );
 }
 
-/** Hur många lösta ärenden som klarade måltiden, senaste 30 dagarna. */
+/** Hur många ärenden som påbörjades inom svarstiden, senaste 30 dagarna. */
 function SlaChart({ tickets, now }: { tickets: SupportTicket[]; now: number }) {
   const tr = useT();
   const resolved = tickets.filter(
-    (t) => t.status === "done" && t.support.resolved_at && t.support.sla_due_at && Date.parse(t.support.resolved_at) >= now - 30 * DAY,
+    (t) => t.support.started_at && t.support.sla_due_at && Date.parse(t.support.started_at) >= now - 30 * DAY,
   );
-  const within = resolved.filter((t) => Date.parse(t.support.resolved_at!) <= Date.parse(t.support.sla_due_at!)).length;
+  const within = resolved.filter((t) => Date.parse(t.support.started_at!) <= Date.parse(t.support.sla_due_at!)).length;
   const slices = [
     { key: "ok", label: tr("Inom tid"), value: within, color: "var(--color-primary)" },
     { key: "late", label: tr("Över tid"), value: resolved.length - within, color: "var(--color-alert)" },
@@ -357,11 +359,11 @@ function SlaChart({ tickets, now }: { tickets: SupportTicket[]; now: number }) {
   return (
     <ChartBox
       id="support-sla-chart-title"
-      title={tr("Lösta i tid")}
+      title={tr("Påbörjade i tid")}
       sub={tr("Senaste 30 dagarna")}
     >
       {resolved.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">{tr("Inga lösta ärenden än.")}</p>
+        <p className="py-8 text-center text-sm text-muted">{tr("Inga påbörjade ärenden än.")}</p>
       ) : (
         <Donut slices={slices} center={`${Math.round((100 * within) / resolved.length)} %`} label={slices.map((x) => `${x.label} ${x.value}`).join(", ")} />
       )}
@@ -447,7 +449,7 @@ function IncomingChart({ tickets, todayISO }: { tickets: SupportTicket[]; todayI
 
 type SettingsTab = "schedule" | "sla";
 
-/** Sidopanel med flikar: vem som har supporten per vecka, och lösningstider. */
+/** Sidopanel med flikar: vem som har supporten per vecka, och svarstider. */
 function SupportSettingsPanel({
   data,
   todayISO,
@@ -467,7 +469,7 @@ function SupportSettingsPanel({
   const [settings, setSettings] = useState(data.settings);
   const tabs: { key: SettingsTab; label: string }[] = [
     { key: "schedule", label: tr("Ansvarig") },
-    { key: "sla", label: tr("Lösningstider") },
+    { key: "sla", label: tr("Svarstider") },
   ];
   return (
     <Slideover onClose={onClose} closing={closing} label={tr("Inställningar för support")} width={480}>
@@ -645,7 +647,7 @@ function Schedule({
   );
 }
 
-/** Lösningstid per prioritet (admin ändrar). Sparas direkt när fältet lämnas – som övriga inställningar. */
+/** Svarstid (tid tills ärendet påbörjas) per prioritet (admin ändrar). Sparas direkt när fältet lämnas – som övriga inställningar. */
 function SlaSettings({
   settings,
   onSettings,
@@ -686,7 +688,7 @@ function SlaSettings({
   }
 
   return (
-    <section aria-label={tr("Lösningstider")}>
+    <section aria-label={tr("Svarstider")}>
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {rows.map((r) => (
           <li key={r.key}>

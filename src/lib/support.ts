@@ -33,21 +33,22 @@ export function customerStatus(status: Task["status"]): string {
 }
 
 export type SlaState =
-  | { kind: "resolved"; met: boolean }
+  | { kind: "started"; met: boolean }
   | { kind: "breached"; ms: number }
   | { kind: "risk"; ms: number }
   | { kind: "ok"; ms: number }
   | { kind: "none" };
 
 /**
- * Hur det går mot måltiden. "risk" = mindre än en fjärdedel av tiden (eller två timmar) kvar.
+ * Hur det går mot svarstiden: tiden räknas tills ärendet påbörjas (Pågår), inte tills det är löst.
+ * "risk" = mindre än en fjärdedel av tiden (eller två timmar) kvar.
  */
 export function slaState(info: SupportInfo, status: Task["status"], createdAt: string | undefined, now: number): SlaState {
   if (!info.sla_due_at) return { kind: "none" };
   const due = Date.parse(info.sla_due_at);
-  if (status === "done") {
-    const at = info.resolved_at ? Date.parse(info.resolved_at) : now;
-    return { kind: "resolved", met: at <= due };
+  if (status === "in_progress" || status === "done" || info.started_at) {
+    const at = info.started_at ? Date.parse(info.started_at) : now;
+    return { kind: "started", met: at <= due };
   }
   const left = due - now;
   if (left < 0) return { kind: "breached", ms: -left };

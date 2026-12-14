@@ -12,7 +12,7 @@ import { TaskPanel } from "@/components/TaskPanel";
 import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/components/TaskTable";
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
 import { AiBadge, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
-import { SlaBadge, SupportMark, SupportTypeChip } from "@/components/SupportBits";
+import { SlaBadge, SupportMark } from "@/components/SupportBits";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Priority, Sprint, TaskRef } from "@/lib/types";
@@ -559,7 +559,6 @@ function Card({
       {card.support && (
         <div className="mb-1.5 flex items-center gap-2">
           <SupportMark withLabel />
-          <SupportTypeChip type={card.support.type} className="text-[11px]" />
         </div>
       )}
       <p className={`text-sm leading-snug ${done ? "text-muted line-through" : ""}`}>
@@ -572,7 +571,7 @@ function Card({
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
           {card.ai_generated && <AiBadge />}
-          {card.support && !done && <SlaBadge support={card.support} status={card.status} createdAt={card.created_at} />}
+          {card.support && card.status !== "in_progress" && !done && !card.support.started_at && <SlaBadge support={card.support} status={card.status} createdAt={card.created_at} />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
           {card.estimate_hours != null && <span>{card.estimate_hours} {t(locale, "h")}</span>}
           {card.subtasks.total > 0 && (

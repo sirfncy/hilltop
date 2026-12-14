@@ -45,7 +45,7 @@ export function SupportTypeChip({ type, className = "" }: { type: SupportType; c
 }
 
 /**
- * Hur det går mot måltiden: "3 h över tid", "45 min kvar", "Löst inom tid".
+ * Hur det går mot svarstiden: "3 h över tid", "5 h kvar" – och när ärendet påbörjats "Inom tid"/"Över tid".
  * Över tid = röd, snart över tid = gul, i fas = neutral.
  */
 export function SlaBadge({
@@ -64,7 +64,7 @@ export function SlaBadge({
   const s = slaState(support, status, createdAt, now);
   if (s.kind === "none") return null;
   const pad = size === "md" ? "px-2 py-1 text-xs" : "px-1.5 py-0.5 text-[11px]";
-  if (s.kind === "resolved") {
+  if (s.kind === "started") {
     return (
       <span className={`inline-flex items-center gap-1 rounded font-medium ${pad} ${s.met ? "bg-sla-ok-bg text-sla-ok-fg" : "bg-sla-late-bg text-sla-late-fg"}`}>
         {s.met ? <Check size={12} aria-hidden /> : <Clock size={12} aria-hidden />}
@@ -76,7 +76,7 @@ export function SlaBadge({
     s.kind === "breached" ? "bg-sla-late-bg text-sla-late-fg" : s.kind === "risk" ? "bg-sla-risk-bg text-sla-risk-fg" : "bg-subtle text-ink-2";
   const label = s.kind === "breached" ? tr("{time} över tid", { time: shortDuration(s.ms) }) : tr("{time} kvar", { time: shortDuration(s.ms) });
   return (
-    <span suppressHydrationWarning className={`inline-flex items-center gap-1 rounded font-medium tabular-nums ${pad} ${tone}`} title={tr("Tid kvar att lösa ärendet")}>
+    <span suppressHydrationWarning className={`inline-flex items-center gap-1 rounded font-medium tabular-nums ${pad} ${tone}`} title={tr("Tid kvar att påbörja ärendet")}>
       <Clock size={12} aria-hidden />
       {label}
     </span>
