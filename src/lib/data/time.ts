@@ -255,7 +255,7 @@ function demoPending(today: string): PendingTime[] {
 
 /**
  * Tidsförslag som väntar på ditt godkännande.
- * Med `sync` hämtas först nya kalendermöten in (långsamt – ett anrop till Google); utan går det snabbt.
+ * Med `sync` hämtas först nya kalendermöten in (långsamt – ett anrop till Google, högst var femte minut); utan går det snabbt.
  */
 export async function getPendingTime(sync = true): Promise<PendingTime[]> {
   if (!isSupabaseConfigured) return demoPending(todayInTz(await getTimeZone()));
@@ -294,7 +294,14 @@ export async function getPendingTime(sync = true): Promise<PendingTime[]> {
 }
 
 /** Kalendermöten (du + minst en till) de senaste 14 dagarna blir tidsförslag – en gång per möte. */
+/** När kalendermötena senast hämtades in per användare (minne per serverinstans). */
+const meetingsImportedAt = new Map<string, number>();
+const MEETING_IMPORT_MS = 5 * 60_000;
+
+/** Hämtar nya kalendermöten som tidsförslag – högst var femte minut per användare, eftersom Google är långsamt. */
 async function importMeetings(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
+  if (Date.now() - (meetingsImportedAt.get(userId) ?? 0) < MEETING_IMPORT_MS) return;
+  meetingsImportedAt.set(userId, Date.now());
   const now = new Date();
   const meetings = await getRecentMeetings(addDays(now, -14), now);
   if (!meetings.length) return;
