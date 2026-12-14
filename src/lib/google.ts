@@ -49,7 +49,7 @@ export function authUrl(origin: string, state: string, extraScopes: string[] = [
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
-type TokenResponse = { access_token: string; refresh_token?: string; id_token?: string; scope?: string; error?: string };
+type TokenResponse = { access_token: string; expires_in?: number; refresh_token?: string; id_token?: string; scope?: string; error?: string };
 
 async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
   const res = await fetch("https://oauth2.googleapis.com/token", {
@@ -104,6 +104,10 @@ export async function getGoogleAccessToken(
   const { data: conn } = await query.maybeSingle();
   if (!conn) return null;
   const stored = conn.refresh_token as string;
+  // En åtkomstnyckel gäller i ungefär en timme – återanvänd den i stället för att fråga Google vid varje anrop
+  const cacheKey = `${conn.user_id}:${stored}`;
+  const cached = accessTokenCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.token;
   const token = await tokenRequest({ refresh_token: decryptSecret(stored), grant_type: "refresh_token" });
   // Gammal, okrypterad nyckel: kryptera den nu (om krypteringsnyckel finns)
   if (!isEncrypted(stored) && encryptionConfigured()) {
@@ -113,8 +117,14 @@ export async function getGoogleAccessToken(
     console.error("Google: kunde inte förnya åtkomst:", token.error);
     return null;
   }
+  // Fem minuters marginal, så att en nyckel aldrig går ut mitt i en sidladdning
+  const lifetime = (token.expires_in ?? 3600) * 1000 - 5 * 60_000;
+  if (lifetime > 0) accessTokenCache.set(cacheKey, { token: token.access_token, expiresAt: Date.now() + lifetime });
   return token.access_token;
 }
+
+/** Åtkomstnycklar per användare och koppling (minne per serverinstans, bara på servern). */
+const accessTokenCache = new Map<string, { token: string; expiresAt: number }>();
 
 /** Vilka rättigheter kopplingen faktiskt har (för att visa "koppla om"). */
 export async function getGoogleScopes(accessToken: string): Promise<string[]> {
