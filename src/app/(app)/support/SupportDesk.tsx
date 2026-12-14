@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { Building2, Flag, Settings, Tag, X } from "lucide-react";
 import { TaskSearch, matchesSearch } from "@/components/PersonFilter";
+import { StatusCell } from "@/components/TaskTable";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { Segmented } from "@/components/Segmented";
 import { FilterMenu } from "@/components/FilterMenu";
@@ -18,7 +19,7 @@ import { SUPPORT_TYPES, addDaysISO, isoWeek, mondayOf, shortDuration } from "@/l
 import { setSupportWeek, updateSupportSettings } from "@/lib/actions/support";
 import { dateLocale } from "@/lib/i18n";
 import type { SupportDashboard, SupportTicket, SupportWeek } from "@/lib/data/support";
-import type { Person, Priority, SupportType } from "@/lib/types";
+import type { Person, Priority, StatusColumn, SupportType } from "@/lib/types";
 
 type View = "all" | "open" | "resolved";
 const DAY = 86400_000;
@@ -38,7 +39,7 @@ export function SupportDesk({
 }) {
   const tr = useT();
   const now = useNow();
-  const { cards, epics, patch, addEpic, error, setOpenId, panel } = useTaskCards(data.tickets, data.epics, data.staff);
+  const { cards, epics, patch, move, addEpic, error, setOpenId, panel } = useTaskCards(data.tickets, data.epics, data.staff);
   const tickets = cards as SupportTicket[];
   const [view, setView] = useState<View>("open");
   const [customer, setCustomer] = useState("");
@@ -79,7 +80,7 @@ export function SupportDesk({
           <h1 className="font-display text-[28px] font-medium leading-tight tracking-tight">{tr("Support")}</h1>
           {responsible && (
             <p className="mt-1 flex items-center gap-2 text-sm text-muted">
-              <Avatar name={responsible.full_name ?? responsible.email} src={responsible.avatar_url} />
+              <Avatar name={responsible.full_name ?? responsible.email} src={responsible.avatar_url} size="md" />
               {tr("{name} har supporten", { name: responsible.full_name ?? responsible.email ?? "" })}
             </p>
           )}
@@ -168,9 +169,10 @@ export function SupportDesk({
             <div className={`${ROW} border-b border-line py-2 text-xs text-muted`} aria-hidden>
               <span />
               <span>{tr("Ärende")}</span>
-              <span className="hidden md:block">{tr("Kund")}</span>
-              <span className="hidden lg:block">{tr("Typ")}</span>
-              <span>{view === "open" ? tr("Tid kvar") : tr("Status")}</span>
+              <span className="hidden lg:block">{tr("Kund")}</span>
+              <span className="hidden 2xl:block">{tr("Typ")}</span>
+              <span>{tr("Status")}</span>
+              <span>{view === "open" ? tr("Tid kvar") : tr("Tid")}</span>
               <span />
             </div>
             <ul className="divide-y divide-line">
@@ -181,6 +183,7 @@ export function SupportDesk({
                   people={data.staff}
                   onOpen={() => setOpenId(t.id)}
                   onAssign={(assignee_id) => patch(t.id, { assignee_id })}
+                  onMove={(column) => move(t.id, column)}
                 />
               ))}
             </ul>
@@ -210,8 +213,8 @@ export function SupportDesk({
   );
 }
 
-/** Kolumnerna i ärendelistan: prio, ärende, kund, typ, måltid, ansvarig */
-const ROW = "grid grid-cols-[16px_minmax(0,1fr)_auto_28px] items-center gap-4 px-4 md:grid-cols-[16px_minmax(0,1fr)_160px_auto_28px] lg:grid-cols-[16px_minmax(0,1fr)_160px_130px_120px_28px]";
+/** Kolumnerna i ärendelistan: prio, ärende, kund, typ, status, tid kvar, ansvarig */
+const ROW = "grid grid-cols-[16px_minmax(0,1fr)_104px_112px_28px] items-center gap-4 px-4 lg:grid-cols-[16px_minmax(0,1fr)_120px_104px_112px_28px] 2xl:grid-cols-[16px_minmax(0,1fr)_120px_120px_104px_112px_28px]";
 
 /** Temats färg i olika styrkor – fast ordning per typ (färgen följer typen, aldrig storleken). */
 const shade = (pct: number) => `color-mix(in oklab, var(--color-primary) ${pct}%, var(--color-surface))`;
@@ -369,11 +372,13 @@ function TicketRow({
   people,
   onOpen,
   onAssign,
+  onMove,
 }: {
   ticket: SupportTicket;
   people: Person[];
   onOpen: () => void;
   onAssign: (id: string | null) => void;
+  onMove: (column: StatusColumn) => void;
 }) {
   return (
     <li className={`${ROW} group relative py-3 transition-colors hover:bg-subtle`}>
@@ -382,14 +387,17 @@ function TicketRow({
         {t.key && <span className="mr-2 text-muted">{t.key}</span>}
         <span className="font-medium">{t.title}</span>
       </button>
-      <span className="hidden truncate text-sm text-ink-2 md:block">{t.project_name}</span>
-      <span className="hidden lg:block">
+      <span className="hidden truncate text-sm text-ink-2 lg:block">{t.project_name}</span>
+      <span className="hidden 2xl:block">
         <SupportTypeChip type={t.support.type} />
+      </span>
+      <span className="relative z-10 focus-within:z-30">
+        <StatusCell card={t} onMove={onMove} />
       </span>
       <span>
         <SlaBadge support={t.support} status={t.status} createdAt={t.created_at} />
       </span>
-      <span className="relative z-10">
+      <span className="relative z-10 focus-within:z-30">
         <AssigneeMenu people={people} value={t.assignee_id} onChange={onAssign} size="md" />
       </span>
     </li>

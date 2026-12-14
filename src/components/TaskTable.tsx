@@ -97,7 +97,7 @@ const loadColumns = (projectId: string) => {
 };
 
 /** Status som liten tagg. Klick visar projektets kolumner; ett val flyttar ärendet dit. */
-function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column: StatusColumn) => void }) {
+export function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column: StatusColumn) => void }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
   const [columns, setColumns] = useState<StatusColumn[] | null>(null);
