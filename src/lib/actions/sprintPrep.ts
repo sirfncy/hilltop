@@ -1,5 +1,6 @@
 "use server";
 
+import { getCurrentProfile } from "@/lib/auth";
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -90,6 +91,7 @@ export async function saveSprintPrep(
   if (endsOn && !/^\d{4}-\d{2}-\d{2}$/.test(endsOn)) return { error: tr("Ogiltigt slutdatum.") };
   if (!taskIds.every((t) => UUID.test(t))) return { error: tr("Ogiltigt ärende.") };
   if (!isSupabaseConfigured) return { error: tr("Demoläge – sprintar sparas inte.") };
+  if ((await getCurrentProfile())?.user_type === "kund") return { error: tr("Kunder kan inte skapa eller ändra sprintar.") };
   const supabase = await createClient();
 
   let id = sprintId;

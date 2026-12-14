@@ -192,7 +192,7 @@ export const projects: Record<string, string> = {
   "Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.": "The key must be 2–10 characters, capital letters and digits, and start with a letter.",
   "Nyckeln {code} används redan av ett annat projekt.": "The key {code} is already used by another project.",
   "Nytt projekt": "New project",
-  "Nytt ärende – skriv, välj person och estimat, tryck Enter": "New task – type, pick a person and estimate, press Enter",
+  "Skapa nytt ärende": "Create new task",
   "Ogiltig anteckning.": "Invalid note.",
   "Ogiltig bild.": "Invalid image.",
   "Ogiltigt projekt.": "Invalid project.",

@@ -144,7 +144,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
                 activeSprint={board.activeSprint}
                 plannedSprint={board.plannedSprint ?? null}
                 sprintCount={board.sprintCount}
-                canManageSprint={canEdit}
+                canManageSprint={canEdit && !isCustomer}
                 canLogTime={canEdit}
                 workMode={project.work_mode}
                 meId={me?.id ?? null}
@@ -167,7 +167,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
               sprints={sprints}
               workMode={project.work_mode}
               sprintCount={view.sprintCount}
-              canManageSprint={canEdit}
+              canManageSprint={canEdit && !isCustomer}
             />
           </>
         )}

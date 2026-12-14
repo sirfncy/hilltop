@@ -14,7 +14,7 @@ export function NewTask({ projectId, people, meId }: { projectId: string; people
     <QuickCreate
       people={people}
       meId={meId}
-      placeholder={tr("Nytt ärende – skriv, välj person och estimat, tryck Enter")}
+      placeholder={tr("Skapa nytt ärende")}
       onCreate={async (task) => {
         const res = await createProjectTask(projectId, task);
         if (res.error) return res.error;

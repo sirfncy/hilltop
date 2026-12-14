@@ -245,4 +245,5 @@ export const common: Record<string, string> = {
   "Välj en kund.": "Choose a customer.",
   "Okänd kund": "Unknown customer",
   "{a} av {b} h": "{a} of {b} h",
+  "Kunder kan inte skapa eller ändra sprintar.": "Customers can't create or change sprints.",
 };
