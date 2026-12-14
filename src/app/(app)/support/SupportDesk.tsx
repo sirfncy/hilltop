@@ -19,7 +19,7 @@ import { dateLocale } from "@/lib/i18n";
 import type { SupportDashboard, SupportTicket, SupportWeek } from "@/lib/data/support";
 import type { Person, Priority, SupportType } from "@/lib/types";
 
-type View = "focus" | "mine" | "resolved";
+type View = "all" | "open" | "resolved";
 const DAY = 86400_000;
 
 export function SupportDesk({
@@ -39,7 +39,7 @@ export function SupportDesk({
   const now = useNow();
   const { cards, epics, patch, addEpic, error, setOpenId, panel } = useTaskCards(data.tickets, data.epics, data.staff);
   const tickets = cards as SupportTicket[];
-  const [view, setView] = useState<View>("focus");
+  const [view, setView] = useState<View>("open");
   const [customer, setCustomer] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
@@ -47,12 +47,13 @@ export function SupportDesk({
   const filtered = tickets.filter((t) => !customer || t.project_id === customer);
   const lists: Record<View, SupportTicket[]> = {
     // Det som går ut först överst: försenat, sedan minst tid kvar
-    focus: filtered.filter((t) => t.status !== "done").sort(bySla),
-    mine: filtered.filter((t) => t.status !== "done" && t.assignee_id === meId).sort(bySla),
+    open: filtered.filter((t) => t.status !== "done").sort(bySla),
     resolved: filtered
       .filter((t) => t.status === "done")
       .sort((a, b) => (b.support.resolved_at ?? "").localeCompare(a.support.resolved_at ?? "")),
+    all: [],
   };
+  lists.all = [...lists.open, ...lists.resolved];
   const list = lists[view];
   const customers = [...new Map(tickets.map((t) => [t.project_id, t.project_name])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], "sv"))
@@ -108,8 +109,8 @@ export function SupportDesk({
             onChange={setView}
             size="sm"
             options={[
-              { value: "focus", label: tr("I fokus"), count: lists.focus.length },
-              { value: "mine", label: tr("Mina"), count: lists.mine.length },
+              { value: "all", label: tr("Alla"), count: lists.all.length },
+              { value: "open", label: tr("Olösta"), count: lists.open.length },
               { value: "resolved", label: tr("Lösta"), count: lists.resolved.length },
             ]}
           />
@@ -126,7 +127,7 @@ export function SupportDesk({
 
         {list.length === 0 ? (
           <div className="rounded-xl border border-dashed border-line-strong px-6 py-14 text-center">
-            <p className="font-medium">{view === "resolved" ? tr("Inga lösta ärenden de senaste 90 dagarna") : tr("Inga öppna supportärenden")}</p>
+            <p className="font-medium">{view === "resolved" ? tr("Inga lösta ärenden de senaste 90 dagarna") : view === "open" ? tr("Inga olösta supportärenden") : tr("Inga supportärenden")}</p>
           </div>
         ) : (
           <div className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -135,7 +136,7 @@ export function SupportDesk({
               <span>{tr("Ärende")}</span>
               <span className="hidden md:block">{tr("Kund")}</span>
               <span className="hidden lg:block">{tr("Typ")}</span>
-              <span>{view === "resolved" ? tr("Resultat") : tr("Måltid")}</span>
+              <span>{view === "open" ? tr("Tid kvar") : tr("Status")}</span>
               <span />
             </div>
             <ul className="divide-y divide-line">
@@ -288,7 +289,7 @@ function SlaChart({ tickets, now }: { tickets: SupportTicket[]; now: number }) {
   return (
     <ChartBox
       id="support-sla-chart-title"
-      title={tr("Lösta inom måltid")}
+      title={tr("Lösta i tid")}
       sub={tr("Senaste 30 dagarna")}
     >
       {resolved.length === 0 ? (

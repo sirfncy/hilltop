@@ -59,7 +59,7 @@ const SUPPORT_NOTE: Record<string, string> = {
   support_received: "Tack! Vi tittar på det och hör av oss. Du får ett nytt mejl när vi har börjat och när det är löst.",
   support_started: "Vi jobbar med ärendet nu. Du får ett mejl när det är löst – vill du lägga till något kan du skriva en kommentar i ärendet.",
   support_resolved: "Stämmer det inte? Skriv en kommentar i ärendet så tittar vi på det igen. Berätta gärna hur nöjd du är med hjälpen.",
-  support_sla: "Måltiden för ärendet har passerat. Ta det härnäst eller be någon i teamet om hjälp.",
+  support_sla: "Tiden för att lösa ärendet har passerat. Ta det härnäst eller be någon i teamet om hjälp.",
 };
 const SUPPORT_BUTTON: Record<string, string> = {
   support_received: "Följ ärendet",

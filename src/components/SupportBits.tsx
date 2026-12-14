@@ -76,7 +76,7 @@ export function SlaBadge({
     s.kind === "breached" ? "bg-sla-late-bg text-sla-late-fg" : s.kind === "risk" ? "bg-sla-risk-bg text-sla-risk-fg" : "bg-subtle text-ink-2";
   const label = s.kind === "breached" ? tr("{time} över tid", { time: shortDuration(s.ms) }) : tr("{time} kvar", { time: shortDuration(s.ms) });
   return (
-    <span suppressHydrationWarning className={`inline-flex items-center gap-1 rounded font-medium tabular-nums ${pad} ${tone}`} title={tr("Måltid för att lösa ärendet")}>
+    <span suppressHydrationWarning className={`inline-flex items-center gap-1 rounded font-medium tabular-nums ${pad} ${tone}`} title={tr("Tid kvar att lösa ärendet")}>
       <Clock size={12} aria-hidden />
       {label}
     </span>

@@ -782,7 +782,7 @@ function SupportFields({
         <SupportTypeMenu value={support.type} onChange={onType} disabled={!editable} />
       </Field>
       {support.sla_due_at && (
-        <Field label={tr("Måltid")}>
+        <Field label={tr("Lös senast")}>
           <div className="flex flex-wrap items-center gap-2">
             <SlaBadge support={support} status={status} createdAt={createdAt} size="md" />
             <span className="text-xs text-muted">{when(support.sla_due_at)}</span>
