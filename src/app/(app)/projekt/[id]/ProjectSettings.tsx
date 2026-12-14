@@ -204,7 +204,7 @@ function SettingsPanel({
           <DriveFolder key={project.drive_folder_id ?? "none"} project={project} run={run} />
         </>
       ) : (
-        <Subprojects projectId={project.id} billable={project.billable} items={subprojects} run={run} />
+        <Subprojects projectId={project.id} billable={project.billable} projectRate={project.hourly_rate} items={subprojects} run={run} />
       )}
     </div>
     </Slideover>
@@ -320,14 +320,14 @@ function DriveFolder({ project, run }: { project: Project; run: Run }) {
  * Subprojekt, t.ex. "Bolån" och "Retainer" – för fakturering och tidrapportering.
  * Borttagna försvinner ur listan och tidrapporteringen, men redan registrerad tid finns kvar under Statistik.
  */
-function Subprojects({ projectId, billable, items, run }: { projectId: string; billable: boolean; items: Subproject[]; run: Run }) {
+function Subprojects({ projectId, billable, projectRate, items, run }: { projectId: string; billable: boolean; projectRate: number | null; items: Subproject[]; run: Run }) {
   const tr = useT();
   const [name, setName] = useState("");
   return (
     <div className="space-y-3">
       {items.length === 0 && <p className="py-6 text-center text-sm text-muted">{tr("Inga projekt än.")}</p>}
       {items.map((sp) => (
-        <SubprojectCard key={sp.id} projectId={projectId} billable={billable} subproject={sp} run={run} />
+        <SubprojectCard key={sp.id} projectId={projectId} billable={billable} projectRate={projectRate} subproject={sp} run={run} />
       ))}
       <form
         className="flex gap-2 pt-2"
@@ -358,7 +358,20 @@ function Subprojects({ projectId, billable, items, run }: { projectId: string; b
   );
 }
 
-function SubprojectCard({ projectId, billable, subproject: sp, run }: { projectId: string; billable: boolean; subproject: Subproject; run: Run }) {
+/** Tomt timpris ärver kundens – det värdet visas som ljus text i fältet. */
+function SubprojectCard({
+  projectId,
+  billable,
+  projectRate,
+  subproject: sp,
+  run,
+}: {
+  projectId: string;
+  billable: boolean;
+  projectRate: number | null;
+  subproject: Subproject;
+  run: Run;
+}) {
   const tr = useT();
   const [confirming, setConfirming] = useState(false);
   return (
@@ -422,7 +435,7 @@ function SubprojectCard({ projectId, billable, subproject: sp, run }: { projectI
               key={`rate-${sp.hourly_rate ?? "none"}`}
               value={sp.hourly_rate}
               unit={tr("kr/timme")}
-              placeholder={tr("Ärver")}
+              placeholder={projectRate == null ? "0" : String(projectRate).replace(".", ",")}
               label={tr("Timpris för {name}", { name: sp.name })}
               onSave={(hourly_rate) => run(() => updateSubproject(projectId, sp.id, { hourly_rate }))}
             />
