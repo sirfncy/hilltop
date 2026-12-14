@@ -25,9 +25,10 @@ import { HoursField, isQuarter, parseHours } from "./HoursField";
 import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
-import { AiBadge, Lightbox, MentionText, MentionTextarea, PriorityMenu, findMentions } from "./TaskBits";
+import { AiBadge, Lightbox, MentionText, MentionTextarea, PRIORITY_LABEL, PriorityIcon, PriorityMenu, findMentions } from "./TaskBits";
 import { SlaBadge, Stars, SupportMark, SupportTypeMenu } from "./SupportBits";
 import { setSupportType } from "@/lib/actions/support";
+import { customerStatus } from "@/lib/support";
 import { Reactions } from "./Reactions";
 import { TaskChip } from "./TaskChip";
 import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
@@ -90,6 +91,8 @@ export function TaskPanel({
   const locale = useLocale();
   const tr = useT();
   const [detail, setDetail] = useState<TaskDetail | null>(null);
+  // Kundens vy av sitt supportärende: läsa, kommentera och rätta text – inte planera
+  const customerView = !supportEditable && !!card.support;
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [image, setImage] = useState<{ src: string; name: string } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -466,7 +469,7 @@ export function TaskPanel({
 
           {/* Höger kolumn: status och övriga fält – egen scroll */}
           <div className="w-[300px] shrink-0 overflow-y-auto px-5 py-5">
-            {detail && onSetSprint && !detail.parent && card.status !== "done" && detail.active_sprint_id && detail.sprint_id !== detail.active_sprint_id && (
+            {!customerView && detail && onSetSprint && !detail.parent && card.status !== "done" && detail.active_sprint_id && detail.sprint_id !== detail.active_sprint_id && (
               <button
                 type="button"
                 onClick={async () => {
@@ -495,6 +498,33 @@ export function TaskPanel({
               />
             )}
 
+            {customerView ? (
+              // Kunden ser läget men ändrar det inte – det sköter teamet
+              <div className="space-y-5 text-sm">
+                <Field label={tr("Status")}>
+                  <span className="text-ink">{tr(customerStatus(card.status))}</span>
+                </Field>
+                <Field label={tr("Ansvarig")}>
+                  {(() => {
+                    const person = people.find((p) => p.id === card.assignee_id);
+                    return person ? (
+                      <span className="flex items-center gap-2">
+                        <Avatar name={person.full_name ?? person.email} src={person.avatar_url} />
+                        {person.full_name ?? person.email}
+                      </span>
+                    ) : (
+                      <span className="text-ink-2">{tr("Supportteamet")}</span>
+                    );
+                  })()}
+                </Field>
+                <Field label={tr("Prioritet")}>
+                  <span className="flex items-center gap-2">
+                    <PriorityIcon priority={card.priority} />
+                    {tr(PRIORITY_LABEL[card.priority])}
+                  </span>
+                </Field>
+              </div>
+            ) : (
             <div className="space-y-5 text-sm">
               <Field label={tr("Status")}>
                 <StatusMenu
@@ -749,6 +779,7 @@ export function TaskPanel({
                 {quickError && <p className="mt-1 text-xs text-alert">{quickError}</p>}
               </Field>
             </div>
+            )}
           </div>
         </div>
       </Slideover>

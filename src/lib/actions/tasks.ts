@@ -593,6 +593,8 @@ export async function moveTaskToColumn(taskId: string, columnId: string): Promis
   if (error || !data?.length) return { error: tr("Du har inte behörighet att ändra status på det här ärendet.") };
 
   if (status === "done" && before?.status !== "done") await suggestTimeOnDone(taskId);
+  // Statusbyte kan ge notiser (t.ex. kundens mejl när ett supportärende påbörjas eller löses) – skicka direkt
+  if (status && status !== before?.status) sendEmailsSoon();
 
   refresh();
   revalidatePath("/veckoplan");

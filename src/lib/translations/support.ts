@@ -26,6 +26,7 @@ export const support: Record<string, string> = {
   "Löses inom {time}": "Resolved within {time}",
   // Status för kunden
   Mottaget: "Received",
+  Pågår: "In progress",
   Löst: "Resolved",
   // Märken
   Supportärende: "Support ticket",
@@ -134,6 +135,7 @@ export const support: Record<string, string> = {
   // Inställningar och diagram
   "Ansvarig per vecka": "Responsible per week",
   Ansvarig: "Responsible",
+  Supportteamet: "The support team",
   "Alla typer": "All types",
   "Bara admin kan ändra supportschemat.": "Only admins can change the support schedule.",
   "Inga lösta ärenden än.": "No resolved tickets yet.",
