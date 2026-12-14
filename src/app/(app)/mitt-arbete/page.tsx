@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { cacheLife } from "next/cache";
-import { PRIVATE_PAGE } from "@/lib/privateCache";
+import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import { PageHeader } from "@/components/PageHeader";
 import { MyWorkSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
@@ -32,6 +32,10 @@ async function MyWork({ searchParams }: Pick<PageProps<"/mitt-arbete">, "searchP
 async function MyWorkContent({ person }: { person: string | null }) {
   "use cache: private";
   cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(() => renderMyWork({ person }));
+}
+
+async function renderMyWork({ person }: { person: string | null }) {
   const [me, people, tr] = await Promise.all([getCurrentProfile(), getPeople(), getT()]);
   const isLead = me?.role === "admin" || me?.role === "projektledare";
   // Bara projektledare/admin får titta på andras arbete

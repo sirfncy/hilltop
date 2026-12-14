@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { WeekSkeleton } from "@/components/Skeletons";
 import { cacheLife } from "next/cache";
-import { PRIVATE_PAGE } from "@/lib/privateCache";
+import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import { getProjects } from "@/lib/data/projects";
 import { getPeople } from "@/lib/data/people";
 import { getWeekTasks } from "@/lib/data/tasks";
@@ -36,6 +36,10 @@ async function Week({ searchParams }: { searchParams: Promise<{ v?: string }> })
 async function WeekContent({ v }: { v: string | null }) {
   "use cache: private";
   cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(() => renderWeek({ v }));
+}
+
+async function renderWeek({ v }: { v: string | null }) {
   const [tz, locale] = await Promise.all([getTimeZone(), getLocale()]);
   const today = todayDateInTz(tz); // användarens lokala datum
   const m = v?.match(/^(\d{4})-(\d{2})-(\d{2})$/);

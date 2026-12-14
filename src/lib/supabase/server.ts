@@ -1,12 +1,15 @@
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
+import { isInPrivateScope } from "@/lib/privateCache";
 import { supabaseAnonKey, supabaseUrl } from "./config";
 
 /** Supabase-klient för serverkomponenter, server actions och route handlers. */
 export async function createClient() {
-  // Kakorna läses vid varje besök, så databasen frågas aldrig vid bygget. (Ingen connection() här:
-  // den är inte tillåten i sidor med privat cache, som förhämtas när man för musen över menyn.)
+  // Data från databasen hämtas per besök, aldrig vid bygget eller i en förhämtad sidram. Undantag: sidor med
+  // privat cache (src/lib/privateCache.ts), där connection() inte är tillåten – där räcker kakorna.
+  if (!isInPrivateScope()) await connection();
   const cookieStore = await cookies();
   return createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {

@@ -1,7 +1,7 @@
 import { Suspense, cache } from "react";
 import { TimeSkeleton } from "@/components/Skeletons";
 import { cacheLife } from "next/cache";
-import { PRIVATE_PAGE } from "@/lib/privateCache";
+import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import { PageHeader } from "@/components/PageHeader";
 import {
   getCommentSuggestions,
@@ -68,6 +68,10 @@ async function TimeWeek({ searchParams }: Pick<PageProps<"/tidrapportering">, "s
 async function TimeWeekContent({ vecka, ar }: { vecka: string | null; ar: string | null }) {
   "use cache: private";
   cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(() => renderTimeWeek({ vecka, ar }));
+}
+
+async function renderTimeWeek({ vecka, ar }: { vecka: string | null; ar: string | null }) {
   const today = todayDateInTz(await getTimeZone()); // användarens lokala datum
   const picked = vecka && /^\d{4}-\d{2}-\d{2}$/.test(vecka) ? new Date(`${vecka}T12:00`) : today;
   const weekStart = startOfWeek(Number.isNaN(picked.getTime()) ? today : picked);
