@@ -353,7 +353,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
             onKeyDown={(e) => e.key === "Enter" && save()}
             placeholder="0"
             aria-label={tr("Timmar")}
-            className="w-full min-w-0 bg-transparent text-right text-sm tabular-nums outline-none"
+            className="w-full min-w-0 bg-transparent text-right text-sm tabular-nums outline-none! focus-visible:shadow-none!"
           />
           <span className="text-xs text-muted">h</span>
         </label>

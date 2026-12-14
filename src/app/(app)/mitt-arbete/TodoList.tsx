@@ -65,7 +65,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
       <h2 className="mb-3 font-medium">
         {t(locale, "Snabbuppgifter")} <span className="font-normal text-muted">({todos.filter((x) => !x.done).length})</span>
       </h2>
-      <div className="rounded-xl border border-line bg-surface">
+      <div className="rounded-xl border border-line bg-surface transition-[border-color,box-shadow] has-[form_input:focus-visible]:border-primary has-[form_input:focus-visible]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-focus)_25%,transparent)]">
         {todos.length > 0 && (
           <ul className="divide-y divide-line">
             {[...open, ...done].map((todo) => (
@@ -125,7 +125,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
             maxLength={300}
             placeholder={t(locale, "Lägg till något som behöver göras")}
             aria-label={t(locale, "Lägg till något som behöver göras")}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none! placeholder:text-muted focus-visible:shadow-none!"
           />
         </form>
       </div>
