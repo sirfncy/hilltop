@@ -153,7 +153,7 @@ export function SupportDesk({
           </div>
         )}
         {/* Luft nertill så den flytande knappraden inte täcker sista ärendet */}
-        <div className="h-20" aria-hidden />
+        <div className="h-6" aria-hidden />
       </section>
 
       {settingsOpen && (
@@ -601,7 +601,7 @@ function Schedule({
   );
 }
 
-/** Svarstider per prioritet och reservperson (admin ändrar). */
+/** Lösningstid per prioritet (admin ändrar). Sparas direkt när fältet lämnas – som övriga inställningar. */
 function SlaSettings({
   settings,
   onSettings,
@@ -625,58 +625,57 @@ function SlaSettings({
     { key: "low", label: tr("Låg") },
   ];
 
+  function save(key: Priority) {
+    const value = Number(hours[key]);
+    if (value === settings.sla_hours[key]) return;
+    const next = { ...settings, sla_hours: { ...settings.sla_hours, [key]: value } };
+    start(async () => {
+      const res = await updateSupportSettings(next);
+      if (res.error) {
+        setMsg({ ok: false, text: res.error });
+        setHours((h) => ({ ...h, [key]: String(settings.sla_hours[key]) }));
+      } else {
+        onSettings(next);
+        setMsg({ ok: true, text: tr("Sparat") });
+      }
+    });
+  }
+
   return (
     <section aria-label={tr("Lösningstider")}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const sla = { high: Number(hours.high), medium: Number(hours.medium), low: Number(hours.low) };
-          start(async () => {
-            const next = { ...settings, sla_hours: sla };
-            const res = await updateSupportSettings(next);
-            if (!res.error) onSettings(next);
-            setMsg(res.error ? { ok: false, text: res.error } : { ok: true, text: tr("Sparat") });
-          });
-        }}
-        className="space-y-2.5 rounded-xl border border-line bg-surface p-3.5"
-      >
+      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
         {rows.map((r) => (
-          <label key={r.key} className="flex items-center gap-3 text-sm">
-            <PriorityIcon priority={r.key} />
-            <span className="flex-1">{r.label}</span>
-            {canEdit ? (
-              <span className="inline-flex items-center gap-1.5">
-                <input
-                  type="number"
-                  min={1}
-                  max={1440}
-                  step={1}
-                  value={hours[r.key]}
-                  onChange={(e) => setHours((h) => ({ ...h, [r.key]: e.target.value }))}
-                  className="h-8 w-16 rounded-md border border-line bg-surface px-2 text-right text-sm tabular-nums outline-none focus:border-primary"
-                />
-                <span className="text-muted">{tr("h")}</span>
-              </span>
-            ) : (
-              <span className="tabular-nums text-ink-2">{shortDuration(settings.sla_hours[r.key] * 3600_000)}</span>
-            )}
-          </label>
+          <li key={r.key}>
+            <label className="flex items-center gap-3 px-4 py-2.5 text-sm">
+              <PriorityIcon priority={r.key} />
+              <span className="flex-1">{r.label}</span>
+              {canEdit ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    step={1}
+                    value={hours[r.key]}
+                    onChange={(e) => setHours((h) => ({ ...h, [r.key]: e.target.value }))}
+                    onBlur={() => save(r.key)}
+                    onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                    className="h-8 w-16 rounded-md border border-line bg-surface px-2 text-right text-sm tabular-nums outline-none focus:border-primary"
+                  />
+                  <span className="w-3 text-muted">{tr("h")}</span>
+                </span>
+              ) : (
+                <span className="tabular-nums text-ink-2">{shortDuration(settings.sla_hours[r.key] * 3600_000)}</span>
+              )}
+            </label>
+          </li>
         ))}
-        {canEdit && (
-          <>
-            <div className="flex items-center justify-end gap-3 pt-1">
-              {msg && <span className={`text-xs ${msg.ok ? "text-muted" : "text-sla-late-fg"}`}>{msg.text}</span>}
-              <button
-                type="submit"
-                disabled={pending}
-                className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-subtle disabled:text-disabled-ink"
-              >
-                {pending ? tr("Sparar…") : tr("Spara")}
-              </button>
-            </div>
-          </>
-        )}
-      </form>
+      </ul>
+      {(pending || msg) && (
+        <p className={`mt-2 text-right text-xs ${msg && !msg.ok && !pending ? "text-alert" : "text-muted"}`}>
+          {pending ? tr("Sparar…") : msg?.text}
+        </p>
+      )}
     </section>
   );
 }
