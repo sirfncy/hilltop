@@ -238,6 +238,8 @@ export const projects: Record<string, string> = {
   "Namn": "Name",
   "Senast aktiv": "Last active",
   "Aldrig": "Never",
+  "Inbjuden": "Invited",
+  "Inbjudan slutar gälla och personen kan inte logga in.": "The invitation stops working and the person can't sign in.",
   "Skapa det första med knappen ovan.": "Create the first one with the button above.",
   "Skapa kund": "Create customer",
   "Skapa projekt": "Create project",

@@ -194,41 +194,61 @@ export function InvitedList({ users }: { users: AdminUser[] }) {
   return (
     <div className="space-y-4">
       {error && <Notice tone="error">{error}</Notice>}
-      <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
-        {users.length === 0 && <li className="px-5 py-3 text-sm text-muted">{tr("Inga väntande inbjudningar.")}</li>}
-        {users.map((u) => (
-          <li key={u.id} className="flex items-center gap-3 px-5 py-2.5">
-            <Avatar name={u.full_name ?? u.email} size="md" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm">{u.full_name ?? u.email}</span>
-              <span className="block truncate text-xs text-muted">{sub(u)}</span>
-            </span>
-            <span className="shrink-0 text-xs text-muted">
-              {u.role === "admin" ? `${tr("Admin")} · ` : ""}{tr("Inbjuden {date}", { date: date(u.invited_at, tz, locale) })}
-            </span>
-            {confirming === u.id ? (
-              <span className="flex items-center gap-1 text-xs">
-                <button type="button" onClick={() => (setConfirming(null), run(() => revokeInvite(u.id)))} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
-                  {tr("Dra tillbaka")}
-                </button>
-                <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle">
-                  {tr("Avbryt")}
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirming(u.id)}
-                aria-label={tr("Dra tillbaka")}
-                title={tr("Dra tillbaka")}
-                className="rounded-md p-1 text-muted hover:bg-subtle hover:text-alert"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className={`rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
+        <div aria-hidden className={`${ROW} rounded-t-xl border-b border-line bg-subtle/50 py-2 text-xs font-medium text-muted`}>
+          <span className="min-w-0 flex-1">{tr("Namn")}</span>
+          <span className={COL.seen}>{tr("Inbjuden")}</span>
+          <span className={COL.type}>{tr("Typ")}</span>
+          <span className={COL.role}>{tr("Roll")}</span>
+          <span className={COL.trail} />
+        </div>
+        <ul className="divide-y divide-line">
+          {users.length === 0 && <li className="px-5 py-3 text-sm text-muted">{tr("Inga väntande inbjudningar.")}</li>}
+          {users.map((u) => {
+            const name = u.full_name ?? u.email ?? "";
+            return (
+              <li key={u.id}>
+                <div className={`${ROW} py-2.5`}>
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <Avatar name={name} size="md" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm">{name}</span>
+                      <span className="block truncate text-xs text-muted">{sub(u)}</span>
+                    </span>
+                  </span>
+                  <span className={`${COL.seen} text-xs tabular-nums text-muted`}>{date(u.invited_at, tz, locale)}</span>
+                  <span className={COL.type}>
+                    <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? tr("Kund") : tr("Anställd")}</span>
+                  </span>
+                  <span className={`${COL.role} px-2 text-sm`}>{u.role === "admin" ? tr("Admin") : tr("Användare")}</span>
+                  <span className={COL.trail}>
+                    <button
+                      type="button"
+                      onClick={() => setConfirming(confirming === u.id ? null : u.id)}
+                      aria-label={tr("Dra tillbaka")}
+                      title={tr("Dra tillbaka")}
+                      className={`grid size-8 place-items-center rounded-md hover:bg-subtle hover:text-alert ${confirming === u.id ? "bg-subtle text-alert" : "text-muted"}`}
+                    >
+                      <X size={15} />
+                    </button>
+                  </span>
+                </div>
+                {confirming === u.id && (
+                  <div className="flex flex-wrap items-center gap-3 border-t border-line bg-subtle/50 px-5 py-2.5 text-sm">
+                    <span className="min-w-0 flex-1 text-muted">{tr("Inbjudan slutar gälla och personen kan inte logga in.")}</span>
+                    <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2.5 py-1 text-muted hover:bg-subtle hover:text-ink">
+                      {tr("Avbryt")}
+                    </button>
+                    <button type="button" autoFocus onClick={() => (setConfirming(null), run(() => revokeInvite(u.id)))} className="rounded-md px-2.5 py-1 font-medium text-alert hover:bg-subtle">
+                      {tr("Dra tillbaka")}
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }
