@@ -2,7 +2,7 @@
 
 import { Segmented } from "@/components/Segmented";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { CalendarDays, Columns3, Download, ExternalLink, Flag, Layers, ListTree, Plus, Table2, Undo2 } from "lucide-react";
+import { CalendarDays, Columns3, Download, ExternalLink, Flag, Layers, LifeBuoy, ListTree, Plus, Table2, Undo2 } from "lucide-react";
 import { AssigneeMenu } from "@/components/AssigneeMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { FilterMenu } from "@/components/FilterMenu";
@@ -12,7 +12,7 @@ import { TaskPanel } from "@/components/TaskPanel";
 import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/components/TaskTable";
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
 import { AiBadge, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
-import { SlaBadge, SupportMark } from "@/components/SupportBits";
+import { SlaBadge } from "@/components/SupportBits";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Priority, Sprint, TaskRef } from "@/lib/types";
@@ -553,12 +553,19 @@ function Card({
       }}
       onDragEnd={onDragEnd}
       className={`cursor-pointer rounded-lg border border-line bg-surface px-3 py-2.5 shadow-card transition-opacity hover:border-line-strong ${
-        card.support ? "border-l-[3px] border-l-support" : ""
+        card.support ? "overflow-hidden pt-0" : ""
       } ${dragging ? "opacity-40" : ""}`}
     >
       {card.support && (
-        <div className="mb-1.5 flex items-center gap-2">
-          <SupportMark withLabel />
+        // Supportkort: tonad rubrikrad överst, med tiden kvar till höger tills ärendet påbörjas
+        <div className="-mx-3 mb-2 flex items-center gap-1.5 bg-support-soft px-3 py-1.5 text-[11px] font-medium text-support-ink">
+          <LifeBuoy size={12} aria-hidden />
+          {t(locale, "Support")}
+          {card.status !== "in_progress" && !done && !card.support.started_at && (
+            <span className="ml-auto">
+              <SlaBadge support={card.support} status={card.status} createdAt={card.created_at} />
+            </span>
+          )}
         </div>
       )}
       <p className={`text-sm leading-snug ${done ? "text-muted line-through" : ""}`}>
@@ -571,7 +578,6 @@ function Card({
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
           {card.ai_generated && <AiBadge />}
-          {card.support && card.status !== "in_progress" && !done && !card.support.started_at && <SlaBadge support={card.support} status={card.status} createdAt={card.created_at} />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
           {card.estimate_hours != null && <span>{card.estimate_hours} {t(locale, "h")}</span>}
           {card.subtasks.total > 0 && (
