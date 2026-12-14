@@ -141,5 +141,6 @@ export const support: Record<string, string> = {
   Resultat: "Result",
   "Senaste 30 dagarna": "Last 30 days",
   "Senaste 90 dagarna": "Last 90 days",
+  "Senaste 4 veckorna": "Last 4 weeks",
   "{name} har supporten": "{name} is on support",
 };

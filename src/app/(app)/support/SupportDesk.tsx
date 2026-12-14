@@ -205,51 +205,97 @@ function ChartBox({ id, title, sub, children }: { id: string; title: string; sub
   );
 }
 
-/** Ringdiagram med 2 px mellanrum mellan bitarna och en förklaring bredvid (färg är aldrig ensam bärare). */
-function Donut({ slices, center, label }: { slices: { key: string; label: string; value: number; color: string }[]; center: string; label: string }) {
+/**
+ * Ringdiagram med 2 px mellanrum mellan bitarna. Hovra på en bit så visas dess namn och andel i mitten.
+ * Med legend=true visas också en förklaring bredvid.
+ */
+function Donut({
+  slices,
+  center,
+  label,
+  legend = true,
+}: {
+  slices: { key: string; label: string; value: number; color: string }[];
+  center: string;
+  label: string;
+  legend?: boolean;
+}) {
+  const [active, setActive] = useState<string | null>(null);
   const total = slices.reduce((s, x) => s + x.value, 0);
-  const r = 42;
+  const pct = (v: number) => (total ? Math.round((100 * v) / total) : 0);
+  const r = 40;
+  const stroke = 20;
   const c = 2 * Math.PI * r;
   const gap = slices.filter((x) => x.value > 0).length > 1 ? 2 : 0;
+  const hovered = slices.find((x) => x.key === active) ?? null;
   let offset = 0;
   return (
-    <div className="flex items-center gap-5">
-      <svg viewBox="0 0 120 120" className="size-28 shrink-0 -rotate-90" role="img" aria-label={label}>
-        <circle cx="60" cy="60" r={r} fill="none" strokeWidth="14" className="stroke-subtle" />
-        {total > 0 &&
-          slices.map((x) => {
-            const len = (x.value / total) * c;
-            const el = (
-              <circle
-                key={x.key}
-                cx="60"
-                cy="60"
-                r={r}
-                fill="none"
-                stroke={x.color}
-                strokeWidth="14"
-                strokeDasharray={`${Math.max(len - gap, 0.01)} ${c}`}
-                strokeDashoffset={-offset}
-              >
-                <title>{`${x.label}: ${x.value} (${Math.round((100 * x.value) / total)} %)`}</title>
-              </circle>
-            );
-            offset += len;
-            return el;
-          })}
-        <text x="60" y="60" textAnchor="middle" dominantBaseline="central" className="rotate-90 fill-ink font-display text-[22px] font-medium" style={{ transformOrigin: "60px 60px" }}>
-          {center}
-        </text>
+    <div className={`flex items-center gap-5 ${legend ? "" : "justify-center"}`}>
+      <svg
+        viewBox="0 0 120 120"
+        className={`shrink-0 overflow-visible ${legend ? "size-32" : "size-40"}`}
+        role="img"
+        aria-label={label}
+        onMouseLeave={() => setActive(null)}
+      >
+        <g transform="rotate(-90 60 60)">
+          <circle cx="60" cy="60" r={r} fill="none" strokeWidth={stroke} className="stroke-subtle" />
+          {total > 0 &&
+            slices.map((x) => {
+              const len = (x.value / total) * c;
+              const el = (
+                <circle
+                  key={x.key}
+                  cx="60"
+                  cy="60"
+                  r={r}
+                  fill="none"
+                  stroke={x.color}
+                  strokeWidth={stroke}
+                  strokeDasharray={`${Math.max(len - gap, 0.01)} ${c}`}
+                  strokeDashoffset={-offset}
+                  onMouseEnter={() => setActive(x.key)}
+                  className="cursor-default transition-opacity"
+                  style={{ opacity: active && active !== x.key ? 0.35 : 1 }}
+                >
+                  <title>{`${x.label}: ${x.value} (${pct(x.value)} %)`}</title>
+                </circle>
+              );
+              offset += len;
+              return el;
+            })}
+        </g>
+        {hovered ? (
+          <>
+            <text x="60" y="55" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[20px] font-medium tabular-nums">
+              {pct(hovered.value)} %
+            </text>
+            <text x="60" y="73" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-muted text-[9px]">
+              {hovered.label} · {hovered.value}
+            </text>
+          </>
+        ) : (
+          <text x="60" y="60" textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-ink font-display text-[22px] font-medium tabular-nums">
+            {center}
+          </text>
+        )}
       </svg>
-      <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
-        {slices.map((x) => (
-          <li key={x.key} className="flex items-center gap-2">
-            <span className="size-2.5 shrink-0 rounded-sm" style={{ background: x.color }} aria-hidden />
-            <span className="min-w-0 flex-1 truncate text-ink-2">{x.label}</span>
-            <span className="tabular-nums text-ink">{total ? Math.round((100 * x.value) / total) : 0} %</span>
-          </li>
-        ))}
-      </ul>
+      {legend && (
+        <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
+          {slices.map((x) => (
+            <li
+              key={x.key}
+              onMouseEnter={() => setActive(x.key)}
+              onMouseLeave={() => setActive(null)}
+              className="flex items-center gap-2"
+            >
+              <span className="size-2.5 shrink-0 rounded-sm" style={{ background: x.color }} aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-ink-2">{x.label}</span>
+              <span className="tabular-nums text-ink">{pct(x.value)} %</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -295,7 +341,7 @@ function SlaChart({ tickets, now }: { tickets: SupportTicket[]; now: number }) {
       {resolved.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">{tr("Inga lösta ärenden än.")}</p>
       ) : (
-        <Donut slices={slices} center={`${Math.round((100 * within) / resolved.length)} %`} label={slices.map((x) => `${x.label} ${x.value}`).join(", ")} />
+        <Donut legend={false} slices={slices} center={`${Math.round((100 * within) / resolved.length)} %`} label={slices.map((x) => `${x.label} ${x.value}`).join(", ")} />
       )}
     </ChartBox>
   );
@@ -333,12 +379,12 @@ function TicketRow({
   );
 }
 
-/** Inkomna ärenden per vecka, senaste 8 veckorna. */
+/** Inkomna ärenden per vecka, senaste 4 veckorna. */
 function IncomingChart({ tickets, todayISO }: { tickets: SupportTicket[]; todayISO: string }) {
   const tr = useT();
   const tz = useTimeZone();
   const thisMonday = mondayOf(todayISO);
-  const weeks = Array.from({ length: 8 }, (_, i) => addDaysISO(thisMonday, (i - 7) * 7));
+  const weeks = Array.from({ length: 4 }, (_, i) => addDaysISO(thisMonday, (i - 3) * 7));
   const dayOf = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: tz });
   const counts = weeks.map((w) => {
     const end = addDaysISO(w, 7);
@@ -349,8 +395,8 @@ function IncomingChart({ tickets, todayISO }: { tickets: SupportTicket[]; todayI
   });
   const max = Math.max(1, ...counts);
   return (
-    <ChartBox id="support-incoming-title" title={tr("Inkomna per vecka")} sub={tr("Senaste 8 veckorna")}>
-      <div className="flex h-28 items-end gap-1.5" role="img" aria-label={weeks.map((w, i) => `${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`).join(", ")}>
+    <ChartBox id="support-incoming-title" title={tr("Inkomna per vecka")} sub={tr("Senaste 4 veckorna")}>
+      <div className="flex h-32 items-end gap-3" role="img" aria-label={weeks.map((w, i) => `${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`).join(", ")}>
         {weeks.map((w, i) => (
           <div key={w} className="group relative flex h-full flex-1 flex-col items-center justify-end" title={`${tr("v. {n}", { n: isoWeek(w) })}: ${counts[i]}`}>
             {counts[i] > 0 && <span className="mb-1 text-[10px] tabular-nums text-muted opacity-0 transition-opacity group-hover:opacity-100">{counts[i]}</span>}
@@ -361,7 +407,7 @@ function IncomingChart({ tickets, todayISO }: { tickets: SupportTicket[]; todayI
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex gap-1.5 text-[10px] text-muted">
+      <div className="mt-1.5 flex gap-3 text-[10px] text-muted">
         {weeks.map((w) => (
           <span key={w} className="flex-1 text-center tabular-nums">
             {isoWeek(w)}
