@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { IterationCw, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -238,13 +238,7 @@ function CellPopover({
           {/* Sprinttid räknas fram ur ärendenas estimat; den går att ändra precis som allokerad tid */}
           {sprintItems.map((i) => (
             <li key={`sprint-${i.projectId}`} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm text-ink">{nameOf(i.projectId)}</div>
-                <div className="flex items-center gap-1 text-xs text-muted">
-                  <IterationCw size={11} aria-hidden />
-                  {tr("Sprint")}
-                </div>
-              </div>
+              <div className="min-w-0 flex-1 truncate text-sm text-ink">{nameOf(i.projectId)}</div>
               <HoursInput
                 key={`${i.sprint}-${i.sprintAdjusted}`}
                 value={i.sprint}
