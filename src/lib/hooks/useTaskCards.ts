@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createEpic, moveTaskToColumn, setSubtaskDone, updateTask, type TaskPatch } from "@/lib/actions/tasks";
-import { setTaskSprint } from "@/lib/actions/projectExtras";
+import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Epic, Person, StatusColumn, TaskRef } from "@/lib/types";
 import { useT } from "@/components/LocaleProvider";
@@ -105,6 +105,18 @@ export function useTaskCards(
     } else setError(null);
   }
 
+  /** Löpande kunder: flyttar ett ärende mellan brädet och backloggen. */
+  async function setBacklog(cardId: string, inBacklog: boolean) {
+    const card = cards.find((c) => c.id === cardId);
+    if (!card) return;
+    setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, in_backlog: inBacklog } : c)));
+    const res = await setTaskBacklog(card.project_id, cardId, inBacklog);
+    if (res.error) {
+      restore(card);
+      setError(res.error);
+    } else setError(null);
+  }
+
   async function addEpic(projectId: string, name: string, color?: EpicColor): Promise<Epic | null> {
     const res = await createEpic(projectId, name, color);
     if (res.error || !res.epic) {
@@ -165,7 +177,7 @@ export function useTaskCards(
     },
   };
 
-  return { cards, setCards, epics, patch, move, setSprint, addEpic, error, setError, openId, setOpenId, openCard, panel };
+  return { cards, setCards, epics, patch, move, setSprint, setBacklog, addEpic, error, setError, openId, setOpenId, openCard, panel };
 }
 
 /** Ett ärende utanför listan som kort, så att panelen kan visa det. */

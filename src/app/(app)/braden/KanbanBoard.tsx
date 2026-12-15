@@ -19,7 +19,7 @@ import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Priority, Sp
 import { SprintControl } from "./SprintControl";
 import { SprintPrepPanel } from "./SprintPrepPanel";
 import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
-import { setTaskSprint } from "@/lib/actions/projectExtras";
+import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { Notice } from "@/components/Notice";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
@@ -197,7 +197,7 @@ export function KanbanBoard({
   }
 
   async function sendToBacklog(card: BoardCard) {
-    const res = await setTaskSprint(card.project_id, card.id, null);
+    const res = sprintMode ? await setTaskSprint(card.project_id, card.id, null) : await setTaskBacklog(card.project_id, card.id, true);
     if (res.error) return setError(res.error);
     setError(null);
     setCards((prev) => prev.filter((c) => c.id !== card.id));
@@ -240,7 +240,7 @@ export function KanbanBoard({
 
   const todoColumn = columns.find((c) => c.task_status === "todo");
 
-  function importedToBoard(column: BoardColumn, sprint: Sprint, task: PrepTask) {
+  function importedToBoard(column: BoardColumn, sprint: Sprint | null, task: PrepTask) {
     // Kortet kommer in från servern när sidan uppdateras; visa det direkt också
     const realColumnId = column.byProject[projectId];
     const assignee = people.find((p) => p.id === task.assignee_id);
@@ -267,7 +267,7 @@ export function KanbanBoard({
               epic_name: task.epic_name,
               assignee_seen_at: null,
               time_spent: 0,
-              sprint_id: sprint.id,
+              sprint_id: sprint?.id ?? null,
               priority: "medium",
               ai_generated: false,
               subtasks: { total: 0, done: 0, hours: 0 },
@@ -372,7 +372,7 @@ export function KanbanBoard({
             todoColumn && !noSprint && (
               <div className="mt-2 flex flex-wrap items-start gap-1 [&>*]:mx-0 [&>*]:mb-0">
                 <AddCard people={people} meId={meId} onAdd={(task) => add(todoColumn, task)} />
-                {importTarget && (
+                {(importTarget || !sprintMode) && (
                   <ImportTask projectId={projectId} sprint={importTarget} onImported={(task) => importedToBoard(todoColumn, importTarget, task)} onError={setError} />
                 )}
               </div>
@@ -452,7 +452,7 @@ export function KanbanBoard({
                 )}
               </ol>
 
-              {column.task_status === "todo" && importTarget && (
+              {column.task_status === "todo" && (importTarget || !sprintMode) && (
                 <ImportTask
                   projectId={projectId}
                   sprint={importTarget}
@@ -470,7 +470,7 @@ export function KanbanBoard({
         <CardMenu
           x={menu.x}
           y={menu.y}
-          canBacklog={sprintMode && menu.card.sprint_id != null}
+          canBacklog={sprintMode ? menu.card.sprint_id != null : true}
           onClose={() => setMenu(null)}
           onOpen={() => setOpenId(menu.card.id)}
           onBacklog={() => sendToBacklog(menu.card)}
@@ -751,7 +751,8 @@ function ImportTask({
   onError,
 }: {
   projectId: string;
-  sprint: Sprint;
+  /** null = löpande kund: hämta från backloggen till brädet */
+  sprint: Sprint | null;
   onImported: (task: PrepTask) => void;
   onError: (message: string) => void;
 }) {
@@ -765,12 +766,12 @@ function ImportTask({
   async function show() {
     setOpen(true);
     setQuery("");
-    setList((await getSprintPrep(projectId)).backlog.filter((t) => !t.sprint_id));
+    setList((await getSprintPrep(projectId)).backlog.filter((t) => (sprint ? !t.sprint_id : t.in_backlog)));
   }
 
   async function pick(task: PrepTask) {
     setOpen(false);
-    const res = await setTaskSprint(projectId, task.id, sprint.id);
+    const res = sprint ? await setTaskSprint(projectId, task.id, sprint.id) : await setTaskBacklog(projectId, task.id, false);
     if (res.error) return onError(res.error);
     onImported(task);
   }

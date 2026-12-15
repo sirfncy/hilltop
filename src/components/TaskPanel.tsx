@@ -3,7 +3,7 @@
 import { notifyTimersChanged } from "@/lib/dockEvents";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDownUp, Bold, Check, ChevronDown, CornerLeftUp, Copy, FileText, KanbanSquare, List as ListIcon, Pause, Paperclip, Pencil, Play, Plus, Timer, X } from "lucide-react";
+import { ArrowDownUp, Bold, Check, ChevronDown, CornerLeftUp, FileText, Link2, KanbanSquare, List as ListIcon, Pause, Paperclip, Pencil, Play, Plus, Timer, X } from "lucide-react";
 import {
   addComment,
   discardTaskTimer,
@@ -904,7 +904,7 @@ function CopyLinkButton({ projectId, taskId, className = "" }: { projectId: stri
       title={tr("Kopiera länk")}
       className={`rounded-md p-1 text-muted hover:bg-subtle hover:text-ink ${className}`}
     >
-      {copied ? <Check size={16} className="text-primary" /> : <Copy size={16} />}
+      {copied ? <Check size={16} className="text-primary" /> : <Link2 size={16} />}
     </button>
   );
 }

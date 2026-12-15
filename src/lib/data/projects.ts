@@ -122,7 +122,7 @@ export async function getBoardView(
   projectId: string | null,
   { includeClosedSprints = false }: { includeClosedSprints?: boolean } = {},
 ): Promise<BoardView> {
-  if (!isSupabaseConfigured) return demoBoardView(projectId);
+  if (!isSupabaseConfigured) return demoBoardView(projectId, includeClosedSprints);
 
   const supabase = await createClient();
   let query = supabase
@@ -196,11 +196,12 @@ export async function getBoardView(
   const projectsWithSprints = new Set(sprints.map((sp) => sp.project_id));
   const dayAgo = Date.now() - 24 * 3600 * 1000;
 
-  // Brädet = aktiv sprint, annars den förberedda. Löpande projekt visar allt, men klart försvinner efter ett dygn.
+  // Brädet = aktiv sprint, annars den förberedda. Löpande projekt visar allt utom backloggen, och klart försvinner efter ett dygn.
   // Ett sprintprojekt utan sprint har ett tomt bräde: allt ligger i backloggen (ett ärende finns bara på ett ställe).
   const visibleTasks = (tasks ?? []).filter((t) => {
     if (includeClosedSprints) return true;
     if (continuous.has(t.project_id)) {
+      if (t.in_backlog) return false;
       if ((t.sprints as unknown as { status: string } | null)?.status === "closed") return false;
       return !(t.status === "done" && t.completed_at && Date.parse(t.completed_at) < dayAgo);
     }
@@ -240,6 +241,7 @@ export async function getBoardView(
     board_column_id: t.board_column_id,
     sort_order: t.sort_order,
     list_order: t.list_order ?? t.number ?? null,
+    in_backlog: Boolean(t.in_backlog),
     status: t.status,
     source: t.source,
     estimate_hours: t.estimate_hours,
@@ -275,6 +277,8 @@ const DEMO_COLUMNS = [
 
 type DemoTask = ProjectTask & {
   column: number;
+  /** Löpande kund: ligger i backloggen */
+  backlog?: boolean;
   estimate_hours?: number;
   priority?: BoardCard["priority"];
   epic?: string;
@@ -333,6 +337,8 @@ const DEMO_PROJECTS = [
     t("Uppföljning av årsmålen", 2, { assignee_name: "Omar Khan", estimate_hours: 4, spent: 3, comments: 2, epic: "Försäljning" }),
     t("Byta kontorsrouter", 3, { assignee_name: "Erik Lund", estimate_hours: 1, spent: 1.5, epic: "Drift" }),
     t("Skapa fakturor november", 3, { assignee_name: "Sara Holm", estimate_hours: 3, spent: 2.5, epic: "Drift" }),
+    t("Ny introduktion för nyanställda", 0, { estimate_hours: 6, epic: "Företagskultur", backlog: true }),
+    t("Byta bokföringssystem", 0, { estimate_hours: 16, epic: "Drift", backlog: true }),
   ], { mode: "continuous", rate: null, epics: [["Företagskultur", "violet"], ["Drift", "blue"], ["Försäljning", "green"]] }),
   demoProject("webb", "Kund AB", "WEB", [
     t("Förbered kundgenomgång", 0, { due_date: "2026-12-11", assignee_name: "Omar Khan", priority: "high", estimate_hours: 2, sprint: true }),
@@ -373,7 +379,7 @@ const DEMO_PROJECTS = [
   ], { status: "pausat", mode: "continuous", rate: null }),
 ];
 
-function demoBoardView(projectId: string | null): BoardView {
+function demoBoardView(projectId: string | null, list = false): BoardView {
   const projects = DEMO_PROJECTS.filter((p) => !projectId || p.id === projectId);
   const columns: BoardColumn[] = DEMO_COLUMNS.map((c, i) => ({
     key: c.name.toLowerCase(),
@@ -392,6 +398,7 @@ function demoBoardView(projectId: string | null): BoardView {
         board_column_id: `${p.id}-col${task.column}`,
         sort_order: i,
         list_order: i + 1,
+        in_backlog: Boolean(task.backlog) && p.mode === "continuous",
         status: task.status,
         source: "manual" as const,
         estimate_hours: task.estimate_hours ?? null,
@@ -415,6 +422,8 @@ function demoBoardView(projectId: string | null): BoardView {
   for (const p of projects) {
     for (const s of demoSupportCards(p.id)) if (s.status !== "done") cards.unshift({ ...s, sprint_id: p.mode === "sprint" ? DEMO_SPRINT.id : null });
   }
+  // Brädet visar inte backloggen (projektets lista visar allt)
+  if (!list) cards.splice(0, cards.length, ...cards.filter((c) => !c.in_backlog));
   const single = projectId ? projects[0] : null;
   const hasSprint = Boolean(single && single.mode === "sprint" && single.tasks.some((x) => x.sprint));
   return {

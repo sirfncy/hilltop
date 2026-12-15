@@ -7,7 +7,7 @@ import { createProjectTask } from "@/lib/actions/projectExtras";
 import type { Person } from "@/lib/types";
 
 /** Rad för att snabbt lägga till ett ärende: titel, person och estimat. Enter sparar. */
-export function NewTask({ projectId, people, meId }: { projectId: string; people: Person[]; meId: string | null }) {
+export function NewTask({ projectId, people, meId, inBacklog = false }: { projectId: string; people: Person[]; meId: string | null; inBacklog?: boolean }) {
   const router = useRouter();
   const tr = useT();
   return (
@@ -16,7 +16,7 @@ export function NewTask({ projectId, people, meId }: { projectId: string; people
       meId={meId}
       placeholder={tr("Skapa nytt ärende")}
       onCreate={async (task) => {
-        const res = await createProjectTask(projectId, task);
+        const res = await createProjectTask(projectId, { ...task, in_backlog: inBacklog });
         if (res.error) return res.error;
         router.refresh();
       }}

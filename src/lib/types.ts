@@ -103,6 +103,8 @@ export type BoardCard = {
   sort_order: number;
   /** Ordning i projektets ärendelista (dra upp/ner) */
   list_order: number | null;
+  /** Löpande kunder: ärendet ligger i backloggen, inte på brädet */
+  in_backlog?: boolean;
   status: Task["status"];
   source: Task["source"];
   estimate_hours: number | null;

@@ -18,6 +18,8 @@ export type PrepTask = {
   epic_name: string | null;
   /** Vilken planerad sprint ärendet ligger i (null = backloggen) */
   sprint_id: string | null;
+  /** Löpande kunder: ligger i backloggen (inte på brädet) */
+  in_backlog: boolean;
 };
 
 export type PrepData = {
@@ -42,7 +44,7 @@ export async function getSprintPrep(projectId: string): Promise<PrepData> {
 
   let query = supabase
     .from("tasks")
-    .select("id, number, title, estimate_hours, assignee_id, epic_id, sprint_id, jira_issue_key, epics(name)")
+    .select("id, number, title, estimate_hours, assignee_id, epic_id, sprint_id, in_backlog, jira_issue_key, epics(name)")
     .eq("project_id", projectId)
     .is("parent_id", null)
     .neq("status", "done")
@@ -69,6 +71,7 @@ export async function getSprintPrep(projectId: string): Promise<PrepData> {
       epic_id: t.epic_id,
       epic_name: (t.epics as unknown as { name: string } | null)?.name ?? null,
       sprint_id: t.sprint_id,
+      in_backlog: Boolean(t.in_backlog),
     })),
   };
 }

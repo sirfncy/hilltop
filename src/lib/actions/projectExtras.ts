@@ -74,6 +74,23 @@ export async function setTaskSprint(projectId: string, taskId: string, sprintId:
   return {};
 }
 
+/** Löpande kunder: lägger ärendet (med deluppgifter) i backloggen eller på brädet. */
+export async function setTaskBacklog(projectId: string, taskId: string, inBacklog: boolean): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
+  if (!UUID.test(taskId)) return { error: tr("Ogiltigt ärende.") };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("tasks")
+    .update({ in_backlog: inBacklog })
+    .or(`id.eq.${taskId},parent_id.eq.${taskId}`)
+    .eq("project_id", projectId)
+    .select("id");
+  if (error || !data?.length) return { error: tr("Ärendet kunde inte flyttas.") };
+  refresh(projectId);
+  return {};
+}
+
 // ---------- Medlemmar ----------
 
 /** Lägger till en befintlig användare i projektet. */
@@ -150,7 +167,7 @@ export async function deleteProjectDocument(projectId: string, id: string): Prom
 
 export async function createProjectTask(
   projectId: string,
-  input: { title: string; assignee_id: string | null; estimate_hours: number | null; description?: string | null; epic_id?: string | null },
+  input: { title: string; assignee_id: string | null; estimate_hours: number | null; description?: string | null; epic_id?: string | null; in_backlog?: boolean },
 ): Promise<Result> {
   const tr = await getT();
   const title = input.title.trim();
@@ -175,6 +192,7 @@ export async function createProjectTask(
     estimate_hours: input.estimate_hours,
     description: input.description?.trim() || null,
     epic_id: input.epic_id || null,
+    in_backlog: input.in_backlog ?? false,
     status: "inbox", // databasen lägger det i brädets första kolumn och tar dess status
   });
   if (error) return { error: tr("Ärendet kunde inte sparas.") };

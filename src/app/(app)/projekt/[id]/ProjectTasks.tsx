@@ -11,7 +11,7 @@ import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilt
 import { TaskPanel } from "@/components/LazyPanels";
 import { useClickOutside } from "@/components/TaskBits";
 import { TaskColumnsHeader, TaskRow } from "@/components/TaskTable";
-import { deletePlannedSprint, planNextSprint, setTaskSprint, updatePlannedSprint } from "@/lib/actions/projectExtras";
+import { deletePlannedSprint, planNextSprint, setTaskBacklog, setTaskSprint, updatePlannedSprint } from "@/lib/actions/projectExtras";
 import { reorderTasks } from "@/lib/actions/tasks";
 import type { ProjectSprints } from "@/lib/data/projectExtras";
 import { formatHours } from "@/lib/format";
@@ -22,6 +22,8 @@ import { NewTask } from "./NewTask";
 
 const BACKLOG = "backlog";
 const CLOSED = "closed";
+/** Löpande kunder: ärenden på brädet (allt som inte ligger i backloggen) */
+const BOARD = "board";
 
 type Show = "" | "todo" | "done";
 const number = (c: BoardCard) => Number(c.key?.split("-").pop()) || 0;
@@ -29,7 +31,7 @@ const byOrder = (a: BoardCard, b: BoardCard) => (a.list_order ?? 1e9) - (b.list_
 const shortDate = (d: string, locale: string) => new Date(d + "T00:00").toLocaleDateString(locale, { day: "numeric", month: "short" });
 const hoursOf = (list: BoardCard[]) => list.reduce((s, c) => s + (c.estimate_hours ?? 0) + c.subtasks.hours, 0);
 
-type Section = { key: string; sprint: Sprint | null; kind: "active" | "planned" | "backlog" | "closed"; cards: BoardCard[] };
+type Section = { key: string; sprint: Sprint | null; kind: "active" | "planned" | "board" | "backlog" | "closed"; cards: BoardCard[] };
 
 /**
  * Projektets ärenden som backlog (som i Jira): pågående sprint, kommande sprintar och backloggen.
@@ -61,7 +63,7 @@ export function ProjectTasks({
   /** Kunder kan se sprintar men inte skapa nya */
   canManageSprint?: boolean;
 }) {
-  const { cards, setCards, epics, patch, move, setSprint, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
+  const { cards, setCards, epics, patch, move, setSprint, setBacklog, addEpic, error, setError, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const tr = useT();
   const show: Show = mode === "avslutade" ? "done" : "todo";
   const [query, setQuery] = useState("");
@@ -89,13 +91,20 @@ export function ProjectTasks({
         ...sprints.planned.map((s) => ({ key: s.id, sprint: s, kind: "planned" as const, cards: ordered.filter((c) => c.sprint_id === s.id) })),
         { key: BACKLOG, sprint: null, kind: "backlog", cards: ordered.filter((c) => !c.sprint_id || !sprintIds.has(c.sprint_id)) },
       ]
-    : [{ key: BACKLOG, sprint: null, kind: "backlog", cards: ordered }];
+    : [
+        // Löpande: ett ärende ligger antingen på brädet eller i backloggen
+        { key: BOARD, sprint: null, kind: "board", cards: ordered.filter((c) => !c.in_backlog) },
+        { key: BACKLOG, sprint: null, kind: "backlog", cards: ordered.filter((c) => c.in_backlog) },
+      ];
   const sections: Section[] = [
     ...(show !== "done" ? openSections : []),
     ...(show !== "todo" ? [{ key: CLOSED, sprint: null, kind: "closed" as const, cards: closed }] : []),
   ];
   const sectionOf = (c: BoardCard) => sections.find((s) => s.cards.some((x) => x.id === c.id))?.key ?? BACKLOG;
   const sprintFor = (key: string) => (key === BACKLOG || key === CLOSED ? null : key);
+  /** Flyttar till en sektion: sprint (sprintkunder) eller bräde/backlog (löpande). */
+  const moveTo = (cardId: string, target: string | null) =>
+    usesSprints ? setSprint(cardId, target) : setBacklog(cardId, target !== BOARD);
 
   /** Flytta ärendet till en sprint/backloggen och/eller ny plats i listan. */
   function drop() {
@@ -125,13 +134,17 @@ export function ProjectTasks({
       prev.map((c) => ({
         ...c,
         ...(orderOf.has(c.id) && { list_order: orderOf.get(c.id)! }),
-        ...(c.id === card.id && sprintChanged && { sprint_id: newSprint }),
+        ...(c.id === card.id && sprintChanged && (usesSprints ? { sprint_id: newSprint } : { in_backlog: section.key !== BOARD })),
       })),
     );
     startTransition(async () => {
       const [order, sprint] = await Promise.all([
         reorderTasks(projectId, changes),
-        sprintChanged ? setTaskSprint(projectId, card.id, newSprint) : Promise.resolve({}),
+        !sprintChanged
+          ? Promise.resolve({})
+          : usesSprints
+            ? setTaskSprint(projectId, card.id, newSprint)
+            : setTaskBacklog(projectId, card.id, section.key !== BOARD),
       ]);
       const err = order.error ?? (sprint as { error?: string }).error;
       if (err) {
@@ -147,7 +160,10 @@ export function ProjectTasks({
         ...sprints.planned.map((s) => ({ id: s.id, label: s.name, board: false })),
         { id: null, label: tr("Backlog"), board: false },
       ]
-    : [];
+    : [
+        { id: BOARD, label: tr("Brädet"), board: true },
+        { id: null, label: tr("Backlog"), board: false },
+      ];
 
   return (
     <>
@@ -190,7 +206,7 @@ export function ProjectTasks({
           return (
             <section
               key={section.key}
-              aria-label={section.sprint?.name ?? tr("Backlog")}
+              aria-label={section.sprint?.name ?? (section.kind === "board" ? tr("Brädet") : tr("Backlog"))}
               onDragOver={(e) => {
                 if (!dragId || section.kind === "closed") return;
                 e.preventDefault();
@@ -216,7 +232,7 @@ export function ProjectTasks({
               {section.kind === "planned" && <Load cards={section.cards} people={people} />}
               {section.kind === "backlog" && (
                 <div className="mt-2">
-                  <NewTask projectId={projectId} people={people} meId={meId} />
+                  <NewTask projectId={projectId} people={people} meId={meId} inBacklog={!usesSprints} />
                 </div>
               )}
 
@@ -275,7 +291,7 @@ export function ProjectTasks({
                       }}
                       trail={(() => {
                         const targets = section.kind === "closed" ? [] : moveTargets.filter((m) => m.id !== sprintFor(section.key));
-                        return targets.length > 0 ? <MoveMenu targets={targets} onMove={(sprintId) => setSprint(t.id, sprintId)} /> : null;
+                        return targets.length > 0 ? <MoveMenu targets={targets} onMove={(target) => moveTo(t.id, target)} /> : null;
                       })()}
                     />
                     {isTarget && target.index === shown.length && i === shown.length - 1 && <DropLine bottom />}
@@ -309,13 +325,15 @@ function SectionHeader({
   const tr = useT();
   const locale = useLocale();
   const [confirm, setConfirm] = useState(false);
-  if (section.kind === "backlog" || section.kind === "closed") {
+  if (section.kind === "board" || section.kind === "backlog" || section.kind === "closed") {
     return (
       <div className="flex items-baseline gap-2">
-        <h2 className="font-medium">
-          {section.kind === "closed" ? tr("Avslutade") : tr("Backlog")} <span className="font-normal text-muted">({total})</span>
+        <h2 className="flex items-center gap-2 font-medium">
+          {section.kind === "board" && <span className="size-2 rounded-full bg-leaf-700" aria-hidden />}
+          {section.kind === "closed" ? tr("Avslutade") : section.kind === "board" ? tr("Brädet") : tr("Backlog")}{" "}
+          <span className="font-normal text-muted">({total})</span>
         </h2>
-        {hours > 0 && section.kind === "backlog" && <span className="ml-auto text-xs text-muted">{tr("{hours} estimerat", { hours: formatHours(hours) })}</span>}
+        {hours > 0 && section.kind !== "closed" && <span className="ml-auto text-xs text-muted">{tr("{hours} estimerat", { hours: formatHours(hours) })}</span>}
       </div>
     );
   }
