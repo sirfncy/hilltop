@@ -441,7 +441,8 @@ function CellPopover({
   useFocusTrap(ref, undefined, "container"); // fokus in i rutan, och tillbaka till cellen när den stängs
   const total = items.reduce((s, i) => s + i.sprint + i.block, 0);
   const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? tr("Okänd kund");
-  const rows = items.filter((i) => i.sprint > 0 || i.sprintAdjusted || i.blocks.length > 0);
+  // En kund med 0 h och inga allokeringar visas inte – den är borttagen för veckan
+  const rows = items.filter((i) => i.sprint > 0 || i.blocks.length > 0);
 
   /**
    * Sätter kundens totala timmar för veckan. Sprinttiden är den rörliga delen: mer tid läggs där
@@ -452,7 +453,11 @@ function CellPopover({
     const blockSum = i.blocks.reduce((s, b) => s + b.hours, 0);
     if (Math.abs(target - (i.sprint + blockSum)) < 0.04) return {};
     const hasSprint = i.sprint > 0 || i.sprintAuto > 0 || i.sprintAdjusted;
-    if (target >= blockSum && (hasSprint || i.blocks.length === 0)) return saveSprintHours(person.id, i.projectId, week.start, target - blockSum);
+    if (target >= blockSum && (hasSprint || i.blocks.length === 0)) {
+      const sprintHours = target - blockSum;
+      // 0 h utan någon uträknad sprinttid: ta bort justeringen helt i stället för att spara en tom rad
+      return saveSprintHours(person.id, i.projectId, week.start, sprintHours < 0.04 && i.sprintAuto < 0.04 ? null : sprintHours);
+    }
     if (target >= blockSum) return updateBlock(i.blocks[0].id, i.blocks[0].hours + (target - blockSum));
     if (hasSprint && i.sprint > 0) {
       const res = await saveSprintHours(person.id, i.projectId, week.start, 0);
