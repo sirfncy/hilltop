@@ -286,7 +286,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
       if (!isQuarter(value)) return setError(tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …"));
       if (subprojects.length > 1 && !chosenSub) return setError(tr("Välj vilket projekt tiden gäller."));
       const res = isPending
-        ? await approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }), subprojectId: chosenSub || null })
+        ? await approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }), subprojectId: chosenSub || null, workTypeId })
         : await createTimeEntry({ date: s!.date, projectId: s!.project_id, taskId: s!.task_id, subprojectId: chosenSub || null, hours: value, comment: "", workTypeId });
       if (res.error) return setError(res.error);
       notifyTimeSaved(isPending ? p!.date : s!.date);

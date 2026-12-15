@@ -443,10 +443,13 @@ export async function deleteTimeEntry(id: string): Promise<Result> {
   return {};
 }
 
-/** Godkänner ett tidsförslag – med ändrad tid och (valfritt) projekt/ärende. */
+/**
+ * Godkänner ett tidsförslag – med ändrad tid och (valfritt) projekt/ärende. Saknar förslaget arbetstyp
+ * får det `workTypeId` (din förvalda), så att typen syns på raden precis som när du lägger in tid själv.
+ */
 export async function approveTime(
   id: string,
-  input: { hours: number; projectId?: string | null; taskId?: string | null; subprojectId?: string | null },
+  input: { hours: number; projectId?: string | null; taskId?: string | null; subprojectId?: string | null; workTypeId?: string | null },
 ): Promise<Result> {
   const tr = await getT();
   if (!Number.isFinite(input.hours) || input.hours <= 0 || input.hours > 24) return { error: tr("Fyll i tiden (mellan 0 och 24 timmar).") };
@@ -455,7 +458,7 @@ export async function approveTime(
   if (!isSupabaseConfigured) return { error: tr(DEMO) };
   const { supabase, user } = await requireUser();
   // Varje tidspost måste höra till ett projekt innan den godkänns
-  const { data: current } = await supabase.from("time_entries").select("project_id, subproject_id").eq("id", id).eq("user_id", user.id).maybeSingle();
+  const { data: current } = await supabase.from("time_entries").select("project_id, subproject_id, work_type_id").eq("id", id).eq("user_id", user.id).maybeSingle();
   const projectId = input.projectId !== undefined ? input.projectId : (current?.project_id ?? null);
   if (!projectId) return { error: tr("Välj ett projekt innan du godkänner.") };
   // Projekt med subprojekt: tiden måste hamna på ett av dem (annars faktureras den med fel timpris)
@@ -475,6 +478,7 @@ export async function approveTime(
       ...(input.projectId !== undefined && { project_id: input.projectId }),
       ...(input.taskId !== undefined && { task_id: input.taskId }),
       subproject_id: subIds.length ? subprojectId : null,
+      ...(!current?.work_type_id && input.workTypeId && { work_type_id: input.workTypeId }),
     })
     .eq("id", id)
     .eq("user_id", user.id)

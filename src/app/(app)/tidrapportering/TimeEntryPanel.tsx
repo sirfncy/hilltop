@@ -55,7 +55,8 @@ export function TimeEntryPanel({
     editing?.subproject_id ?? (singleProject?.subprojects.length === 1 ? singleProject.subprojects[0].id : ""),
   );
   const [time, setTime] = useState(editing ? hoursText(editing.hours) : "");
-  const [comment, setComment] = useState(editing?.auto ? "" : (editing?.description ?? ""));
+  // Kalenderns rubrik (t.ex. "Odd Hill / Bovän") står kvar som kommentar, så att tiden kan ändras utan att skriva något
+  const [comment, setComment] = useState(editing?.description ?? "");
   const [workTypeId, setWorkTypeId] = useState(editing?.work_type_id ?? defaultWorkTypeId ?? "");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -267,7 +268,7 @@ export function TimeEntryPanel({
               setComment(e.target.value);
               setError(null);
             }}
-            placeholder={editing?.auto ? (editing.description ?? tr("Vad gjorde du?")) : tr("Vad gjorde du?")}
+            placeholder={tr("Vad gjorde du?")}
             className="mt-1 w-full resize-none rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
           />
         </label>
