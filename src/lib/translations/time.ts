@@ -268,7 +268,6 @@ export const time: Record<string, string> = {
   "v. {n}: {h} h": "w. {n}: {h} h",
   "Sprinttid – räknas fram ur sprinten": "Sprint time – calculated from the sprint",
   "Sprinttid för {name}": "Sprint time for {name}",
-  "inkl. sprinttid": "incl. sprint time",
   "Ta bort sprinttid för {name}": "Remove sprint time for {name}",
   "Sprinttid för {name}, {range}": "Sprint time for {name}, {range}",
   "Sprinttid för {name}, {range} – räknas fram ur sprintens ärenden": "Sprint time for {name}, {range} – calculated from the sprint's tasks",

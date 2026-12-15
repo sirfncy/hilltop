@@ -135,10 +135,6 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
                               const it = itemsFor(person.id, view.weeks[i].start).find((x) => x.projectId === projectId);
                               return it ? it.sprint + it.block : 0;
                             }}
-                            sprintAt={(projectId, i) => {
-                              const it = itemsFor(person.id, view.weeks[i].start).find((x) => x.projectId === projectId);
-                              return it ? sprintPart(it) : 0;
-                            }}
                             weeks={view.weeks}
                             offset={offset}
                             count={count}
@@ -241,7 +237,6 @@ function BlockLanes({
   onError,
   onOpen,
   hoursAt,
-  sprintAt,
   sprints,
 }: {
   groups: AllocationGroup[];
@@ -249,8 +244,6 @@ function BlockLanes({
   sprints: SprintRun[];
   /** Kundens timmar en vecka (index bland alla veckor) – samma som i veckorutan */
   hoursAt: (projectId: string, weekIndex: number) => number;
-  /** Hur mycket av kundens tid en vecka som är sprinttid */
-  sprintAt: (projectId: string, weekIndex: number) => number;
   weeks: AllocationWeek[];
   offset: number;
   count: number;
@@ -463,7 +456,7 @@ function BlockLanes({
                       <span className="shrink-0 tabular-nums opacity-80">{isDragged ? `${range} · ${hoursLabel}` : hoursLabel}</span>
                     </>
                   ) : (
-                    <BarLabel name={name} hours={weekHours} sprint={weekHours.map((_, k) => sprintAt(g.projectId, from + k) > 0)} />
+                    <BarLabel name={name} hours={weekHours} />
                   )}
                 </button>
                 {/* Handtagen avgörs av blockets sparade spann: drar man förbi de synliga veckorna (mobil) ligger
@@ -482,15 +475,13 @@ function BlockLanes({
  * Stapelns text: namnet och timmarna. Samma timmar alla veckor = "X h/v"; olika = varje veckas
  * siffra under sin vecka, precis som i veckorutan.
  */
-function BarLabel({ name, hours, sprint }: { name: string; hours: number[]; /** Veckor där sprinttid ingår – får en flagga */ sprint?: boolean[] }) {
+function BarLabel({ name, hours }: { name: string; hours: number[] }) {
   const tr = useT();
-  const flag = (on?: boolean) => on && <Flag size={10} className="shrink-0 opacity-70" aria-label={tr("inkl. sprinttid")} />;
-  const allSame = hours.every((h, k) => Math.abs(h - hours[0]) < 0.01 && !!sprint?.[k] === !!sprint?.[0]);
+  const allSame = hours.every((h) => Math.abs(h - hours[0]) < 0.01);
   if (allSame)
     return (
       <>
         <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
-        {flag(sprint?.[0])}
         <span className="shrink-0 tabular-nums opacity-80">{tr(hours.length > 1 ? "{n} h/v" : "{n} h", { n: num(hours[0]) })}</span>
       </>
     );
@@ -500,7 +491,6 @@ function BarLabel({ name, hours, sprint }: { name: string; hours: number[]; /** 
         <span key={k} className="flex min-w-0 items-center gap-1 pr-2">
           {k === 0 && <span className="mr-1 min-w-0 flex-1 truncate font-medium">{name}</span>}
           <span className="ml-auto" />
-          {flag(sprint?.[k])}
           <span className="shrink-0 tabular-nums opacity-80">{tr("{n} h", { n: num(h) })}</span>
         </span>
       ))}
