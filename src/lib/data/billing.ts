@@ -45,17 +45,12 @@ export async function getBillingStart(): Promise<string> {
 }
 
 /** Fortnox-kopplingen (utan nycklar) för den som får fakturera. */
-export async function getFortnoxInfo(): Promise<FortnoxInfo> {
+export const getFortnoxInfo = cache(async (): Promise<FortnoxInfo> => {
   if (!isSupabaseConfigured) {
     return { configured: true, connected: true, company_name: "Demo AB", organization_number: "556000-0000", connected_at: "2026-12-01T09:00:00Z", connected_by_name: "Admin Andersson", needs_reconnect: false, article_number: "1" };
   }
-  const [status, settings] = await Promise.all([getFortnoxStatus(), getAppSettingsRow()]);
-  let connectedBy: string | null = null;
-  if (status.connected_by) {
-    const supabase = await createClient();
-    const { data } = await supabase.from("profiles").select("full_name, email").eq("id", status.connected_by).maybeSingle();
-    connectedBy = (data?.full_name as string | null) ?? (data?.email as string | null) ?? null;
-  }
+  const [status, settings, { names }] = await Promise.all([getFortnoxStatus(), getAppSettingsRow(), lookups()]);
+  const connectedBy = status.connected_by ? (names.get(status.connected_by) ?? null) : null;
   return {
     configured: status.configured,
     connected: status.connected,
@@ -66,7 +61,7 @@ export async function getFortnoxInfo(): Promise<FortnoxInfo> {
     needs_reconnect: status.needs_reconnect,
     article_number: (settings?.fortnox_article_number as string | null) ?? null,
   };
-}
+});
 
 type ProjectMeta = { id: string; name: string; code: string | null; icon_url: string | null; project_manager_id: string | null; hourly_rate: number | null };
 
@@ -77,29 +72,26 @@ const numOrNull = (v: unknown) => (v == null ? null : Number(v));
 export async function getBillingOverview(to: string): Promise<BillingCustomer[]> {
   if (!isSupabaseConfigured) return demoOverview();
   const supabase = await createClient();
-  const [{ data, error }, { data: projects }, { data: settings }, { data: people }] = await Promise.all([
+  const [{ data, error }, { meta, names, avatars }, { data: settings }] = await Promise.all([
     supabase.rpc("billing_overview", { p_to: to }),
-    supabase.from("projects").select("id, name, code, icon_url, project_manager_id, hourly_rate"),
+    lookups(),
     supabase.from("project_billing").select("*"),
-    supabase.from("profiles").select("id, full_name, avatar_url"),
   ]);
   if (error) {
     console.error("getBillingOverview:", error.message);
     throw new Error("Faktureringsunderlaget kunde inte hämtas.");
   }
-  const meta = new Map(((projects ?? []) as ProjectMeta[]).map((p) => [p.id, p]));
   const settingsOf = new Map((settings ?? []).map((s) => [s.project_id as string, toSettings(s)]));
-  const person = new Map((people ?? []).map((p) => [p.id as string, p]));
   return (data as Record<string, unknown>[])
     .map((r) => {
       const p = meta.get(r.project_id as string);
-      const pm = p?.project_manager_id ? person.get(p.project_manager_id) : null;
+      const pmId = p?.project_manager_id ?? null;
       return {
         project_id: r.project_id as string,
         name: p?.name ?? "Kund",
         code: p?.code ?? null,
         icon_url: p?.icon_url ?? null,
-        manager: pm ? { id: pm.id as string, name: (pm.full_name as string | null) ?? null, avatar_url: (pm.avatar_url as string | null) ?? null } : null,
+        manager: pmId && names.has(pmId) ? { id: pmId, name: names.get(pmId) ?? null, avatar_url: avatars.get(pmId) ?? null } : null,
         ready_hours: num(r.ready_hours),
         ready_amount: num(r.ready_amount),
         missing_rate_hours: num(r.missing_rate_hours),
@@ -174,17 +166,19 @@ function toSummary(r: InvoiceDbRow, meta: Map<string, ProjectMeta>, names: Map<s
   };
 }
 
-async function lookups() {
+/** Kunder och personer – hämtas en gång per sidvisning och delas av allt som behöver namn och ikoner. */
+const lookups = cache(async () => {
   const supabase = await createClient();
   const [{ data: projects }, { data: people }] = await Promise.all([
     supabase.from("projects").select("id, name, code, icon_url, project_manager_id, hourly_rate"),
-    supabase.from("profiles").select("id, full_name, email"),
+    supabase.from("profiles").select("id, full_name, email, avatar_url"),
   ]);
   return {
     meta: new Map(((projects ?? []) as ProjectMeta[]).map((p) => [p.id, { ...p, hourly_rate: numOrNull(p.hourly_rate) }])),
     names: new Map((people ?? []).map((p) => [p.id as string, ((p.full_name as string | null) ?? (p.email as string | null)) || null])),
+    avatars: new Map((people ?? []).map((p) => [p.id as string, (p.avatar_url as string | null) ?? null])),
   };
-}
+});
 
 /** Alla fakturor du ser: utkast, godkända och skickade (skickade: de senaste 200). */
 export const getInvoices = cache(async (): Promise<InvoiceSummary[]> => {
@@ -206,25 +200,27 @@ export const getInvoices = cache(async (): Promise<InvoiceSummary[]> => {
 export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
   if (!isSupabaseConfigured) return demoInvoice(id);
   const supabase = await createClient();
-  const { data: inv, error } = await supabase.from("invoices").select(INVOICE_COLUMNS).eq("id", id).maybeSingle();
+  const [{ data: inv, error }, { meta, names }, { data: rows }, entries, me] = await Promise.all([
+    supabase.from("invoices").select(INVOICE_COLUMNS).eq("id", id).maybeSingle(),
+    lookups(),
+    supabase.from("invoice_rows").select("id, kind, position, description, quantity, unit, unit_price, subproject_id").eq("invoice_id", id).order("position"),
+    fetchAll<EntryDb>((from, to) => supabase.from("time_entries").select(ENTRY_COLUMNS).eq("invoice_id", id).order("id").range(from, to) as unknown as PromiseLike<{ data: EntryDb[] | null; error: { message: string } | null }>),
+    getCurrentProfile(),
+  ]);
   if (error) {
     console.error("getInvoice:", error.message);
     throw new Error("Fakturan kunde inte hämtas.");
   }
   if (!inv) return null;
   const r = inv as unknown as InvoiceDbRow;
-  const [{ meta, names }, { data: rows }, entries, held, settings, me] = await Promise.all([
-    lookups(),
-    supabase.from("invoice_rows").select("id, kind, position, description, quantity, unit, unit_price, subproject_id").eq("invoice_id", id).order("position"),
-    fetchAll<EntryDb>((from, to) => supabase.from("time_entries").select(ENTRY_COLUMNS).eq("invoice_id", id).order("id").range(from, to) as unknown as PromiseLike<{ data: EntryDb[] | null; error: { message: string } | null }>),
+  const [held, settings, subRates] = await Promise.all([
     r.status === "utkast" && r.project_id
       ? supabase.from("time_entries").select(ENTRY_COLUMNS).eq("project_id", r.project_id).eq("billing_hold", true).is("invoice_id", null).eq("status", "approved").eq("billable", true).lte("date", r.period_end ?? "9999-12-31").limit(500)
       : Promise.resolve({ data: [] as EntryDb[] }),
     r.project_id ? getBillingSettings(r.project_id) : Promise.resolve(null),
-    getCurrentProfile(),
+    subprojectRates(r.project_id),
   ]);
   const project = r.project_id ? meta.get(r.project_id) : undefined;
-  const subRates = await subprojectRates(r.project_id);
   const mapEntry = (e: EntryDb) => toEntry(e, project?.hourly_rate ?? null, subRates);
   return {
     ...toSummary(r, meta, names),

@@ -11,7 +11,7 @@ import { dateLocale } from "@/lib/i18n";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayInTz } from "@/lib/timezone";
 import { BILLING_STEPS, fortnoxReady, previousInvoices, isMonth, monthRange, previousMonth, shiftMonth, type BillingStep } from "@/lib/billing";
-import { BillingSteps, MonthNav } from "./BillingSteps";
+import { BillingFlow, MonthNav } from "./BillingSteps";
 import { ReadyList } from "./ReadyList";
 import { InvoiceList } from "./InvoiceList";
 import { FortnoxButton } from "./Fortnox";
@@ -81,10 +81,11 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
           <>
             {isAdmin && <FortnoxButton fortnox={fortnox} openInitially={sp.fortnox === "oppna"} />}
             <MonthNav
-              prev={href({ manad: shiftMonth(month, -1) })}
-              next={href({ manad: shiftMonth(month, 1) })}
-              current={href({ manad: previousMonth(today) })}
+              prev={shiftMonth(month, -1)}
+              next={shiftMonth(month, 1)}
+              current={previousMonth(today)}
               isCurrent={month === previousMonth(today)}
+              statsHref={profile && ["admin", "projektledare"].includes(profile.role) ? `/statistik?vy=manad&d=${from}` : null}
             />
           </>
         }
@@ -96,24 +97,23 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
         </div>
       )}
 
-      <BillingSteps
-        current={step}
+      <BillingFlow
+        month={month}
         steps={[
-          { key: "underlag", href: href({ steg: "underlag" }), count: ready.length, amount: sum(ready) },
-          { key: "granska", href: href({ steg: "granska" }), count: drafts.length, amount: sum(drafts) },
-          { key: "godkanda", href: href({ steg: "godkanda" }), count: approved.length, amount: sum(approved) },
-          { key: "skickade", href: href({ steg: "skickade" }), count: sent.length, amount: sum(sent) },
+          { key: "underlag", count: ready.length, amount: sum(ready) },
+          { key: "granska", count: drafts.length, amount: sum(drafts) },
+          { key: "godkanda", count: approved.length, amount: sum(approved) },
+          { key: "skickade", count: sent.length, amount: sum(sent) },
         ]}
+        panels={{
+          underlag: (
+            <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} isAdmin={isAdmin} todayISO={today} reviewHref={href({ steg: "granska" })} fortnoxConnected={fortnoxConnected} />
+          ),
+          granska: <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} previous={previous} {...next(approved.length ? "godkanda" : "underlag")} />,
+          godkanda: <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} previous={previous} fortnox={fortnox} {...next(drafts.length ? "granska" : "underlag")} />,
+          skickade: <InvoiceList mode="skickade" invoices={sent} isAdmin={isAdmin} {...next(approved.length ? "godkanda" : drafts.length ? "granska" : "underlag")} />,
+        }}
       />
-
-      <div className="mt-8">
-        {step === "underlag" && (
-          <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} isAdmin={isAdmin} todayISO={today} reviewHref={href({ steg: "granska" })} fortnoxConnected={fortnoxConnected} />
-        )}
-        {step === "granska" && <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} previous={previous} {...next(approved.length ? "godkanda" : "underlag")} />}
-        {step === "godkanda" && <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} previous={previous} fortnox={fortnox} {...next(drafts.length ? "granska" : "underlag")} />}
-        {step === "skickade" && <InvoiceList mode="skickade" invoices={sent} isAdmin={isAdmin} {...next(approved.length ? "godkanda" : drafts.length ? "granska" : "underlag")} />}
-      </div>
     </div>
   );
 }

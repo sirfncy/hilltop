@@ -32,12 +32,12 @@ export async function GET(req: Request) {
   };
   const rows = (await getStats(period, person, today)).sort((a, b) => a.name.localeCompare(b.name, "sv"));
   const lines = [
-    [tr("Projekt"), tr("Delprojekt"), tr("Kod"), tr("Planerat (h)"), tr("Arbetstimmar (h)"), tr("Intäkt (kr)")],
+    [tr("Projekt"), tr("Delprojekt"), tr("Kod"), tr("Planerat (h)"), tr("Arbetstimmar (h)"), tr("Debiterbart (h)"), tr("Intäkt (kr)"), tr("Fakturerat (kr)"), tr("Ej fakturerat (kr)")],
     ...rows.flatMap((r) => [
-      [r.name, "", r.code ?? "", num(r.planned), num(r.worked), num(r.amount)],
-      ...r.subs.map((x) => [r.name, tr(x.name), r.code ?? "", "", num(x.worked), ""]),
+      [r.name, "", r.code ?? "", num(r.planned), num(r.worked), num(r.billable), num(r.amount), num(r.invoiced), num(r.uninvoiced)],
+      ...r.subs.map((x) => [r.name, tr(x.name), r.code ?? "", "", num(x.worked), "", "", "", ""]),
     ]),
-    [tr("Totalt"), "", "", num(rows.reduce((s, r) => s + r.planned, 0)), num(rows.reduce((s, r) => s + r.worked, 0)), num(rows.reduce((s, r) => s + r.amount, 0))],
+    [tr("Totalt"), "", "", num(rows.reduce((s, r) => s + r.planned, 0)), num(rows.reduce((s, r) => s + r.worked, 0)), num(rows.reduce((s, r) => s + r.billable, 0)), num(rows.reduce((s, r) => s + r.amount, 0)), num(rows.reduce((s, r) => s + r.invoiced, 0)), num(rows.reduce((s, r) => s + r.uninvoiced, 0))],
   ];
   return file(lines);
 }

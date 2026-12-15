@@ -250,4 +250,15 @@ export const billing: Record<string, string> = {
   "Godkänn och nästa": "Approve and next",
   Förhandsvisning: "Preview",
   "Logga, adress och utseende kommer från Fortnox.": "Logo, address and layout come from Fortnox.",
+
+  // Statistik ↔ fakturering
+  Fakturerat: "Invoiced",
+  "Ej fakturerat": "Not invoiced",
+  "Debiterbart (h)": "Billable (h)",
+  "Fakturerat (kr)": "Invoiced (SEK)",
+  "Ej fakturerat (kr)": "Not invoiced (SEK)",
+  "Statistik för månaden": "Statistics for the month",
+  "Till faktureringen": "Go to invoicing",
+  "{pct} debiterbart": "{pct} billable",
+  "{amount} kvar": "{amount} left",
 };

@@ -219,16 +219,17 @@ export async function approveInvoices(invoiceIds: string[]): Promise<Result & { 
   if (!invoiceIds.length) return { error: tr("Välj minst en faktura.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const { supabase } = await client();
+  // Alla samtidigt – varje faktura godkänns var för sig i databasen, så ett fel stoppar inte de andra
+  const results = await Promise.all(invoiceIds.map((id) => supabase.rpc("invoice_approve", { p_invoice: id })));
   let count = 0;
   let failure: Result = {};
-  for (const id of invoiceIds) {
-    const { error } = await supabase.rpc("invoice_approve", { p_invoice: id });
+  for (const [i, { error }] of results.entries()) {
     if (error) {
-      failure = await fail(error, "Fakturan kunde inte godkännas.");
-      break;
+      if (!failure.error) failure = await fail(error, "Fakturan kunde inte godkännas.");
+      continue;
     }
     count++;
-    revalidatePath(`/fakturering/${id}`);
+    revalidatePath(`/fakturering/${invoiceIds[i]}`);
   }
   refresh();
   if (count) revalidatePath("/tidrapportering");

@@ -10,6 +10,8 @@ type Props = {
   planned: string;
   worked: string;
   amount: string;
+  /** Fakturerat och det som är kvar (null = fakturering visas inte för perioden) */
+  invoiced?: { amount: string; left: string | null } | null;
   subs: { id: string; name: string; worked: string; budget?: Budget | null }[];
   showLabel: string;
   hideLabel: string;
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** Projektrad som kan fällas ut för att visa timmar per delprojekt. */
-export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hideLabel, budget }: Props) {
+export function StatsRowItem({ row, planned, worked, amount, invoiced, subs, showLabel, hideLabel, budget }: Props) {
   const [open, setOpen] = useState(false);
   const expandable = subs.length > 0;
   return (
@@ -49,6 +51,12 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
         <td className="hidden px-3 py-3 text-right tabular-nums text-ink-2 sm:table-cell sm:px-5">{planned}</td>
         <td className="px-3 py-3 sm:px-5 text-right tabular-nums">{worked}</td>
         <td className="px-3 py-3 sm:px-5 text-right tabular-nums">{amount}</td>
+        {invoiced && (
+          <td className="hidden px-3 py-3 text-right tabular-nums md:table-cell sm:px-5">
+            {invoiced.amount}
+            {invoiced.left && <span className="block text-xs text-muted">{invoiced.left}</span>}
+          </td>
+        )}
       </tr>
       {open &&
         subs.map((s) => (
@@ -62,6 +70,7 @@ export function StatsRowItem({ row, planned, worked, amount, subs, showLabel, hi
             <td className="hidden px-3 py-2 sm:table-cell sm:px-5" />
             <td className="px-3 py-2 sm:px-5 text-right text-[13px] tabular-nums">{s.worked}</td>
             <td className="px-3 py-2 sm:px-5" />
+            {invoiced && <td className="hidden px-3 py-2 md:table-cell sm:px-5" />}
           </tr>
         ))}
     </>

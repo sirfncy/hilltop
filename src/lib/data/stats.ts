@@ -4,8 +4,10 @@ import { addDays, startOfWeek, toISODate } from "@/lib/week";
 import { sprintRanges, parse, type SprintRow } from "./allocation";
 import { getProjects } from "./projects";
 import { fetchAll } from "@/lib/supabase/fetchAll";
+import { getBillingStart } from "./billing";
 
 type TimeRow = { project_id: string | null; subproject_id: string | null; hours: number | string; billable: boolean | null };
+type PeriodTimeRow = TimeRow & { date: string; invoice_id: string | null; invoice_hours: number | string | null };
 type TaskRow = { project_id: string; sprint_id: string | null; status: string; estimate_hours: number | string };
 
 export type StatsPeriod = { view: "vecka" | "manad"; from: string; to: string; prev: string; next: string };
@@ -40,7 +42,13 @@ export type StatsRow = {
   code: string | null;
   planned: number;
   worked: number;
+  /** Debiterbara timmar (debiterbar tid på debiterbart projekt, inte delprojekt med 0 kr) */
+  billable: number;
   amount: number;
+  /** Tid på godkända/skickade fakturor (kr, med fakturans justerade timmar) */
+  invoiced: number;
+  /** Debiterbar tid som ännu inte är på en godkänd faktura (kr). Tid före faktureringens start räknas inte. */
+  uninvoiced: number;
   subs: StatsSub[];
 };
 
@@ -49,9 +57,9 @@ export type StatsRow = {
  * Sprintärenden delas lika på sprintens vardagar. Ärenden i "att göra" utan sprint räknas på dagens vecka.
  */
 export async function getStats(period: StatsPeriod, personId: string | null, today: Date): Promise<StatsRow[]> {
-  const projects = await getProjects(true);
+  const [projects, billingStart] = await Promise.all([getProjects(true), getBillingStart()]);
   const rows = new Map<string, StatsRow>(
-    projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0, amount: 0, subs: [] }]),
+    projects.map((p) => [p.id, { id: p.id, name: p.name, code: p.code, planned: 0, worked: 0, billable: 0, amount: 0, invoiced: 0, uninvoiced: 0, subs: [] }]),
   );
 
   if (!isSupabaseConfigured) {
@@ -61,6 +69,12 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     for (const r of rows.values()) {
       [r.planned, r.worked] = (demo[r.id] ?? [0, 0]).map((v) => v * factor) as [number, number];
       r.amount = r.id === "internt" ? 0 : r.worked * 1100;
+      r.billable = r.id === "internt" ? 0 : Math.round(r.worked * 0.9 * 100) / 100;
+      // Demoläge: ungefär två tredjedelar är fakturerat, resten väntar (bara efter faktureringens start)
+      if (period.to >= billingStart) {
+        r.invoiced = Math.round(r.amount * 0.65);
+        r.uninvoiced = r.amount - r.invoiced;
+      }
       // Demoläge: bara Kund AB har delprojekt
       if (r.id === "webb" && r.worked > 0) {
         r.subs = [
@@ -75,8 +89,8 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
 
   const supabase = await createClient();
   // Hämtas sida för sida – annars kapas det vid Supabases tak på ~1000 rader och summorna blir för låga
-  const time = fetchAll<TimeRow>((from, to) => {
-    let q = supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").gte("date", period.from).lte("date", period.to);
+  const time = fetchAll<PeriodTimeRow>((from, to) => {
+    let q = supabase.from("time_entries").select("project_id, subproject_id, hours, billable, date, invoice_id, invoice_hours").eq("status", "approved").gte("date", period.from).lte("date", period.to);
     if (personId) q = q.eq("user_id", personId);
     return q.order("id").range(from, to);
   });
@@ -96,21 +110,36 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     return q.order("id").range(from, to);
   });
 
-  // All debiterad tid sedan starten (oavsett period) – för att jämföra mot projektens budget
-  const allTime = fetchAll<TimeRow>((from, to) =>
-    supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").eq("billable", true).order("id").range(from, to),
-  );
+  const subs = supabase.from("subprojects").select("id, project_id, name, hourly_rate, budget").order("name");
+  // All debiterad tid sedan starten (oavsett period) – för att jämföra mot budget. Bara för projekt som har en
+  // budget: förr hämtades all tid som någonsin rapporterats, vilket gjorde sidan långsammare för varje månad.
+  const allTime = subs.then(({ data }) => {
+    const budgeted = (data ?? []).filter((sp) => sp.budget != null).map((sp) => sp.id as string);
+    if (!budgeted.length) return { data: [] as TimeRow[], error: null };
+    return fetchAll<TimeRow>((from, to) =>
+      supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").eq("billable", true).in("subproject_id", budgeted).order("id").range(from, to),
+    );
+  });
 
   const [{ data: timeRows, error: te }, { data: taskRows, error: ke }, { data: subRows }, { data: rateRows }, { data: allTimeRows }] = await Promise.all([
     time,
     tasks,
-    supabase.from("subprojects").select("id, project_id, name, hourly_rate, budget").order("name"),
+    subs,
     supabase.from("projects").select("id, hourly_rate, billable"),
     allTime,
   ]);
+  // Fakturornas status: tid på ett utkast räknas inte som fakturerad än. Fakturor man inte får se
+  // (andra projektledares kunder) har passerat granskningen i nästan alla fall och räknas som fakturerade.
+  const invoiceIds = [...new Set(timeRows.map((e) => e.invoice_id).filter((id): id is string => !!id))];
+  const drafts = new Set<string>();
+  for (let i = 0; i < invoiceIds.length; i += 100) {
+    const { data } = await supabase.from("invoices").select("id, status").in("id", invoiceIds.slice(i, i + 100));
+    for (const inv of data ?? []) if (inv.status === "utkast") drafts.add(inv.id as string);
+  }
   // Intäkt = godkänd debiterbar tid × projektets timpris (inget pris eller ej debiterbart projekt = 0).
   // Har delprojektet ett eget timpris används det i stället (0 kr = aldrig fakturerat).
   const rates = new Map((rateRows ?? []).map((r) => [r.id as string, r.billable !== false && r.hourly_rate != null ? Number(r.hourly_rate) : 0]));
+  const billableProject = new Set((rateRows ?? []).filter((r) => r.billable !== false).map((r) => r.id as string));
   const subRate = new Map((subRows ?? []).filter((sp) => sp.hourly_rate != null).map((sp) => [sp.id as string, Number(sp.hourly_rate)]));
   const subName = new Map((subRows ?? []).map((sp) => [sp.id as string, sp.name as string]));
   const subBudget = new Map((subRows ?? []).filter((sp) => sp.budget != null).map((sp) => [sp.id as string, Number(sp.budget)]));
@@ -137,7 +166,13 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     const h = Number(e.hours);
     r.worked += h;
     const subRateOverride = e.subproject_id ? subRate.get(e.subproject_id) : undefined;
-    if (e.billable) r.amount += h * (subRateOverride ?? rates.get(e.project_id) ?? 0);
+    const rate = subRateOverride ?? rates.get(e.project_id) ?? 0;
+    if (e.billable && billableProject.has(e.project_id) && subRateOverride !== 0) r.billable += h;
+    if (e.billable) {
+      r.amount += h * rate;
+      if (e.invoice_id && !drafts.has(e.invoice_id)) r.invoiced += Number(e.invoice_hours ?? h) * rate;
+      else if (e.date >= billingStart) r.uninvoiced += h * rate;
+    }
     const subId = e.subproject_id && subName.has(e.subproject_id) ? e.subproject_id : null;
     if (subId) {
       const sub = r.subs.find((x) => x.id === subId);
@@ -173,6 +208,9 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   }
   return [...rows.values()];
 }
+
+/** Månaden (YYYY-MM) som perioden faktureras i – för länken till Fakturering. */
+export const billingMonthOf = (period: StatsPeriod) => period.to.slice(0, 7);
 
 /** Rader som har något att visa, störst först. */
 export const visibleRows = (rows: StatsRow[]) => rows.filter((r) => r.planned > 0 || r.worked > 0).sort((a, b) => b.worked + b.planned - (a.worked + a.planned));
