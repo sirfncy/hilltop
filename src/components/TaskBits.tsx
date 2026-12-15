@@ -340,7 +340,15 @@ function useTaskKeys(text: string, enabled: boolean): Map<string, ResolvedTask |
 
 const URL_RE = /https?:\/\/[^\s<>"']+/;
 const BOLD_RE = /\*\*([^*\n]+)\*\*/;
-const RICH_TEXT = new RegExp(`(${URL_RE.source})|${BOLD_RE.source}|\\b([A-Z][A-Z0-9]{1,9}-\\d{1,6})\\b`, "g");
+// _kursiv_ bara som egna ord, så att t.ex. fil_namn_här inte blir kursivt
+const ITALIC_RE = /(?<![\w])_([^_\n]+)_(?![\w])/;
+const STRIKE_RE = /~~([^~\n]+)~~/;
+const CODE_RE = /`([^`\n]+)`/;
+// "#" framför en nyckel (så skrivs länkade ärenden in) visas inte – bara kortet
+const RICH_TEXT = new RegExp(
+  `(${URL_RE.source})|${BOLD_RE.source}|${ITALIC_RE.source}|${STRIKE_RE.source}|${CODE_RE.source}|#?\\b([A-Z][A-Z0-9]{1,9}-\\d{1,6})\\b`,
+  "g",
+);
 
 /** Kortar en lång URL till domän + lite av sökvägen, för en kompakt chip. */
 function shortenUrl(url: string): string {
@@ -369,7 +377,7 @@ export function UrlChip({ url }: { url: string }) {
   );
 }
 
-/** Vanlig text där ärendenycklar blir ärendekort, långa URL:er kompakta chips och **fet** text fetstil. */
+/** Vanlig text där ärendenycklar blir ärendekort, långa URL:er kompakta chips och **fet**, _kursiv_, ~~genomstruken~~ och `kod` formateras. */
 function withRichText(text: string, found: Map<string, ResolvedTask | null>, keyPrefix: string): React.ReactNode {
   const matches = [...text.matchAll(RICH_TEXT)];
   if (!matches.length) return text;
@@ -383,11 +391,22 @@ function withRichText(text: string, found: Map<string, ResolvedTask | null>, key
       nodes.push(<UrlChip key={`${keyPrefix}-u-${i}`} url={full} />);
     } else if (m[2] != null) {
       nodes.push(<strong key={`${keyPrefix}-b-${i}`}>{m[2]}</strong>);
+    } else if (m[3] != null) {
+      nodes.push(<em key={`${keyPrefix}-i-${i}`}>{m[3]}</em>);
+    } else if (m[4] != null) {
+      nodes.push(<s key={`${keyPrefix}-s-${i}`}>{m[4]}</s>);
+    } else if (m[5] != null) {
+      nodes.push(
+        <code key={`${keyPrefix}-c-${i}`} className="rounded bg-subtle px-1 py-px font-mono text-[0.85em] text-ink">
+          {m[5]}
+        </code>,
+      );
     } else {
-      const t = found.get(full);
+      const key = m[6];
+      const t = found.get(key);
       if (t) {
         const href = t.project_id ? `/projekt/${t.project_id}?arende=${t.id}` : null;
-        nodes.push(<TaskChip key={`${keyPrefix}-k-${i}`} title={t.title} taskKey={full} status={t.status} href={href} />);
+        nodes.push(<TaskChip key={`${keyPrefix}-k-${i}`} title={t.title} taskKey={key} status={t.status} href={href} />);
       } else nodes.push(full);
     }
     last = idx + full.length;
@@ -405,20 +424,31 @@ export function MentionText({ text: raw, people, linkTasks = false }: { text: st
   // "- " i början av en rad blir en punktlista (skrivs in via formateringsknappen vid kommentarer)
   const text = linkTasks ? raw.replace(/^- /gm, "• ") : raw;
   const found = useTaskKeys(text, linkTasks);
-  const parts = splitMentions(text, people);
   const plain = (s: string, k: string) => (linkTasks ? withRichText(s, found, k) : s);
-  if (!parts) return <>{plain(text, "t")}</>;
+  const line = (s: string, k: string) => {
+    const parts = splitMentions(s, people);
+    if (!parts) return plain(s, k);
+    return parts.map((part, i) =>
+      i % 2 === 1 ? (
+        <span key={`${k}-${i}`} className="mention-chip">
+          {part}
+        </span>
+      ) : (
+        <span key={`${k}-${i}`}>{plain(part, `${k}-${i}`)}</span>
+      ),
+    );
+  };
+  if (!linkTasks || !/^> /m.test(text)) return <>{line(text, "t")}</>;
+  // "> " i början av en rad blir ett citat med ett streck till vänster
+  const rows = text.split("\n");
   return (
     <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <span key={i} className="mention-chip">
-            {part}
-          </span>
-        ) : (
-          <span key={i}>{plain(part, String(i))}</span>
-        ),
-      )}
+      {rows.map((r, i) => (
+        <span key={i}>
+          {r.startsWith("> ") ? <span className="inline-block w-full border-l-2 border-line-strong pl-2.5 text-muted">{line(r.slice(2), `q${i}`)}</span> : line(r, `r${i}`)}
+          {i < rows.length - 1 && "\n"}
+        </span>
+      ))}
     </>
   );
 }

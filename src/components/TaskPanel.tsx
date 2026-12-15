@@ -3,7 +3,7 @@
 import { notifyTimersChanged } from "@/lib/dockEvents";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDownUp, Bold, Check, ChevronDown, CornerLeftUp, FileText, Link2, KanbanSquare, List as ListIcon, Pause, Paperclip, Pencil, Play, Plus, Timer, X } from "lucide-react";
+import { ArrowDownUp, Check, ChevronDown, CornerLeftUp, FileText, Link2, KanbanSquare, Pause, Paperclip, Pencil, Play, Plus, Timer, X } from "lucide-react";
 import {
   addComment,
   discardTaskTimer,
@@ -30,6 +30,7 @@ import { setSupportType } from "@/lib/actions/support";
 import { customerStatus } from "@/lib/support";
 import { Reactions } from "./Reactions";
 import { TaskChip } from "./TaskChip";
+import { CommentEditor, type CommentEditorHandle } from "./CommentEditor";
 import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
 import { PanelSkeleton, Skeleton } from "./Skeletons";
 import { AddMenu, TaskLinks, type AddKind } from "./TaskLinks";
@@ -280,7 +281,7 @@ export function TaskPanel({
         </header>
 
         {/* Mobil: en enda kolumn som rullar i sin helhet (fälten under texten). Större skärmar: två kolumner med egen scroll. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+        <div className="flex max-h-full min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
           {/* Vänster kolumn: titel, beskrivning, deluppgifter/checklista/länkar, sen kommentarerna – egen scroll */}
           <div className="flex min-w-0 flex-col md:flex-1 md:border-r md:border-line">
             <div ref={scroller} className="px-4 py-5 sm:px-6 md:flex-1 md:overflow-y-auto">
@@ -1089,34 +1090,8 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const [focused, setFocused] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  const textarea = useRef<HTMLTextAreaElement>(null);
-
-  const wrapSelection = (wrapper: string) => {
-    const el = textarea.current;
-    if (!el) return;
-    const { selectionStart: start, selectionEnd: end } = el;
-    const selected = body.slice(start, end) || tr("text");
-    const next = `${body.slice(0, start)}${wrapper}${selected}${wrapper}${body.slice(end)}`;
-    setBody(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + wrapper.length, start + wrapper.length + selected.length);
-    });
-  };
-
-  const toggleBulletList = () => {
-    const el = textarea.current;
-    if (!el) return;
-    const { selectionStart: start, selectionEnd: end } = el;
-    const lineStart = body.lastIndexOf("\n", start - 1) + 1;
-    const selected = body.slice(lineStart, end);
-    const lines = selected.split("\n").map((l) => (l.startsWith("- ") ? l.slice(2) : `- ${l}`));
-    const next = `${body.slice(0, lineStart)}${lines.join("\n")}${body.slice(end)}`;
-    setBody(next);
-    requestAnimationFrame(() => el.focus());
-  };
+  const editor = useRef<CommentEditorHandle>(null);
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
@@ -1153,13 +1128,15 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
         return;
       }
       setBody("");
+      editor.current?.clear();
       setFiles([]);
       await onSaved();
     });
 
   return (
     <form
-      className="border-t border-line px-4 py-4 sm:px-6"
+      // Alltid längst ner: på mobil följer den med när man rullar, på större skärmar ligger den under kommentarskolumnen
+      className="sticky bottom-0 z-10 border-t border-line bg-surface px-4 pb-5 pt-4 sm:px-6"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
@@ -1170,48 +1147,14 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
         addFiles(e.dataTransfer.files);
       }}
     >
-      {focused && (
-        <div className="mb-1.5 flex items-center gap-0.5">
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              wrapSelection("**");
-            }}
-            aria-label={tr("Fet text")}
-            className="rounded p-1 text-muted hover:bg-subtle hover:text-ink"
-          >
-            <Bold size={14} />
-          </button>
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              toggleBulletList();
-            }}
-            aria-label={tr("Punktlista")}
-            className="rounded p-1 text-muted hover:bg-subtle hover:text-ink"
-          >
-            <ListIcon size={14} />
-          </button>
-        </div>
-      )}
-      <MentionTextarea
-        value={body}
+      <CommentEditor
+        ref={editor}
         people={people}
-        linkTasks
         excludeTaskId={taskId}
-        textareaRef={textarea}
-        onValueChange={setBody}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
-        }}
+        onChange={setBody}
+        onSubmit={submit}
         placeholder={tr("Skriv en kommentar… @ nämner någon, # länkar ett ärende")}
-        aria-label={tr("Ny kommentar")}
-        rows={2}
-        className="field-sizing-content max-h-48 min-h-14 w-full resize-none rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
+        label={tr("Ny kommentar")}
       />
 
       {files.length > 0 && (
