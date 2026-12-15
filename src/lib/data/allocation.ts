@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours } from "@/lib/settings";
-import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
+import { addDays, isoWeekNumber, sprintWeeks, startOfWeek, toISODate } from "@/lib/week";
 import { DEMO_PEOPLE } from "./people";
 import { getProjects } from "./projects";
 import type { Person } from "@/lib/types";
@@ -49,17 +49,6 @@ export type AllocationView = {
 export type SprintRow = { id: string; project_id: string; status: "planned" | "active"; starts_on: string | null; ends_on: string | null };
 
 export const parse = (iso: string) => new Date(`${iso}T12:00`);
-
-/** Vardagar (mån–fre) från och med `from` till och med `to`, grupperade per veckans måndag. */
-export function weekdaysPerWeek(from: Date, to: Date) {
-  const result = new Map<string, number>();
-  for (let d = new Date(from); d <= to; d = addDays(d, 1)) {
-    if (d.getDay() === 0 || d.getDay() === 6) continue;
-    const key = toISODate(startOfWeek(d));
-    result.set(key, (result.get(key) ?? 0) + 1);
-  }
-  return result;
-}
 
 /** Start/slut för varje sprint. Planerade börjar dagen efter projektets aktiva sprint (annars nästa måndag). */
 export function sprintRanges(sprints: SprintRow[], today: Date) {
@@ -180,24 +169,9 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
       const range = ranges.get(t.sprint_id);
       const hours = Number(t.estimate_hours);
       if (!range || !(hours > 0)) continue;
-      // Det som är kvar att göra kan bara göras från och med den här veckan: veckor som redan passerat räknas bort,
-      // och en sprint som borde ha tagit slut lägger allt på den här veckan
-      const thisMonday = startOfWeek(today);
-      if (range.to < thisMonday) {
-        const wk = toISODate(thisMonday);
-        if (weekSet.has(wk)) addSprint(cells, t.assignee_id, wk, t.project_id, hours);
-        continue;
-      }
-      const from = range.from < thisMonday ? thisMonday : range.from;
-      // Ärendets tid delas lika på sprintens återstående veckor (2 veckor = 50/50)
-      const days = weekdaysPerWeek(from, range.to);
-      const weeksInSprint = [...days.keys()];
-      if (weeksInSprint.length === 0) {
-        // Sprinten tar slut en helg – lägg allt i den veckan
-        const wk = toISODate(startOfWeek(from));
-        if (weekSet.has(wk)) addSprint(cells, t.assignee_id, wk, t.project_id, hours);
-        continue;
-      }
+      // En sprint är högst två veckor: tiden delas lika på dem (50/50). Veckor som redan passerat räknas
+      // bort, och en sprint som borde ha tagit slut lägger allt på den här veckan.
+      const weeksInSprint = sprintWeeks(range.from, range.to, today);
       for (const week of weeksInSprint) {
         if (weekSet.has(week)) addSprint(cells, t.assignee_id, week, t.project_id, hours / weeksInSprint.length);
       }

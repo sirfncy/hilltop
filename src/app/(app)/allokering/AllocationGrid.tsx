@@ -730,61 +730,58 @@ function CellPopover({
       {rows.length > 0 && (
         <ul className="mt-4">
           {/* En rad per kund: uträknad sprinttid och allokerad tid läggs ihop */}
-          {rows.flatMap((i) => {
+          {rows.map((i) => {
             const name = nameOf(i.projectId);
             const details = i.blocks.flatMap((b) => [b.taskId ? tasks.find((t) => t.id === b.taskId)?.label : null, b.note]).filter(Boolean) as string[];
             const sprint = sprintPart(i);
             const alloc = allocPart(i);
-            // En rad per stapel: sprinttiden (räknas fram ur sprinten) och den allokerade tiden var för sig
-            const parts: { kind: "sprint" | "alloc"; hours: number }[] = [];
-            if (i.blocks.length > 0 || alloc > 0) parts.push({ kind: "alloc", hours: alloc });
-            if (sprint > 0) parts.push({ kind: "sprint", hours: sprint });
-            return parts.map(({ kind, hours }) => {
-              const save = (h: number) =>
-                kind === "sprint"
-                  ? saveSprintHours(person.id, i.projectId, week.start, h)
-                  : i.sprintAuto >= 0.04
-                    ? setBlockHours(i, h) // sprinten rörs inte
-                    : setProjectHours(i, h); // tar också hand om en kvarglömd justering
-              return (
-                <li key={`${i.projectId}-${kind}`} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 truncate text-sm text-ink">
-                      {kind === "sprint" && <Flag size={12} className="shrink-0 text-muted" aria-hidden />}
-                      <span className="truncate">{name}</span>
+            // Har kunden en sprint den här veckan får raden ett eget fält för sprinttiden, framför det vanliga
+            const hasSprint = i.sprintAuto >= 0.04;
+            const saveAlloc = (h: number) => (hasSprint ? setBlockHours(i, h) : setProjectHours(i, h));
+            return (
+              <li key={i.projectId} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm text-ink">{name}</div>
+                  {details.map((d, n) => (
+                    <div key={n} className="truncate text-xs text-muted">
+                      {d}
                     </div>
-                    {kind === "sprint" ? (
-                      <div className="truncate text-xs text-muted">{tr("Sprinttid – räknas fram ur sprinten")}</div>
-                    ) : (
-                      details.map((d, n) => (
-                        <div key={n} className="truncate text-xs text-muted">
-                          {d}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                  <HoursInput
-                    key={hours}
-                    value={hours}
-                    label={kind === "sprint" ? tr("Sprinttid för {name}", { name }) : tr("Timmar för {name}", { name })}
-                    disabled={pending || !canManage}
-                    onSave={(h) => run(() => save(h))}
-                  />
-                  <span className="text-xs text-muted">h</span>
-                  {canManage && (
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => run(() => save(0))}
-                      aria-label={kind === "sprint" ? tr("Ta bort sprinttid för {name}", { name }) : tr("Ta bort allokering för {name}", { name })}
-                      className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </li>
-              );
-            });
+                  ))}
+                </div>
+                {hasSprint && (
+                  <span className="flex items-center gap-0.5 text-muted" title={tr("Tiden kommer från sprinten")}>
+                    <Flag size={12} className="shrink-0" aria-hidden />
+                    <HoursInput
+                      className="w-10"
+                      key={sprint}
+                      value={sprint}
+                      label={tr("Sprinttid för {name}", { name })}
+                      disabled={pending || !canManage}
+                      onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h))}
+                    />
+                  </span>
+                )}
+                <HoursInput
+                  key={alloc}
+                  value={alloc}
+                  label={tr("Timmar för {name}", { name })}
+                  disabled={pending || !canManage}
+                  onSave={(h) => run(() => saveAlloc(h))}
+                />
+                <span className="text-xs text-muted">h</span>
+                {canManage && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => run(() => setProjectHours(i, 0))}
+                    aria-label={tr("Ta bort allokering för {name}", { name })}
+                    className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </li>
+            );
           })}
         </ul>
       )}
@@ -938,7 +935,7 @@ function BlockDialog({
 
 /** Timmar som går att ändra direkt i listan. Sparas med Enter eller när fältet lämnas. */
 /** Timmar som går att skriva in direkt i raden. Sparas när fältet lämnas eller med Enter. */
-function HoursInput({ value, label, disabled, onSave }: { value: number; label: string; disabled: boolean; onSave: (hours: number) => void }) {
+function HoursInput({ value, label, disabled, onSave, className = "w-14" }: { value: number; label: string; disabled: boolean; onSave: (hours: number) => void; className?: string }) {
   const [text, setText] = useState(value > 0 ? num(value) : "");
 
   function commit() {
@@ -957,7 +954,7 @@ function HoursInput({ value, label, disabled, onSave }: { value: number; label: 
       onChange={(e) => setText(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      className="w-14 rounded-md border border-transparent px-1.5 py-0.5 text-right text-ink outline-none placeholder:text-muted hover:border-line focus:border-primary"
+      className={`${className} rounded-md border border-transparent px-1.5 py-0.5 text-right text-ink outline-none placeholder:text-muted hover:border-line focus:border-primary`}
     />
   );
 }
