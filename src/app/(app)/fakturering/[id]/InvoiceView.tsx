@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ArrowLeft, Check, Lock, Pencil, Plus, RefreshCw, Settings, Trash2, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, Lock, Pencil, Plus, RefreshCw, Send, Settings, Trash2, Undo2, X } from "lucide-react";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { Avatar } from "@/components/AssigneeMenu";
@@ -17,6 +17,8 @@ import {
   invoiceIssues,
   STATUS_STEP,
   EMPTY_BILLING_SETTINGS,
+  fortnoxReady,
+  type FortnoxInfo,
   type InvoiceDetail,
   type InvoiceEntry,
   type InvoiceRow,
@@ -35,6 +37,7 @@ import {
   updateInvoiceRow,
   type InvoicePatch,
 } from "@/lib/actions/billing";
+import { sendInvoicesToFortnox } from "@/lib/actions/fortnox";
 import { BillingSettingsPanel, Chip, GroupingChoice, StatusChip } from "../BillingBits";
 
 type Run = (action: () => Promise<{ error?: string }>, after?: () => void) => void;
@@ -49,7 +52,7 @@ const primaryBtn =
  * gör tid ej debiterbar, justerar debiterade timmar, lägger till egna rader och fyller i uppgifterna.
  * Godkänd = låst (kan öppnas igen tills den är skickad). Skickad = bara läsning.
  */
-export function InvoiceView({ invoice: inv, todayISO }: { invoice: InvoiceDetail; todayISO: string }) {
+export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoice: InvoiceDetail; todayISO: string; fortnox?: FortnoxInfo | null }) {
   const tr = useT();
   const locale = useLocale();
   const loc = dateLocale(locale);
@@ -59,6 +62,17 @@ export function InvoiceView({ invoice: inv, todayISO }: { invoice: InvoiceDetail
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const draft = inv.status === "utkast";
+  const [sentMessage, setSentMessage] = useState<string | null>(null);
+  const canFortnox = inv.can_send && fortnoxReady(fortnox);
+  const sending = inv.fortnox_status === "sending";
+
+  const sendToFortnox = () =>
+    act("fortnox", async () => {
+      const res = await sendInvoicesToFortnox([inv.id]);
+      const r = res.results?.[0];
+      if (r?.document_number) setSentMessage(tr("Fakturan skapades i Fortnox som faktura {nr}.", { nr: r.document_number }));
+      return { error: res.error ?? r?.error };
+    });
 
   const run: Run = (action, after) =>
     startTransition(async () => {
@@ -144,9 +158,21 @@ export function InvoiceView({ invoice: inv, todayISO }: { invoice: InvoiceDetail
                 {tr("Öppna igen")}
               </button>
               {inv.can_send && (
-                <button type="button" onClick={() => act("sent", async () => markInvoicesSent([inv.id]))} disabled={pending} className={primaryBtn}>
+                <button
+                  type="button"
+                  onClick={() => act("sent", async () => markInvoicesSent([inv.id]))}
+                  disabled={pending || sending}
+                  title={canFortnox ? tr("För en faktura som redan har skapats i Fortnox på annat sätt") : undefined}
+                  className={canFortnox ? btn : primaryBtn}
+                >
                   {isBusy("sent") ? <Spinner size={14} /> : <Check size={15} />}
                   {tr("Markera som skickad")}
+                </button>
+              )}
+              {canFortnox && (
+                <button type="button" onClick={sendToFortnox} disabled={pending || sending || !inv.fortnox_customer_number} className={primaryBtn}>
+                  {isBusy("fortnox") || sending ? <Spinner size={14} /> : <Send size={14} />}
+                  {sending ? tr("Skickas…") : tr("Skicka till Fortnox")}
                 </button>
               )}
             </>
@@ -157,6 +183,12 @@ export function InvoiceView({ invoice: inv, todayISO }: { invoice: InvoiceDetail
       <Progress status={inv.status} />
 
       {error && <Notice tone="error">{error}</Notice>}
+      {sentMessage && <Notice tone="success">{sentMessage}</Notice>}
+      {!error && inv.status === "klar" && inv.fortnox_status === "error" && (
+        <Notice tone="error" title={tr("Fakturan kunde inte skickas till Fortnox")}>
+          {tr(inv.fortnox_error ?? "Okänt fel")}
+        </Notice>
+      )}
       {draft && blocking.length > 0 && (
         <Notice tone="warning" title={tr("Det här behöver ordnas innan fakturan kan godkännas")}>
           <ul className="list-disc pl-4">
@@ -168,9 +200,13 @@ export function InvoiceView({ invoice: inv, todayISO }: { invoice: InvoiceDetail
       )}
       {inv.status === "klar" && (
         <Notice tone="info" title={tr("Godkänd och låst")}>
-          {inv.can_send
-            ? tr("Tiden kan inte ändras. Skapa fakturan i Fortnox och markera den som skickad, eller öppna den igen om något behöver rättas.")
-            : tr("Tiden kan inte ändras. Admin skickar fakturan. Behöver något rättas kan du öppna den igen.")}
+          {!inv.can_send
+            ? tr("Tiden kan inte ändras. Admin skickar fakturan. Behöver något rättas kan du öppna den igen.")
+            : canFortnox
+              ? inv.fortnox_customer_number
+                ? tr("Tiden kan inte ändras. Skicka fakturan till Fortnox – den skapas där som ej bokförd – eller öppna den igen om något behöver rättas.")
+                : tr("Fakturan har inget Fortnox kundnummer. Lägg till det under kundens faktureringsuppgifter (kugghjulet vid Uppgifter) innan den skickas.")
+              : tr("Tiden kan inte ändras. Skapa fakturan i Fortnox och markera den som skickad, eller öppna den igen om något behöver rättas.")}
         </Notice>
       )}
 
@@ -192,6 +228,7 @@ export function InvoiceView({ invoice: inv, todayISO }: { invoice: InvoiceDetail
           name={inv.project_name}
           settings={inv.settings ?? EMPTY_BILLING_SETTINGS}
           draftId={draft ? inv.id : null}
+          fortnoxConnected={fortnoxReady(fortnox)}
           onClose={() => setSettingsOpen(false)}
         />
       )}

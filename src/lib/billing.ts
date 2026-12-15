@@ -81,6 +81,9 @@ export type InvoiceSummary = {
   invoice_date: string | null;
   fortnox_customer_number: string | null;
   fortnox_document_number: string | null;
+  /** Skickas till Fortnox just nu, skickad dit, eller misslyckades (fortnox_error) */
+  fortnox_status: "sending" | "sent" | "error" | null;
+  fortnox_error: string | null;
   approved_at: string | null;
   approved_by_name: string | null;
   sent_at: string | null;
@@ -150,6 +153,24 @@ export type InvoiceDetail = InvoiceSummary & {
   /** Admin – får skicka */
   can_send: boolean;
 };
+
+/** Fortnox-kopplingen som den visas under Fakturering (utan nycklar). */
+export type FortnoxInfo = {
+  /** Nycklarna för Fortnox finns på servern */
+  configured: boolean;
+  connected: boolean;
+  company_name: string | null;
+  organization_number: string | null;
+  connected_at: string | null;
+  connected_by_name: string | null;
+  /** Fortnox godtar inte längre kopplingen – admin behöver koppla igen */
+  needs_reconnect: boolean;
+  /** Artikel i Fortnox för tidsrader */
+  article_number: string | null;
+};
+
+/** Går det att skicka till Fortnox just nu? */
+export const fortnoxReady = (f: FortnoxInfo | null | undefined) => Boolean(f?.configured && f.connected && !f.needs_reconnect);
 
 /** Saker som behöver ordnas innan fakturan kan godkännas eller skickas. */
 export function invoiceIssues(i: Pick<InvoiceSummary, "missing_price" | "row_count" | "amount" | "fortnox_customer_number">): string[] {

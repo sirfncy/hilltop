@@ -4,6 +4,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getAppSettingsRow } from "@/lib/settings";
 import { fetchAll } from "@/lib/supabase/fetchAll";
+import { getFortnoxStatus } from "@/lib/fortnox";
 import type { Profile } from "@/lib/types";
 import {
   DEFAULT_BILLING_START,
@@ -11,6 +12,7 @@ import {
   type BillingCustomer,
   type BillingGrouping,
   type BillingSettings,
+  type FortnoxInfo,
   type InvoiceDetail,
   type InvoiceEntry,
   type InvoiceRow,
@@ -40,6 +42,30 @@ export async function getBillingStart(): Promise<string> {
   if (!isSupabaseConfigured) return DEFAULT_BILLING_START;
   const v = (await getAppSettingsRow())?.billing_start_date;
   return typeof v === "string" ? v : DEFAULT_BILLING_START;
+}
+
+/** Fortnox-kopplingen (utan nycklar) för den som får fakturera. */
+export async function getFortnoxInfo(): Promise<FortnoxInfo> {
+  if (!isSupabaseConfigured) {
+    return { configured: true, connected: true, company_name: "Demo AB", organization_number: "556000-0000", connected_at: "2026-12-01T09:00:00Z", connected_by_name: "Admin Andersson", needs_reconnect: false, article_number: "1" };
+  }
+  const [status, settings] = await Promise.all([getFortnoxStatus(), getAppSettingsRow()]);
+  let connectedBy: string | null = null;
+  if (status.connected_by) {
+    const supabase = await createClient();
+    const { data } = await supabase.from("profiles").select("full_name, email").eq("id", status.connected_by).maybeSingle();
+    connectedBy = (data?.full_name as string | null) ?? (data?.email as string | null) ?? null;
+  }
+  return {
+    configured: status.configured,
+    connected: status.connected,
+    company_name: status.company_name,
+    organization_number: status.organization_number,
+    connected_at: status.connected_at,
+    connected_by_name: connectedBy,
+    needs_reconnect: status.needs_reconnect,
+    article_number: (settings?.fortnox_article_number as string | null) ?? null,
+  };
 }
 
 type ProjectMeta = { id: string; name: string; code: string | null; icon_url: string | null; project_manager_id: string | null; hourly_rate: number | null };
@@ -105,6 +131,8 @@ type InvoiceDbRow = {
   currency: string;
   fortnox_customer_number: string | null;
   fortnox_document_number: string | null;
+  fortnox_status: InvoiceSummary["fortnox_status"];
+  fortnox_error: string | null;
   approved_at: string | null;
   approved_by: string | null;
   sent_at: string | null;
@@ -114,7 +142,7 @@ type InvoiceDbRow = {
 };
 
 const INVOICE_COLUMNS =
-  "id, project_id, status, period_start, period_end, amount, invoice_date, payment_terms_days, your_reference, order_reference, invoice_text, grouping, vat_rate, currency, fortnox_customer_number, fortnox_document_number, approved_at, approved_by, sent_at, sent_by, created_at, invoice_rows(quantity, unit, unit_price)";
+  "id, project_id, status, period_start, period_end, amount, invoice_date, payment_terms_days, your_reference, order_reference, invoice_text, grouping, vat_rate, currency, fortnox_customer_number, fortnox_document_number, fortnox_status, fortnox_error, approved_at, approved_by, sent_at, sent_by, created_at, invoice_rows(quantity, unit, unit_price)";
 
 function toSummary(r: InvoiceDbRow, meta: Map<string, ProjectMeta>, names: Map<string, string | null>): InvoiceSummary {
   const p = r.project_id ? meta.get(r.project_id) : undefined;
@@ -136,6 +164,8 @@ function toSummary(r: InvoiceDbRow, meta: Map<string, ProjectMeta>, names: Map<s
     invoice_date: r.invoice_date,
     fortnox_customer_number: r.fortnox_customer_number,
     fortnox_document_number: r.fortnox_document_number,
+    fortnox_status: r.fortnox_status,
+    fortnox_error: r.fortnox_error,
     approved_at: r.approved_at,
     approved_by_name: r.approved_by ? (names.get(r.approved_by) ?? null) : null,
     sent_at: r.sent_at,
@@ -308,6 +338,8 @@ const DEMO_SUMMARY_BASE = {
   missing_price: false,
   invoice_date: null,
   fortnox_document_number: null,
+  fortnox_status: null,
+  fortnox_error: null,
   approved_at: null,
   approved_by_name: null,
   sent_at: null,
@@ -319,8 +351,8 @@ function demoInvoices(): InvoiceSummary[] {
   return [
     { ...DEMO_SUMMARY_BASE, id: "demo-draft", project_id: "webb", project_name: "Kund AB", code: "WEB", manager_name: "Anna Berg", status: "utkast", amount: 47450, hours: 36.5, row_count: 5, fortnox_customer_number: "1042" },
     { ...DEMO_SUMMARY_BASE, id: "demo-approved", project_id: "strand", project_name: "Strandhotellet", code: "STR", manager_name: "Anna Berg", status: "klar", amount: 28600, hours: 26, row_count: 2, fortnox_customer_number: "1017", invoice_date: "2026-12-03", approved_at: "2026-12-03T09:12:00Z", approved_by_name: "Anna Berg" },
-    { ...DEMO_SUMMARY_BASE, id: "demo-sent-1", project_id: "webb", project_name: "Kund AB", code: "WEB", manager_name: "Anna Berg", status: "skickad", period_start: "2026-10-01", period_end: "2026-10-31", amount: 81400, hours: 74, fortnox_customer_number: "1042", invoice_date: "2026-11-03", approved_at: "2026-11-02T14:00:00Z", approved_by_name: "Anna Berg", sent_at: "2026-11-03T08:30:00Z", sent_by_name: "Admin Andersson", fortnox_document_number: "1187" },
-    { ...DEMO_SUMMARY_BASE, id: "demo-sent-2", project_id: "app", project_name: "Fjällstugan", code: "APP", manager_name: "Maja Ek", status: "skickad", period_start: "2026-10-01", period_end: "2026-10-31", amount: 39600, hours: 36, fortnox_customer_number: "1001", invoice_date: "2026-11-03", approved_at: "2026-11-02T15:00:00Z", approved_by_name: "Maja Ek", sent_at: "2026-11-03T08:30:00Z", sent_by_name: "Admin Andersson", fortnox_document_number: "1188" },
+    { ...DEMO_SUMMARY_BASE, id: "demo-sent-1", project_id: "webb", project_name: "Kund AB", code: "WEB", manager_name: "Anna Berg", status: "skickad", period_start: "2026-10-01", period_end: "2026-10-31", amount: 81400, hours: 74, fortnox_customer_number: "1042", invoice_date: "2026-11-03", approved_at: "2026-11-02T14:00:00Z", approved_by_name: "Anna Berg", sent_at: "2026-11-03T08:30:00Z", sent_by_name: "Admin Andersson", fortnox_document_number: "1187", fortnox_status: "sent" },
+    { ...DEMO_SUMMARY_BASE, id: "demo-sent-2", project_id: "app", project_name: "Fjällstugan", code: "APP", manager_name: "Maja Ek", status: "skickad", period_start: "2026-10-01", period_end: "2026-10-31", amount: 39600, hours: 36, fortnox_customer_number: "1001", invoice_date: "2026-11-03", approved_at: "2026-11-02T15:00:00Z", approved_by_name: "Maja Ek", sent_at: "2026-11-03T08:30:00Z", sent_by_name: "Admin Andersson", fortnox_document_number: "1188", fortnox_status: "sent" },
   ];
 }
 

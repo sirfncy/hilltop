@@ -53,6 +53,24 @@ Gör det här en gång, så kan alla koppla sin egen kalender under **Inställni
 
 Hilltop läser bara kalendern – ingenting ändras där. Du kan koppla från när du vill.
 
+## 3c. Koppla Fortnox (fakturering)
+
+Gör det här en gång. Sedan kopplar en admin Fortnox för hela företaget under **Fakturering → Fortnox**.
+
+1. Skaffa en utvecklarlicens i Fortnox (läggs på ert konto av Fortnox) och logga in i
+   [Fortnox Developer Portal](https://www.fortnox.se/developer/developer-portal).
+2. Skapa en integration. Slå på **Service account** (kopplingen hör då till företaget, inte till personen som kopplar).
+3. Välj behörigheterna (scopes) *Fakturering (invoice)*, *Kund (customer)*, *Företagsinformation*, *Inställningar (settings)* och *Artikel*.
+4. Lägg till Redirect URI: `http://localhost:3000/api/fortnox/callback` och den riktiga adressen,
+   t.ex. `https://hilltop.oddhill.se/api/fortnox/callback`.
+5. Lägg in *Client ID* och *Client secret* som `FORTNOX_CLIENT_ID` och `FORTNOX_CLIENT_SECRET`
+   (i `.env.local` och i Vercel). `SUPABASE_SECRET_KEY` och `TOKEN_ENCRYPTION_KEY` behöver också finnas.
+6. I appen: **Fakturering → Fortnox → Koppla Fortnox**. Den som godkänner måste vara systemadministratör i Fortnox.
+
+Godkända fakturor skickas sedan med **Skicka till Fortnox** och skapas där som ej bokförda fakturor –
+bokför och skicka dem till kunden i Fortnox som vanligt. Kopplingen håller i 45 dagar efter senaste användning;
+går den ut syns det under Fakturering och en admin kopplar igen.
+
 ## 4. Roller
 
 | Roll | Ser |

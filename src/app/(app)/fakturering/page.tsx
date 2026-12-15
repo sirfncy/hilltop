@@ -4,17 +4,29 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { BillingSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
-import { getBillingOverview, getBillingStart, getInvoices, isBillingManager } from "@/lib/data/billing";
+import { getBillingOverview, getBillingStart, getFortnoxInfo, getInvoices, isBillingManager } from "@/lib/data/billing";
+import { Notice } from "@/components/Notice";
 import { getLocale, getT } from "@/lib/locale";
 import { dateLocale } from "@/lib/i18n";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayInTz } from "@/lib/timezone";
-import { BILLING_STEPS, isMonth, monthRange, previousMonth, shiftMonth, type BillingStep } from "@/lib/billing";
+import { BILLING_STEPS, fortnoxReady, isMonth, monthRange, previousMonth, shiftMonth, type BillingStep } from "@/lib/billing";
 import { BillingSteps, MonthNav } from "./BillingSteps";
 import { ReadyList } from "./ReadyList";
 import { InvoiceList } from "./InvoiceList";
+import { FortnoxButton } from "./Fortnox";
 
 export const metadata = { title: "Fakturering · Hilltop" };
+
+/** Tillbaka från Fortnox (?fortnox=…) */
+const FORTNOX_MESSAGES: Record<string, { text: string; ok?: boolean }> = {
+  kopplad: { text: "Fortnox är kopplat. Godkända fakturor kan nu skickas direkt dit.", ok: true },
+  avbrutet: { text: "Kopplingen till Fortnox avbröts. Inget har sparats." },
+  licens: { text: "Företaget saknar licens i Fortnox för kopplingen (fakturering eller integrationen). Kontakta Fortnox." },
+  behorighet: { text: "Bara admin kan koppla Fortnox." },
+  "saknar-nycklar": { text: "Fortnox är inte uppsatt än (nycklar saknas i miljövariablerna)." },
+  fel: { text: "Något gick fel vid kopplingen till Fortnox. Försök igen." },
+};
 
 export default function Page({ searchParams }: PageProps<"/fakturering">) {
   return (
@@ -34,7 +46,9 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
   const step: BillingStep = BILLING_STEPS.find((s) => s === sp.steg) ?? "underlag";
   const { from, to } = monthRange(month);
 
-  const [customers, invoices, billingStart] = await Promise.all([getBillingOverview(to), getInvoices(), getBillingStart()]);
+  const [customers, invoices, billingStart, fortnox] = await Promise.all([getBillingOverview(to), getInvoices(), getBillingStart(), getFortnoxInfo()]);
+  const fortnoxConnected = fortnoxReady(fortnox);
+  const fortnoxMessage = typeof sp.fortnox === "string" ? FORTNOX_MESSAGES[sp.fortnox] : undefined;
   const ready = customers.filter((c) => !c.draft_id && c.ready_hours > 0);
   const drafts = invoices.filter((i) => i.status === "utkast");
   const approved = invoices.filter((i) => i.status === "klar");
@@ -59,14 +73,23 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
         eyebrow={tr("Fakturering")}
         title={title}
         actions={
-          <MonthNav
-            prev={href({ manad: shiftMonth(month, -1) })}
-            next={href({ manad: shiftMonth(month, 1) })}
-            current={href({ manad: previousMonth(today) })}
-            isCurrent={month === previousMonth(today)}
-          />
+          <>
+            {isAdmin && <FortnoxButton fortnox={fortnox} openInitially={sp.fortnox === "oppna"} />}
+            <MonthNav
+              prev={href({ manad: shiftMonth(month, -1) })}
+              next={href({ manad: shiftMonth(month, 1) })}
+              current={href({ manad: previousMonth(today) })}
+              isCurrent={month === previousMonth(today)}
+            />
+          </>
         }
       />
+
+      {fortnoxMessage && (
+        <div className="mb-6">
+          <Notice tone={fortnoxMessage.ok ? "success" : "warning"}>{tr(fortnoxMessage.text)}</Notice>
+        </div>
+      )}
 
       <BillingSteps
         current={step}
@@ -80,10 +103,10 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
 
       <div className="mt-8">
         {step === "underlag" && (
-          <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} isAdmin={isAdmin} todayISO={today} reviewHref={href({ steg: "granska" })} />
+          <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} isAdmin={isAdmin} todayISO={today} reviewHref={href({ steg: "granska" })} fortnoxConnected={fortnoxConnected} />
         )}
         {step === "granska" && <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} emptyHref={href({ steg: "underlag" })} />}
-        {step === "godkanda" && <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} emptyHref={href({ steg: "granska" })} />}
+        {step === "godkanda" && <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} emptyHref={href({ steg: "granska" })} fortnox={fortnox} />}
         {step === "skickade" && <InvoiceList mode="skickade" invoices={sent} isAdmin={isAdmin} emptyHref={href({ steg: "godkanda" })} />}
       </div>
     </div>

@@ -8,8 +8,9 @@ import { ProjectIcon } from "@/components/ProjectIcon";
 import { Notice } from "@/components/Notice";
 import { Spinner } from "@/components/Spinner";
 import { dateLocale } from "@/lib/i18n";
-import { formatHoursBilling, formatMoney, invoiceIssues, type InvoiceSummary } from "@/lib/billing";
+import { formatHoursBilling, formatMoney, fortnoxReady, invoiceIssues, type FortnoxInfo, type InvoiceSummary } from "@/lib/billing";
 import { markInvoicesSent } from "@/lib/actions/billing";
+import { sendInvoicesToFortnox, type SendResult } from "@/lib/actions/fortnox";
 import { Chip } from "./BillingBits";
 
 type Mode = "granska" | "godkanda" | "skickade";
@@ -22,9 +23,22 @@ const EMPTY: Record<Mode, { title: string; text: string; link: string; Icon: typ
 
 /**
  * Steg 2–4: utkast att granska, godkända fakturor att skicka och skickade fakturor.
- * I steg 3 väljer admin fakturor och markerar dem som skickade (blir "Skicka till Fortnox" när kopplingen finns).
+ * I steg 3 väljer admin fakturor och skickar dem till Fortnox (eller markerar dem som skickade för hand,
+ * om Fortnox inte är kopplat eller fakturan skapades där på annat sätt).
  */
-export function InvoiceList({ mode, invoices, isAdmin, emptyHref }: { mode: Mode; invoices: InvoiceSummary[]; isAdmin: boolean; emptyHref: string }) {
+export function InvoiceList({
+  mode,
+  invoices,
+  isAdmin,
+  emptyHref,
+  fortnox = null,
+}: {
+  mode: Mode;
+  invoices: InvoiceSummary[];
+  isAdmin: boolean;
+  emptyHref: string;
+  fortnox?: FortnoxInfo | null;
+}) {
   const tr = useT();
   const locale = useLocale();
   const loc = dateLocale(locale);
@@ -38,7 +52,10 @@ export function InvoiceList({ mode, invoices, isAdmin, emptyHref }: { mode: Mode
   const chosen = sorted.filter((i) => selected.has(i.id));
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [failed, setFailed] = useState<SendResult[]>([]);
+  const [busy, setBusy] = useState<"send" | "mark" | null>(null);
   const [pending, startTransition] = useTransition();
+  const canFortnox = isAdmin && fortnoxReady(fortnox);
   const total = sorted.reduce((s, i) => s + i.amount, 0);
 
   if (!sorted.length) {
@@ -63,9 +80,11 @@ export function InvoiceList({ mode, invoices, isAdmin, emptyHref }: { mode: Mode
     );
   }
 
-  const markSent = () =>
+  const markSent = () => {
+    setBusy("mark");
     startTransition(async () => {
       setError(null);
+      setFailed([]);
       const res = await markInvoicesSent(chosen.map((i) => i.id));
       if (res.error) setError(res.error);
       else {
@@ -73,6 +92,32 @@ export function InvoiceList({ mode, invoices, isAdmin, emptyHref }: { mode: Mode
         setDone(tr("{n} fakturor markerade som skickade.", { n: res.count ?? chosen.length }));
       }
     });
+  };
+
+  // Skickar de valda (bara de som kan skickas). Det som gick fram flyttas till Skickade; resten står kvar med felet.
+  const send = () => {
+    setBusy("send");
+    startTransition(async () => {
+      setError(null);
+      setDone(null);
+      setFailed([]);
+      const res = await sendInvoicesToFortnox(sendable.map((i) => i.id));
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      const ok = (res.results ?? []).filter((r) => r.document_number);
+      const bad = (res.results ?? []).filter((r) => r.error);
+      setSelected(new Set(bad.map((r) => r.id)));
+      setFailed(bad);
+      if (ok.length)
+        setDone(
+          ok.length === 1
+            ? tr("{name} skapades i Fortnox som faktura {nr}.", { name: ok[0].name, nr: ok[0].document_number ?? "" })
+            : tr("{n} fakturor skapades i Fortnox (nr {nrs}).", { n: ok.length, nrs: ok.map((r) => r.document_number).join(", ") }),
+        );
+    });
+  };
 
   const toggle = (id: string) =>
     setSelected((cur) => {
@@ -82,6 +127,8 @@ export function InvoiceList({ mode, invoices, isAdmin, emptyHref }: { mode: Mode
       return next;
     });
   const allOn = chosen.length === sorted.length;
+  // Fakturor utan Fortnox kundnummer kan inte skickas dit
+  const sendable = chosen.filter((i) => i.fortnox_customer_number && i.fortnox_status !== "sending");
   // Kolumner: (val) kund, period, kontroll/godkänd/skickad, (Fortnox nr), tid, belopp, pil
   const columns = (canSelect ? 1 : 0) + 3 + (mode === "skickade" ? 2 : 1) + 2;
 
@@ -89,13 +136,28 @@ export function InvoiceList({ mode, invoices, isAdmin, emptyHref }: { mode: Mode
     <div className="space-y-4">
       {mode === "godkanda" && (
         <Notice tone="info" title={isAdmin ? tr("Skicka fakturorna") : tr("Admin skickar fakturorna")}>
-          {isAdmin
-            ? tr("Fortnox-kopplingen kommer snart. Tills vidare: skapa fakturan i Fortnox utifrån underlaget och markera den som skickad här.")
-            : tr("Godkända fakturor är låsta. Behöver något ändras kan du öppna fakturan igen så länge den inte är skickad.")}
+          {!isAdmin
+            ? tr("Godkända fakturor är låsta. Behöver något ändras kan du öppna fakturan igen så länge den inte är skickad.")
+            : canFortnox
+              ? tr("Fakturorna skapas i {company} i Fortnox som ej bokförda. Där bokför och skickar ni dem till kunden som vanligt.", { company: fortnox?.company_name ?? "Fortnox" })
+              : fortnox?.needs_reconnect
+                ? tr("Fortnox-kopplingen har gått ut. Koppla igen med Fortnox-knappen uppe till höger.")
+                : tr("Koppla Fortnox (knappen uppe till höger) för att skicka fakturorna direkt dit. Annars: skapa fakturan i Fortnox och markera den som skickad här.")}
         </Notice>
       )}
       {error && <Notice tone="error">{error}</Notice>}
       {done && <Notice tone="success">{done}</Notice>}
+      {failed.length > 0 && (
+        <Notice tone="error" title={failed.length === 1 ? tr("En faktura kunde inte skickas") : tr("{n} fakturor kunde inte skickas", { n: failed.length })}>
+          <ul className="list-disc pl-4">
+            {failed.map((f) => (
+              <li key={f.id}>
+                {f.name}: {f.error}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      )}
 
       <div className="overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full text-sm">
@@ -167,6 +229,18 @@ export function InvoiceList({ mode, invoices, isAdmin, emptyHref }: { mode: Mode
                           <Chip tone="warning">{tr("Fortnox kundnummer saknas")}</Chip>
                         </span>
                       )}
+                      {i.fortnox_status === "sending" && (
+                        <span className="mt-1 block">
+                          <Chip tone="info">{tr("Skickas till Fortnox…")}</Chip>
+                        </span>
+                      )}
+                      {i.fortnox_status === "error" && (
+                        <span className="mt-1 block">
+                          <Chip tone="error" title={i.fortnox_error ?? undefined}>
+                            {tr("Gick inte att skicka")}
+                          </Chip>
+                        </span>
+                      )}
                     </td>
                   )}
                   {mode === "skickade" && (
@@ -202,27 +276,39 @@ export function InvoiceList({ mode, invoices, isAdmin, emptyHref }: { mode: Mode
           <p className="text-sm text-ink-2">
             {chosen.length
               ? tr("{n} valda · {amount}", { n: chosen.length, amount: formatMoney(chosen.reduce((s, i) => s + i.amount, 0), locale) })
-              : tr("Välj fakturor som har skickats")}
+              : canFortnox
+                ? tr("Välj fakturor att skicka till Fortnox")
+                : tr("Välj fakturor som har skickats")}
+            {canFortnox && chosen.length > sendable.length && (
+              <span className="ml-2 text-xs text-sun-900">{tr("{n} saknar Fortnox kundnummer", { n: chosen.length - sendable.length })}</span>
+            )}
           </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled
-              title={tr("Kommer när Fortnox är kopplat")}
-              className="hidden items-center gap-2 rounded-md border border-line px-3 py-2 text-sm text-disabled-ink sm:inline-flex"
-            >
-              <Send size={14} />
-              {tr("Skicka till Fortnox")}
-            </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
               onClick={markSent}
               disabled={!chosen.length || pending}
-              className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+              title={canFortnox ? tr("För fakturor som redan har skapats i Fortnox på annat sätt") : undefined}
+              className={
+                canFortnox
+                  ? "inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm text-ink-2 hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:text-disabled-ink"
+                  : "inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+              }
             >
-              {pending && <Spinner size={14} />}
+              {pending && busy === "mark" && <Spinner size={14} />}
               {tr("Markera som skickade")}
             </button>
+            {canFortnox && (
+              <button
+                type="button"
+                onClick={send}
+                disabled={!sendable.length || pending}
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+              >
+                {pending && busy === "send" ? <Spinner size={14} /> : <Send size={14} />}
+                {sendable.length > 1 ? tr("Skicka {n} till Fortnox", { n: sendable.length }) : tr("Skicka till Fortnox")}
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -27,6 +27,7 @@ export function ReadyList({
   isAdmin,
   todayISO,
   reviewHref,
+  fortnoxConnected = false,
 }: {
   customers: BillingCustomer[];
   month: string;
@@ -35,6 +36,7 @@ export function ReadyList({
   isAdmin: boolean;
   todayISO: string;
   reviewHref: string;
+  fortnoxConnected?: boolean;
 }) {
   const tr = useT();
   const locale = useLocale();
@@ -198,7 +200,7 @@ export function ReadyList({
       )}
 
       {settingsFor && (
-        <BillingSettingsPanel projectId={settingsFor.project_id} name={settingsFor.name} settings={settingsFor.settings} draftId={settingsFor.draft_id} onClose={() => setSettingsFor(null)} />
+        <BillingSettingsPanel projectId={settingsFor.project_id} name={settingsFor.name} settings={settingsFor.settings} draftId={settingsFor.draft_id} fortnoxConnected={fortnoxConnected} onClose={() => setSettingsFor(null)} />
       )}
     </div>
   );

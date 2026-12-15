@@ -36,6 +36,7 @@ const KNOWN_ERRORS = [
   "Bara godkända fakturor som inte är skickade kan öppnas igen",
   "Kunden har redan ett utkast – godkänn eller ta bort det först",
   "Bara admin kan skicka fakturor",
+  "Fakturan skickas till Fortnox just nu",
 ];
 
 async function client() {

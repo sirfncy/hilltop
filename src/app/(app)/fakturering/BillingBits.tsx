@@ -8,6 +8,7 @@ import { Segmented } from "@/components/Segmented";
 import { Notice } from "@/components/Notice";
 import { GROUPING_LABEL, type BillingGrouping, type BillingSettings, type InvoiceStatus } from "@/lib/billing";
 import { saveBillingSettings } from "@/lib/actions/billing";
+import { FortnoxCustomerField } from "./FortnoxCustomerField";
 
 export type ChipTone = "neutral" | "warning" | "error" | "success" | "info";
 
@@ -64,12 +65,15 @@ export function BillingSettingsPanel({
   name,
   settings,
   draftId,
+  fortnoxConnected = false,
   onClose: onCloseProp,
 }: {
   projectId: string;
   name: string;
   settings: BillingSettings;
   draftId?: string | null;
+  /** Fortnox är kopplat – kundnumret kan sökas och kontrolleras där */
+  fortnoxConnected?: boolean;
   onClose: () => void;
 }) {
   const tr = useT();
@@ -106,7 +110,14 @@ export function BillingSettingsPanel({
       >
         {error && <Notice tone="error">{error}</Notice>}
         <Field label={tr("Fortnox kundnummer")} htmlFor="bs-fortnox" hint={tr("Kundens nummer i Fortnox. Behövs för att fakturan ska kunna skickas dit.")}>
-          <input id="bs-fortnox" value={form.fortnox_customer_number ?? ""} onChange={(e) => set("fortnox_customer_number", e.target.value)} placeholder={tr("t.ex. 1042")} className={`${input} tabular-nums`} />
+          <FortnoxCustomerField
+            value={form.fortnox_customer_number ?? ""}
+            onChange={(v) => set("fortnox_customer_number", v)}
+            // Kundens referens i Fortnox fyller i Er referens om den är tom
+            onPick={(c) => setForm((f) => ({ ...f, your_reference: f.your_reference?.trim() ? f.your_reference : c.your_reference }))}
+            searchFirst={name}
+            connected={fortnoxConnected}
+          />
         </Field>
         <Field label={tr("Er referens")} htmlFor="bs-ref" hint={tr("Kontaktpersonen hos kunden som fakturan ställs till.")}>
           <input id="bs-ref" value={form.your_reference ?? ""} onChange={(e) => set("your_reference", e.target.value)} className={input} />
