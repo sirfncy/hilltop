@@ -41,13 +41,13 @@ const STATUS = TASK_STATUS;
 const shortDate = (d: string, locale: Locale) => new Date(d + "T00:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" });
 
 /** Rubrikrad med samma kolumner som raderna. `lead` ger plats för dra-handtag, `trail` för en meny sist. */
-export function TaskColumnsHeader({ lead = false, trail = false }: { lead?: boolean; trail?: boolean }) {
+export function TaskColumnsHeader({ lead = false, trail = false, hideKey = false }: { lead?: boolean; trail?: boolean; hideKey?: boolean }) {
   const tr = useT();
   const h = "text-xs font-medium text-muted";
   return (
     <div aria-hidden className={`hidden items-center gap-3 rounded-t-xl sm:flex border-b border-line bg-subtle/50 py-2 pr-4 ${lead ? "pl-2" : "pl-5"}`}>
       {lead && <span className="w-3.5 shrink-0" />}
-      <span className={`${TASK_COL.key} ${h}`}>{tr("Nyckel")}</span>
+      {!hideKey && <span className={`${TASK_COL.key} ${h}`}>{tr("Nyckel")}</span>}
       <span className={`min-w-0 flex-1 ${h}`}>{tr("Ärende")}</span>
       <span className={`${TASK_COL.epic} ${h}`}>{tr("Epic")}</span>
       <span className={`${TASK_COL.estimate} ${h} text-right`}>{tr("Estimat")}</span>
@@ -268,9 +268,11 @@ export function TaskRow({
       } ${drag?.dragging ? "opacity-40" : ""}`}
     >
       {lead}
-      <span className={TASK_COL.key}>
-        {t.key && !hideKey && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
-      </span>
+      {!hideKey && (
+        <span className={TASK_COL.key}>
+          {t.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
+        </span>
+      )}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 sm:flex-nowrap">
         {/* Mobil: nyckeln står ovanför titeln i stället för i en egen kolumn */}
         {t.key && !hideKey && <span className="w-full text-[11px] font-medium text-primary sm:hidden">{t.key}</span>}

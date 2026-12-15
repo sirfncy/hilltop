@@ -95,6 +95,8 @@ export function KanbanBoard({
   const sprintMode = workMode === "sprint";
   // Sprinten som ärenden importeras till: pågående, annars den förberedda
   const importTarget = sprintMode ? (activeSprint ?? plannedSprint) : null;
+  // Sprintprojekt utan sprint: brädet är tomt och nya ärenden skapas i backloggen, inte här
+  const noSprint = sprintMode && !importTarget;
   // Riktigt kolumn-id → kolumn i vyn
   const keyOf = new Map(columns.flatMap((c) => Object.values(c.byProject).map((id) => [id, c.key] as const)));
 
@@ -343,7 +345,18 @@ export function KanbanBoard({
         />
       </div>
 
-      {view === "table" && (
+      {noSprint && (
+        <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-line px-6 py-8 text-center">
+          <p className="font-medium">{t(locale, "Ingen sprint än")}</p>
+          <p className="max-w-md text-sm text-muted">
+            {canManageSprint
+              ? t(locale, "Brädet visar sprintens ärenden. Konfigurera en sprint och välj ärenden från backloggen.")
+              : t(locale, "Brädet visar sprintens ärenden. Allt annat ligger i backloggen.")}
+          </p>
+        </div>
+      )}
+
+      {!noSprint && view === "table" && (
         <BoardTable
           cards={shownCards}
           columns={columns}
@@ -356,7 +369,7 @@ export function KanbanBoard({
             setMenu({ x: e.clientX, y: e.clientY, card });
           }}
           footer={
-            todoColumn && (
+            todoColumn && !noSprint && (
               <div className="mt-2 flex flex-wrap items-start gap-1 [&>*]:mx-0 [&>*]:mb-0">
                 <AddCard people={people} meId={meId} onAdd={(task) => add(todoColumn, task)} />
                 {importTarget && (
@@ -368,7 +381,7 @@ export function KanbanBoard({
         />
       )}
 
-      {view === "board" && <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
+      {!noSprint && view === "board" && <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
         {columns.map((column) => {
           const list = shown(column.key);
           const isTarget = target?.columnKey === column.key;
@@ -447,7 +460,7 @@ export function KanbanBoard({
                   onError={setError}
                 />
               )}
-              <AddCard people={people} meId={meId} onAdd={(task) => add(column, task)} />
+              {!noSprint && <AddCard people={people} meId={meId} onAdd={(task) => add(column, task)} />}
             </section>
           );
         })}
@@ -674,7 +687,7 @@ function BoardTable({
         <p className="rounded-xl border border-line bg-surface px-5 py-10 text-center text-muted">{tr("Inga ärenden.")}</p>
       ) : (
         <TaskList>
-          <li><TaskColumnsHeader /></li>
+          <li><TaskColumnsHeader hideKey /></li>
           {rows.map((c) => (
             <li key={c.id} className="last:rounded-b-xl">
               <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} hideKey />

@@ -197,6 +197,7 @@ export async function getBoardView(
   const dayAgo = Date.now() - 24 * 3600 * 1000;
 
   // Brädet = aktiv sprint, annars den förberedda. Löpande projekt visar allt, men klart försvinner efter ett dygn.
+  // Ett sprintprojekt utan sprint har ett tomt bräde: allt ligger i backloggen (ett ärende finns bara på ett ställe).
   const visibleTasks = (tasks ?? []).filter((t) => {
     if (includeClosedSprints) return true;
     if (continuous.has(t.project_id)) {
@@ -205,7 +206,7 @@ export async function getBoardView(
     }
     if (projectsInSprint.has(t.project_id)) return t.sprint_id != null && activeIds.has(t.sprint_id);
     if (projectsWithSprints.has(t.project_id)) return t.sprint_id != null && t.sprint_id === firstPlanned.get(t.project_id);
-    return (t.sprints as unknown as { status: string } | null)?.status !== "closed";
+    return false;
   });
 
   // Registrerad tid per ärende (summor för alla personer) och deluppgifter – samtidigt
