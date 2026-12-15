@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Flag, Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -135,6 +135,7 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
                               const it = itemsFor(person.id, view.weeks[i].start).find((x) => x.projectId === projectId);
                               return it ? it.sprint + it.block : 0;
                             }}
+                            sprintAt={(projectId, i) => itemsFor(person.id, view.weeks[i].start).find((x) => x.projectId === projectId)?.sprint ?? 0}
                             weeks={view.weeks}
                             offset={offset}
                             count={count}
@@ -237,6 +238,7 @@ function BlockLanes({
   onError,
   onOpen,
   hoursAt,
+  sprintAt,
   sprints,
 }: {
   groups: AllocationGroup[];
@@ -244,6 +246,8 @@ function BlockLanes({
   sprints: SprintRun[];
   /** Kundens timmar en vecka (index bland alla veckor) – samma som i veckorutan */
   hoursAt: (projectId: string, weekIndex: number) => number;
+  /** Kundens sprinttid en vecka – den följer inte med när blocket dras, den ligger kvar */
+  sprintAt: (projectId: string, weekIndex: number) => number;
   weeks: AllocationWeek[];
   offset: number;
   count: number;
@@ -379,19 +383,18 @@ function BlockLanes({
             const name = nameOf(g.projectId);
             const busy = pending && saved[g.key] !== undefined;
             const isDragged = drag?.key === g.key;
-            const spread = spreadHours(total(g), weeksCount);
-            const perWeek = (spread ?? g.hours).reduce((s, h) => s + h, 0) / weeksCount;
-            // Medan blocket dras eller sparas visas den nya fördelningen; annars veckans faktiska timmar
+            // Medan blocket dras eller sparas visas den nya fördelningen. Bara den estimerade tiden (blocket)
+            // flyttas eller delas – sprinttiden ligger kvar i sina veckor och läggs till som vanligt.
             const preview = isDragged || busy;
-            const weekHours = Array.from({ length: to - from + 1 }, (_, k) => hoursAt(g.projectId, from + k));
+            const moved = last - first === g.last - g.first; // samma längd = flyttat, timmarna följer med
+            const blockPer = moved ? g.hours : (spreadHours(total(g), weeksCount) ?? g.hours);
+            const weekHours = Array.from({ length: to - from + 1 }, (_, k) =>
+              preview ? (blockPer[from + k - first] ?? 0) + sprintAt(g.projectId, from + k) : hoursAt(g.projectId, from + k),
+            );
             const allSame = weekHours.every((h) => Math.abs(h - weekHours[0]) < 0.01);
-            const hoursLabel = preview
-              ? weeksCount > 1
-                ? tr("{n} h/v", { n: num(perWeek) })
-                : tr("{n} h", { n: num(total(g)) })
-              : allSame
-                ? tr(weekHours.length > 1 ? "{n} h/v" : "{n} h", { n: num(weekHours[0]) })
-                : weekHours.map((h, k) => tr("v. {n}: {h} h", { n: weeks[from + k].number, h: num(h) })).join(", ");
+            const hoursLabel = allSame
+              ? tr(weekHours.length > 1 ? "{n} h/v" : "{n} h", { n: num(weekHours[0]) })
+              : weekHours.map((h, k) => tr("v. {n}: {h} h", { n: weeks[from + k].number, h: num(h) })).join(", ");
             const range = weeksCount > 1 ? tr("v. {a}–{b}", { a: weeks[first].number, b: weeks[last].number }) : tr("v. {n}", { n: weeks[first].number });
             const resizable = canManage && g.resizable;
             // Hela blocket går att flytta om det inte redan har börjat
@@ -450,14 +453,7 @@ function BlockLanes({
                     openLeft ? "rounded-l-none border-l-0" : "rounded-l-md"
                   } ${openRight ? "rounded-r-none border-r-0" : "rounded-r-md"} ${isDragged ? "shadow-md ring-2 ring-primary/30" : ""} ${resizable ? "sm:px-3" : ""} ${movable ? (isDragged && drag.edge === "move" && drag.moved ? "cursor-grabbing" : "cursor-grab") : ""}`}
                 >
-                  {preview ? (
-                    <>
-                      <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
-                      <span className="shrink-0 tabular-nums opacity-80">{isDragged ? `${range} · ${hoursLabel}` : hoursLabel}</span>
-                    </>
-                  ) : (
-                    <BarLabel name={name} hours={weekHours} />
-                  )}
+                  <BarLabel name={name} hours={weekHours} note={isDragged ? range : undefined} />
                 </button>
                 {/* Handtagen avgörs av blockets sparade spann: drar man förbi de synliga veckorna (mobil) ligger
                     handtaget kvar vid kanten, annars tappar man fingret mitt i dragningen */}
@@ -475,13 +471,14 @@ function BlockLanes({
  * Stapelns text: namnet och timmarna. Samma timmar alla veckor = "X h/v"; olika = varje veckas
  * siffra under sin vecka, precis som i veckorutan.
  */
-function BarLabel({ name, hours }: { name: string; hours: number[] }) {
+function BarLabel({ name, hours, note }: { name: string; hours: number[]; /** T.ex. veckorna medan blocket dras */ note?: string }) {
   const tr = useT();
   const allSame = hours.every((h) => Math.abs(h - hours[0]) < 0.01);
   if (allSame)
     return (
       <>
         <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+        {note && <span className="shrink-0 opacity-80">{note} ·</span>}
         <span className="shrink-0 tabular-nums opacity-80">{tr(hours.length > 1 ? "{n} h/v" : "{n} h", { n: num(hours[0]) })}</span>
       </>
     );
@@ -489,7 +486,7 @@ function BarLabel({ name, hours }: { name: string; hours: number[] }) {
     <span className="grid min-w-0 flex-1 items-center" style={{ gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))` }}>
       {hours.map((h, k) => (
         <span key={k} className="flex min-w-0 items-center gap-1 pr-2">
-          {k === 0 && <span className="mr-1 min-w-0 flex-1 truncate font-medium">{name}</span>}
+          {k === 0 && <span className="mr-1 min-w-0 flex-1 truncate font-medium">{note ? `${name} · ${note}` : name}</span>}
           <span className="ml-auto" />
           <span className="shrink-0 tabular-nums opacity-80">{tr("{n} h", { n: num(h) })}</span>
         </span>
@@ -734,8 +731,7 @@ function CellPopover({
             <li aria-hidden className="flex items-center justify-end gap-2 pb-1 text-[11px] text-muted">
               <span className="w-[62px] text-center">{tr("Sprint")}</span>
               <span className="w-2" />
-              <span className="w-14 pr-1.5 text-right">{tr("Estimerat")}</span>
-              <span className="w-2" />
+              <span className="w-[62px] text-center">{tr("Estimerat")}</span>
               {canManage && <span className="w-[22px]" />}
             </li>
           )}
@@ -760,12 +756,10 @@ function CellPopover({
                 </div>
                 {hasSprint && (
                   <>
-                    {/* Sprinttiden som en egen bricka, så att den inte förväxlas med den estimerade tiden */}
                     <span
-                      className="flex w-[62px] items-center gap-0.5 rounded-md bg-subtle pl-1.5 text-muted"
+                      className="flex w-[62px] items-center rounded-md bg-subtle pr-1.5 text-muted"
                       title={tr("Tiden kommer från sprinten")}
                     >
-                      <Flag size={12} className="shrink-0" aria-hidden />
                       <HoursInput
                         className="w-10"
                         key={sprint}
@@ -774,20 +768,24 @@ function CellPopover({
                         disabled={pending || !canManage}
                         onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h))}
                       />
+                      <span className="text-xs">h</span>
                     </span>
                     <span aria-hidden className="w-2 text-center text-sm text-muted">
                       +
                     </span>
                   </>
                 )}
-                <HoursInput
-                  key={alloc}
-                  value={alloc}
-                  label={tr("Timmar för {name}", { name })}
-                  disabled={pending || !canManage}
-                  onSave={(h) => run(() => saveAlloc(h))}
-                />
-                <span className="w-2 text-xs text-muted">h</span>
+                <span className="flex w-[62px] items-center rounded-md bg-subtle pr-1.5 text-muted">
+                  <HoursInput
+                    className="w-10"
+                    key={alloc}
+                    value={alloc}
+                    label={tr("Timmar för {name}", { name })}
+                    disabled={pending || !canManage}
+                    onSave={(h) => run(() => saveAlloc(h))}
+                  />
+                  <span className="text-xs">h</span>
+                </span>
                 {canManage && (
                   <button
                     type="button"
