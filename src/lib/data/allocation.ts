@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours } from "@/lib/settings";
-import { addDays, isoWeekNumber, sprintWeeks, startOfWeek, toISODate } from "@/lib/week";
+import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
 import { DEMO_PEOPLE } from "./people";
 import { getProjects } from "./projects";
 import type { Person } from "@/lib/types";
@@ -20,12 +20,11 @@ export type AllocationBlock = { id: string; hours: number; note: string | null; 
 
 export type AllocationItem = {
   projectId: string;
-  /** Sprinttid: ärenden i aktiva/planerade sprintar delat lika på sprintens veckor – eller det personen dragit den till */
+  /**
+   * Sprinttid: det som återstod av personens ärenden när sprinten startade (plus ärenden som kommit in
+   * under sprinten), delat på sprintens veckor. Sätts i databasen och kan ändras för hand.
+   */
   sprint: number;
-  /** Automatiskt beräknad sprinttid (utan justering) */
-  sprintAuto: number;
-  /** Personen har ändrat sprinttiden för den här veckan */
-  sprintAdjusted: boolean;
   /** Summa blockad tid */
   block: number;
   /** De enskilda blockaderna (tabellen allocations) */
@@ -74,14 +73,13 @@ export function sprintRanges(sprints: SprintRow[], today: Date) {
 function itemFor(cells: AllocationView["cells"], personId: string, week: string, projectId: string) {
   const list = ((cells[personId] ??= {})[week] ??= []);
   let item = list.find((i) => i.projectId === projectId);
-  if (!item) list.push((item = { projectId, sprint: 0, sprintAuto: 0, sprintAdjusted: false, block: 0, blocks: [] }));
+  if (!item) list.push((item = { projectId, sprint: 0, block: 0, blocks: [] }));
   return item;
 }
 
 function addSprint(cells: AllocationView["cells"], personId: string, week: string, projectId: string, hours: number) {
   const item = itemFor(cells, personId, week, projectId);
   item.sprint += hours;
-  item.sprintAuto += hours;
 }
 
 function addBlock(cells: AllocationView["cells"], personId: string, week: string, projectId: string, block: AllocationBlock) {
@@ -126,10 +124,9 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
     peopleQuery = peopleQuery.eq("id", onlyUserId);
     blockQuery = blockQuery.eq("user_id", onlyUserId);
   }
-  const [{ data: peopleRows, error: peopleError }, { data: sprintRows }, { data: blockRows, error: blockError }, { data: settingRows }, { data: taskRows }] =
+  const [{ data: peopleRows, error: peopleError }, { data: blockRows, error: blockError }, { data: settingRows }, { data: taskRows }] =
     await Promise.all([
       peopleQuery,
-      supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]),
       blockQuery,
       // Egen kapacitet om personen satt den (kolumnen finns kanske inte – då används standard)
       supabase.from("user_settings").select("user_id, daily_hours"),
@@ -147,47 +144,14 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
 
   const cells: AllocationView["cells"] = {};
 
-  // 1) Ärenden i aktiva och planerade sprintar
-  const sprints = (sprintRows ?? []) as SprintRow[];
-  const ranges = sprintRanges(sprints, today);
-  if (sprints.length) {
-    let taskQuery = supabase
-      .from("tasks")
-      .select("assignee_id, project_id, sprint_id, estimate_hours")
-      .in(
-        "sprint_id",
-        sprints.map((s) => s.id),
-      )
-      .neq("status", "done")
-      .not("assignee_id", "is", null)
-      .not("estimate_hours", "is", null);
-    if (onlyUserId) taskQuery = taskQuery.eq("assignee_id", onlyUserId);
-    const { data: tasks, error } = await taskQuery;
-    if (error) console.error("getAllocationView tasks:", error.message);
-
-    for (const t of (tasks ?? []) as { assignee_id: string; project_id: string; sprint_id: string; estimate_hours: number | string }[]) {
-      const range = ranges.get(t.sprint_id);
-      const hours = Number(t.estimate_hours);
-      if (!range || !(hours > 0)) continue;
-      // En sprint är högst två veckor: tiden delas lika på dem (50/50). Veckor som redan passerat räknas
-      // bort, och en sprint som borde ha tagit slut lägger allt på den här veckan.
-      const weeksInSprint = sprintWeeks(range.from, range.to, today);
-      for (const week of weeksInSprint) {
-        if (weekSet.has(week)) addSprint(cells, t.assignee_id, week, t.project_id, hours / weeksInSprint.length);
-      }
-    }
-  }
-
-  // 2) Blockad tid och justerad sprinttid
+  // Sprinttid (sätts när sprinten startar, se migrationen sprint_allocation_snapshot) och blockad tid
   type Row = { id: string; user_id: string; project_id: string; week_start: string; hours: number | string; note: string | null; kind: string | null; task_id: string | null; group_id: string | null };
   const blockList: (BlockRow & { userId: string })[] = [];
   for (const b of (blockRows ?? []) as Row[]) {
     const hours = Number(b.hours);
     if (!weekSet.has(b.week_start)) continue;
     if (b.kind === "sprint") {
-      const item = itemFor(cells, b.user_id, b.week_start, b.project_id);
-      item.sprint = hours;
-      item.sprintAdjusted = true;
+      if (hours > 0) itemFor(cells, b.user_id, b.week_start, b.project_id).sprint += hours;
     } else if (hours > 0) {
       const groupId = b.group_id ?? b.id;
       addBlock(cells, b.user_id, b.week_start, b.project_id, { id: b.id, hours, note: b.note, taskId: b.task_id, groupId });

@@ -187,10 +187,6 @@ function useIsMobile() {
   return useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_QUERY).matches, () => false);
 }
 
-/** Sprinttid räknas bara som sprint när kunden faktiskt har sprintärenden den veckan */
-const sprintPart = (i: AllocationItem) => (i.sprintAuto >= 0.04 ? i.sprint : 0);
-/** Allokerad tid: blocken, plus en kvarglömd justering hos en kund utan sprint */
-const allocPart = (i: AllocationItem) => i.block + (i.sprintAuto >= 0.04 ? 0 : i.sprint);
 
 /** Sprinttid som stapel: en kunds veckor i följd med bara sprinttid, utan allokering (index bland alla veckor) */
 type SprintRun = { key: string; projectId: string; first: number; last: number; hours: number[] };
@@ -203,7 +199,7 @@ function sprintRuns(weeks: AllocationItem[][]): SprintRun[] {
     weeks.forEach((items, w) => {
       const item = items.find((i) => i.projectId === projectId);
       // Veckor där kunden har en allokering ritas av allokeringens stapel – en stapel per kund och vecka
-      const h = item && item.blocks.length === 0 ? sprintPart(item) : 0;
+      const h = item && item.blocks.length === 0 ? item.sprint : 0;
       if (h < 0.04) return void (run = null);
       if (run && run.last === w - 1) {
         run.last = w;
@@ -496,9 +492,8 @@ function BarLabel({ name, hours, note }: { name: string; hours: number[]; /** T.
 }
 
 /**
- * Sprinttid som stapel: räknas fram ur sprintarnas ärenden och fylls i automatiskt. Ser annorlunda
- * ut än allokeringar (neutral med streckad kant) och går inte att dra i – tiden
- * ändras i veckorutan eller genom sprinten.
+ * Sprinttid som stapel: sätts när sprinten startar (det som återstår av ärendena). Ser annorlunda
+ * ut än allokeringar (neutral med streckad kant) och går inte att dra i – tiden ändras i veckorutan.
  */
 function SprintBar({
   run,
@@ -529,7 +524,7 @@ function SprintBar({
       <button
         type="button"
         aria-label={tr("Sprinttid för {name}, {range}", { name, range })}
-        title={tr("Sprinttid för {name}, {range} – räknas fram ur sprintens ärenden", { name, range })}
+        title={tr("Sprinttid för {name}, {range} – kommer från aktiv sprint", { name, range })}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           onOpen(weeks[from + weekAt(e.clientX, r.left, r.width / (to - from + 1), 0, to - from)], r);
@@ -621,36 +616,20 @@ function CellPopover({
   // En kund med 0 h och inga allokeringar visas inte – den är borttagen för veckan
   const rows = items.filter((i) => i.sprint > 0 || i.blocks.length > 0);
 
-  /**
-   * Sätter kundens totala timmar för veckan. Sprinttiden är den rörliga delen: mer tid läggs där
-   * (eller på första allokeringen om det inte finns någon sprint), mindre tid tas först från sprinten
-   * och sedan från allokeringarna.
-   */
-  async function setProjectHours(i: AllocationItem, target: number): Promise<{ error?: string }> {
-    const blockSum = i.blocks.reduce((s, b) => s + b.hours, 0);
-    // Kunden har ingen egen sprinttid den här veckan men allokeringar: all tid hör till allokeringarna.
-    // En kvarglömd sprintjustering (t.ex. från när kunden togs bort en vecka) flyttas in i dem, så att
-    // ändringen alltid landar i blocket – och blocket delas vid veckan precis som annars.
-    if (i.sprintAuto < 0.04 && i.blocks.length > 0) {
-      if (Math.abs(target - (i.sprint + blockSum)) < 0.04 && !i.sprintAdjusted) return {};
-      if (i.sprintAdjusted || i.sprint > 0) {
-        const res = await saveSprintHours(person.id, i.projectId, week.start, null);
-        if (res.error) return res;
-      }
-      return setBlockHours(i, target);
-    }
-    if (Math.abs(target - (i.sprint + blockSum)) < 0.04) return {};
-    const hasSprint = i.sprint > 0 || i.sprintAuto > 0 || i.sprintAdjusted;
-    if (target >= blockSum && (hasSprint || i.blocks.length === 0)) {
-      const sprintHours = target - blockSum;
-      // 0 h utan någon uträknad sprinttid: ta bort justeringen helt i stället för att spara en tom rad
-      return saveSprintHours(person.id, i.projectId, week.start, sprintHours < 0.04 && i.sprintAuto < 0.04 ? null : sprintHours);
-    }
-    if (hasSprint && i.sprint > 0 && target < blockSum) {
-      const res = await saveSprintHours(person.id, i.projectId, week.start, 0);
+  /** Tar bort kunden från veckan: både sprinttiden och de estimerade timmarna */
+  async function removeProject(i: AllocationItem): Promise<{ error?: string }> {
+    if (i.sprint > 0) {
+      const res = await saveSprintHours(person.id, i.projectId, week.start, null);
       if (res.error) return res;
     }
-    return setBlockHours(i, target);
+    return setBlockHours(i, 0);
+  }
+
+  /** Estimerade timmar för veckan. Har kunden ingen allokering än skapas ett block – det går sedan att dra i. */
+  function saveEstimate(i: AllocationItem, hours: number): Promise<{ error?: string }> {
+    if (i.blocks.length > 0) return setBlockHours(i, hours);
+    if (hours < 0.04) return Promise.resolve({});
+    return addBlock({ userId: person.id, projectId: i.projectId, weeks: [week.start], hoursPerWeek: hours, note: "" });
   }
 
   /** Sätter allokeringarnas summa för veckan: mer tid läggs på den första, mindre tas i tur och ordning. */
@@ -727,7 +706,7 @@ function CellPopover({
       {rows.length > 0 && (
         <ul className="mt-4">
           {/* Rubriker över fälten, bara när någon kund har sprinttid – annars finns bara ett fält */}
-          {rows.some((i) => i.sprintAuto >= 0.04) && (
+          {rows.some((i) => i.sprint > 0) && (
             <li aria-hidden className="flex items-center justify-end gap-2 pb-1 text-[11px] text-muted">
               <span className="w-[62px] text-center">{tr("Sprint")}</span>
               <span className="w-2" />
@@ -739,11 +718,10 @@ function CellPopover({
           {rows.map((i) => {
             const name = nameOf(i.projectId);
             const details = i.blocks.flatMap((b) => [b.taskId ? tasks.find((t) => t.id === b.taskId)?.label : null, b.note]).filter(Boolean) as string[];
-            const sprint = sprintPart(i);
-            const alloc = allocPart(i);
+            const sprint = i.sprint;
+            const alloc = i.block;
             // Har kunden en sprint den här veckan får raden ett eget fält för sprinttiden, framför det vanliga
-            const hasSprint = i.sprintAuto >= 0.04;
-            const saveAlloc = (h: number) => (hasSprint ? setBlockHours(i, h) : setProjectHours(i, h));
+            const hasSprint = sprint > 0;
             return (
               <li key={i.projectId} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
                 <div className="min-w-0 flex-1">
@@ -758,7 +736,7 @@ function CellPopover({
                   <>
                     <span
                       className="flex w-[62px] items-center rounded-md bg-subtle pr-1.5 text-muted"
-                      title={tr("Tiden kommer från sprinten")}
+                      title={tr("Tiden kommer från aktiv sprint")}
                     >
                       <HoursInput
                         className="w-10"
@@ -766,7 +744,7 @@ function CellPopover({
                         value={sprint}
                         label={tr("Sprinttid för {name}", { name })}
                         disabled={pending || !canManage}
-                        onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h))}
+                        onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h < 0.04 ? null : h))}
                       />
                       <span className="text-xs">h</span>
                     </span>
@@ -782,7 +760,7 @@ function CellPopover({
                     value={alloc}
                     label={tr("Timmar för {name}", { name })}
                     disabled={pending || !canManage}
-                    onSave={(h) => run(() => saveAlloc(h))}
+                    onSave={(h) => run(() => saveEstimate(i, h))}
                   />
                   <span className="text-xs">h</span>
                 </span>
@@ -790,7 +768,7 @@ function CellPopover({
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() => run(() => setProjectHours(i, 0))}
+                    onClick={() => run(() => removeProject(i))}
                     aria-label={tr("Ta bort allokering för {name}", { name })}
                     className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
                   >

@@ -30,18 +30,3 @@ export function isoWeekNumber(date: Date) {
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
   return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
 }
-
-/**
- * Veckorna (måndagar, YYYY-MM-DD) som en sprints tid ska delas på. En sprint är högst två veckor:
- * den vecka den börjar och veckan efter – även om slutdatumet råkar hamna på måndagen i en tredje
- * vecka. Börjar den en helg räknas nästa vecka som första. Veckor före `today` är redan förbi och
- * tas bort; har hela sprinten passerat läggs tiden på veckan `today` ligger i.
- */
-export function sprintWeeks(from: Date, to: Date, today: Date): string[] {
-  const first = from.getDay() === 0 || from.getDay() === 6 ? startOfWeek(addDays(from, 7)) : startOfWeek(from);
-  const weeks = [first];
-  if (startOfWeek(to) > first) weeks.push(addDays(first, 7));
-  const thisMonday = startOfWeek(today);
-  const left = weeks.filter((w) => w >= thisMonday).map(toISODate);
-  return left.length ? left : [toISODate(thisMonday)];
-}
