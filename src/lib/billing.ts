@@ -230,17 +230,31 @@ export function formatHoursBilling(h: number, locale: Locale): string {
 export type PreviousInvoice = { id: string; amount: number; period_end: string };
 
 /** För varje faktura: samma kunds senaste faktura för en tidigare period. */
-export function previousInvoices(invoices: InvoiceSummary[]): Map<string, PreviousInvoice> {
-  const done = invoices.filter((i) => i.status !== "utkast" && i.period_end && i.project_id);
+/** Det lilla som behövs om varje faktura för kön och jämförelsen (ingen rad- eller tiddata). */
+export type InvoiceIndexItem = Pick<InvoiceSummary, "id" | "project_id" | "project_name" | "status" | "amount" | "period_start" | "period_end">;
+
+export function previousInvoices(invoices: InvoiceIndexItem[]): Map<string, PreviousInvoice> {
+  // Kundens godkända/skickade fakturor, sorterade på period – sedan letas den senaste före varje faktura upp
+  const done = new Map<string, InvoiceIndexItem[]>();
+  for (const p of invoices) {
+    if (p.status === "utkast" || !p.period_end || !p.project_id) continue;
+    const list = done.get(p.project_id) ?? [];
+    list.push(p);
+    done.set(p.project_id, list);
+  }
+  for (const list of done.values()) list.sort((a, b) => a.period_end!.localeCompare(b.period_end!));
   const out = new Map<string, PreviousInvoice>();
   for (const inv of invoices) {
     if (!inv.project_id || !inv.period_start) continue;
-    let best: InvoiceSummary | null = null;
-    for (const p of done) {
-      if (p.id === inv.id || p.project_id !== inv.project_id || p.period_end! >= inv.period_start) continue;
-      if (!best || p.period_end! > best.period_end!) best = p;
+    const list = done.get(inv.project_id);
+    if (!list) continue;
+    for (let k = list.length - 1; k >= 0; k--) {
+      const p = list[k];
+      if (p.id !== inv.id && p.period_end! < inv.period_start) {
+        out.set(inv.id, { id: p.id, amount: p.amount, period_end: p.period_end! });
+        break;
+      }
     }
-    if (best) out.set(inv.id, { id: best.id, amount: best.amount, period_end: best.period_end! });
   }
   return out;
 }
@@ -254,7 +268,7 @@ export function changePct(now: number, before: number): number | null {
 /** Var fakturan ligger i sin kö (utkast att granska eller godkända att skicka), i samma ordning som listan. */
 export type InvoiceQueue = { position: number; total: number; prev: string | null; next: string | null };
 
-export function invoiceQueue(invoices: InvoiceSummary[], current: Pick<InvoiceSummary, "id" | "status">): InvoiceQueue | null {
+export function invoiceQueue(invoices: InvoiceIndexItem[], current: Pick<InvoiceSummary, "id" | "status">): InvoiceQueue | null {
   if (current.status !== "utkast" && current.status !== "klar") return null;
   const queue = invoices.filter((i) => i.status === current.status).sort((a, b) => a.project_name.localeCompare(b.project_name, "sv"));
   const at = queue.findIndex((i) => i.id === current.id);

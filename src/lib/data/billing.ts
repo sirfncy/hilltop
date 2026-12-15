@@ -15,6 +15,7 @@ import {
   type FortnoxInfo,
   type InvoiceDetail,
   type InvoiceEntry,
+  type InvoiceIndexItem,
   type InvoiceRow,
   type InvoiceStatus,
   type InvoiceSummary,
@@ -180,20 +181,39 @@ const lookups = cache(async () => {
   };
 });
 
-/** Alla fakturor du ser: utkast, godkända och skickade (skickade: de senaste 200). */
-export const getInvoices = cache(async (): Promise<InvoiceSummary[]> => {
+/**
+ * Fakturorna som visas i stegen: alla utkast och godkända, och de skickade för perioden `from`–`to`
+ * (fakturans period). Förr hämtades de 200 senaste skickade med alla rader vid varje sidvisning.
+ */
+export const getInvoices = cache(async (from: string, to: string): Promise<InvoiceSummary[]> => {
   if (!isSupabaseConfigured) return demoInvoices();
   const supabase = await createClient();
   const [open, sent, { meta, names }] = await Promise.all([
-    fetchAll<InvoiceDbRow>((from, to) => supabase.from("invoices").select(INVOICE_COLUMNS).in("status", ["utkast", "klar"]).order("id").range(from, to)),
-    supabase.from("invoices").select(INVOICE_COLUMNS).in("status", ["skickad", "betald"]).order("sent_at", { ascending: false }).limit(200),
+    fetchAll<InvoiceDbRow>((a, b) => supabase.from("invoices").select(INVOICE_COLUMNS).in("status", ["utkast", "klar"]).order("id").range(a, b)),
+    fetchAll<InvoiceDbRow>((a, b) =>
+      supabase.from("invoices").select(INVOICE_COLUMNS).in("status", ["skickad", "betald"]).gte("period_end", from).lte("period_end", to).order("id").range(a, b),
+    ),
     lookups(),
   ]);
   if (open.error || sent.error) {
     console.error("getInvoices:", open.error?.message ?? sent.error?.message);
     throw new Error("Fakturorna kunde inte hämtas.");
   }
-  return [...open.data, ...((sent.data ?? []) as unknown as InvoiceDbRow[])].map((r) => toSummary(r, meta, names));
+  return [...open.data, ...sent.data].map((r) => toSummary(r, meta, names));
+});
+
+/** Alla fakturor du ser, med bara det som behövs för kön och jämförelsen mot förra fakturan. */
+export const getInvoiceIndex = cache(async (): Promise<InvoiceIndexItem[]> => {
+  if (!isSupabaseConfigured) return demoInvoices();
+  const supabase = await createClient();
+  const [{ data, error }, { meta }] = await Promise.all([
+    fetchAll<{ id: string; project_id: string | null; status: InvoiceStatus; amount: number | string; period_start: string | null; period_end: string | null }>((a, b) =>
+      supabase.from("invoices").select("id, project_id, status, amount, period_start, period_end").order("id").range(a, b),
+    ),
+    lookups(),
+  ]);
+  if (error) console.error("getInvoiceIndex:", error.message);
+  return data.map((r) => ({ ...r, amount: num(r.amount), project_name: (r.project_id && meta.get(r.project_id)?.name) || "Kund" }));
 });
 
 /** En faktura med rader, tidposter, pausad tid och kundens inställningar. */

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { BillingSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
-import { getBillingOverview, getBillingStart, getFortnoxInfo, getInvoices, isBillingManager } from "@/lib/data/billing";
+import { getBillingOverview, getBillingStart, getFortnoxInfo, getInvoiceIndex, getInvoices, isBillingManager } from "@/lib/data/billing";
 import { Notice } from "@/components/Notice";
 import { getLocale, getT } from "@/lib/locale";
 import { dateLocale } from "@/lib/i18n";
@@ -38,15 +38,17 @@ export default function Page({ searchParams }: PageProps<"/fakturering">) {
 
 async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "searchParams">) {
   await connection();
-  const profile = await getCurrentProfile();
-  if (!(await isBillingManager(profile))) redirect("/");
-  const [sp, tz, locale, tr] = await Promise.all([searchParams, getTimeZone(), getLocale(), getT()]);
+  const [profile, sp, tz, locale, tr] = await Promise.all([getCurrentProfile(), searchParams, getTimeZone(), getLocale(), getT()]);
   const today = todayInTz(tz);
   const month = isMonth(sp.manad) ? sp.manad : previousMonth(today);
   const step: BillingStep = BILLING_STEPS.find((s) => s === sp.steg) ?? "underlag";
   const { from, to } = monthRange(month);
 
-  const [customers, invoices, billingStart, fortnox] = await Promise.all([getBillingOverview(to), getInvoices(), getBillingStart(), getFortnoxInfo()]);
+  // Datan hämtas samtidigt som behörigheten kontrolleras (databasen visar ändå bara det man får se)
+  const data = Promise.all([getBillingOverview(to), getInvoices(from, to), getInvoiceIndex(), getBillingStart(), getFortnoxInfo()]);
+  data.catch(() => {});
+  if (!(await isBillingManager(profile))) redirect("/");
+  const [customers, invoices, index, billingStart, fortnox] = await data;
   const fortnoxConnected = fortnoxReady(fortnox);
   const fortnoxMessage = typeof sp.fortnox === "string" ? FORTNOX_MESSAGES[sp.fortnox] : undefined;
   const ready = customers.filter((c) => !c.draft_id && c.ready_hours > 0);
@@ -55,7 +57,8 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
   // Skickade visas för vald månad (fakturans period), så att varje månads omgång går att följa till slutet
   const sent = invoices.filter((i) => (i.status === "skickad" || i.status === "betald") && i.period_end && i.period_end >= from && i.period_end <= to);
   // Kundens förra faktura per faktura – för att se om beloppet sticker ut
-  const previous = Object.fromEntries(previousInvoices(invoices));
+  const prevOf = previousInvoices(index);
+  const previous = Object.fromEntries([...drafts, ...approved].flatMap((i) => (prevOf.has(i.id) ? [[i.id, prevOf.get(i.id)!]] : [])));
   const sum = (xs: { amount?: number; ready_amount?: number }[]) => xs.reduce((s, x) => s + (x.amount ?? x.ready_amount ?? 0), 0);
 
   const loc = dateLocale(locale);

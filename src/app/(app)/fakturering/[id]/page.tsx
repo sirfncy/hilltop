@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { InvoiceSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
-import { getFortnoxInfo, getInvoice, getInvoices, isBillingManager } from "@/lib/data/billing";
+import { getFortnoxInfo, getInvoice, getInvoiceIndex, isBillingManager } from "@/lib/data/billing";
 import { invoiceQueue, previousInvoices } from "@/lib/billing";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayInTz } from "@/lib/timezone";
@@ -21,16 +21,18 @@ export default function Page({ params }: PageProps<"/fakturering/[id]">) {
 
 async function Invoice({ params }: Pick<PageProps<"/fakturering/[id]">, "params">) {
   await connection();
-  const profile = await getCurrentProfile();
-  if (!(await isBillingManager(profile))) redirect("/");
-  const [{ id }, tz] = await Promise.all([params, getTimeZone()]);
+  const [profile, { id }, tz] = await Promise.all([getCurrentProfile(), params, getTimeZone()]);
   // Ogiltiga id:n (inte uuid) ger "finns inte" i stället för ett databasfel
   if (!/^[0-9a-f-]{36}$/i.test(id) && !id.startsWith("demo-")) notFound();
-  const [invoice, fortnox, all] = await Promise.all([getInvoice(id), getFortnoxInfo(), getInvoices()]);
+  // Fakturan hämtas samtidigt som behörigheten kontrolleras (databasen visar ändå bara det man får se)
+  const data = Promise.all([getInvoice(id), getFortnoxInfo(), getInvoiceIndex()]);
+  data.catch(() => {});
+  if (!(await isBillingManager(profile))) redirect("/");
+  const [invoice, fortnox, index] = await data;
   if (!invoice) notFound();
-  // Kön (förra/nästa i samma steg) och kundens förra faktura räknas på samma lista som stegen visar
-  const queue = invoiceQueue(all, invoice);
-  const previous = previousInvoices([invoice, ...all.filter((i) => i.id !== invoice.id)]).get(invoice.id) ?? null;
+  // Kön (förra/nästa i samma steg) och kundens förra faktura, från en lätt lista över alla fakturor
+  const queue = invoiceQueue(index, invoice);
+  const previous = previousInvoices(index).get(invoice.id) ?? null;
   return (
     <div className="page">
       <InvoiceView invoice={invoice} todayISO={todayInTz(tz)} fortnox={fortnox} queue={queue} previous={previous} />
