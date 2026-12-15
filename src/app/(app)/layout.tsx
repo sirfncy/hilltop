@@ -7,6 +7,7 @@ import { PageLoading } from "@/components/Spinner";
 import { Sidebar } from "@/components/Sidebar";
 import { CustomerSidebar } from "@/components/CustomerSidebar";
 import { RightRail } from "@/components/RightRail";
+import { WeekGoalConfetti } from "@/components/WeekGoalConfetti";
 import { getProjects, getStarredProjects } from "@/lib/data/projects";
 import { getInboxUnread } from "@/lib/data/inbox";
 import { getCurrentProfile } from "@/lib/auth";
@@ -80,6 +81,8 @@ async function RailWithProfile() {
   return (
     <Providers sync={false}>
       <RightRail meId={profile.id} role={profile.role} customer={profile.user_type === "kund"} />
+      {/* Konfetti när veckans tid är registrerad – kunder rapporterar ingen tid */}
+      {profile.user_type !== "kund" && <WeekGoalConfetti />}
     </Providers>
   );
 }

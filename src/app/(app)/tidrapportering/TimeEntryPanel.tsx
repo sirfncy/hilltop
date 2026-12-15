@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTimeSaved } from "@/lib/timeSaved";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { MessageSquare, Plus, Trash2, X } from "lucide-react";
@@ -101,6 +102,7 @@ export function TimeEntryPanel({
     startTransition(async () => {
       const res = editing ? await updateTimeEntry(editing.id, input) : await createTimeEntry(input);
       if (res.error) return setError(res.error);
+      notifyTimeSaved(date);
       onSaved?.();
       onClose();
     });

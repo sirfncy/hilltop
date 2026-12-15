@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTimeSaved } from "@/lib/timeSaved";
 import { Segmented } from "@/components/Segmented";
 import { LinkSpinner } from "@/components/Spinner";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -154,6 +155,8 @@ export function WeekView({
       if (res.error) {
         setOverrides((o) => ({ ...o, [t.id]: !done }));
         setError(res.error);
+      } else if (done) {
+        notifyTimeSaved(registerDate ?? t.scheduled_date ?? todayISO);
       }
     });
   }

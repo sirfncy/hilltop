@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTimeSaved } from "@/lib/timeSaved";
 import { useCallback, useState, useTransition } from "react";
 import { CalendarCheck, CalendarClock, CheckCircle2, Lock, MessageSquare, Plus, X } from "lucide-react";
 import type { PendingTime as Pending, ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
@@ -288,6 +289,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
         ? await approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }), subprojectId: chosenSub || null })
         : await createTimeEntry({ date: s!.date, projectId: s!.project_id, taskId: s!.task_id, subprojectId: chosenSub || null, hours: value, comment: "", workTypeId });
       if (res.error) return setError(res.error);
+      notifyTimeSaved(isPending ? p!.date : s!.date);
       onDone();
     });
 

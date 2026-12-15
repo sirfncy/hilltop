@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTimeSaved } from "@/lib/timeSaved";
 import { notifyTimersChanged } from "@/lib/dockEvents";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -179,6 +180,7 @@ export function TaskPanel({
     const res = await stopTaskTimer(card.id, subprojectId || null);
     setTimerBusy(false);
     if (res.error) return setQuickError(res.error);
+    notifyTimeSaved();
     setStoppingTimer(false);
     setTimerSubproject("");
     setQuickError(null);
@@ -227,6 +229,7 @@ export function TaskPanel({
     const res = await quickLogTime(card.id, hours, quickSubproject || null);
     setQuickSaving(false);
     if (res.error) return setQuickError(res.error);
+    notifyTimeSaved();
     setLogged((l) => ({ base: card.time_spent, hours: (l.base === card.time_spent ? l.hours : 0) + hours }));
     setQuickEntry(false);
     setQuickHours("");
@@ -620,7 +623,7 @@ export function TaskPanel({
                 {timer && canLogTime ? (
                   stoppingTimer ? (
                     // Klockan stoppas: samma staplade upplägg som snabbregistreringen – tid, projekt, knappar
-                    <div className="space-y-2">
+                    <div className="w-full space-y-2">
                       <p className="font-mono text-sm tabular-nums">{formatElapsed(elapsedSeconds)}</p>
                       <SubprojectSelect
                         subprojects={detail?.subprojects ?? []}
@@ -692,7 +695,7 @@ export function TaskPanel({
                 ) : quickEntry && canLogTime ? (
                   // Staplat: tid, projekt (om kunden har flera) och knappar på var sin rad – inget som radbryts konstigt
                   <form
-                    className="space-y-2"
+                    className="w-full space-y-2"
                     onSubmit={(e) => {
                       e.preventDefault();
                       saveQuickTime();
@@ -874,7 +877,7 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
         <div className="mb-1 text-xs text-muted">{label}</div>
       )}
       {/* Samma höjd på varje rad (36 px) – fält, knappar och brickor linjerar */}
-      <div className="flex min-h-9 flex-col justify-center">{children}</div>
+      <div className="flex min-h-9 flex-col items-start justify-center">{children}</div>
     </div>
   );
 }

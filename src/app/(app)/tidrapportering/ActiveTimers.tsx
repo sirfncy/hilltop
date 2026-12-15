@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTimeSaved } from "@/lib/timeSaved";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Pause, Play, Timer as TimerIcon, X } from "lucide-react";
@@ -55,6 +56,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
     setBusy(false);
     notifyTimersChanged();
     if (res.error) return setError(res.error);
+    notifyTimeSaved();
     setStopping(false);
   };
 

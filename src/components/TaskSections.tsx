@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Search, X } from "lucide-react";
+import { CalendarPlus, Check, Search, X } from "lucide-react";
 import {
   addChecklistItem,
   createSubtask,
@@ -431,8 +431,10 @@ export function DeadlineInput({ value, onSave }: { value: string | null; onSave:
     <button
       type="button"
       onClick={() => setEditing(true)}
-      className="h-9 rounded-md px-1.5 text-sm text-muted hover:bg-subtle hover:text-ink"
+      // Samma tomma bricka som "Lägg till epic"
+      className="ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3 text-xs font-medium text-muted transition-shadow hover:text-ink hover:shadow-sm"
     >
+      <CalendarPlus size={12} className="shrink-0" aria-hidden />
       {tr("Lägg till deadline")}
     </button>
   );

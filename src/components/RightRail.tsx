@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTimeSaved } from "@/lib/timeSaved";
 import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -504,9 +505,16 @@ function TimerItem({
     onChanged();
   };
 
+  // Klar: tiden sparas – säg till appen, så att konfettin kan visas om veckans mål nås
+  const stopAndLog = async (sub: string | null) => {
+    const res = await stopTaskTimer(timer.task_id, sub);
+    if (!res.error) notifyTimeSaved();
+    return res;
+  };
+
   const log = () => {
     if (subprojects.length > 1 && !subprojectId) return setAskProject(true);
-    void run(() => stopTaskTimer(timer.task_id, subprojectId || null));
+    void run(() => stopAndLog(subprojectId || null));
   };
 
   const title = (
@@ -566,7 +574,7 @@ function TimerItem({
             // Man har redan tryckt Klar – att välja projekt sparar tiden direkt
             const id = e.target.value;
             setSubprojectId(id);
-            if (id) void run(() => stopTaskTimer(timer.task_id, id));
+            if (id) void run(() => stopAndLog(id));
           }}
           aria-label={tr("Projekt")}
           className="mt-2 w-full appearance-none rounded-lg border border-line bg-surface py-1.5 pl-3 pr-8 text-sm outline-none focus:border-primary"

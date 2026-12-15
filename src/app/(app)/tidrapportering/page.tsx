@@ -31,7 +31,7 @@ import { WeekBoard, type WeekDay } from "./WeekBoard";
 import { WeekNav } from "./WeekNav";
 import { fmtHours } from "@/lib/format";
 import { isNonBillable } from "@/lib/billing";
-import { holidayName, isHolidayEve } from "@/lib/holidays";
+import { weekDayGoals, weekTarget } from "@/lib/weekGoal";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
@@ -114,43 +114,22 @@ async function renderTimeWeek({ vecka, ar }: { vecka: string | null; ar: string 
   const isAdmin = profile?.role === "admin";
   const isCurrentWeek = toISODate(weekStart) === toISODate(startOfWeek(today));
 
-  const days: WeekDay[] = DAY_NAMES.map((name, i) => {
+  // Röda dagar, halvdag innan röd dag och godkänd frånvaro sänker dagens mål (samma regler som flexen)
+  const goals = weekDayGoals(weekStart, dailyHours, absence.week, halfEve);
+  const days: WeekDay[] = goals.map((g, i) => {
     const date = addDays(weekStart, i);
-    const iso = toISODate(date);
-    const list = entries.filter((e) => e.date === iso);
-    const weekend = i >= 5;
-    const holiday = holidayName(iso);
-    // Röd dag: ingen tid behövs, så frånvaro räknas inte heller
-    const away = weekend || holiday ? [] : absence.week.filter((a) => a.start_date <= iso && a.end_date >= iso);
-    // Ledig halvdag innan röd dag: halva dagen fylls i automatiskt
-    const eveHours = halfEve && !weekend && isHolidayEve(iso) ? dailyHours / 2 : 0;
-    // Bara godkänd frånvaro sänker dagens mål – samma regel som flexsaldot, så "över/under" stämmer med flexen.
-    // Ansökningar som väntar visas ändå på dagen.
-    const awayHours = Math.min(
-      dailyHours - eveHours,
-      away.filter((a) => a.status === "approved").reduce((s, a) => s + (a.hours_per_day ?? dailyHours), 0),
-    );
+    const list = entries.filter((e) => e.date === g.iso);
     return {
-      name: t(locale, name),
+      ...g,
+      name: t(locale, DAY_NAMES[i]),
       label: date.toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" }),
-      iso,
-      holiday,
-      // Röd dag på en vardag fylls i automatiskt med en hel arbetsdag
-      holidayHours: holiday && !weekend ? dailyHours : 0,
-      eveHours,
       list,
-      away,
-      awayHours,
       total: list.reduce((s, e) => s + e.hours, 0),
-      weekend,
     };
   });
   const weekTotal = days.reduce((s, d) => s + d.total, 0);
-  const workedTotal = days.reduce((s, d) => s + d.total, 0);
-  const weekAway = days.reduce((s, d) => s + d.awayHours, 0);
-  // Röda dagar på vardagar minskar veckans mål i stället för att fyllas i
-  const weekHoliday = days.reduce((s, d) => s + d.holidayHours + d.eveHours, 0);
-  const target = Math.max(0, weeklyHours - weekAway - weekHoliday);
+  const workedTotal = weekTotal;
+  const target = weekTarget(weeklyHours, goals);
   // Samma regel som "Ej deb."-märkningen på raden: 0 kr i timpris räknas inte som debiterbart
   const projectById = new Map(projects.map((p) => [p.id, p]));
   const billableHours = entries
