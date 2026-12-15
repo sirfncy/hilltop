@@ -295,7 +295,7 @@ function Composer({
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
             aria-label={tr("Kund")}
-            className="h-8 min-w-0 flex-1 appearance-none truncate rounded-md bg-transparent pl-2 pr-7 text-sm text-ink-2 outline-none hover:bg-subtle"
+            className="h-8 min-w-0 flex-1 appearance-none truncate rounded-md bg-transparent pl-2 pr-7 text-sm text-ink-2 outline-none hover:bg-subtle focus-visible:bg-subtle"
           >
             <option value="">{tr("Ingen kund")}</option>
             {data?.projects.map((p) => (

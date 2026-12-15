@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, UserRound } from "lucide-react";
 import type { Person } from "@/lib/types";
 import { useT } from "./LocaleProvider";
@@ -97,25 +98,89 @@ export function AssigneeMenu({
   const tr = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLUListElement>(null);
+  const [pos, setPos] = useState<React.CSSProperties | null>(null);
   const current = people.find((p) => p.id === value) ?? null;
   const label = current?.full_name ?? current?.email ?? null;
+  type Option = { id: string | null; full_name: string | null; email: string | null; avatar_url?: string | null };
+  const options: Option[] = [{ id: null, full_name: tr("Ingen"), email: null, avatar_url: null }, ...people];
+
+  // Listan ritas ovanpå sidan (portal), så att den aldrig klipps av en kolumn eller panel med egen rullning.
+  // Den läggs under knappen – eller ovanför om det inte får plats – och hålls inom fönstret.
+  useLayoutEffect(() => {
+    if (!open || !button.current) return;
+    const r = button.current.getBoundingClientRect();
+    const width = Math.min(224, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8));
+    const below = window.innerHeight - r.bottom - 12;
+    const above = r.top - 12;
+    const up = below < 260 && above > below;
+    setPos(
+      up
+        ? { left, width, bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(256, above) }
+        : { left, width, top: r.bottom + 4, maxHeight: Math.min(256, below) },
+    );
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const inside = (t: EventTarget | null) => root.current?.contains(t as Node) || menu.current?.contains(t as Node);
+    const close = (e: MouseEvent) => !inside(e.target) && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    // Rullar sidan eller kolumnen följer inte listan med – stäng den hellre
+    const scroll = (e: Event) => !inside(e.target) && setOpen(false);
+    const resize = () => setOpen(false);
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", esc);
+    document.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", resize);
     return () => {
       document.removeEventListener("mousedown", close);
       document.removeEventListener("keydown", esc);
+      document.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", resize);
     };
   }, [open]);
 
+  // Fokus till valt namn när listan öppnas, så att man kan välja med piltangenterna
+  useEffect(() => {
+    if (!open || !pos) return;
+    const items = menu.current?.querySelectorAll<HTMLButtonElement>("button");
+    const selected = Math.max(0, options.findIndex((o) => o.id === value));
+    items?.[selected]?.focus({ preventScroll: true });
+    items?.[selected]?.scrollIntoView({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bara när listan öppnas
+  }, [open, pos]);
+
   const pick = (id: string | null) => {
     setOpen(false);
+    button.current?.focus();
     if (id !== value) onChange(id);
   };
+
+  function onMenuKey(e: React.KeyboardEvent) {
+    const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (n: number) => {
+      e.preventDefault();
+      items[Math.max(0, Math.min(items.length - 1, n))]?.focus();
+    };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(items.length - 1);
+    else if (e.key === "Tab") {
+      // Tab lämnar listan och fortsätter från knappen
+      e.preventDefault();
+      setOpen(false);
+      button.current?.focus();
+    }
+  }
 
   return (
     <div
@@ -129,6 +194,7 @@ export function AssigneeMenu({
       }}
     >
       <button
+        ref={button}
         type="button"
         draggable={false}
         aria-haspopup="listbox"
@@ -144,31 +210,37 @@ export function AssigneeMenu({
         {showName && <span className={`text-sm ${label ? "" : "text-muted"}`}>{label ?? tr("Ingen")}</span>}
       </button>
 
-      {open && (
-        <ul
-          role="listbox"
-          aria-label={tr("Välj person")}
-          className="absolute right-0 z-30 mt-1 max-h-64 w-56 overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg"
-        >
-          {[{ id: null, full_name: tr("Ingen"), email: null }, ...people].map((p) => {
-            const selected = p.id === value;
-            const name = p.full_name ?? p.email;
-            return (
-              <li key={p.id ?? "none"} role="option" aria-selected={selected}>
-                <button
-                  type="button"
-                  onClick={() => pick(p.id)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle"
-                >
-                  <Avatar name={p.id ? name : null} src={p.id ? p.avatar_url : null} />
-                  <span className={`flex-1 truncate ${p.id ? "" : "text-muted"}`}>{name}</span>
-                  {selected && <Check size={14} className="text-primary" />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {open &&
+        pos &&
+        createPortal(
+          <ul
+            ref={menu}
+            role="listbox"
+            aria-label={tr("Välj person")}
+            onKeyDown={onMenuKey}
+            style={pos}
+            className="fixed z-[60] overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg"
+          >
+            {options.map((p) => {
+              const selected = p.id === value;
+              const name = p.full_name ?? p.email;
+              return (
+                <li key={p.id ?? "none"} role="option" aria-selected={selected}>
+                  <button
+                    type="button"
+                    onClick={() => pick(p.id)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none! hover:bg-subtle focus-visible:bg-subtle"
+                  >
+                    <Avatar name={p.id ? name : null} src={p.id ? p.avatar_url : null} />
+                    <span className={`flex-1 truncate ${p.id ? "" : "text-muted"}`}>{name}</span>
+                    {selected && <Check size={14} className="text-primary" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ArrowUp } from "lucide-react";
 import { AssigneeMenu } from "./AssigneeMenu";
 import type { Person } from "@/lib/types";
 import { useT } from "./LocaleProvider";
@@ -38,6 +39,7 @@ export function QuickCreate({
   const input = useRef<HTMLInputElement>(null);
 
   async function submit() {
+    if (saving) return;
     const clean = title.trim();
     if (!clean) return onCancel?.();
     const hours = estimate.trim() === "" ? null : Number(estimate.replace(",", "."));
@@ -74,15 +76,30 @@ export function QuickCreate({
         />
         {tr("h")}
       </label>
-      <AssigneeMenu people={people} value={assignee} onChange={setAssignee} />
+      <AssigneeMenu
+        people={people}
+        value={assignee}
+        onChange={(id) => {
+          setAssignee(id);
+          input.current?.focus(); // tillbaka till titeln, så att Enter skapar ärendet
+        }}
+      />
     </div>
   );
 
-  const hint = (
-    <span className={`flex items-center gap-1 text-[11px] text-muted transition-opacity ${hasTitle ? "opacity-100" : "opacity-50"}`}>
-      <kbd className="rounded border border-line bg-subtle px-1 font-sans text-[10px] leading-4 text-ink-2">↵</kbd>
-      {tr("Spara")}
-    </span>
+  // Liten skapa-knapp: diskret tills det finns en titel. Enter i vilket fält som helst gör samma sak.
+  const send = (
+    <button
+      type="submit"
+      disabled={saving}
+      aria-label={tr("Skapa ärende")}
+      title={tr("Skapa ärende")}
+      className={`grid size-7 shrink-0 place-items-center rounded-md transition-colors ${
+        hasTitle ? "bg-primary text-on-primary hover:bg-primary-hover" : "text-muted hover:bg-subtle hover:text-ink"
+      }`}
+    >
+      <ArrowUp size={14} strokeWidth={2.25} aria-hidden />
+    </button>
   );
 
   return (
@@ -107,7 +124,9 @@ export function QuickCreate({
           autoFocus={autoFocus}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          disabled={saving}
+          // readOnly (inte disabled) medan det sparas – ett avstängt fält tappar fokus, och då gick nästa Enter ingenstans
+          readOnly={saving}
+          aria-busy={saving}
           placeholder={placeholder ?? tr("Vad ska göras?")}
           aria-label={tr("Titel på nytt ärende")}
           className={`w-full min-w-0 flex-1 text-sm text-ink placeholder:text-muted ${bare} ${compact ? "" : "py-1"}`}
@@ -115,10 +134,13 @@ export function QuickCreate({
         {compact ? (
           <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
             {extras}
-            {hint}
+            {send}
           </div>
         ) : (
-          extras
+          <>
+            {extras}
+            {send}
+          </>
         )}
       </div>
       {error && (

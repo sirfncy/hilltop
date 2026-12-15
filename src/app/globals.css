@@ -281,9 +281,24 @@ body,
   background-blend-mode: soft-light;
 }
 
-:focus-visible {
+/* Knappar, länkar m.m.: tydlig ring när man går med tangentbordet. Textfält har en egen, mjukare markering (nedan). */
+:focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select, [contenteditable]:not([contenteditable="false"]))) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+/*
+ * Textfält: ingen yttre ring. Fält med egen ram (klassen "border") får ramens färg (focus:border-primary)
+ * och ett mjukt sken. Fält utan ram ligger i en ruta som själv visar fokus (focus-within) eller får bakgrund.
+ * I @layer base så att ett enskilt fält kan stänga av skenet med shadow-none.
+ */
+@layer base {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select, [contenteditable]:not([contenteditable="false"])):focus-visible {
+    outline: none;
+  }
+  :is(input, textarea, select)[class~="border"]:focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 14%, transparent);
+  }
 }
 
 /* Rullgardiner: egen pil som sitter en bit in från kanten (webbläsarens pil hamnar längst ut) */
@@ -334,7 +349,6 @@ button, a, input, select, textarea {
   transition: background-color 120ms, color 120ms, border-color 120ms, box-shadow 120ms, opacity 120ms, transform 120ms;
 }
 button:active:not(:disabled) { transform: scale(0.97); }
-input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-focus) 25%, transparent); }
 
 /* Respektera "minska rörelse" */
 @media (prefers-reduced-motion: reduce) {
