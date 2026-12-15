@@ -10,7 +10,7 @@ import type { PanelStart } from "./TimeEntryPanel";
 import { TimeEntryPanel } from "@/components/LazyPanels";
 import { fmtHours } from "@/lib/format";
 import { approveTime, createTimeEntry, dismissTime } from "@/lib/actions/planner";
-import { SearchSelect } from "@/components/SearchSelect";
+import { CustomerSelect } from "./CustomerSelect";
 import { isQuarter, parseHours } from "@/components/HoursField";
 import { useT } from "@/components/LocaleProvider";
 
@@ -314,39 +314,21 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
             {tr("Estimat {n} h", { n: toText(estimateHours) })}
           </span>
         )}
-        {needsProject && (
-          <div className="w-44 shrink-0">
-            <SearchSelect
-              label={tr("Kund")}
-              options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code ?? undefined }))}
-              value={chosenProjectId}
-              onChange={(v) => {
-                setChosenProjectId(v);
-                setSubprojectId("");
+        {/* Kund och projekt i samma lista: klickar man på en kund med flera projekt vecklas de ut */}
+        {(needsProject || subprojects.length > 1) && (
+          <div className="w-52 shrink-0">
+            <CustomerSelect
+              projects={needsProject ? projects : projects.filter((pr) => pr.id === projectId)}
+              projectId={effectiveProjectId ?? ""}
+              subprojectId={chosenSub}
+              onChange={(pid, sid) => {
+                if (needsProject) setChosenProjectId(pid);
+                setSubprojectId(sid);
                 setError(null);
               }}
-              placeholder={tr("Välj kund…")}
               size="sm"
             />
           </div>
-        )}
-        {subprojects.length > 1 && (
-          <select
-            value={chosenSub}
-            onChange={(e) => {
-              setSubprojectId(e.target.value);
-              setError(null);
-            }}
-            aria-label={tr("Projekt")}
-            className="h-8 max-w-40 shrink-0 rounded-md border border-line bg-surface px-1.5 text-xs outline-none focus:border-primary"
-          >
-            <option value="">{tr("Välj projekt…")}</option>
-            {subprojects.map((sp) => (
-              <option key={sp.id} value={sp.id}>
-                {sp.name}
-              </option>
-            ))}
-          </select>
         )}
         <label className="flex h-8 w-16 shrink-0 items-center gap-1 rounded-md border border-line px-2 focus-within:border-primary">
           <input

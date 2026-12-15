@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronRight, Search } from "lucide-react";
 import type { ProjectWithTasks } from "@/lib/data/time";
 import { useT } from "@/components/LocaleProvider";
@@ -15,18 +16,54 @@ export function CustomerSelect({
   subprojectId,
   onChange,
   inputRef,
+  size = "md",
 }: {
   projects: ProjectWithTasks[];
   projectId: string;
   subprojectId: string;
   onChange: (projectId: string, subprojectId: string) => void;
   inputRef?: React.RefObject<HTMLInputElement | null>;
+  /** sm = 32 px hög, för täta rader */
+  size?: "md" | "sm";
 }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
   const listId = useId();
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  const ownInput = useRef<HTMLInputElement>(null);
+  const field = inputRef ?? ownInput;
+  const list = useRef<HTMLUListElement>(null);
+  const [pos, setPos] = useState<React.CSSProperties | null>(null);
+
+  // Listan ritas ovanpå sidan (portal), så att den aldrig klipps av en ruta eller rad.
+  // Den läggs under fältet – eller ovanför om det inte får plats – och hålls inom fönstret.
+  function place(el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    const width = Math.max(r.width, Math.min(260, window.innerWidth - 16));
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    const below = window.innerHeight - r.bottom - 12;
+    const above = r.top - 12;
+    const up = below < 200 && above > below;
+    setPos(
+      up
+        ? { left, width, bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(256, above) }
+        : { left, width, top: r.bottom + 4, maxHeight: Math.min(256, below) },
+    );
+  }
+
+  // Rullar sidan följer inte listan med – stäng den hellre (men inte när man rullar i själva listan)
+  useEffect(() => {
+    if (!open) return;
+    const scroll = (e: Event) => !list.current?.contains(e.target as Node) && field.current?.blur();
+    const resize = () => field.current?.blur();
+    document.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", resize);
+    return () => {
+      document.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", resize);
+    };
+  }, [open, field]);
 
   const selectedProject = projects.find((p) => p.id === projectId);
   const selectedSub = selectedProject?.subprojects.find((s) => s.id === subprojectId);
@@ -58,27 +95,36 @@ export function CustomerSelect({
     <div className="relative">
       <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
       <input
-        ref={inputRef}
+        ref={field}
         role="combobox"
         aria-label={tr("Kund")}
         aria-expanded={open}
         aria-controls={listId}
         value={open ? query : selectedText}
         placeholder={open ? selectedText || tr("Välj kund…") : tr("Välj kund…")}
-        onFocus={() => setOpen(true)}
+        onFocus={(e) => {
+          place(e.currentTarget);
+          setOpen(true);
+          // Har kunden flera projekt visas de direkt
+          if ((selectedProject?.subprojects.length ?? 0) >= 2) setExpanded(selectedProject!.id);
+          else if (projects.length === 1 && projects[0].subprojects.length >= 2) setExpanded(projects[0].id);
+        }}
         onBlur={() => {
           setOpen(false);
           setQuery("");
         }}
         onChange={(e) => {
           setQuery(e.target.value);
+          if (!open) place(e.currentTarget);
           setOpen(true);
         }}
-        className="w-full truncate rounded-lg border border-line bg-surface py-2 pl-9 pr-3 outline-none placeholder:text-muted focus:border-primary"
+        className={`w-full truncate border border-line bg-surface pl-9 pr-3 outline-none placeholder:text-muted focus:border-primary ${size === "sm" ? "h-8 rounded-md text-sm" : "rounded-lg py-2"}`}
       />
 
-      {open && (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg">
+      {open &&
+        pos &&
+        createPortal(
+        <ul ref={list} id={listId} role="listbox" style={pos} className="fixed z-[60] overflow-y-auto rounded-lg border border-line bg-surface py-1 shadow-lg">
           {filtered.length === 0 && <li className="px-3 py-2 text-sm text-muted">{tr("Inga träffar")}</li>}
           {filtered.map((p) => {
             const isExpanded = expanded === p.id || (!!q && p.subprojects.some((s) => s.name.toLowerCase().includes(q)));
@@ -123,8 +169,9 @@ export function CustomerSelect({
               </li>
             );
           })}
-        </ul>
-      )}
+        </ul>,
+          document.body,
+        )}
     </div>
   );
 }
