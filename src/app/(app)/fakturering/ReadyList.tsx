@@ -8,11 +8,10 @@ import { useLocale, useT } from "@/components/LocaleProvider";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { Avatar } from "@/components/AssigneeMenu";
 import { Notice } from "@/components/Notice";
-import { DatePicker } from "@/components/DatePicker";
 import { Spinner } from "@/components/Spinner";
 import { dateLocale } from "@/lib/i18n";
 import { formatHoursBilling, formatMoney, type BillingCustomer } from "@/lib/billing";
-import { createInvoices, setBillingStart } from "@/lib/actions/billing";
+import { createInvoices } from "@/lib/actions/billing";
 import { BillingSettingsPanel, Chip } from "./BillingBits";
 
 /**
@@ -24,8 +23,6 @@ export function ReadyList({
   month,
   periodEnd,
   billingStart,
-  isAdmin,
-  todayISO,
   reviewHref,
   fortnoxConnected = false,
 }: {
@@ -33,8 +30,6 @@ export function ReadyList({
   month: string;
   periodEnd: string;
   billingStart: string;
-  isAdmin: boolean;
-  todayISO: string;
   reviewHref: string;
   fortnoxConnected?: boolean;
 }) {
@@ -78,8 +73,6 @@ export function ReadyList({
 
   return (
     <div className="space-y-6">
-      <PeriodInfo periodEnd={periodEnd} billingStart={billingStart} isAdmin={isAdmin} todayISO={todayISO} fmtDate={fmtDate} />
-
       {error && <Notice tone="error">{error}</Notice>}
 
       {ready.length === 0 && withDraft.length === 0 ? (
@@ -300,50 +293,3 @@ function Issues({ c, fmtDate, month }: { c: BillingCustomer; fmtDate: (iso: stri
   return <>{chips}</>;
 }
 
-/** Vilken tid som räknas, och från vilket datum Hilltop fakturerar (admin kan ändra). */
-function PeriodInfo({
-  periodEnd,
-  billingStart,
-  isAdmin,
-  todayISO,
-  fmtDate,
-}: {
-  periodEnd: string;
-  billingStart: string;
-  isAdmin: boolean;
-  todayISO: string;
-  fmtDate: (iso: string, year?: boolean) => string;
-}) {
-  const tr = useT();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  return (
-    <div className="space-y-2">
-      {/* Startdatumet ändras direkt i kalendern som öppnas – inget separat redigeringsläge */}
-      <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
-        <span>{tr("Godkänd tid t.o.m. {end}", { end: fmtDate(periodEnd, true) })}</span>
-        {isAdmin && (
-          <>
-            <span aria-hidden>·</span>
-            <span title={tr("Tid före startdatumet räknas som redan fakturerad")}>
-              <DatePicker
-                variant="text"
-                label={tr("Fakturerar från")}
-                value={billingStart}
-                todayISO={todayISO}
-                onChange={(iso) =>
-                  startTransition(async () => {
-                    const res = await setBillingStart(iso);
-                    setError(res.error ?? null);
-                  })
-                }
-              />
-            </span>
-            {pending && <Spinner size={12} />}
-          </>
-        )}
-      </div>
-      {error && <Notice tone="error">{error}</Notice>}
-    </div>
-  );
-}

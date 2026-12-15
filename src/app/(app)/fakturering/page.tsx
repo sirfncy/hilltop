@@ -86,7 +86,7 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
               current={previousMonth(today)}
               isCurrent={month === previousMonth(today)}
             />
-            {isAdmin && <BillingSettingsButton fortnox={fortnox} openInitially={sp.fortnox === "oppna"} />}
+            {isAdmin && <BillingSettingsButton fortnox={fortnox} billingStart={billingStart} todayISO={today} openInitially={sp.fortnox === "oppna"} />}
           </>
         }
       />
@@ -107,7 +107,7 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
         ]}
         panels={{
           underlag: (
-            <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} isAdmin={isAdmin} todayISO={today} reviewHref={href({ steg: "granska" })} fortnoxConnected={fortnoxConnected} />
+            <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} reviewHref={href({ steg: "granska" })} fortnoxConnected={fortnoxConnected} />
           ),
           granska: <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} previous={previous} />,
           godkanda: <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} previous={previous} fortnox={fortnox} />,

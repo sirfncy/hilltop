@@ -8,6 +8,8 @@ import { Notice } from "@/components/Notice";
 import { Spinner } from "@/components/Spinner";
 import type { FortnoxInfo } from "@/lib/billing";
 import { disconnectFortnox, saveFortnoxArticle } from "@/lib/actions/fortnox";
+import { setBillingStart } from "@/lib/actions/billing";
+import { DatePicker } from "@/components/DatePicker";
 import { Field } from "./BillingBits";
 
 const input = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-primary";
@@ -16,7 +18,17 @@ const primaryBtn =
 const btn = "inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Kugghjulet i sidhuvudet (bara admin): faktureringens inställningar, t.ex. kopplingen till Fortnox. */
-export function BillingSettingsButton({ fortnox, openInitially = false }: { fortnox: FortnoxInfo; openInitially?: boolean }) {
+export function BillingSettingsButton({
+  fortnox,
+  billingStart,
+  todayISO,
+  openInitially = false,
+}: {
+  fortnox: FortnoxInfo;
+  billingStart: string;
+  todayISO: string;
+  openInitially?: boolean;
+}) {
   const tr = useT();
   const [open, setOpen] = useState(openInitially);
   // En liten prick bara när något behöver göras (kopplingen har gått ut)
@@ -33,12 +45,22 @@ export function BillingSettingsButton({ fortnox, openInitially = false }: { fort
         <Settings size={16} />
         {attention && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-sun-700" />}
       </button>
-      {open && <SettingsPanel fortnox={fortnox} onClose={() => setOpen(false)} />}
+      {open && <SettingsPanel fortnox={fortnox} billingStart={billingStart} todayISO={todayISO} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function SettingsPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo; onClose: () => void }) {
+function SettingsPanel({
+  fortnox,
+  billingStart,
+  todayISO,
+  onClose: onCloseProp,
+}: {
+  fortnox: FortnoxInfo;
+  billingStart: string;
+  todayISO: string;
+  onClose: () => void;
+}) {
   const tr = useT();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [article, setArticle] = useState(fortnox.article_number ?? "");
@@ -65,6 +87,18 @@ function SettingsPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo
     });
 
   const ok = fortnox.connected && !fortnox.needs_reconnect;
+  const [start, setStart] = useState(billingStart);
+  const changeStart = (iso: string) =>
+    startTransition(async () => {
+      setError(null);
+      const prev = start;
+      setStart(iso);
+      const res = await setBillingStart(iso);
+      if (res.error) {
+        setError(res.error);
+        setStart(prev);
+      }
+    });
 
   return (
     <Slideover onClose={onClose} closing={closing} label={tr("Inställningar")} width={440}>
@@ -76,6 +110,12 @@ function SettingsPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo
       </header>
       <div className={`flex-1 space-y-8 overflow-y-auto px-6 py-6 ${pending ? "opacity-70" : ""}`}>
         {error && <Notice tone="error">{error}</Notice>}
+
+        {/* Engångsinställning vid bytet från Severa: tid före datumet fakturerades där och tas aldrig med */}
+        <section className="space-y-1.5">
+          <DatePicker label={tr("Fakturera tid från")} value={start} todayISO={todayISO} onChange={changeStart} />
+          <p className="text-xs text-muted">{tr("Tid före datumet räknas som redan fakturerad.")}</p>
+        </section>
 
         <section className="space-y-3">
           <h3 className="text-xs font-medium text-ink-2">Fortnox</h3>

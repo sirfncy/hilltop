@@ -264,4 +264,5 @@ export const billing: Record<string, string> = {
   "Fakturerar från": "Invoicing from",
   "Inte uppsatt än": "Not set up yet",
   "Kopplingen har gått ut": "The connection has expired",
+  "Tid före datumet räknas som redan fakturerad.": "Time before this date counts as already invoiced.",
 };
