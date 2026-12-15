@@ -235,4 +235,19 @@ export const billing: Record<string, string> = {
   "Kopplingen har gått ut.": "The connection has expired.",
   "Kräver systemadministratör i Fortnox.": "Requires a system administrator in Fortnox.",
   "Artikel för timmar (valfritt)": "Article for hours (optional)",
+
+  // Kö, förhandsvisning och jämförelse
+  "{amount} i {month}": "{amount} in {month}",
+  "{sign}{pct} % mot {month} ({amount})": "{sign}{pct} % vs {month} ({amount})",
+  "{sign}{pct} % mot {month}": "{sign}{pct} % vs {month}",
+  "Förra fakturan: {amount}": "Previous invoice: {amount}",
+  "Förra fakturan": "Previous invoice",
+  "Utkast att granska": "Drafts to review",
+  "Godkända fakturor": "Approved invoices",
+  "{n} av {total}": "{n} of {total}",
+  "Föregående (←)": "Previous (←)",
+  "Nästa (→)": "Next (→)",
+  "Godkänn och nästa": "Approve and next",
+  Förhandsvisning: "Preview",
+  "Logga, adress och utseende kommer från Fortnox.": "Logo, address and layout come from Fortnox.",
 };

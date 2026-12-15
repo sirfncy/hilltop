@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { Receipt, X } from "lucide-react";
-import { useT } from "@/components/LocaleProvider";
+import { useLocale, useT } from "@/components/LocaleProvider";
+import { dateLocale } from "@/lib/i18n";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { Segmented } from "@/components/Segmented";
 import { Notice } from "@/components/Notice";
-import { type BillingGrouping, type BillingSettings, type InvoiceStatus } from "@/lib/billing";
+import { changePct, formatMoney, type BillingGrouping, type BillingSettings, type InvoiceStatus, type PreviousInvoice } from "@/lib/billing";
 import { saveBillingSettings } from "@/lib/actions/billing";
 import { FortnoxCustomerField } from "./FortnoxCustomerField";
 
@@ -39,6 +40,34 @@ const STATUS: Record<InvoiceStatus, { label: string; tone: ChipTone }> = {
 export function StatusChip({ status }: { status: InvoiceStatus }) {
   const tr = useT();
   return <Chip tone={STATUS[status].tone}>{tr(STATUS[status].label)}</Chip>;
+}
+
+/**
+ * Jämförelse mot kundens förra faktura, t.ex. "−42 % mot okt." Stora skillnader (30 % eller mer) markeras,
+ * så att det syns om något har fallit bort eller kommit med av misstag.
+ */
+export function ChangeVsPrevious({ amount, previous, long = false }: { amount: number; previous: PreviousInvoice | null | undefined; long?: boolean }) {
+  const tr = useT();
+  const locale = useLocale();
+  if (!previous) return null;
+  const pct = changePct(amount, previous.amount);
+  const month = new Date(`${previous.period_end}T12:00`).toLocaleDateString(dateLocale(locale), { month: long ? "long" : "short", ...(long ? { year: "numeric" } : {}) });
+  const big = pct !== null && Math.abs(pct) >= 30;
+  const sign = pct === null ? "" : pct > 0 ? "+" : pct < 0 ? "−" : "±";
+  const text =
+    pct === null
+      ? tr("{amount} i {month}", { amount: formatMoney(previous.amount, locale), month })
+      : long
+        ? tr("{sign}{pct} % mot {month} ({amount})", { sign, pct: Math.abs(pct), month, amount: formatMoney(previous.amount, locale) })
+        : tr("{sign}{pct} % mot {month}", { sign, pct: Math.abs(pct), month });
+  return (
+    <span
+      className={`whitespace-nowrap text-xs tabular-nums ${big ? "text-sun-900" : "text-muted"}`}
+      title={tr("Förra fakturan: {amount}", { amount: formatMoney(previous.amount, locale) })}
+    >
+      {text}
+    </span>
+  );
 }
 
 const input = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-primary";

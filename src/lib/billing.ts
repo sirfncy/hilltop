@@ -225,3 +225,39 @@ export function formatHoursBilling(h: number, locale: Locale): string {
   const v = Math.round(h * 100) / 100;
   return `${new Intl.NumberFormat(dateLocale(locale), { maximumFractionDigits: 2 }).format(v)} h`;
 }
+
+/** Kundens förra faktura (godkänd eller skickad, för en tidigare period) – för att jämföra beloppet. */
+export type PreviousInvoice = { id: string; amount: number; period_end: string };
+
+/** För varje faktura: samma kunds senaste faktura för en tidigare period. */
+export function previousInvoices(invoices: InvoiceSummary[]): Map<string, PreviousInvoice> {
+  const done = invoices.filter((i) => i.status !== "utkast" && i.period_end && i.project_id);
+  const out = new Map<string, PreviousInvoice>();
+  for (const inv of invoices) {
+    if (!inv.project_id || !inv.period_start) continue;
+    let best: InvoiceSummary | null = null;
+    for (const p of done) {
+      if (p.id === inv.id || p.project_id !== inv.project_id || p.period_end! >= inv.period_start) continue;
+      if (!best || p.period_end! > best.period_end!) best = p;
+    }
+    if (best) out.set(inv.id, { id: best.id, amount: best.amount, period_end: best.period_end! });
+  }
+  return out;
+}
+
+/** Förändring i procent mot förra fakturan (null om det inte går att jämföra). */
+export function changePct(now: number, before: number): number | null {
+  if (before <= 0) return null;
+  return Math.round(((now - before) / before) * 100);
+}
+
+/** Var fakturan ligger i sin kö (utkast att granska eller godkända att skicka), i samma ordning som listan. */
+export type InvoiceQueue = { position: number; total: number; prev: string | null; next: string | null };
+
+export function invoiceQueue(invoices: InvoiceSummary[], current: Pick<InvoiceSummary, "id" | "status">): InvoiceQueue | null {
+  if (current.status !== "utkast" && current.status !== "klar") return null;
+  const queue = invoices.filter((i) => i.status === current.status).sort((a, b) => a.project_name.localeCompare(b.project_name, "sv"));
+  const at = queue.findIndex((i) => i.id === current.id);
+  if (at < 0 || queue.length < 2) return null;
+  return { position: at + 1, total: queue.length, prev: queue[at - 1]?.id ?? null, next: queue[at + 1]?.id ?? null };
+}

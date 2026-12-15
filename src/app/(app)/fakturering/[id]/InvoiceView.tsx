@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { ArrowLeft, Check, Lock, Pencil, Plus, RefreshCw, Send, Settings, Trash2, Undo2, X } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RefreshCw, Send, Settings, Trash2, Undo2, X } from "lucide-react";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { Avatar } from "@/components/AssigneeMenu";
@@ -21,6 +21,8 @@ import {
   fortnoxReady,
   type FortnoxInfo,
   type InvoiceDetail,
+  type InvoiceQueue,
+  type PreviousInvoice,
   type InvoiceEntry,
   type InvoiceRow,
 } from "@/lib/billing";
@@ -39,7 +41,9 @@ import {
   type InvoicePatch,
 } from "@/lib/actions/billing";
 import { sendInvoicesToFortnox } from "@/lib/actions/fortnox";
-import { BillingSettingsPanel, Chip, GroupingChoice, StatusChip } from "../BillingBits";
+import { periodText } from "@/lib/fortnoxInvoice";
+import { Segmented } from "@/components/Segmented";
+import { BillingSettingsPanel, ChangeVsPrevious, Chip, GroupingChoice, StatusChip } from "../BillingBits";
 
 type Run = (action: () => Promise<{ error?: string }>, after?: () => void) => void;
 
@@ -53,7 +57,21 @@ const primaryBtn =
  * gör tid ej debiterbar, justerar debiterade timmar, lägger till egna rader och fyller i uppgifterna.
  * Godkänd = låst (kan öppnas igen tills den är skickad). Skickad = bara läsning.
  */
-export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoice: InvoiceDetail; todayISO: string; fortnox?: FortnoxInfo | null }) {
+export function InvoiceView({
+  invoice: inv,
+  todayISO,
+  fortnox = null,
+  queue = null,
+  previous = null,
+}: {
+  invoice: InvoiceDetail;
+  todayISO: string;
+  fortnox?: FortnoxInfo | null;
+  /** Förra/nästa faktura i samma steg (utkast att granska eller godkända att skicka) */
+  queue?: InvoiceQueue | null;
+  /** Kundens förra faktura, för att jämföra beloppet */
+  previous?: PreviousInvoice | null;
+}) {
   const tr = useT();
   const locale = useLocale();
   const loc = dateLocale(locale);
@@ -64,6 +82,7 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
   const [settingsOpen, setSettingsOpen] = useState(false);
   const router = useRouter();
   const draft = inv.status === "utkast";
+  const [view, setView] = useState<"underlag" | "preview">("underlag");
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const canFortnox = inv.can_send && fortnoxReady(fortnox);
   const sending = inv.fortnox_status === "sending";
@@ -92,17 +111,45 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
 
   const period = inv.period_end ? new Date(`${inv.period_end}T12:00`).toLocaleDateString(loc, { month: "long", year: "numeric" }).replace(/^./, (c) => c.toUpperCase()) : "";
   const backHref = `/fakturering?${new URLSearchParams({ ...(inv.period_end ? { manad: inv.period_end.slice(0, 7) } : {}), ...(STATUS_STEP[inv.status] !== "underlag" ? { steg: STATUS_STEP[inv.status] } : {}) })}`;
+  const nextHref = queue?.next ? `/fakturering/${queue.next}` : null;
+  const prevHref = queue?.prev ? `/fakturering/${queue.prev}` : null;
+
+  // ← och → bläddrar mellan fakturorna i kön (inte när man skriver i ett fält eller har en panel öppen)
+  useEffect(() => {
+    if (!queue || settingsOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      if (e.key === "ArrowLeft" && prevHref) router.push(prevHref);
+      if (e.key === "ArrowRight" && nextHref) router.push(nextHref);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [queue, settingsOpen, prevHref, nextHref, router]);
+
   const issues = invoiceIssues(inv);
   const blocking = issues.filter((x) => !x.startsWith("Fortnox"));
   const vat = (inv.amount * inv.vat_rate) / 100;
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="flex items-center justify-between gap-3">
         <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
           <ArrowLeft size={14} />
           {tr("Fakturering")}
         </Link>
+        {queue && (
+          <nav aria-label={draft ? tr("Utkast att granska") : tr("Godkända fakturor")} className="flex items-center gap-1 text-sm text-muted">
+            <span className="mr-1 tabular-nums">{tr("{n} av {total}", { n: queue.position, total: queue.total })}</span>
+            <QueueLink href={prevHref} label={tr("Föregående (←)")}>
+              <ChevronLeft size={16} />
+            </QueueLink>
+            <QueueLink href={nextHref} label={tr("Nästa (→)")}>
+              <ChevronRight size={16} />
+            </QueueLink>
+          </nav>
+        )}
       </div>
 
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -154,10 +201,15 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
                 {isBusy("refresh") ? <Spinner size={14} /> : <RefreshCw size={14} />}
                 <span className="hidden sm:inline">{tr("Uppdatera underlag")}</span>
               </button>
-              {/* Godkänd → tillbaka till granskningen, där nästa utkast väntar */}
-              <button type="button" onClick={() => act("approve", () => approveInvoice(inv.id), () => router.push(backHref))} disabled={pending || blocking.length > 0} className={primaryBtn}>
+              {/* Godkänd → direkt till nästa utkast i kön, eller tillbaka till granskningen */}
+              <button
+                type="button"
+                onClick={() => act("approve", () => approveInvoice(inv.id), () => router.push(nextHref ?? backHref))}
+                disabled={pending || blocking.length > 0}
+                className={primaryBtn}
+              >
                 {isBusy("approve") ? <Spinner size={14} /> : <Check size={15} />}
-                {tr("Godkänn faktura")}
+                {nextHref ? tr("Godkänn och nästa") : tr("Godkänn faktura")}
               </button>
             </>
           )}
@@ -170,7 +222,7 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
               {inv.can_send && (
                 <button
                   type="button"
-                  onClick={() => act("sent", async () => markInvoicesSent([inv.id]))}
+                  onClick={() => act("sent", async () => markInvoicesSent([inv.id]), () => nextHref && router.push(nextHref))}
                   disabled={pending || sending}
                   title={canFortnox ? tr("För en faktura som redan har skapats i Fortnox på annat sätt") : undefined}
                   className={canFortnox ? btn : primaryBtn}
@@ -215,9 +267,25 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
 
       <div className={`grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] ${pending ? "opacity-80" : ""}`}>
         <div className="min-w-0 space-y-6">
-          <Rows inv={inv} run={run} draft={draft} vat={vat} />
-          <Entries inv={inv} run={run} draft={draft} />
-          {draft && inv.held.length > 0 && <Held inv={inv} run={run} />}
+          <Segmented
+            label={tr("Visa")}
+            size="sm"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "underlag", label: tr("Underlag") },
+              { value: "preview", label: tr("Förhandsvisning") },
+            ]}
+          />
+          {view === "preview" ? (
+            <Preview inv={inv} vat={vat} todayISO={todayISO} />
+          ) : (
+            <>
+              <Rows inv={inv} run={run} draft={draft} vat={vat} previous={previous} />
+              <Entries inv={inv} run={run} draft={draft} />
+              {draft && inv.held.length > 0 && <Held inv={inv} run={run} />}
+            </>
+          )}
         </div>
         <aside className="grid content-start gap-6 md:grid-cols-2 xl:grid-cols-1">
           <Details inv={inv} run={run} draft={draft} todayISO={todayISO} onSettings={() => setSettingsOpen(true)} />
@@ -239,9 +307,122 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
   );
 }
 
+function QueueLink({ href, label, children }: { href: string | null; label: string; children: React.ReactNode }) {
+  const cls = "grid size-8 place-items-center rounded-md border border-line bg-surface";
+  if (!href)
+    return (
+      <span aria-disabled className={`${cls} text-disabled-ink`}>
+        {children}
+      </span>
+    );
+  return (
+    <Link href={href} aria-label={label} title={label} className={`${cls} text-ink-2 hover:bg-subtle hover:text-ink`}>
+      {children}
+    </Link>
+  );
+}
+
+/* ───────────────────────── Förhandsvisning ───────────────────────── */
+
+/**
+ * Så som fakturan ser ut för kunden: samma uppgifter och rader som skickas till Fortnox
+ * (fakturadatum blir dagens datum om det inte är satt). Logga, adress och layout kommer från Fortnox.
+ */
+function Preview({ inv, vat, todayISO }: { inv: InvoiceDetail; vat: number; todayISO: string }) {
+  const tr = useT();
+  // Fakturan skickas på svenska – förhandsvisningen visar den så, oavsett appens språk
+  const sv = (text: string, vars: Record<string, string | number> = {}) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
+  const loc = "sv-SE";
+  const money = (n: number) => formatMoney(n, "sv");
+  const fmt = (iso: string) => new Date(`${iso}T12:00`).toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" });
+  const date = inv.invoice_date ?? todayISO;
+  const qty = (r: InvoiceRow) => `${new Intl.NumberFormat(loc).format(r.quantity)} ${r.unit}`;
+  const avser = periodText(inv.period_start, inv.period_end);
+  const facts: [string, string | null][] = [
+    [sv("Fakturadatum"), fmt(date)],
+    [sv("Förfallodatum"), fmt(dueDate(date, inv.payment_terms_days))],
+    [sv("Betalningsvillkor"), sv("{n} dagar netto", { n: inv.payment_terms_days })],
+    [sv("Kundnummer"), inv.fortnox_customer_number],
+    [sv("Er referens"), inv.your_reference],
+    [sv("Vår referens"), inv.manager_name],
+    [sv("Ordernummer"), inv.order_reference],
+  ];
+  return (
+    <article className={`${CARD} px-5 py-6 sm:px-10 sm:py-10`} aria-label={tr("Förhandsvisning")}>
+      <div className="flex flex-wrap items-start justify-between gap-6">
+        <div>
+          <p className="font-display text-2xl font-medium tracking-tight">{sv("Faktura")}</p>
+          <p className="mt-1 text-sm text-ink-2">{inv.project_name}</p>
+        </div>
+        <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-1 text-sm">
+          {facts
+            .filter(([, v]) => v)
+            .map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-muted">{k}</dt>
+                <dd className="text-right">{v}</dd>
+              </div>
+            ))}
+        </dl>
+      </div>
+
+      <table className="mt-8 w-full text-sm sm:mt-10">
+        <thead>
+          <tr className="border-b border-line-strong text-left text-xs text-muted">
+            <th scope="col" className="py-2 pr-3 font-medium">{sv("Beskrivning")}</th>
+            <th scope="col" className="hidden px-3 py-2 text-right font-medium sm:table-cell">{sv("Antal")}</th>
+            <th scope="col" className="hidden px-3 py-2 text-right font-medium sm:table-cell">{sv("À-pris")}</th>
+            <th scope="col" className="py-2 pl-3 text-right font-medium">{sv("Belopp")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {avser && (
+            <tr>
+              <td colSpan={4} className="pb-1 pt-3 text-ink-2">
+                {sv("Avser {period}", { period: avser })}
+              </td>
+            </tr>
+          )}
+          {inv.rows.map((r) => (
+            <tr key={r.id} className="border-b border-line last:border-0">
+              <td className="py-2.5 pr-3">
+                {r.description}
+                <span className="block text-xs text-muted sm:hidden">
+                  {qty(r)} × {r.unit_price == null ? "–" : money(r.unit_price)}
+                </span>
+              </td>
+              <td className="hidden whitespace-nowrap px-3 py-2.5 text-right tabular-nums sm:table-cell">{qty(r)}</td>
+              <td className="hidden whitespace-nowrap px-3 py-2.5 text-right tabular-nums sm:table-cell">{r.unit_price == null ? "–" : money(r.unit_price)}</td>
+              <td className="whitespace-nowrap py-2.5 pl-3 text-right tabular-nums">{r.unit_price == null ? "–" : money(r.quantity * r.unit_price)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <dl className="ml-auto mt-6 max-w-xs space-y-1.5 text-sm">
+        <div className="flex justify-between gap-4">
+          <dt className="text-ink-2">{sv("Summa exkl. moms")}</dt>
+          <dd className="tabular-nums">{money(inv.amount)}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-ink-2">{sv("Moms {n} %", { n: inv.vat_rate })}</dt>
+          <dd className="tabular-nums">{money(vat)}</dd>
+        </div>
+        <div className="flex justify-between gap-4 border-t border-line-strong pt-2 text-base font-medium">
+          <dt>{sv("Att betala")}</dt>
+          <dd className="tabular-nums">{money(inv.amount + vat)}</dd>
+        </div>
+      </dl>
+
+      {inv.invoice_text && <p className="mt-8 whitespace-pre-line text-sm text-ink-2">{inv.invoice_text}</p>}
+      <p className="mt-10 text-xs text-muted">{tr("Logga, adress och utseende kommer från Fortnox.")}</p>
+    </article>
+  );
+}
+
 /* ───────────────────────── Fakturarader ───────────────────────── */
 
-function Rows({ inv, run, draft, vat }: { inv: InvoiceDetail; run: Run; draft: boolean; vat: number }) {
+function Rows({ inv, run, draft, vat, previous }: { inv: InvoiceDetail; run: Run; draft: boolean; vat: number; previous: PreviousInvoice | null }) {
   const tr = useT();
   const locale = useLocale();
   const [editing, setEditing] = useState<string | null>(null);
@@ -354,6 +535,16 @@ function Rows({ inv, run, draft, vat }: { inv: InvoiceDetail; run: Run; draft: b
           <dt>{tr("Att betala")}</dt>
           <dd className="tabular-nums">{money(inv.amount + vat)}</dd>
         </div>
+        {previous && (
+          <div className="flex justify-between gap-4 border-t border-line pt-2.5">
+            <dt className="text-ink-2">{tr("Förra fakturan")}</dt>
+            <dd>
+              <Link href={`/fakturering/${previous.id}`} className="hover:underline">
+                <ChangeVsPrevious amount={inv.amount} previous={previous} long />
+              </Link>
+            </dd>
+          </div>
+        )}
       </dl>
     </section>
   );

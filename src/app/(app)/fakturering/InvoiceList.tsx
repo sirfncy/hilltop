@@ -8,10 +8,10 @@ import { ProjectIcon } from "@/components/ProjectIcon";
 import { Notice } from "@/components/Notice";
 import { Spinner } from "@/components/Spinner";
 import { dateLocale } from "@/lib/i18n";
-import { formatHoursBilling, formatMoney, fortnoxReady, invoiceIssues, type FortnoxInfo, type InvoiceSummary } from "@/lib/billing";
+import { formatHoursBilling, formatMoney, fortnoxReady, invoiceIssues, type FortnoxInfo, type InvoiceSummary, type PreviousInvoice } from "@/lib/billing";
 import { approveInvoices, markInvoicesSent } from "@/lib/actions/billing";
 import { sendInvoicesToFortnox, type SendResult } from "@/lib/actions/fortnox";
-import { Chip } from "./BillingBits";
+import { ChangeVsPrevious, Chip } from "./BillingBits";
 
 type Mode = "granska" | "godkanda" | "skickade";
 
@@ -38,6 +38,7 @@ export function InvoiceList({
   emptyHref,
   emptyLabel,
   fortnox = null,
+  previous = {},
 }: {
   mode: Mode;
   invoices: InvoiceSummary[];
@@ -45,6 +46,8 @@ export function InvoiceList({
   emptyHref: string;
   emptyLabel: string;
   fortnox?: FortnoxInfo | null;
+  /** Kundens förra faktura per faktura-id */
+  previous?: Record<string, PreviousInvoice>;
 }) {
   const tr = useT();
   const locale = useLocale();
@@ -264,6 +267,11 @@ export function InvoiceList({
                   </td>
                   <td className="whitespace-nowrap px-2 py-3 text-right align-top tabular-nums sm:px-3">
                     <span className="mt-2 block font-medium">{formatMoney(i.amount, locale)}</span>
+                    {mode !== "skickade" && previous[i.id] && (
+                      <span className="block">
+                        <ChangeVsPrevious amount={i.amount} previous={previous[i.id]} />
+                      </span>
+                    )}
                     <span className="block text-xs text-muted sm:hidden">{formatHoursBilling(i.hours, locale)}</span>
                   </td>
                   <td className="w-8 py-3 pr-3 text-right align-top text-muted sm:w-10 sm:pr-4">

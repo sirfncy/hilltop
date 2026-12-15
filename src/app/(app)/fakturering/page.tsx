@@ -10,7 +10,7 @@ import { getLocale, getT } from "@/lib/locale";
 import { dateLocale } from "@/lib/i18n";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayInTz } from "@/lib/timezone";
-import { BILLING_STEPS, fortnoxReady, isMonth, monthRange, previousMonth, shiftMonth, type BillingStep } from "@/lib/billing";
+import { BILLING_STEPS, fortnoxReady, previousInvoices, isMonth, monthRange, previousMonth, shiftMonth, type BillingStep } from "@/lib/billing";
 import { BillingSteps, MonthNav } from "./BillingSteps";
 import { ReadyList } from "./ReadyList";
 import { InvoiceList } from "./InvoiceList";
@@ -54,6 +54,8 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
   const approved = invoices.filter((i) => i.status === "klar");
   // Skickade visas för vald månad (fakturans period), så att varje månads omgång går att följa till slutet
   const sent = invoices.filter((i) => (i.status === "skickad" || i.status === "betald") && i.period_end && i.period_end >= from && i.period_end <= to);
+  // Kundens förra faktura per faktura – för att se om beloppet sticker ut
+  const previous = Object.fromEntries(previousInvoices(invoices));
   const sum = (xs: { amount?: number; ready_amount?: number }[]) => xs.reduce((s, x) => s + (x.amount ?? x.ready_amount ?? 0), 0);
 
   const loc = dateLocale(locale);
@@ -108,8 +110,8 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
         {step === "underlag" && (
           <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} isAdmin={isAdmin} todayISO={today} reviewHref={href({ steg: "granska" })} fortnoxConnected={fortnoxConnected} />
         )}
-        {step === "granska" && <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} {...next(approved.length ? "godkanda" : "underlag")} />}
-        {step === "godkanda" && <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} fortnox={fortnox} {...next(drafts.length ? "granska" : "underlag")} />}
+        {step === "granska" && <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} previous={previous} {...next(approved.length ? "godkanda" : "underlag")} />}
+        {step === "godkanda" && <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} previous={previous} fortnox={fortnox} {...next(drafts.length ? "granska" : "underlag")} />}
         {step === "skickade" && <InvoiceList mode="skickade" invoices={sent} isAdmin={isAdmin} {...next(approved.length ? "godkanda" : drafts.length ? "granska" : "underlag")} />}
       </div>
     </div>
