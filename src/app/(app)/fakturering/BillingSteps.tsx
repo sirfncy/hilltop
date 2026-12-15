@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { BarChart3, CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { LinkSpinner } from "@/components/Spinner";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { BILLING_STEPS, formatMoney } from "@/lib/billing";
@@ -29,27 +29,17 @@ export function MonthNav({
   next,
   current,
   isCurrent,
-  statsHref,
 }: {
   prev: string;
   next: string;
   current: string;
   isCurrent: boolean;
-  /** Länk till månadens statistik (för den som får se statistik) */
-  statsHref?: string | null;
 }) {
   const tr = useT();
   const step = useStep();
   const to = (month: string) => stepHref(month, step);
   return (
     <>
-      {statsHref && (
-        <Link href={statsHref} aria-label={tr("Statistik för månaden")} title={tr("Statistik för månaden")} className={navBtn}>
-          <LinkSpinner>
-            <BarChart3 size={16} />
-          </LinkSpinner>
-        </Link>
-      )}
       <Link href={to(prev)} aria-label={tr("Förra månaden")} title={tr("Förra månaden")} className={navBtn}>
         <LinkSpinner>
           <ChevronLeft size={16} />
@@ -121,7 +111,7 @@ export function BillingSteps({
   const lastWithItems = steps.reduce((last, s, i) => (s.count > 0 ? i : last), -1);
   return (
     <nav aria-label={tr("Steg i faktureringen")}>
-      <ol className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
+      <ol className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-8">
         {steps.map((s, i) => {
           const on = s.key === current;
           const done = s.count === 0 && i < lastWithItems;
@@ -160,7 +150,7 @@ export function BillingSteps({
                 <span className="block truncate font-display text-lg font-medium tabular-nums tracking-tight sm:text-xl">{formatMoney(s.amount, locale)}</span>
               </Link>
               {i < steps.length - 1 && (
-                <ChevronRight aria-hidden size={14} className="absolute -right-[11px] top-1/2 z-10 hidden -translate-y-1/2 text-line-strong lg:block" />
+                <ChevronRight aria-hidden size={20} strokeWidth={2.25} className="absolute -right-[26px] top-1/2 hidden -translate-y-1/2 text-muted lg:block" />
               )}
             </li>
           );

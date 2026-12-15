@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { Check, ExternalLink, Link2, Plug, X } from "lucide-react";
-import { useLocale, useT } from "@/components/LocaleProvider";
+import { Check, Settings, X } from "lucide-react";
+import { useT } from "@/components/LocaleProvider";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { Notice } from "@/components/Notice";
 import { Spinner } from "@/components/Spinner";
-import { dateLocale } from "@/lib/i18n";
 import type { FortnoxInfo } from "@/lib/billing";
 import { disconnectFortnox, saveFortnoxArticle } from "@/lib/actions/fortnox";
 import { Field } from "./BillingBits";
@@ -16,39 +15,37 @@ const primaryBtn =
   "inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
 const btn = "inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
 
-/** Fortnox-knappen i sidhuvudet (bara admin): visar om Fortnox är kopplat och öppnar inställningarna. */
-export function FortnoxButton({ fortnox, openInitially = false }: { fortnox: FortnoxInfo; openInitially?: boolean }) {
+/** Kugghjulet i sidhuvudet (bara admin): faktureringens inställningar, t.ex. kopplingen till Fortnox. */
+export function BillingSettingsButton({ fortnox, openInitially = false }: { fortnox: FortnoxInfo; openInitially?: boolean }) {
   const tr = useT();
   const [open, setOpen] = useState(openInitially);
-  const dot = !fortnox.connected ? "bg-line-strong" : fortnox.needs_reconnect ? "bg-sun-700" : "bg-leaf-700";
-  const label = !fortnox.connected ? tr("Fortnox ej kopplat") : fortnox.needs_reconnect ? tr("Fortnox behöver kopplas igen") : tr("Fortnox kopplat");
+  // En liten prick bara när något behöver göras (kopplingen har gått ut)
+  const attention = fortnox.connected && fortnox.needs_reconnect;
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title={label}
-        className="inline-flex h-[34px] items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
+        aria-label={tr("Inställningar")}
+        title={tr("Inställningar")}
+        className="relative inline-grid size-[34px] shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink"
       >
-        <span aria-hidden className={`size-2 rounded-full ${dot}`} />
-        Fortnox
-        <span className="sr-only">{label}</span>
+        <Settings size={16} />
+        {attention && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-sun-700" />}
       </button>
-      {open && <FortnoxPanel fortnox={fortnox} onClose={() => setOpen(false)} />}
+      {open && <SettingsPanel fortnox={fortnox} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function FortnoxPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo; onClose: () => void }) {
+function SettingsPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo; onClose: () => void }) {
   const tr = useT();
-  const locale = useLocale();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [article, setArticle] = useState(fortnox.article_number ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [pending, startTransition] = useTransition();
-  const since = fortnox.connected_at ? new Date(fortnox.connected_at).toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short", year: "numeric" }) : null;
 
   const saveArticle = () =>
     startTransition(async () => {
@@ -67,11 +64,12 @@ function FortnoxPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo;
       else onClose();
     });
 
+  const ok = fortnox.connected && !fortnox.needs_reconnect;
+
   return (
-    <Slideover onClose={onClose} closing={closing} label="Fortnox" width={480}>
+    <Slideover onClose={onClose} closing={closing} label={tr("Inställningar")} width={440}>
       <header className="flex items-center gap-2 border-b border-line px-6 py-4">
-        <Plug size={16} className="text-muted" />
-        <h2 className="font-medium">Fortnox</h2>
+        <h2 className="font-medium">{tr("Inställningar")}</h2>
         <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
           <X size={18} />
         </button>
@@ -79,83 +77,49 @@ function FortnoxPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo;
       <div className={`flex-1 space-y-8 overflow-y-auto px-6 py-6 ${pending ? "opacity-70" : ""}`}>
         {error && <Notice tone="error">{error}</Notice>}
 
-        {!fortnox.configured ? (
-          <section className="space-y-3 text-sm">
-            <Notice tone="warning">{tr("Fortnox är inte uppsatt än")}</Notice>
-            <ol className="list-decimal space-y-1.5 pl-5 text-ink-2">
-              <li>{tr("Skapa en integration i Fortnox Developer Portal och slå på Service account.")}</li>
-              <li>{tr("Lägg till adressen nedan som Redirect URI.")}</li>
-              <li>{tr("Lägg in FORTNOX_CLIENT_ID och FORTNOX_CLIENT_SECRET i miljövariablerna och starta om.")}</li>
-            </ol>
-            <RedirectUri />
-          </section>
-        ) : (
-          <section className="space-y-4">
-            <div className="flex items-start gap-3 rounded-xl border border-line px-4 py-3.5">
-              <span
-                className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${
-                  !fortnox.connected ? "bg-subtle text-muted" : fortnox.needs_reconnect ? "bg-sun-100 text-sun-900" : "bg-leaf-100 text-leaf-900"
-                }`}
-              >
-                {fortnox.connected && !fortnox.needs_reconnect ? <Check size={16} /> : <Link2 size={16} />}
-              </span>
-              <div className="min-w-0 flex-1 text-sm">
-                {fortnox.connected ? (
-                  <>
-                    <p className="font-medium">{fortnox.company_name ?? tr("Kopplat")}</p>
-                    <p className="text-xs text-muted">
-                      {[fortnox.organization_number, since && fortnox.connected_by_name ? tr("Kopplat {date} av {name}", { date: since, name: fortnox.connected_by_name }) : since].filter(Boolean).join(" · ")}
-                    </p>
-                    {fortnox.needs_reconnect && <p className="mt-1.5 text-xs text-sun-900">{tr("Kopplingen har gått ut.")}</p>}
-                  </>
-                ) : (
-                  <>
-                    <p className="font-medium">{tr("Inte kopplat")}</p>
-                    <p className="text-xs text-muted">{tr("Kräver systemadministratör i Fortnox.")}</p>
-                  </>
-                )}
-              </div>
+        <section className="space-y-3">
+          <h3 className="text-xs font-medium text-ink-2">Fortnox</h3>
+          {!fortnox.configured ? (
+            <div className="space-y-2">
+              <p className="text-sm text-muted">{tr("Inte uppsatt än")}</p>
+              <RedirectUri />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {(!fortnox.connected || fortnox.needs_reconnect) && (
+          ) : (
+            <div className="flex items-center gap-3 rounded-xl border border-line px-4 py-3">
+              <span aria-hidden className={`size-2 shrink-0 rounded-full ${ok ? "bg-leaf-700" : fortnox.connected ? "bg-sun-700" : "bg-line-strong"}`} />
+              <p className="min-w-0 flex-1 truncate text-sm">
+                {!fortnox.connected ? tr("Inte kopplat") : fortnox.needs_reconnect ? tr("Kopplingen har gått ut") : (fortnox.company_name ?? tr("Kopplat"))}
+              </p>
+              {!ok ? (
                 // Vanlig länk: adressen skickar vidare till Fortnox
                 <a href="/api/fortnox/connect" className={primaryBtn}>
-                  <ExternalLink size={14} />
-                  {fortnox.connected ? tr("Koppla igen") : tr("Koppla Fortnox")}
+                  {fortnox.connected ? tr("Koppla igen") : tr("Koppla")}
                 </a>
-              )}
-              {fortnox.connected &&
-                (confirmDisconnect ? (
-                  <span className="flex items-center gap-1 rounded-md border border-line bg-surface p-1">
-                    <span className="px-2 text-sm text-ink-2">{tr("Koppla från för alla?")}</span>
-                    <button type="button" onClick={() => setConfirmDisconnect(false)} className="rounded px-2 py-1 text-sm text-muted hover:bg-subtle hover:text-ink">
-                      {tr("Avbryt")}
-                    </button>
-                    <button type="button" autoFocus onClick={disconnect} className="rounded px-2 py-1 text-sm font-medium text-alert hover:bg-subtle">
-                      {tr("Koppla från")}
-                    </button>
-                  </span>
-                ) : (
-                  <button type="button" onClick={() => setConfirmDisconnect(true)} className={btn}>
+              ) : confirmDisconnect ? (
+                <span className="flex items-center gap-1">
+                  <button type="button" onClick={() => setConfirmDisconnect(false)} className="rounded px-2 py-1 text-sm text-muted hover:bg-subtle hover:text-ink">
+                    {tr("Avbryt")}
+                  </button>
+                  <button type="button" autoFocus onClick={disconnect} className="rounded px-2 py-1 text-sm font-medium text-alert hover:bg-subtle">
                     {tr("Koppla från")}
                   </button>
-                ))}
+                </span>
+              ) : (
+                <button type="button" onClick={() => setConfirmDisconnect(true)} className="rounded px-2 py-1 text-sm text-muted hover:bg-subtle hover:text-ink">
+                  {tr("Koppla från")}
+                </button>
+              )}
             </div>
-          </section>
-        )}
-
+          )}
+        </section>
 
         <form
-          className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             saveArticle();
           }}
         >
-          <Field
-            label={tr("Artikel för timmar (valfritt)")}
-            htmlFor="fx-article"
-          >
+          <Field label={tr("Artikel för timmar")} htmlFor="fx-article">
             <div className="flex gap-2">
               <input
                 id="fx-article"

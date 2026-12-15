@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { holidayName } from "@/lib/holidays";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
@@ -21,6 +21,7 @@ export function DatePicker({
   min,
   rangeFrom,
   align = "left",
+  variant = "field",
 }: {
   label: string;
   value: string;
@@ -29,6 +30,8 @@ export function DatePicker({
   min?: string;
   rangeFrom?: string;
   align?: "left" | "right";
+  /** "text": en diskret rad i löptext ("{label} 1 dec. 2026 ✎") i stället för ett fält med rubrik */
+  variant?: "field" | "text";
 }) {
   const tr = useT();
   const locale = useLocale();
@@ -81,19 +84,34 @@ export function DatePicker({
   const infoName = holidayName(info);
 
   return (
-    <div ref={root} className="relative">
-      <span id={`${id}-l`} className="block text-xs text-ink-2">{label}</span>
-      <button
-        type="button"
-        aria-labelledby={`${id}-l ${id}-v`}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        onClick={toggle}
-        className={`mt-1 flex w-full items-center gap-2 rounded-lg border bg-surface px-3 py-2 text-left outline-none hover:bg-subtle focus-visible:border-primary ${open ? "border-primary" : "border-line"}`}
-      >
-        <CalendarDays size={16} className="shrink-0 text-muted" aria-hidden />
-        <span id={`${id}-v`} className={`truncate ${holidayName(value) ? "text-epic-red-fg" : ""}`}>{fmt(value)}</span>
-      </button>
+    <div ref={root} className={variant === "text" ? "relative inline-block" : "relative"}>
+      {variant === "text" ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onClick={toggle}
+          className={`inline-flex items-center gap-1 rounded outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-primary ${open ? "text-ink" : ""}`}
+        >
+          {label} {fmt(value)}
+          <Pencil size={12} aria-hidden />
+        </button>
+      ) : (
+        <>
+          <span id={`${id}-l`} className="block text-xs text-ink-2">{label}</span>
+          <button
+            type="button"
+            aria-labelledby={`${id}-l ${id}-v`}
+            aria-expanded={open}
+            aria-haspopup="dialog"
+            onClick={toggle}
+            className={`mt-1 flex w-full items-center gap-2 rounded-lg border bg-surface px-3 py-2 text-left outline-none hover:bg-subtle focus-visible:border-primary ${open ? "border-primary" : "border-line"}`}
+          >
+            <CalendarDays size={16} className="shrink-0 text-muted" aria-hidden />
+            <span id={`${id}-v`} className={`truncate ${holidayName(value) ? "text-epic-red-fg" : ""}`}>{fmt(value)}</span>
+          </button>
+        </>
+      )}
 
       {open && (
         <div

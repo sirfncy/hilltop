@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
@@ -93,14 +92,8 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
                 </span>
               )}
             </KeyFigure>
-            <KeyFigure label={t(locale, "Ej fakturerat")} value={money(uninvoiced)}>
-              {canBill && uninvoiced > 0 && (
-                <Link href={`/fakturering?manad=${billingMonthOf(period)}`} className="inline-flex items-center gap-1 text-primary hover:underline">
-                  {t(locale, "Till faktureringen")}
-                  <ArrowRight size={12} />
-                </Link>
-              )}
-            </KeyFigure>
+            {/* Kortet leder till månadens fakturering (för den som får fakturera) */}
+            <KeyFigure label={t(locale, "Ej fakturerat")} value={money(uninvoiced)} href={canBill && uninvoiced > 0 ? `/fakturering?manad=${billingMonthOf(period)}` : undefined} />
           </>
         )}
       </dl>
@@ -164,12 +157,19 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
 }
 
 /** Nyckeltal överst: rubrik, värde och en rad under (andel, stapel eller länk). */
-function KeyFigure({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-3 sm:p-4">
+function KeyFigure({ label, value, href, children }: { label: string; value: string; href?: string; children?: React.ReactNode }) {
+  const card = "flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-3 sm:p-4";
+  const body = (
+    <>
       <dt className="text-sm text-ink-2">{label}</dt>
       <dd className="truncate font-display text-lg font-medium tabular-nums tracking-tight sm:text-xl">{value}</dd>
       {children && <dd className="text-xs text-muted">{children}</dd>}
-    </div>
+    </>
+  );
+  if (!href) return <div className={card}>{body}</div>;
+  return (
+    <Link href={href} className={`${card} transition-colors hover:border-line-strong`}>
+      {body}
+    </Link>
   );
 }

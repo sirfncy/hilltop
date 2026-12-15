@@ -261,4 +261,7 @@ export const billing: Record<string, string> = {
   "Till faktureringen": "Go to invoicing",
   "{pct} debiterbart": "{pct} billable",
   "{amount} kvar": "{amount} left",
+  "Fakturerar från": "Invoicing from",
+  "Inte uppsatt än": "Not set up yet",
+  "Kopplingen har gått ut": "The connection has expired",
 };

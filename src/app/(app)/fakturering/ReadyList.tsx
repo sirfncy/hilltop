@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowRight, ChevronDown, FileText, Pencil, Settings } from "lucide-react";
+import { ArrowRight, ChevronDown, FileText, Settings } from "lucide-react";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { Avatar } from "@/components/AssigneeMenu";
@@ -89,13 +89,7 @@ export function ReadyList({
           </span>
           {periodEnd < billingStart ? (
             // Månaden ligger före faktureringsstarten – den tiden fakturerades i Severa
-            <>
-              <p className="text-sm font-medium">{tr("Faktureras från {date}", { date: fmtDate(billingStart, true) })}</p>
-              <Link href={`/fakturering?manad=${billingStart.slice(0, 7)}`} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-                {tr("Gå till första månaden")}
-                <ArrowRight size={14} aria-hidden />
-              </Link>
-            </>
+            <p className="text-sm font-medium">{tr("Faktureras från {date}", { date: fmtDate(billingStart, true) })}</p>
           ) : (
             <p className="text-sm font-medium">{tr("Inget att fakturera")}</p>
           )}
@@ -321,51 +315,34 @@ function PeriodInfo({
   fmtDate: (iso: string, year?: boolean) => string;
 }) {
   const tr = useT();
-  const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
     <div className="space-y-2">
-      <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+      {/* Startdatumet ändras direkt i kalendern som öppnas – inget separat redigeringsläge */}
+      <div className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
         <span>{tr("Godkänd tid t.o.m. {end}", { end: fmtDate(periodEnd, true) })}</span>
-        {isAdmin && !editing && (
+        {isAdmin && (
           <>
             <span aria-hidden>·</span>
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              title={tr("Tid före startdatumet räknas som redan fakturerad")}
-              className="inline-flex items-center gap-1 rounded hover:text-ink"
-            >
-              {tr("Start {date}", { date: fmtDate(billingStart, true) })}
-              <Pencil size={12} aria-hidden />
-            </button>
+            <span title={tr("Tid före startdatumet räknas som redan fakturerad")}>
+              <DatePicker
+                variant="text"
+                label={tr("Fakturerar från")}
+                value={billingStart}
+                todayISO={todayISO}
+                onChange={(iso) =>
+                  startTransition(async () => {
+                    const res = await setBillingStart(iso);
+                    setError(res.error ?? null);
+                  })
+                }
+              />
+            </span>
+            {pending && <Spinner size={12} />}
           </>
         )}
-      </p>
-      {editing && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-2">{tr("Fakturera tid från")}</span>
-          <div className="w-44">
-            <DatePicker
-              label={tr("Fakturera tid från")}
-              value={billingStart}
-              todayISO={todayISO}
-              onChange={(iso) =>
-                startTransition(async () => {
-                  const res = await setBillingStart(iso);
-                  setError(res.error ?? null);
-                  if (!res.error) setEditing(false);
-                })
-              }
-            />
-          </div>
-          {pending && <Spinner size={14} />}
-          <button type="button" onClick={() => setEditing(false)} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-subtle hover:text-ink">
-            {tr("Klar")}
-          </button>
-        </div>
-      )}
+      </div>
       {error && <Notice tone="error">{error}</Notice>}
     </div>
   );

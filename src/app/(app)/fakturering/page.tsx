@@ -14,7 +14,7 @@ import { BILLING_STEPS, fortnoxReady, previousInvoices, isMonth, monthRange, pre
 import { BillingFlow, MonthNav } from "./BillingSteps";
 import { ReadyList } from "./ReadyList";
 import { InvoiceList } from "./InvoiceList";
-import { FortnoxButton } from "./Fortnox";
+import { BillingSettingsButton } from "./Fortnox";
 
 export const metadata = { title: "Fakturering · Hilltop" };
 
@@ -71,9 +71,6 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
     return `/fakturering?${p}`;
   };
   const isAdmin = profile?.role === "admin";
-  // Tom lista: länk till steget där det finns något att göra
-  const NEXT_LABEL: Record<BillingStep, string> = { underlag: "Till underlaget", granska: "Till granskningen", godkanda: "Till godkända", skickade: "Till skickade" };
-  const next = (s: BillingStep) => ({ emptyHref: href({ steg: s }), emptyLabel: NEXT_LABEL[s] });
 
   return (
     <div className="page">
@@ -82,14 +79,14 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
         title={title}
         actions={
           <>
-            {isAdmin && <FortnoxButton fortnox={fortnox} openInitially={sp.fortnox === "oppna"} />}
+            
             <MonthNav
               prev={shiftMonth(month, -1)}
               next={shiftMonth(month, 1)}
               current={previousMonth(today)}
               isCurrent={month === previousMonth(today)}
-              statsHref={profile && ["admin", "projektledare"].includes(profile.role) ? `/statistik?vy=manad&d=${from}` : null}
             />
+            {isAdmin && <BillingSettingsButton fortnox={fortnox} openInitially={sp.fortnox === "oppna"} />}
           </>
         }
       />
@@ -112,9 +109,9 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
           underlag: (
             <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} isAdmin={isAdmin} todayISO={today} reviewHref={href({ steg: "granska" })} fortnoxConnected={fortnoxConnected} />
           ),
-          granska: <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} previous={previous} {...next(approved.length ? "godkanda" : "underlag")} />,
-          godkanda: <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} previous={previous} fortnox={fortnox} {...next(drafts.length ? "granska" : "underlag")} />,
-          skickade: <InvoiceList mode="skickade" invoices={sent} isAdmin={isAdmin} {...next(approved.length ? "godkanda" : drafts.length ? "granska" : "underlag")} />,
+          granska: <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} previous={previous} />,
+          godkanda: <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} previous={previous} fortnox={fortnox} />,
+          skickade: <InvoiceList mode="skickade" invoices={sent} isAdmin={isAdmin} />,
         }}
       />
     </div>

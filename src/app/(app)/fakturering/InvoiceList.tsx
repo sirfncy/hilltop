@@ -35,16 +35,12 @@ export function InvoiceList({
   mode,
   invoices,
   isAdmin,
-  emptyHref,
-  emptyLabel,
   fortnox = null,
   previous = {},
 }: {
   mode: Mode;
   invoices: InvoiceSummary[];
   isAdmin: boolean;
-  emptyHref: string;
-  emptyLabel: string;
   fortnox?: FortnoxInfo | null;
   /** Kundens förra faktura per faktura-id */
   previous?: Record<string, PreviousInvoice>;
@@ -78,10 +74,6 @@ export function InvoiceList({
             <e.Icon size={22} aria-hidden />
           </span>
           <p className="text-sm font-medium">{tr(e.title)}</p>
-          <Link href={emptyHref} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-            {tr(emptyLabel)}
-            <ArrowRight size={14} />
-          </Link>
         </div>
       </div>
     );
