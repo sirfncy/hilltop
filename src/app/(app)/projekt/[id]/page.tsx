@@ -26,7 +26,7 @@ import { ProjectTasks } from "./ProjectTasks";
 import { CustomerSupport } from "./CustomerSupport";
 import { getCustomerSupport } from "@/lib/data/support";
 import { Notice } from "@/components/Notice";
-import { ProjectTabs } from "./ProjectTabs";
+import { PageTabs } from "@/components/PageTabs";
 
 export const metadata = { title: "Projekt · Hilltop" };
 
@@ -109,7 +109,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
 
       {/* Kunder har flikarna i sidomenyn (CustomerSidebar) */}
       {me?.user_type !== "kund" && (
-        <ProjectTabs
+        <PageTabs
+          label={tr("Projekt")}
           current={tab}
           tabs={[
             { key: "bradet", label: tr("Brädet"), count: null, href: `/projekt/${project.id}` },

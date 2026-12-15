@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { SettingsSkeleton } from "@/components/Skeletons";
-import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
@@ -18,7 +17,7 @@ import { getMyBirthday } from "@/lib/data/birthday";
 import { getLocale } from "@/lib/locale";
 import { t as tr, type Locale } from "@/lib/i18n";
 import { LanguageSettings } from "./LanguageSettings";
-import { LinkSpinner } from "@/components/Spinner";
+import { PageTabs } from "@/components/PageTabs";
 
 export const metadata = { title: "Profilinställningar · Hilltop" };
 
@@ -64,20 +63,12 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
   return (
     <div>
       <PageHeader title={tr(locale, "Profilinställningar")} />
-      <nav aria-label={tr(locale, "Profilinställningar")} className="mb-10 flex gap-6 overflow-x-auto border-b border-line">
-        {tabs.map((t) => (
-          <Link
-            key={t.key}
-            href={t.key === "profil" ? "/installningar" : `/installningar?flik=${t.key}`}
-            aria-current={t.key === tab ? "page" : undefined}
-            className={`-mb-px rounded-none inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-[3px] pb-3 text-sm transition-colors ${
-              t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
-            }`}
-          >
-            <LinkSpinner size={14}>{tr(locale, t.label)}</LinkSpinner>
-          </Link>
-        ))}
-      </nav>
+      <PageTabs
+        label={tr(locale, "Profilinställningar")}
+        current={tab}
+        className="mb-10"
+        tabs={tabs.map((t) => ({ key: t.key, label: tr(locale, t.label), href: t.key === "profil" ? "/installningar" : `/installningar?flik=${t.key}` }))}
+      />
 
       {tab === "profil" && <Profile locale={locale} />}
       {tab === "integrationer" && <Integrations google={google} locale={locale} />}

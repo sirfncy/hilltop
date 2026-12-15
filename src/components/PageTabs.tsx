@@ -3,15 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { ChevronDown } from "lucide-react";
 import { LinkSpinner, Spinner } from "@/components/Spinner";
-import { useT } from "@/components/LocaleProvider";
 
-export type ProjectTab = { key: string; label: string; count: number | null; href: string };
+export type PageTab = { key: string; label: string; count?: number | null; href: string };
 
-/** Kundens flikar: en rad flikar på dator, en rullgardin i mobilen (raden får inte plats där). */
-export function ProjectTabs({ tabs, current }: { tabs: ProjectTab[]; current: string }) {
-  const tr = useT();
+/** Flikar för en sida: en rad flikar på dator, en rullgardin i mobilen (raden får inte plats där). */
+export function PageTabs({ tabs, current, label, className = "mb-8" }: { tabs: PageTab[]; current: string; label: string; /** Luft under flikarna */ className?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -19,13 +16,13 @@ export function ProjectTabs({ tabs, current }: { tabs: ProjectTab[]; current: st
     <>
       <div className="relative mb-6 sm:hidden">
         <select
-          aria-label={tr("Projekt")}
+          aria-label={label}
           value={current}
           onChange={(e) => {
             const tab = tabs.find((t) => t.key === e.target.value);
             if (tab) startTransition(() => router.push(tab.href));
           }}
-          className="w-full appearance-none rounded-lg border border-line bg-surface py-2.5 pl-3.5 pr-10 text-sm font-medium text-ink outline-none focus:border-primary"
+          className={`w-full rounded-lg border border-line bg-surface py-2.5 pl-3.5 text-sm font-medium text-ink outline-none focus:border-primary ${pending ? "bg-none!" : ""}`}
         >
           {tabs.map((t) => (
             <option key={t.key} value={t.key}>
@@ -34,12 +31,15 @@ export function ProjectTabs({ tabs, current }: { tabs: ProjectTab[]; current: st
             </option>
           ))}
         </select>
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">
-          {pending ? <Spinner size={14} /> : <ChevronDown size={16} aria-hidden />}
-        </span>
+        {/* Rullgardinens pil kommer från den globala select-stilen; när sidan laddas visas en snurra i stället */}
+        {pending && (
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+            <Spinner size={14} />
+          </span>
+        )}
       </div>
 
-      <nav aria-label={tr("Projekt")} className="mb-8 hidden gap-6 border-b border-line sm:flex">
+      <nav aria-label={label} className={`hidden gap-6 border-b border-line sm:flex ${className}`}>
         {tabs.map((t) => (
           <Link
             key={t.key}

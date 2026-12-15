@@ -52,9 +52,17 @@ export function QuickCreate({
     input.current?.focus();
   }
 
+  // Fälten i rutan har ingen egen fokusram – hela rutan visar fokus i stället (en ram, inte två).
+  // "!" behövs eftersom den globala :focus-visible-regeln annars vinner över Tailwinds outline-none.
+  const bare = "bg-transparent outline-none! shadow-none!";
+  const hasTitle = title.trim() !== "";
+
   const extras = (
     <div className="flex shrink-0 items-center gap-1">
-      <label className="flex items-baseline gap-0.5 rounded-md px-1 py-0.5 text-xs text-muted focus-within:bg-subtle hover:bg-subtle">
+      <label
+        title={tr("Estimat i timmar")}
+        className="flex h-7 cursor-text items-center gap-0.5 rounded-md px-2 text-xs text-muted transition-colors focus-within:bg-subtle focus-within:text-ink-2 hover:bg-subtle"
+      >
         <input
           inputMode="decimal"
           value={estimate}
@@ -62,12 +70,19 @@ export function QuickCreate({
           onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), submit())}
           placeholder="–"
           aria-label={tr("Estimat i timmar")}
-          className="field-sizing-content min-w-[1ch] max-w-12 bg-transparent text-right text-ink outline-none placeholder:text-muted"
+          className={`field-sizing-content min-w-[1ch] max-w-12 text-right text-ink tabular-nums placeholder:text-muted ${bare}`}
         />
         {tr("h")}
       </label>
       <AssigneeMenu people={people} value={assignee} onChange={setAssignee} />
     </div>
+  );
+
+  const hint = (
+    <span className={`flex items-center gap-1 text-[11px] text-muted transition-opacity ${hasTitle ? "opacity-100" : "opacity-50"}`}>
+      <kbd className="rounded border border-line bg-subtle px-1 font-sans text-[10px] leading-4 text-ink-2">↵</kbd>
+      {tr("Spara")}
+    </span>
   );
 
   return (
@@ -83,8 +98,8 @@ export function QuickCreate({
       }}
     >
       <div
-        className={`rounded-lg border border-line bg-surface focus-within:border-primary ${
-          compact ? "px-3 py-2" : "flex items-center gap-2 px-4 py-2.5"
+        className={`rounded-xl border border-line bg-surface shadow-sm transition-[border-color,box-shadow] focus-within:border-primary/50 focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-primary)_12%,transparent)] ${
+          compact ? "px-3 pb-2 pt-2.5" : "flex items-center gap-2 px-4 py-2"
         } ${saving ? "opacity-60" : ""}`}
       >
         <input
@@ -95,9 +110,16 @@ export function QuickCreate({
           disabled={saving}
           placeholder={placeholder ?? tr("Vad ska göras?")}
           aria-label={tr("Titel på nytt ärende")}
-          className="w-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+          className={`w-full min-w-0 flex-1 text-sm text-ink placeholder:text-muted ${bare} ${compact ? "" : "py-1"}`}
         />
-        {compact ? <div className="mt-2 flex items-center justify-between">{extras}<span className="text-[11px] text-muted">{tr("Enter sparar")}</span></div> : extras}
+        {compact ? (
+          <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
+            {extras}
+            {hint}
+          </div>
+        ) : (
+          extras
+        )}
       </div>
       {error && (
         <p role="alert" className="mt-1 px-1 text-xs text-alert">
