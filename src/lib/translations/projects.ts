@@ -293,7 +293,6 @@ export const projects: Record<string, string> = {
   "Ta bort? Ärendena blir utan release.": "Delete? The tasks will have no release.",
   "Ta bort? Ärendena går tillbaka till backloggen.": "Delete? The tasks go back to the backlog.",
   "Tasken kunde inte sparas.": "The task couldn't be saved.",
-  "Tid faktureras aldrig – valet syns inte vid tidrapportering.": "Time is never invoiced – the option isn't shown when reporting time.",
   "Tillbaka": "Back",
   "Timmar per person": "Hours per person",
   "Typ": "Type",

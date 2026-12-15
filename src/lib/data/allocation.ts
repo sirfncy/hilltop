@@ -6,6 +6,7 @@ import { DEMO_PEOPLE } from "./people";
 import { getProjects } from "./projects";
 import type { Person } from "@/lib/types";
 import { dateLocale, type Locale } from "@/lib/i18n";
+import { buildGroups, type AllocationGroup, type BlockRow } from "@/lib/allocationGroups";
 
 /** Antal veckor som visas, med början denna vecka. */
 export const ALLOCATION_WEEKS = 8;
@@ -15,7 +16,7 @@ const SPRINT_DAYS = 14;
 export type AllocationWeek = { start: string; number: number; label: string; current: boolean };
 
 /** Planerat för en person, ett projekt och en vecka. */
-export type AllocationBlock = { id: string; hours: number; note: string | null; taskId?: string | null };
+export type AllocationBlock = { id: string; hours: number; note: string | null; taskId?: string | null; groupId?: string };
 
 export type AllocationItem = {
   projectId: string;
@@ -41,6 +42,8 @@ export type AllocationView = {
   tasks: { id: string; projectId: string; label: string }[];
   /** cells[personId][veckans måndag] = planerat per projekt */
   cells: Record<string, Record<string, AllocationItem[]>>;
+  /** Allokeringsblock per person, som staplar över veckorna */
+  groups: Record<string, AllocationGroup[]>;
 };
 
 export type SprintRow = { id: string; project_id: string; status: "planned" | "active"; starts_on: string | null; ends_on: string | null };
@@ -127,7 +130,7 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
   let peopleQuery = supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).order("full_name");
   let blockQuery = supabase
     .from("allocations")
-    .select("id, user_id, project_id, week_start, hours, note, kind, task_id")
+    .select("id, user_id, project_id, week_start, hours, note, kind, task_id, group_id")
     .gte("week_start", weeks[0].start)
     .lte("week_start", weeks[weeks.length - 1].start);
   if (onlyUserId) {
@@ -202,7 +205,8 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
   }
 
   // 2) Blockad tid och justerad sprinttid
-  type Row = { id: string; user_id: string; project_id: string; week_start: string; hours: number | string; note: string | null; kind: string | null; task_id: string | null };
+  type Row = { id: string; user_id: string; project_id: string; week_start: string; hours: number | string; note: string | null; kind: string | null; task_id: string | null; group_id: string | null };
+  const blockList: (BlockRow & { userId: string })[] = [];
   for (const b of (blockRows ?? []) as Row[]) {
     const hours = Number(b.hours);
     if (!weekSet.has(b.week_start)) continue;
@@ -211,16 +215,41 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
       item.sprint = hours;
       item.sprintAdjusted = true;
     } else if (hours > 0) {
-      addBlock(cells, b.user_id, b.week_start, b.project_id, { id: b.id, hours, note: b.note, taskId: b.task_id });
+      const groupId = b.group_id ?? b.id;
+      addBlock(cells, b.user_id, b.week_start, b.project_id, { id: b.id, hours, note: b.note, taskId: b.task_id, groupId });
+      blockList.push({ id: b.id, week: b.week_start, hours, groupId, projectId: b.project_id, note: b.note, taskId: b.task_id, userId: b.user_id });
     }
   }
+
+  // Block som började före (eller fortsätter efter) de visade veckorna
+  const groupIds = [...new Set(blockList.filter((b) => b.groupId !== b.id).map((b) => b.groupId))];
+  const outside = { before: new Set<string>(), after: new Set<string>() };
+  if (groupIds.length) {
+    const { data: outsideRows, error } = await supabase
+      .from("allocations")
+      .select("group_id, week_start")
+      .in("group_id", groupIds)
+      .or(`week_start.lt.${weeks[0].start},week_start.gt.${weeks[weeks.length - 1].start}`);
+    if (error) console.error("getAllocationView outside:", error.message);
+    for (const r of (outsideRows ?? []) as { group_id: string; week_start: string }[]) {
+      (r.week_start < weeks[0].start ? outside.before : outside.after).add(r.group_id);
+    }
+  }
+  const groups = groupsPerPerson(weeks, blockList, outside);
 
   const tasks = ((taskRows ?? []) as unknown as { id: string; project_id: string; title: string; number: number | null; projects: { code: string | null } | { code: string | null }[] | null }[]).map((t) => {
     const code = (Array.isArray(t.projects) ? t.projects[0]?.code : t.projects?.code) ?? null;
     return { id: t.id, projectId: t.project_id, label: `${code && t.number ? `${code}-${t.number} ` : ""}${t.title}` };
   });
 
-  return { weeks, people, projects, tasks, cells };
+  return { weeks, people, projects, tasks, cells, groups };
+}
+
+function groupsPerPerson(weeks: AllocationWeek[], rows: (BlockRow & { userId: string })[], outside?: { before: Set<string>; after: Set<string> }) {
+  const byPerson = new Map<string, BlockRow[]>();
+  for (const r of rows) byPerson.set(r.userId, [...(byPerson.get(r.userId) ?? []), r]);
+  const starts = weeks.map((w) => w.start);
+  return Object.fromEntries([...byPerson].map(([id, list]) => [id, buildGroups(starts, list, outside)]));
 }
 
 // ---------------------------------------------------------------------
@@ -231,10 +260,16 @@ function demoView(weeks: AllocationWeek[], projects: AllocationView["projects"],
   const w = weeks.map((x) => x.start);
   const cells: AllocationView["cells"] = {};
   let n = 0;
-  const put = (person: string, week: number, projectId: string, sprint: number, block: number) => {
+  const blocks: (BlockRow & { userId: string })[] = [];
+  const put = (person: string, week: number, projectId: string, sprint: number, block: number, group?: string) => {
     if (!w[week]) return;
     if (sprint > 0) addSprint(cells, person, w[week], projectId, sprint);
-    if (block > 0) addBlock(cells, person, w[week], projectId, { id: `demo-${n++}`, hours: block, note: null });
+    if (block > 0) {
+      const id = `demo-${n++}`;
+      const groupId = group ?? id;
+      addBlock(cells, person, w[week], projectId, { id, hours: block, note: null, groupId });
+      blocks.push({ id, week: w[week], hours: block, groupId, projectId, note: null, taskId: null, userId: person });
+    }
   };
   put(anna, 0, "webb", 24, 8);
   put(anna, 0, "internt", 3, 6);
@@ -244,8 +279,8 @@ function demoView(weeks: AllocationWeek[], projects: AllocationView["projects"],
   put(erik, 1, "webb", 18, 0);
   put(erik, 1, "internt", 0, 8);
   put(erik, 3, "internt", 0, 20);
-  put(sara, 0, "internt", 6, 30);
-  put(sara, 1, "internt", 0, 36);
+  put(sara, 0, "internt", 6, 30, "demo-sara-internt");
+  put(sara, 1, "internt", 0, 30, "demo-sara-internt");
   put(sara, 2, "webb", 0, 12);
   put(anna, 1, "brand", 12, 0);
   put(anna, 2, "brand", 0, 8);
@@ -262,5 +297,5 @@ function demoView(weeks: AllocationWeek[], projects: AllocationView["projects"],
   put(maja, 1, "brand", 0, 12);
   put(maja, 1, "app", 0, 6);
   put(maja, 3, "app", 0, 24);
-  return { weeks, people: DEMO_PEOPLE.map((p) => ({ ...p, capacity })), projects, tasks: [], cells };
+  return { weeks, people: DEMO_PEOPLE.map((p) => ({ ...p, capacity })), projects, tasks: [], cells, groups: groupsPerPerson(weeks, blocks) };
 }

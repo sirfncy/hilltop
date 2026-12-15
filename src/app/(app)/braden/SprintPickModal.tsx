@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { GripVertical, Minus, Plus, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { Notice } from "@/components/Notice";
@@ -12,6 +13,14 @@ import { getSprintPrep, saveSprintPrep, type PrepTask } from "@/lib/actions/spri
 import type { Person, Sprint } from "@/lib/types";
 
 type Zone = "sprint" | "backlog";
+
+// Dra och släpp bara med mus – på pekskärm används plus/minus (iOS drar annars när man vill skrolla)
+const FINE = "(pointer: fine)";
+const subscribeFine = (cb: () => void) => {
+  const m = window.matchMedia(FINE);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
 const NEW = "new";
 
 /**
@@ -50,6 +59,7 @@ export function SprintPickModal({
   const [over, setOver] = useState<Zone | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const canDrag = useSyncExternalStore(subscribeFine, () => window.matchMedia(FINE).matches, () => false);
 
   useEffect(() => {
     let alive = true;
@@ -120,7 +130,7 @@ export function SprintPickModal({
     return (
       <li
         key={task.id}
-        draggable
+        draggable={canDrag}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = "move";
           e.dataTransfer.setData("text/plain", task.id);
@@ -130,9 +140,9 @@ export function SprintPickModal({
           setDragId(null);
           setOver(null);
         }}
-        className={`group flex cursor-grab items-center gap-3 py-2 pl-2 pr-3 text-sm hover:bg-subtle ${dragId === task.id ? "opacity-40" : ""}`}
+        className={`group flex items-center gap-2 py-2 pl-3 pr-2 text-sm hover:bg-subtle sm:gap-3 sm:pl-2 sm:pr-3 ${canDrag ? "cursor-grab" : ""} ${dragId === task.id ? "opacity-40" : ""}`}
       >
-        <GripVertical size={14} className="shrink-0 text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />
+        {canDrag && <GripVertical size={14} className="shrink-0 text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />}
         {task.key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{task.key}</span>}
         <span className="min-w-0 flex-1 truncate">{task.title}</span>
         {task.epic_name && <span className="hidden shrink-0 text-xs text-muted sm:inline">{task.epic_name}</span>}
@@ -143,7 +153,7 @@ export function SprintPickModal({
           onClick={() => place(task.id, zone === "sprint" ? "backlog" : "sprint")}
           aria-label={zone === "sprint" ? t(locale, "Ta bort från sprinten") : t(locale, "Lägg i sprinten")}
           title={zone === "sprint" ? t(locale, "Ta bort från sprinten") : t(locale, "Lägg i sprinten")}
-          className="shrink-0 rounded-md p-1 text-muted hover:bg-line hover:text-ink"
+          className="grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-line hover:text-ink sm:size-auto sm:p-1"
         >
           {zone === "sprint" ? <Minus size={14} /> : <Plus size={14} />}
         </button>
@@ -151,16 +161,17 @@ export function SprintPickModal({
     );
   };
 
-  return (
+  // Portal till <body>: annars hamnar rutan under docken och fel på sidan (inuti brädets behållare)
+  return createPortal(
     <>
       <div className="fixed inset-0 z-40 bg-scrim/20" onClick={onClose} aria-hidden />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="sprint-pick-title"
-        className="fixed left-1/2 top-1/2 z-50 flex h-[min(46rem,90vh)] w-[min(56rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-line bg-surface shadow-lg"
+        className="fixed inset-0 z-50 flex flex-col bg-surface pt-[env(safe-area-inset-top)] sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[min(46rem,90dvh)] sm:w-[min(56rem,94vw)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border sm:border-line sm:pt-0 sm:shadow-lg"
       >
-        <header className="flex items-center gap-3 border-b border-line px-6 py-3">
+        <header className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
           <h2 id="sprint-pick-title" className="font-display text-lg font-medium">
             {t(locale, "Konfigurera sprint")}
           </h2>
@@ -169,7 +180,7 @@ export function SprintPickModal({
           </button>
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
           {planned.length > 0 && (
             <div role="group" aria-label={t(locale, "Förberedda sprintar")} className="flex flex-wrap items-center gap-1.5">
               {planned.map((s) => (
@@ -183,35 +194,39 @@ export function SprintPickModal({
             </div>
           )}
           <section aria-label={t(locale, "Din sprint")} {...zoneProps("sprint")}>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 aria-label={t(locale, "Sprintens namn")}
-                className="w-56 rounded-lg border border-line px-3 py-1.5 text-sm font-medium outline-none focus:border-primary"
+                className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium outline-none focus:border-primary sm:w-56 sm:flex-none"
               />
               <input
                 type="date"
                 value={endsOn}
                 onChange={(e) => setEndsOn(e.target.value)}
                 aria-label={t(locale, "Slutdatum")}
-                className="rounded-lg border border-line px-3 py-1.5 text-sm text-ink outline-none focus:border-primary"
+                className="min-w-0 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-primary"
               />
-              <span className="ml-auto text-sm text-ink-2">
+              <span className="w-full text-sm text-ink-2 sm:ml-auto sm:w-auto">
                 {sprintTasks.length} {sprintTasks.length === 1 ? t(locale, "ärende") : t(locale, "ärenden")} · {formatHours(hours)}
               </span>
             </div>
             <ul className={`mt-2 flex min-h-20 flex-col divide-y divide-line rounded-xl border border-dashed bg-surface ${over === "sprint" ? "border-primary" : "border-line"}`}>
               {!tasks && <li className="flex flex-1 items-center px-5 py-3 text-sm text-muted">{t(locale, "Hämtar backloggen…")}</li>}
-              {tasks && sprintTasks.length === 0 && <li className="flex flex-1 items-center px-5 py-3 text-sm text-muted">{t(locale, "Dra hit ärenden från backloggen.")}</li>}
+              {tasks && sprintTasks.length === 0 && (
+                <li className="flex flex-1 items-center px-4 py-3 text-sm text-muted sm:px-5">
+                  {canDrag ? t(locale, "Dra hit ärenden från backloggen.") : t(locale, "Lägg till ärenden från backloggen med +.")}
+                </li>
+              )}
               {sprintTasks.map((x) => row(x, "sprint"))}
             </ul>
           </section>
 
           <section aria-label="Backlog" {...zoneProps("backlog")}>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <h3 className="font-medium">Backlog</h3>
-              <span className="ml-auto">
+              <span className="ml-auto max-sm:w-full max-sm:[&_input]:w-full">
                 <TaskSearch value={query} onChange={setQuery} />
               </span>
             </div>
@@ -225,7 +240,7 @@ export function SprintPickModal({
           {error && <Notice tone="error">{error}</Notice>}
         </div>
 
-        <footer className="flex items-center gap-2 border-t border-line px-6 py-4">
+        <footer className="flex items-center gap-2 border-t border-line px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-4">
           <span className="flex-1" />
           <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
             {t(locale, "Avbryt")}
@@ -241,7 +256,8 @@ export function SprintPickModal({
           </button>
         </footer>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 

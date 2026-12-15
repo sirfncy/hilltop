@@ -35,6 +35,7 @@ export const core: Record<string, string> = {
   "Ta bort från sprinten": "Remove from sprint",
   "Lägg i sprinten": "Add to sprint",
   "Dra hit ärenden från backloggen.": "Drag tasks here from the backlog.",
+  "Lägg till ärenden från backloggen med +.": "Add tasks from the backlog with +.",
   "Backloggen är tom.": "The backlog is empty.",
   "Inga träffar.": "No results.",
   "Stäng sprint": "Close sprint",

@@ -3,7 +3,7 @@
 import { useT } from "@/components/LocaleProvider";
 import { Segmented } from "@/components/Segmented";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { FolderOpen, Plus, Settings, Trash2, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
 import type { Person, Project, Subproject } from "@/lib/types";
@@ -85,6 +85,17 @@ function SettingsPanel({
       setError(res.error ?? null);
     });
 
+  // Inställningarna slår om direkt och sparas i bakgrunden. Annars syns ändringen först när hela
+  // kundsidan (med Drive-filer m.m.) laddats om, vilket kan ta flera sekunder.
+  const [current, patchCurrent] = useOptimistic(project, (p: Project, patch: Partial<Project>) => ({ ...p, ...patch }));
+  const [, startSave] = useTransition();
+  const save = (patch: Parameters<typeof updateProjectSettings>[1]) =>
+    startSave(async () => {
+      patchCurrent(patch);
+      const res = await updateProjectSettings(project.id, patch);
+      setError(res.error ?? null);
+    });
+
   const personOptions = people.map((p) => ({ value: p.id, label: p.full_name ?? p.email ?? tr("Okänd") }));
   const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: "general", label: tr("Allmänt") },
@@ -128,45 +139,39 @@ function SettingsPanel({
 
       {tab === "general" ? (
         <>
-          <Field label={tr("Status")} hint={project.status === "pausat" ? tr("Pausade projekt syns bara under Projekt.") : undefined}>
+          <Field label={tr("Status")} hint={current.status === "pausat" ? tr("Pausade projekt syns bara under Projekt.") : undefined}>
             <Choice
               label={tr("Status")}
-              value={project.status === "pausat" ? "pausat" : "aktivt"}
+              value={current.status === "pausat" ? "pausat" : "aktivt"}
               options={[
                 ["aktivt", tr("Aktivt")],
                 ["pausat", tr("Pausat")],
               ]}
-              onChange={(status) => run(() => updateProjectSettings(project.id, { status }))}
+              onChange={(status) => save({ status })}
             />
           </Field>
 
-          <Field label={tr("Arbetssätt")} hint={project.work_mode === "continuous" ? tr("Inga sprintar – allt som inte är klart ligger på brädet.") : undefined}>
+          <Field label={tr("Arbetssätt")} hint={current.work_mode === "continuous" ? tr("Inga sprintar – allt som inte är klart ligger på brädet.") : undefined}>
             <Choice
               label={tr("Arbetssätt")}
-              value={project.work_mode}
+              value={current.work_mode}
               options={[
                 ["sprint", tr("Sprintar")],
                 ["continuous", tr("Löpande")],
               ]}
-              onChange={(work_mode) => run(() => updateProjectSettings(project.id, { work_mode }))}
+              onChange={(work_mode) => save({ work_mode })}
             />
           </Field>
 
           <label className="flex cursor-pointer items-center justify-between gap-4">
             <span>
               <span className="block text-sm font-medium">{tr("Debiterbar kund")}</span>
-              {!project.billable && (
-                <span className="block text-xs text-muted">{tr("Tid faktureras aldrig – valet syns inte vid tidrapportering.")}</span>
-              )}
             </span>
             <input
               type="checkbox"
               role="switch"
-              checked={project.billable}
-              onChange={(e) => {
-                const billable = e.target.checked;
-                run(() => updateProjectSettings(project.id, { billable }));
-              }}
+              checked={current.billable}
+              onChange={(e) => save({ billable: e.target.checked })}
               className="peer sr-only"
             />
             <span
@@ -175,7 +180,7 @@ function SettingsPanel({
             />
           </label>
 
-          {project.billable && (
+          {current.billable && (
             <>
               <Field label={tr("Timpris")}>
                 <MoneyInput
@@ -195,15 +200,15 @@ function SettingsPanel({
               placeholder={tr("Välj person…")}
               emptyLabel={tr("Ingen projektledare")}
               options={personOptions}
-              value={project.project_manager_id ?? ""}
-              onChange={(id) => run(() => updateProjectSettings(project.id, { project_manager_id: id || null }))}
+              value={current.project_manager_id ?? ""}
+              onChange={(id) => save({ project_manager_id: id || null })}
             />
           </Field>
 
           <DriveFolder key={project.drive_folder_id ?? "none"} project={project} run={run} />
         </>
       ) : (
-        <Subprojects projectId={project.id} billable={project.billable} projectRate={project.hourly_rate} items={subprojects} run={run} />
+        <Subprojects projectId={project.id} billable={current.billable} projectRate={project.hourly_rate} items={subprojects} run={run} />
       )}
     </div>
     </Slideover>

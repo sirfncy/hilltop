@@ -5,7 +5,6 @@ import { todayInTz } from "@/lib/timezone";
 import { getLocale, getT } from "@/lib/locale";
 import { Suspense } from "react";
 import { ProjectPageSkeleton } from "@/components/RouteSkeleton";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getMyRole, getPeople } from "@/lib/data/people";
@@ -27,7 +26,7 @@ import { ProjectTasks } from "./ProjectTasks";
 import { CustomerSupport } from "./CustomerSupport";
 import { getCustomerSupport } from "@/lib/data/support";
 import { Notice } from "@/components/Notice";
-import { LinkSpinner } from "@/components/Spinner";
+import { ProjectTabs } from "./ProjectTabs";
 
 export const metadata = { title: "Projekt · Hilltop" };
 
@@ -109,30 +108,20 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
       )}
 
       {/* Kunder har flikarna i sidomenyn (CustomerSidebar) */}
-      {me?.user_type !== "kund" && <nav aria-label={tr("Projekt")} className="mb-8 flex gap-6 border-b border-line">
-        {[
-          { key: "bradet", label: tr("Brädet"), count: null, href: `/projekt/${project.id}` },
-          { key: "backlog", label: tr("Backlog"), count: openCount, href: `/projekt/${project.id}?flik=backlog` },
-          { key: "avslutade", label: tr("Avslutade"), count: doneCount || null, href: `/projekt/${project.id}?flik=avslutade` },
-          { key: "epics", label: tr("Epics"), count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
-          { key: "releaser", label: tr("Releaser"), count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
-          { key: "dokument", label: tr("Dokument"), count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/projekt/${project.id}?flik=dokument` },
-          { key: "anvandare", label: tr("Användare"), count: members.members.length, href: `/projekt/${project.id}?flik=anvandare` },
-        ].map((t) => (
-          <Link
-            key={t.key}
-            href={t.href}
-            aria-current={t.key === tab ? "page" : undefined}
-            className={`-mb-px rounded-none inline-flex items-center gap-1.5 border-b-[3px] pb-2.5 text-sm transition-colors ${
-              t.key === tab ? "border-primary font-medium text-ink" : "border-transparent text-muted hover:text-ink"
-            }`}
-          >
-            <LinkSpinner size={14}>
-              {t.label} {t.count != null && <span className="text-xs text-muted">{t.count}</span>}
-            </LinkSpinner>
-          </Link>
-        ))}
-      </nav>}
+      {me?.user_type !== "kund" && (
+        <ProjectTabs
+          current={tab}
+          tabs={[
+            { key: "bradet", label: tr("Brädet"), count: null, href: `/projekt/${project.id}` },
+            { key: "backlog", label: tr("Backlog"), count: openCount, href: `/projekt/${project.id}?flik=backlog` },
+            { key: "avslutade", label: tr("Avslutade"), count: doneCount || null, href: `/projekt/${project.id}?flik=avslutade` },
+            { key: "epics", label: tr("Epics"), count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
+            { key: "releaser", label: tr("Releaser"), count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
+            { key: "dokument", label: tr("Dokument"), count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/projekt/${project.id}?flik=dokument` },
+            { key: "anvandare", label: tr("Användare"), count: members.members.length, href: `/projekt/${project.id}?flik=anvandare` },
+          ]}
+        />
+      )}
 
       <div className={me?.user_type === "kund" ? "pt-2" : undefined}>
         {tab === "bradet" && board && (

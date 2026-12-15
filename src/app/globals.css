@@ -366,3 +366,18 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { box-shadow: 
     animation: none;
   }
 }
+
+/*
+ * iPhone/iPad zoomar in när man trycker i ett fält eller en rullgardin med text mindre än 16 px.
+ * På pekskärmar får fälten därför minst 16 px (bara där – datorns täta storlek lämnas orörd).
+ * Utanför @layer så att det vinner över Tailwinds text-sm m.fl.
+ */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea,
+  [contenteditable="true"],
+  [contenteditable=""] {
+    font-size: max(16px, 1em);
+  }
+}

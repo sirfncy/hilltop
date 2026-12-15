@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { ChevronLeft, ChevronRight, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchSelect } from "@/components/SearchSelect";
 import { Avatar } from "@/components/AssigneeMenu";
-import { addBlock, saveSprintHours, updateBlock } from "@/lib/actions/allocation";
+import { addBlock, resizeBlock, saveSprintHours, updateBlock } from "@/lib/actions/allocation";
+import { dragSpan, packLanes, spreadHours, weekAt, type AllocationGroup } from "@/lib/allocationGroups";
 import type { AllocationItem, AllocationPerson, AllocationView, AllocationWeek } from "@/lib/data/allocation";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
@@ -20,6 +21,13 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
   const tr = useT();
   const [open, setOpen] = useState<Open | null>(null);
   const [blocking, setBlocking] = useState<{ personId: string; week: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // Mobil: två veckor åt gången
+  const mobile = useIsMobile();
+  const [mobileStart, setMobileStart] = useState(0);
+  const count = mobile ? Math.min(MOBILE_WEEKS, view.weeks.length) : view.weeks.length;
+  const offset = mobile ? Math.max(0, Math.min(mobileStart, view.weeks.length - count)) : 0;
+  const visible = view.weeks.slice(offset, offset + count);
 
   const itemsFor = (personId: string, week: string) => view.cells[personId]?.[week] ?? [];
 
@@ -29,56 +37,114 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
       {view.people.length === 0 ? (
         <p className="text-sm text-muted">{isAdmin ? tr("Inga aktiva personer.") : tr("Ingen allokering att visa.")}</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line">
-                <th scope="col" className="sticky left-0 z-10 bg-surface px-3 py-3 text-left font-normal text-muted sm:px-4">
-                  {tr("Person")}
-                </th>
-                {view.weeks.map((w) => (
-                  <th key={w.start} scope="col" className="min-w-[68px] px-1 py-3 text-center font-normal sm:min-w-[88px] sm:px-2">
-                    <div className={w.current ? "font-medium text-primary" : "text-ink-2"}>{tr("v. {n}", { n: w.number })}</div>
-                    <div className="text-xs text-muted">{w.label}</div>
-                  </th>
+        <>
+          {mobile && (
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileStart(Math.max(0, offset - count))}
+                disabled={offset === 0}
+                aria-label={tr("Föregående veckor")}
+                className="grid size-9 place-items-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-subtle disabled:text-disabled-ink"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <span className="text-sm font-medium text-ink" aria-live="polite">
+                {tr("v. {a}–{b}", { a: visible[0].number, b: visible[visible.length - 1].number })}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileStart(Math.min(view.weeks.length - count, offset + count))}
+                disabled={offset + count >= view.weeks.length}
+                aria-label={tr("Nästa veckor")}
+                className="grid size-9 place-items-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-subtle disabled:text-disabled-ink"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
+          {error && (
+            <Notice tone="error" className="mb-3">
+              {error}
+            </Notice>
+          )}
+          <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+            <table className="w-full table-fixed border-collapse text-sm sm:min-w-[904px]">
+              <colgroup>
+                <col className="w-[112px] sm:w-[200px]" />
+                {visible.map((w) => (
+                  <col key={w.start} />
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {view.people.map((person) => (
-                <tr key={person.id} className="border-b border-line last:border-b-0">
-                  <th scope="row" className="sticky left-0 z-10 max-w-[120px] bg-surface px-3 py-2 text-left font-normal sm:max-w-none sm:px-4">
-                    <div className="flex items-center gap-2.5">
-                      {/* Mobil: bara namnet – det ger plats åt fler veckor */}
-                      <span className="hidden sm:contents">
-                        <Avatar name={person.full_name ?? person.email} src={person.avatar_url} size="md" />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="truncate text-ink">{person.full_name ?? person.email}</div>
-                        <div className="text-xs text-muted">{tr("{n} h/v", { n: num(person.capacity) })}</div>
-                      </div>
-                    </div>
+              </colgroup>
+              <thead>
+                <tr className="border-b border-line">
+                  <th scope="col" className="sticky left-0 z-10 bg-surface px-3 py-3 text-left font-normal text-muted sm:px-4">
+                    {tr("Person")}
                   </th>
-                  {view.weeks.map((w) => {
-                    const items = itemsFor(person.id, w.start);
-                    const isOpen = open?.person.id === person.id && open.week.start === w.start;
-                    return (
-                      <td key={w.start} className="p-1">
-                        <Cell
-                          total={items.reduce((s, i) => s + i.sprint + i.block, 0)}
-                          capacity={person.capacity}
-                          active={isOpen}
-                          label={tr("{name}, vecka {n}", { name: person.full_name ?? tr("Person"), n: w.number })}
-                          onClick={(rect) => setOpen(isOpen ? null : { person, week: w, rect })}
-                        />
-                      </td>
-                    );
-                  })}
+                  {visible.map((w) => (
+                    <th key={w.start} scope="col" className="px-1 py-3 text-center font-normal sm:px-2">
+                      <div className={w.current ? "font-medium text-primary" : "text-ink-2"}>{tr("v. {n}", { n: w.number })}</div>
+                      <div className="text-xs text-muted">{w.label}</div>
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              {view.people.map((person) => {
+                const groups = view.groups[person.id] ?? [];
+                const shown = groups.some((g) => g.last >= offset && g.first < offset + count);
+                return (
+                  <tbody key={person.id} className="border-b border-line last:border-b-0">
+                    <tr>
+                      <th scope="row" rowSpan={shown ? 2 : 1} className="sticky left-0 z-10 bg-surface px-3 py-2 text-left align-top font-normal sm:px-4">
+                        <div className="flex min-h-12 items-center gap-2.5">
+                          {/* Mobil: bara namnet – det ger plats åt veckorna */}
+                          <span className="hidden sm:contents">
+                            <Avatar name={person.full_name ?? person.email} src={person.avatar_url} size="md" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-ink">{person.full_name ?? person.email}</div>
+                            <div className="text-xs text-muted">{tr("{n} h/v", { n: num(person.capacity) })}</div>
+                          </div>
+                        </div>
+                      </th>
+                      {visible.map((w) => {
+                        const items = itemsFor(person.id, w.start);
+                        const isOpen = open?.person.id === person.id && open.week.start === w.start;
+                        return (
+                          <td key={w.start} className="p-1">
+                            <Cell
+                              total={items.reduce((s, i) => s + i.sprint + i.block, 0)}
+                              capacity={person.capacity}
+                              active={isOpen}
+                              label={tr("{name}, vecka {n}", { name: person.full_name ?? tr("Person"), n: w.number })}
+                              onClick={(rect) => setOpen(isOpen ? null : { person, week: w, rect })}
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    {shown && (
+                      <tr>
+                        <td colSpan={count} className="px-1 pb-2">
+                          <BlockLanes
+                            groups={groups}
+                            weeks={view.weeks}
+                            offset={offset}
+                            count={count}
+                            projects={view.projects}
+                            canManage={canManage}
+                            onError={setError}
+                            onOpen={(week, rect) => setOpen({ person, week, rect })}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
+        </>
       )}
 
       {open && (
@@ -98,6 +164,205 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
       )}
 
       {canManage && blocking && <BlockDialog view={view} initial={blocking} onClose={() => setBlocking(null)} />}
+    </div>
+  );
+}
+
+const MOBILE_WEEKS = 2;
+const MOBILE_QUERY = "(max-width: 639px)";
+const subscribeMobile = (cb: () => void) => {
+  const m = window.matchMedia(MOBILE_QUERY);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+function useIsMobile() {
+  return useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_QUERY).matches, () => false);
+}
+
+type Span = { first: number; last: number };
+/** Höjd per bana: stapel 28 px + 4 px luft */
+const LANE = 32;
+type Drag = Span & { key: string; edge: "start" | "end"; pointerId: number; left: number; width: number; moved: boolean };
+
+/**
+ * Allokeringsblocken som staplar under personens veckor. Kanterna går att dra (eller flytta med
+ * piltangenterna) för att dra ut tiden på fler veckor – eller korta den. Blockets tid fördelas då
+ * jämnt på veckorna. Ett klick på stapeln öppnar veckan.
+ */
+function BlockLanes({
+  groups,
+  weeks,
+  offset,
+  count,
+  projects,
+  canManage,
+  onError,
+  onOpen,
+}: {
+  groups: AllocationGroup[];
+  weeks: AllocationWeek[];
+  offset: number;
+  count: number;
+  projects: AllocationView["projects"];
+  canManage: boolean;
+  onError: (error: string | null) => void;
+  onOpen: (week: AllocationWeek, rect: DOMRect) => void;
+}) {
+  const tr = useT();
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [pending, startTransition] = useTransition();
+  // Det nya spannet visas direkt, tills servern skickat tillbaka de nya veckorna
+  const [saved, setSaved] = useOptimistic<Record<string, Span>, { key: string; span: Span }>({}, (prev, { key, span }) => ({ ...prev, [key]: span }));
+  const lastIndex = weeks.length - 1;
+
+  // Esc avbryter en pågående dragning
+  const dragging = drag !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setDrag(null);
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [dragging]);
+
+  const spanOf = (g: AllocationGroup): Span => (drag?.key === g.key ? drag : (saved[g.key] ?? g));
+  const total = (g: AllocationGroup) => g.hours.reduce((s, h) => s + h, 0);
+  const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? tr("Okänd kund");
+
+  const lanes = packLanes(
+    groups
+      .map((g) => ({ g, ...spanOf(g) }))
+      .filter((x) => x.last >= offset && x.first < offset + count),
+  );
+
+  /** Har blocket en kant här att dra i? Inte om den ligger utanför de visade veckorna eller blocket började tidigare. */
+  const handleEdge = (g: AllocationGroup, edge: Drag["edge"]) =>
+    edge === "start" ? g.first >= offset && !g.startsBefore : g.last <= offset + count - 1 && !g.endsAfter;
+
+  function commit(g: AllocationGroup, span: Span) {
+    if (span.first === g.first && span.last === g.last) return;
+    if (!spreadHours(total(g), span.last - span.first + 1)) return onError(tr("För lite tid för att fördela på så många veckor."));
+    onError(null);
+    startTransition(async () => {
+      setSaved({ key: g.key, span });
+      const res = await resizeBlock(g.anchorId, weeks[span.first].start, weeks[span.last].start);
+      if (res.error) onError(res.error);
+    });
+  }
+
+  function down(e: React.PointerEvent, g: AllocationGroup, edge: Drag["edge"]) {
+    if (pending || e.button !== 0) return;
+    // Behållaren med alla staplar: dess bredd delat på antalet visade veckor = en veckas bredd
+    const rect = (e.currentTarget as HTMLElement).closest("[data-lanes]")?.getBoundingClientRect();
+    if (!rect) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId); // fingret/musen följer handtaget även utanför stapeln
+    } catch {
+      // pekaren finns inte längre (t.ex. avbruten beröring) – dragningen fungerar ändå så länge den är över handtaget
+    }
+    setDrag({ key: g.key, edge, first: g.first, last: g.last, pointerId: e.pointerId, left: rect.left, width: rect.width / count, moved: false });
+  }
+
+  function move(e: React.PointerEvent, g: AllocationGroup) {
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    // Index bland alla veckor; utanför de visade veckorna (mobil) räknas veckorna vidare
+    const target = offset + weekAt(e.clientX, drag.left, drag.width, -offset, lastIndex - offset);
+    const span = dragSpan(drag.edge, g.first, g.last, target, 0, lastIndex);
+    if (span.first !== drag.first || span.last !== drag.last) setDrag({ ...drag, ...span, moved: true });
+  }
+
+  function up(e: React.PointerEvent, g: AllocationGroup) {
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    setDrag(null);
+    commit(g, drag);
+  }
+
+  function onKey(e: React.KeyboardEvent, g: AllocationGroup, edge: Drag["edge"]) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    if (pending) return;
+    const step = e.key === "ArrowLeft" ? -1 : 1;
+    commit(g, dragSpan(edge, g.first, g.last, (edge === "start" ? g.first : g.last) + step, 0, lastIndex));
+  }
+
+  return (
+    // Alla staplar i samma behållare (top per bana), så att en stapel som byter bana under dragningen inte tappar fingret
+    <div data-lanes className="relative" style={{ height: lanes.length * LANE - 4 }}>
+      {lanes.flatMap((lane, n) =>
+          lane.map(({ g, first, last }) => {
+            const from = Math.max(first, offset);
+            const to = Math.min(last, offset + count - 1);
+            const openLeft = first < offset || g.startsBefore;
+            const openRight = last > offset + count - 1 || g.endsAfter;
+            const weeksCount = last - first + 1;
+            const name = nameOf(g.projectId);
+            const busy = pending && saved[g.key] !== undefined;
+            const isDragged = drag?.key === g.key;
+            const spread = spreadHours(total(g), weeksCount);
+            const perWeek = (spread ?? g.hours).reduce((s, h) => s + h, 0) / weeksCount;
+            const hoursLabel = weeksCount > 1 ? tr("{n} h/v", { n: num(perWeek) }) : tr("{n} h", { n: num(total(g)) });
+            const range = weeksCount > 1 ? tr("v. {a}–{b}", { a: weeks[first].number, b: weeks[last].number }) : tr("v. {n}", { n: weeks[first].number });
+            const resizable = canManage && g.resizable;
+            const handle = (edge: Drag["edge"]) => (
+              <span
+                role="slider"
+                tabIndex={0}
+                aria-label={edge === "start" ? tr("Första veckan för {name}", { name }) : tr("Sista veckan för {name}", { name })}
+                aria-valuemin={edge === "start" ? 0 : first}
+                aria-valuemax={edge === "start" ? last : lastIndex}
+                aria-valuenow={edge === "start" ? first : last}
+                aria-valuetext={tr("v. {n}", { n: weeks[edge === "start" ? first : last].number })}
+                title={tr("Dra för att ändra antal veckor")}
+                onPointerDown={(e) => down(e, g, edge)}
+                onPointerMove={(e) => move(e, g)}
+                onPointerUp={(e) => up(e, g)}
+                onPointerCancel={() => setDrag(null)}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => onKey(e, g, edge)}
+                className={`absolute inset-y-0 z-10 flex w-4 cursor-ew-resize touch-none items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-3 ${
+                  edge === "start" ? "left-0 rounded-l-md" : "right-0 rounded-r-md"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`h-3.5 w-[3px] rounded-full bg-primary/50 transition-opacity [@media(hover:none)]:opacity-100 ${
+                    isDragged ? "opacity-100" : "opacity-0 group-hover/bar:opacity-100"
+                  }`}
+                />
+              </span>
+            );
+            return (
+              <div
+                key={g.key}
+                className={`group/bar absolute h-7 ${isDragged || busy ? "transition-[left,width,top] duration-150" : ""} ${busy ? "opacity-60" : ""} ${isDragged ? "z-20" : ""}`}
+                style={{ top: n * LANE, left: `calc(${((from - offset) / count) * 100}% + 2px)`, width: `calc(${((to - from + 1) / count) * 100}% - 4px)` }}
+              >
+                <button
+                  type="button"
+                  aria-busy={busy}
+                  aria-label={tr("{name}, {range}, {hours}", { name, range, hours: hoursLabel })}
+                  title={[name, g.note, range].filter(Boolean).join(" · ")}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const i = from + weekAt(e.clientX, r.left, r.width / (to - from + 1), 0, to - from);
+                    onOpen(weeks[i], r);
+                  }}
+                  className={`flex size-full items-center gap-2 border border-primary-200 bg-primary-soft px-2.5 text-left text-xs text-primary transition-shadow hover:border-primary/40 ${
+                    openLeft ? "rounded-l-none border-l-0" : "rounded-l-md"
+                  } ${openRight ? "rounded-r-none border-r-0" : "rounded-r-md"} ${isDragged ? "shadow-md ring-2 ring-primary/30" : ""} ${resizable ? "sm:px-3" : ""}`}
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+                  <span className="shrink-0 tabular-nums opacity-80">{isDragged ? `${range} · ${hoursLabel}` : hoursLabel}</span>
+                </button>
+                {/* Handtagen avgörs av blockets sparade spann: drar man förbi de synliga veckorna (mobil) ligger
+                    handtaget kvar vid kanten, annars tappar man fingret mitt i dragningen */}
+                {resizable && (handleEdge(g, "start") || (isDragged && drag.edge === "start")) && handle("start")}
+                {resizable && (handleEdge(g, "end") || (isDragged && drag.edge === "end")) && handle("end")}
+              </div>
+            );
+          }),
+      )}
     </div>
   );
 }

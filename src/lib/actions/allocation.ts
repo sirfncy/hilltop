@@ -32,9 +32,11 @@ export async function addBlock(input: {
 
   const supabase = await createClient();
   const note = input.note.trim().slice(0, 300) || null;
+  // Veckorna hör ihop som ett block (går att dra ut eller korta senare)
+  const groupId = crypto.randomUUID();
   const { error } = await supabase
     .from("allocations")
-    .insert(weeks.map((week_start) => ({ user_id: userId, project_id: projectId, week_start, hours, note, kind: "block", task_id: input.taskId || null })));
+    .insert(weeks.map((week_start) => ({ user_id: userId, project_id: projectId, week_start, hours, note, kind: "block", task_id: input.taskId || null, group_id: groupId })));
   if (error) {
     console.error("addBlock:", error.message);
     return { error: tr(SAVE_ERROR) };
@@ -52,6 +54,8 @@ export async function updateBlock(id: string, hours: number): Promise<Result> {
   if (!isSupabaseConfigured) return { error: tr("Demoläge – allokeringar sparas inte.") };
 
   const supabase = await createClient();
+  // Ändrar man en vecka i ett block bryts kopplingen: övriga veckor behåller sina timmar men hör inte längre ihop
+  const { data: current } = await supabase.from("allocations").select("group_id").eq("id", id).maybeSingle();
   // .select() så vi märker om ingen rad ändrades (t.ex. saknad behörighet) – annars "lyckas" det tyst
   const { data, error } =
     rounded === 0
@@ -60,6 +64,32 @@ export async function updateBlock(id: string, hours: number): Promise<Result> {
   if (error || !data?.length) {
     console.error("updateBlock:", error?.message ?? "ingen rad ändrades");
     return { error: tr(SAVE_ERROR) };
+  }
+  if (current?.group_id) {
+    const { error: groupError } = await supabase.from("allocations").update({ group_id: null }).eq("group_id", current.group_id);
+    if (groupError) console.error("updateBlock group:", groupError.message);
+  }
+  revalidatePath("/allokering");
+  return {};
+}
+
+/**
+ * Drar ut eller kortar ett block till veckorna `from`–`to` (måndagar). Blockets tid fördelas jämnt
+ * på de nya veckorna; veckor som redan varit lämnas orörda. Görs i databasen i ett svep.
+ */
+export async function resizeBlock(id: string, from: string, to: string): Promise<Result> {
+  const tr = await getT();
+  if (!id) return { error: tr("Okänd blockad.") };
+  if (!DATE.test(from) || !DATE.test(to) || to < from) return { error: tr("Ogiltig vecka.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – allokeringar sparas inte.") };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("resize_allocation_group", { p_id: id, p_from: from, p_to: to });
+  if (error) {
+    console.error("resizeBlock:", error.message);
+    // Felen från databasen är skrivna för användaren (svenska nycklar i ordlistan)
+    const known = ["Blocket finns inte längre. Ladda om sidan.", "Blocket kan inte börja i en vecka som redan varit.", "För lite tid för att fördela på så många veckor.", "Ett block kan vara högst 52 veckor."];
+    return { error: tr(known.includes(error.message) ? error.message : SAVE_ERROR) };
   }
   revalidatePath("/allokering");
   return {};

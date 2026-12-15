@@ -345,7 +345,7 @@ function Shell({
   /** Avsändare och tid: egen kolumn när kortet är brett, annars en liten rad under texten */
   meta?: (size: "sm" | "md") => React.ReactNode;
   action?: React.ReactNode;
-  /** Kryss utanför kortet, vertikalt centrerat */
+  /** Kryss uppe i kortets högra hörn */
   dismiss?: React.ReactNode;
   /** Röd prick uppe till vänster tills kortet är sett */
   unread?: boolean;
@@ -369,12 +369,13 @@ function Shell({
   };
   useEffect(() => cancelSeen, []);
   return (
-    <div className="@container flex items-center gap-1.5">
+    <div className="@container flex items-center">
       <div
         onMouseEnter={startSeen}
         onMouseLeave={cancelSeen}
-        className="group/card relative flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-line bg-surface p-4 transition-[transform,box-shadow,border-color] duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center @md:gap-4 @md:p-5"
+        className={`group/card relative flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-line bg-surface p-4 ${dismiss ? "pr-11 @md:pr-12" : ""} transition-[transform,box-shadow,border-color] duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center @md:gap-4 @md:p-5`}
       >
+        {dismiss && <div className="absolute right-2 top-2 z-10 @md:right-2.5 @md:top-2.5">{dismiss}</div>}
         {unread && <span aria-hidden className="absolute -left-1 -top-1 size-3 rounded-full bg-alert ring-2 ring-surface" />}
         <div className="flex min-w-0 flex-1 items-start gap-3 @md:gap-4 @3xl:items-center">
         <span className={`grid size-10 shrink-0 place-items-center rounded-xl transition-transform duration-1000 @md:size-12 ease-[cubic-bezier(0.25,1,0.5,1)] motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${toneClass}`}>
@@ -390,14 +391,17 @@ function Shell({
           <div className="min-w-0 pl-[52px] @md:pl-16 @3xl:shrink-0 @3xl:pl-0 [&>span]:flex-wrap [&>span]:justify-start @3xl:[&>span]:justify-end">{action}</div>
         )}
       </div>
-      {dismiss}
     </div>
   );
 }
 
+/** Krysset i kortets hörn: diskret, syns tydligt när man hovrar kortet (alltid på pekskärm). */
+const DISMISS =
+  "grid size-7 place-items-center rounded-full text-muted transition-[opacity,background-color,color] hover:bg-subtle hover:text-ink focus-visible:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/card:opacity-100";
+
 function HideButton({ onClick, locale }: { onClick: () => void; locale: Locale }) {
   return (
-    <button type="button" onClick={onClick} aria-label={t(locale, "Dölj")} title={t(locale, "Dölj utan att läsa")} className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink">
+    <button type="button" onClick={onClick} aria-label={t(locale, "Dölj")} title={t(locale, "Dölj utan att läsa")} className={DISMISS}>
       <X size={14} />
     </button>
   );
@@ -618,7 +622,7 @@ function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotificatio
           onClick={onClear}
           aria-label={t(locale, "Rensa")}
           title={t(locale, "Rensa")}
-          className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-ink"
+          className={DISMISS}
         >
           <X size={14} />
         </button>
