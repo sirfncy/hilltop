@@ -7,6 +7,7 @@ import type { Sprint } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
 import { SprintPickModal } from "./SprintPickModal";
+import { SprintReportDialog } from "@/components/SprintReport";
 
 
 /**
@@ -35,6 +36,8 @@ export function SprintControl({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
+  // Sprinten som nyss stängdes – dess rapport visas direkt
+  const [reportId, setReportId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const run = (action: () => Promise<{ error?: string }>) =>
@@ -53,7 +56,13 @@ export function SprintControl({
           aria-busy={pending}
           type="button"
           disabled={pending}
-          onClick={() => run(() => closeSprint(sprint.id))}
+          onClick={() =>
+            run(async () => {
+              const res = await closeSprint(sprint.id);
+              if (!res.error) setReportId(sprint.id);
+              return res;
+            })
+          }
           className="shrink-0 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 py-1 text-sm text-ink-2 hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending ? t(locale, "Stänger…") : t(locale, "Stäng sprint")}
@@ -70,6 +79,8 @@ export function SprintControl({
         </button>
       )}
       {error && <span role="alert" className="text-xs text-alert">{error}</span>}
+
+      {reportId && <SprintReportDialog sprintId={reportId} onClose={() => setReportId(null)} />}
 
       {pickOpen && (
         <SprintPickModal

@@ -17,19 +17,30 @@ export function MyWorkList({
   epics: serverEpics,
   people,
   meId,
+  unassigned = false,
 }: {
   cards: MyWorkCard[];
   epics: Epic[];
   people: Person[];
   meId: string | null;
+  /** Visar ärenden som ingen är tilldelad (tomma listor får en annan text) */
+  unassigned?: boolean;
 }) {
   const tr = useT();
   const { cards, epics, patch, move, addEpic, error, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const editing = { people, epics, patch, move, addEpic };
   const all = cards as MyWorkCard[];
   const sections = [
-    { title: tr("Att göra"), empty: tr("Inget på brädet just nu."), rows: all.filter((c) => c.on_board).sort(byDue) },
-    { title: tr("Senare"), empty: tr("Inget planerat för senare."), rows: all.filter((c) => !c.on_board).sort(byDue) },
+    {
+      title: tr("Att göra"),
+      empty: unassigned ? tr("Inga ärenden utan tilldelning på bräden just nu.") : tr("Inget på brädet just nu."),
+      rows: all.filter((c) => c.on_board).sort(byDue),
+    },
+    {
+      title: tr("Senare"),
+      empty: unassigned ? tr("Inga ärenden utan tilldelning i backloggar.") : tr("Inget planerat för senare."),
+      rows: all.filter((c) => !c.on_board).sort(byDue),
+    },
   ];
 
   return (

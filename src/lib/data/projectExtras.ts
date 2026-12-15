@@ -7,17 +7,18 @@ export type ProjectSprints = {
   active: Sprint | null;
   /** Kommande sprintar, i den ordning de ska köras */
   planned: Sprint[];
+  /** Stängda sprintar, senast stängd först (för sprintrapporterna) */
+  closed: Sprint[];
 };
 
 /** Projektets pågående och planerade sprintar. */
 export async function getProjectSprints(projectId: string): Promise<ProjectSprints> {
-  if (!isSupabaseConfigured) return { active: null, planned: [] };
+  if (!isSupabaseConfigured) return { active: null, planned: [], closed: [] };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("sprints")
-    .select("id, name, starts_on, ends_on, status, started_at")
+    .select("id, name, starts_on, ends_on, status, started_at, closed_at")
     .eq("project_id", projectId)
-    .in("status", ["active", "planned"])
     .order("starts_on")
     .order("started_at");
   if (error) console.error("getProjectSprints:", error.message);
@@ -29,7 +30,11 @@ export async function getProjectSprints(projectId: string): Promise<ProjectSprin
   });
   const rows = data ?? [];
   const active = rows.find((s) => s.status === "active");
-  return { active: active ? strip(active) : null, planned: rows.filter((s) => s.status === "planned").map(strip) };
+  const closed = rows
+    .filter((s) => s.status === "closed")
+    .sort((a, b) => (b.closed_at ?? "").localeCompare(a.closed_at ?? ""))
+    .map(strip);
+  return { active: active ? strip(active) : null, planned: rows.filter((s) => s.status === "planned").map(strip), closed };
 }
 
 export type ProjectMember = Person;

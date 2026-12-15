@@ -6,8 +6,8 @@ import type { Person } from "@/lib/types";
 import { useT } from "./LocaleProvider";
 
 /**
- * Profilbilder som filtrerar på person. Tom mängd = alla. Ej tilldelade har ingen ikon.
- * Visar bara personer som har ärenden (assigned).
+ * Profilbilder som filtrerar på person. Tom mängd = alla. "none" = ärenden som ingen är tilldelad –
+ * visas som en streckad ikon sist, när det finns sådana ärenden. Visar bara personer som har ärenden (assigned).
  */
 export function PersonFilter({
   people,
@@ -23,7 +23,8 @@ export function PersonFilter({
 }) {
   const tr = useT();
   const shown = people.filter((p) => assigned.has(p.id));
-  if (shown.length === 0) return null;
+  const hasNone = assigned.has("none");
+  if (shown.length === 0 && !hasNone) return null;
   const toggle = (id: string) => {
     const next = new Set(value);
     if (next.has(id)) next.delete(id);
@@ -31,17 +32,30 @@ export function PersonFilter({
     onChange(next);
   };
   return (
-    <div role="group" aria-label={tr("Filtrera på person")} className="flex items-center -space-x-2.5">
-      {shown.map((p) => (
-        <PersonToggle
-          key={p.id}
-          name={p.full_name ?? p.email}
-          src={p.avatar_url}
-          on={value.has(p.id)}
-          dimmed={value.size > 0 && !value.has(p.id)}
-          onClick={() => toggle(p.id)}
-        />
-      ))}
+    <div role="group" aria-label={tr("Filtrera på person")} className="flex items-center">
+      <span className="flex items-center -space-x-2.5">
+        {shown.map((p) => (
+          <PersonToggle
+            key={p.id}
+            name={p.full_name ?? p.email}
+            src={p.avatar_url}
+            on={value.has(p.id)}
+            dimmed={value.size > 0 && !value.has(p.id)}
+            onClick={() => toggle(p.id)}
+          />
+        ))}
+      </span>
+      {hasNone && (
+        <span className={shown.length ? "ml-1" : ""}>
+          <PersonToggle
+            name={null}
+            label={tr("Ingen tilldelad")}
+            on={value.has("none")}
+            dimmed={value.size > 0 && !value.has("none")}
+            onClick={() => toggle("none")}
+          />
+        </span>
+      )}
       {value.size > 0 && (
         <button type="button" onClick={() => onChange(new Set())} className="relative ml-4 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
           {tr("Visa alla")}
@@ -53,19 +67,22 @@ export function PersonFilter({
 
 function PersonToggle({
   name,
+  label: labelProp,
   src,
   on,
   dimmed,
   onClick,
 }: {
   name: string | null;
+  /** Text för skärmläsare och tooltip (annars namnet) */
+  label?: string;
   src?: string | null;
   on: boolean;
   dimmed: boolean;
   onClick: () => void;
 }) {
   const tr = useT();
-  const label = name ?? tr("Ej tilldelad");
+  const label = labelProp ?? name ?? tr("Ingen tilldelad");
   return (
     <button
       type="button"

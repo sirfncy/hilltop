@@ -6,7 +6,7 @@ import { createClient, getAuth } from "@/lib/supabase/server";
 import { getBoardView } from "@/lib/data/projects";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
-import type { ActiveTimer, ChecklistItem, Comment, Epic, Priority, StatusColumn, Subproject, Task, TaskDetail, TaskDocument, TaskRead, TaskRef } from "@/lib/types";
+import type { ActiveTimer, ChecklistItem, Comment, Epic, Priority, StatusColumn, Subproject, Task, TaskDetail, TaskDocument, TaskEvent, TaskRead, TaskRef } from "@/lib/types";
 import { sendEmailsSoon } from "@/lib/email/notifications";
 import { todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -308,6 +308,8 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     { data: subprojectRows },
     { data: timerRow },
     { data: lastEntry },
+    { data: eventRows },
+    { data: watcherRows },
   ] = await Promise.all([
     supabase
       .from("task_comments")
@@ -355,6 +357,16 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
           .limit(1)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    // Historiken visas inte för kunder (databasen lämnar heller inte ut den)
+    viewerIsCustomer
+      ? Promise.resolve({ data: [] })
+      : supabase
+          .from("task_events")
+          .select("id, field, old_value, new_value, created_at, actor:profiles!task_events_actor_id_fkey(full_name, email)")
+          .eq("task_id", taskId)
+          .order("created_at", { ascending: true })
+          .limit(300),
+    supabase.from("task_watchers").select("user_id, profiles!task_watchers_user_id_fkey(full_name, email)").eq("task_id", taskId),
   ]);
   const links = [...(linkA ?? []), ...(linkB ?? [])]
     .map((l) => l.other as unknown as RefRow | null)
@@ -415,6 +427,25 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     reads,
     columns,
     support: supportInfoFromRow(task),
+    created_by_name: (() => {
+      const r = task.reporter as unknown as { full_name: string | null; email: string | null } | null;
+      return r ? (r.full_name ?? r.email) : null;
+    })(),
+    history: ((eventRows ?? []) as unknown as { id: number; field: TaskEvent["field"]; old_value: string | null; new_value: string | null; created_at: string; actor: { full_name: string | null; email: string | null } | null }[]).map(
+      (e): TaskEvent => ({
+        id: e.id,
+        field: e.field,
+        old_value: e.old_value,
+        new_value: e.new_value,
+        created_at: e.created_at,
+        actor_name: e.actor ? (e.actor.full_name ?? e.actor.email) : null,
+      }),
+    ),
+    watching: (watcherRows ?? []).some((w) => w.user_id === user.id),
+    watchers: (watcherRows ?? []).map((w) => {
+      const p = w.profiles as unknown as { full_name: string | null; email: string | null } | null;
+      return { id: w.user_id, name: p ? (p.full_name ?? p.email) : null };
+    }),
     comments: (comments ?? []).map(
       (c): Comment => ({
         id: c.id,
@@ -900,4 +931,15 @@ export async function deleteTaskDocument(id: string): Promise<Result> {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("task_documents").delete().eq("id", id);
   return error ? { error: tr("Länken kunde inte tas bort.") } : {};
+}
+
+/** Följ eller sluta följa ett ärende: följare får aviseringar om nya kommentarer och ändringar. */
+export async function setTaskWatching(taskId: string, on: boolean): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – det sparas inte.") };
+  const { supabase, user } = await requireUser();
+  const { error } = on
+    ? await supabase.from("task_watchers").upsert({ task_id: taskId, user_id: user.id }, { onConflict: "task_id,user_id", ignoreDuplicates: true })
+    : await supabase.from("task_watchers").delete().eq("task_id", taskId).eq("user_id", user.id);
+  return error ? { error: tr("Det gick inte att ändra. Försök igen.") } : {};
 }

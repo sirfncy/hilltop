@@ -263,6 +263,24 @@ export type TaskDetail = {
   active_timer: TaskTimerState | null;
   /** Supportinfo om ärendet är ett supportärende */
   support: SupportInfo | null;
+  /** Vem som skapade ärendet (för historikens första rad) */
+  created_by_name: string | null;
+  /** Ändringar på ärendet, äldst först (tom för kunder) */
+  history: TaskEvent[];
+  /** Följer du ärendet (får aviseringar om kommentarer och ändringar)? */
+  watching: boolean;
+  /** Alla som följer ärendet */
+  watchers: { id: string; name: string | null }[];
+};
+
+/** En ändring i ärendets historik. Värdena är text: namn, kolumnnamn, datum (YYYY-MM-DD) eller timmar. */
+export type TaskEvent = {
+  id: number;
+  field: "status" | "assignee" | "priority" | "due_date" | "estimate" | "epic" | "sprint" | "backlog" | "title" | "description";
+  old_value: string | null;
+  new_value: string | null;
+  actor_name: string | null;
+  created_at: string;
 };
 
 /** Status för en löpande klocka: hur mycket tid som är sparad sen innan, och om den tickar just nu. */

@@ -9,22 +9,25 @@ export type MyWorkCard = BoardCard & {
   on_board: boolean;
 };
 
-/** Alla aktiva (ej klara) ärenden som ligger på en person, i alla projekt – även pausade. */
-export async function getMyWork(userId: string): Promise<{ cards: MyWorkCard[]; epics: Epic[] }> {
+/**
+ * Alla aktiva (ej klara) ärenden som ligger på en person, i alla projekt – även pausade.
+ * `userId` null = ärenden som ingen är tilldelad (bara huvudärenden, i projekt du ser).
+ */
+export async function getMyWork(userId: string | null): Promise<{ cards: MyWorkCard[]; epics: Epic[] }> {
   if (!isSupabaseConfigured) {
     // Demoläge: ärenden från demobrädet, några markerade som "senare"
     const view = await getBoardView(null);
-    const mine = view.cards.filter((c) => c.status !== "done" && c.assignee_name === "Anna Berg");
+    const mine = view.cards.filter((c) => c.status !== "done" && (userId === null ? !c.assignee_id : c.assignee_name === "Anna Berg"));
     const names: Record<string, string> = { internt: "Internt", webb: "Kund AB", app: "Fjällstugan", bank: "Nordbanken", brand: "Lindgrens" };
     return { cards: mine.map((c, i) => ({ ...c, project_name: names[c.project_id] ?? "—", on_board: i % 3 !== 2 })), epics: view.epics };
   }
 
   const supabase = await createClient();
+  const base = supabase
+    .from("tasks")
+    .select("*, projects(name, code), sprints(status), epics(name), task_reads(user_id, seen_at), profiles!tasks_assignee_id_fkey(full_name)");
   const [{ data: tasks, error }, { data: sprints }] = await Promise.all([
-    supabase
-      .from("tasks")
-      .select("*, projects(name, code), sprints(status), epics(name), task_reads(user_id, seen_at), profiles!tasks_assignee_id_fkey(full_name)")
-      .eq("assignee_id", userId)
+    (userId ? base.eq("assignee_id", userId) : base.is("assignee_id", null).is("parent_id", null))
       .neq("status", "done")
       .eq("is_event", false)
       .not("project_id", "is", null),

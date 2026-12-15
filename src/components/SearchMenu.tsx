@@ -48,6 +48,9 @@ const GROUPS: { key: Group; label: string; icon: LucideIcon }[] = [
 type Row = { id: string; group: Group; title: string; detail: string | null; href: string | null; url?: string; icon: LucideIcon };
 
 /** Sökknappen vid loggan (och Ctrl/⌘ + K): realtidssök över allt, sorterat i kategorier. */
+/** Händelse som öppnar sökningen (skickas av kortkommandot "/"). */
+export const OPEN_SEARCH_EVENT = "hilltop:open-search";
+
 export function SearchMenu({
   role,
   locale,
@@ -94,8 +97,14 @@ export function SearchMenu({
         setOpen((o) => !o);
       }
     };
+    // "/" (kortkommandona i KeyboardShortcuts) öppnar också sökningen
+    const onOpen = () => setOpen(true);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_SEARCH_EVENT, onOpen);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_SEARCH_EVENT, onOpen);
+    };
   }, [shortcut]);
 
   useEffect(() => {

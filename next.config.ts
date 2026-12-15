@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
 const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin : "";
+// Direktuppdateringen av bräden går över en websocket till Supabase
+const supabaseSocket = supabaseOrigin.replace(/^http/, "ws");
 
 // Innehållspolicy: appen får bara ladda kod, bilder och data från sig själv och Supabase.
 // 'unsafe-inline' behövs för Next.js egna inbyggda skript och för tema-skriptet i layout.tsx.
@@ -11,7 +13,7 @@ const csp = [
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
-  `connect-src 'self' ${supabaseOrigin}`.trim(),
+  `connect-src 'self' ${supabaseOrigin} ${supabaseSocket}`.trim(),
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'self'",

@@ -245,6 +245,7 @@ export function TaskRow({
     <div
       role="button"
       tabIndex={0}
+      data-task-nav
       aria-label={`${t.key ?? ""} ${t.title}. ${tr("Öppna")}`}
       onClick={onOpen}
       onContextMenu={onContextMenu}

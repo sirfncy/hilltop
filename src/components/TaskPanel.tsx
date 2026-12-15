@@ -4,7 +4,7 @@ import { notifyTimeSaved } from "@/lib/timeSaved";
 import { notifyTimersChanged } from "@/lib/dockEvents";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDownUp, Check, ChevronDown, CornerLeftUp, FileText, Link2, KanbanSquare, Pause, Paperclip, Pencil, Play, Plus, Timer, X } from "lucide-react";
+import { ArrowDownUp, Bell, BellRing, Check, ChevronDown, CornerLeftUp, FileText, History, Link2, KanbanSquare, Pause, Paperclip, Pencil, Play, Plus, Timer, X } from "lucide-react";
 import {
   addComment,
   discardTaskTimer,
@@ -12,6 +12,7 @@ import {
   notifyMentions,
   pauseTaskTimer,
   quickLogTime,
+  setTaskWatching,
   startTaskTimer,
   stopTaskTimer,
   type TaskPatch,
@@ -33,6 +34,7 @@ import { Reactions } from "./Reactions";
 import { TaskChip } from "./TaskChip";
 import { CommentEditor, type CommentEditorHandle } from "./CommentEditor";
 import { Checklist, DeadlineInput, LinkedTasks, Subtasks } from "./TaskSections";
+import { HistoryLine, describeEvent } from "./TaskHistory";
 import { PanelSkeleton, Skeleton } from "./Skeletons";
 import { AddMenu, TaskLinks, type AddKind } from "./TaskLinks";
 import { useTimeZone } from "./TimeZoneProvider";
@@ -113,6 +115,17 @@ export function TaskPanel({
   // Vad plus-menyn håller på att lägga till (deluppgift, checklista, länk …)
   const [adding, setAdding] = useState<AddKind | null>(null);
   const [newestFirst, setNewestFirst] = useState(false);
+  // Historiken visas mellan kommentarerna (som i Linear) – går att dölja, valet sparas i webbläsaren
+  const [showHistory, setShowHistory] = useState(true);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (localStorage.getItem("arende-historik") === "av") setShowHistory(false);
+  }, []);
+  const toggleHistory = () =>
+    setShowHistory((v) => {
+      localStorage.setItem("arende-historik", v ? "av" : "pa");
+      return !v;
+    });
   const scrollToNew = useRef(false);
   // Snabbregistrering av tid direkt på kortet (ersätter stapeln med ett fält + spara)
   const [quickEntry, setQuickEntry] = useState(false);
@@ -282,7 +295,21 @@ export function TaskPanel({
           <span className="truncate text-xs text-muted">{detail?.project_name}</span>
           {(detail?.ai_generated ?? card.ai_generated) && <AiBadge withLabel />}
           {(detail?.support ?? card.support) && <SupportMark withLabel />}
-          <CopyLinkButton className="ml-auto" projectId={card.project_id} taskId={card.id} />
+          {detail && (
+            <WatchButton
+              className="ml-auto"
+              watching={detail.watching}
+              watchers={detail.watchers}
+              onChange={async (on) => {
+                const before = detail;
+                setDetail((d) => (d ? { ...d, watching: on, watchers: on ? [...d.watchers, { id: meId ?? "me", name: tr("Du") }] : d.watchers.filter((w) => w.id !== meId) } : d));
+                const res = await setTaskWatching(card.id, on);
+                if (res.error) setDetail(before);
+                else await reload();
+              }}
+            />
+          )}
+          <CopyLinkButton className={detail ? "" : "ml-auto"} projectId={card.project_id} taskId={card.id} />
           <button
             type="button"
             onClick={onClose}
@@ -402,11 +429,22 @@ export function TaskPanel({
                   <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
                     {tr("Kommentarer")} {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
                   </h3>
-                  {detail && detail.comments.length > 1 && (
+                  {detail && !customerView && (
+                    <button
+                      type="button"
+                      onClick={toggleHistory}
+                      aria-pressed={showHistory}
+                      className={`ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs hover:bg-subtle hover:text-ink ${showHistory ? "text-ink-2" : "text-muted"}`}
+                    >
+                      <History size={12} aria-hidden />
+                      {showHistory ? tr("Dölj historik") : tr("Visa historik")}
+                    </button>
+                  )}
+                  {detail && detail.comments.length + (showHistory && !customerView ? detail.history.length : 0) > 1 && (
                     <button
                       type="button"
                       onClick={() => setNewestFirst((v) => !v)}
-                      className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
+                      className={`${customerView ? "ml-auto" : ""} inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink`}
                     >
                       <ArrowDownUp size={12} aria-hidden />
                       {newestFirst ? tr("Senaste först") : tr("Senaste sist")}
@@ -421,11 +459,19 @@ export function TaskPanel({
                       ? tr("Ärendet kunde inte hämtas. Stäng panelen och försök igen.")
                       : tr("Kommentarer finns när Supabase är kopplat.")}
                   </p>
-                ) : detail.comments.length === 0 ? (
+                ) : detail.comments.length === 0 && !(showHistory && !customerView) ? (
                   <p className="mt-3 text-sm text-muted">{tr("Inga kommentarer än.")}</p>
                 ) : (
                   <ol className="mt-3 space-y-3">
-                    {(newestFirst ? [...detail.comments].reverse() : detail.comments).map((c) => (
+                    {activityOf(detail, showHistory && !customerView, newestFirst).map((item) =>
+                      item.kind === "created" ? (
+                        <HistoryLine key="created" who={detail.created_by_name} text={tr("skapade ärendet")} at={item.at} />
+                      ) : item.kind === "event" ? (
+                        <HistoryLine key={`e${item.event.id}`} who={item.event.actor_name} text={describeEvent(item.event, tr, locale)} at={item.at} />
+                      ) : (
+                      (() => {
+                      const c = item.comment;
+                      return (
                       <li key={c.id} data-comment className="flex gap-3 rounded-xl border border-line p-3.5">
                         <Avatar name={c.author_name} size="md" />
                         <div className="min-w-0 flex-1">
@@ -480,7 +526,10 @@ export function TaskPanel({
                           />
                         </div>
                       </li>
-                    ))}
+                      );
+                      })()
+                      ),
+                    )}
                   </ol>
                 )}
               </section>
@@ -557,7 +606,7 @@ export function TaskPanel({
               </div>
             ) : (
             <div className="space-y-5 text-sm">
-              <Field label={tr("Status")}>
+              <Field label={tr("Status")} shortcut="status">
                 <StatusMenu
                   columns={detail?.columns ?? []}
                   columnId={card.board_column_id}
@@ -566,7 +615,7 @@ export function TaskPanel({
                 />
               </Field>
 
-              <Field label={tr("Tilldelad")}>
+              <Field label={tr("Tilldelad")} shortcut="assignee">
                 <AssigneeMenu
                   people={people}
                   value={card.assignee_id}
@@ -591,7 +640,7 @@ export function TaskPanel({
                 </Field>
               )}
 
-              <Field label={tr("Prioritet")}>
+              <Field label={tr("Prioritet")} shortcut="priority">
                 <PriorityMenu value={card.priority} onChange={(priority) => onPatch({ priority })} />
               </Field>
 
@@ -866,9 +915,9 @@ function SupportFields({
   );
 }
 
-function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
+function Field({ label, htmlFor, shortcut, children }: { label: string; htmlFor?: string; shortcut?: string; children: React.ReactNode }) {
   return (
-    <div>
+    <div data-shortcut={shortcut}>
       {htmlFor ? (
         <label htmlFor={htmlFor} className="mb-1 block text-xs text-muted">
           {label}
@@ -1207,6 +1256,62 @@ function formatElapsed(totalSeconds: number) {
   const mm = String(m).padStart(2, "0");
   const ss = String(sec).padStart(2, "0");
   return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
+}
+
+type Activity =
+  | { kind: "comment"; at: string; comment: Comment }
+  | { kind: "event"; at: string; event: TaskDetail["history"][number] }
+  | { kind: "created"; at: string };
+
+/** Kommentarer och (valfritt) historik i tidsordning. Historiken börjar med att ärendet skapades. */
+function activityOf(detail: TaskDetail, withHistory: boolean, newestFirst: boolean): Activity[] {
+  const list: Activity[] = detail.comments.map((comment) => ({ kind: "comment", at: comment.created_at, comment }));
+  if (withHistory) {
+    list.push({ kind: "created", at: detail.created_at });
+    for (const event of detail.history) list.push({ kind: "event", at: event.created_at, event });
+  }
+  list.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.kind === "created" ? -1 : b.kind === "created" ? 1 : 0));
+  return newestFirst ? list.reverse() : list;
+}
+
+/** Följ ärendet: klocka i sidhuvudet. Följare får aviseringar om kommentarer och ändringar. */
+function WatchButton({
+  watching,
+  watchers,
+  onChange,
+  className = "",
+}: {
+  watching: boolean;
+  watchers: { id: string; name: string | null }[];
+  onChange: (on: boolean) => Promise<void>;
+  className?: string;
+}) {
+  const tr = useT();
+  const [busy, setBusy] = useState(false);
+  const names = watchers.map((w) => w.name ?? tr("Okänd")).join(", ");
+  const title = watching ? tr("Du följer ärendet och får aviseringar. Klicka för att sluta följa.") : tr("Följ ärendet för att få aviseringar om kommentarer och ändringar");
+  return (
+    <button
+      type="button"
+      data-shortcut="watch"
+      aria-keyshortcuts="F"
+      disabled={busy}
+      aria-pressed={watching}
+      onClick={async () => {
+        setBusy(true);
+        await onChange(!watching);
+        setBusy(false);
+      }}
+      title={watchers.length ? `${title}\n${tr("Följs av {names}", { names })}` : title}
+      className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium disabled:opacity-60 ${
+        watching ? "bg-primary-soft text-primary hover:bg-primary-soft/70" : "text-muted hover:bg-subtle hover:text-ink"
+      } ${className}`}
+    >
+      {watching ? <BellRing size={14} aria-hidden /> : <Bell size={14} aria-hidden />}
+      {watching ? tr("Följer") : tr("Följ")}
+      {watchers.length > 0 && <span className="tabular-nums opacity-70">{watchers.length}</span>}
+    </button>
+  );
 }
 
 function formatTime(iso: string, tz: string, locale: Locale) {

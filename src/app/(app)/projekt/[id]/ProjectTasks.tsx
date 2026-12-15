@@ -4,7 +4,7 @@ import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, GripVertical, KanbanSquare, Layers, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, FileBarChart, GripVertical, KanbanSquare, Layers, Plus, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { FilterMenu } from "@/components/FilterMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
@@ -16,9 +16,11 @@ import { reorderTasks } from "@/lib/actions/tasks";
 import type { ProjectSprints } from "@/lib/data/projectExtras";
 import { formatHours } from "@/lib/format";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
+import { useLiveTasks } from "@/lib/hooks/useLiveTasks";
 import type { BoardCard, Epic, Person, Sprint } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { NewTask } from "./NewTask";
+import { SprintReportDialog } from "@/components/SprintReport";
 
 const BACKLOG = "backlog";
 const CLOSED = "closed";
@@ -72,6 +74,10 @@ export function ProjectTasks({
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<{ section: string; index: number } | null>(null);
   const [pending, startTransition] = useTransition();
+  // Sprintrapport som visas (stängda sprintar under Avslutade)
+  const [reportId, setReportId] = useState<string | null>(null);
+  // Ändringar som andra gör syns direkt (pausas medan du drar ett ärende)
+  useLiveTasks(projectId, dragId != null);
   const openId = panel?.card.id ?? null;
   const editing = { people, epics, patch, move, addEpic };
 
@@ -167,6 +173,23 @@ export function ProjectTasks({
 
   return (
     <>
+      {show === "done" && usesSprints && sprints.closed.length > 0 && (
+        <div role="group" aria-label={tr("Sprintrapporter")} className="mb-5 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-muted">{tr("Sprintrapporter")}</span>
+          {sprints.closed.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setReportId(s.id)}
+              className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-xs text-ink-2 hover:border-line-strong hover:text-ink"
+            >
+              <FileBarChart size={12} aria-hidden />
+              {s.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {reportId && <SprintReportDialog sprintId={reportId} onClose={() => setReportId(null)} />}
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <TaskSearch value={query} onChange={setQuery} />
         <FilterMenu
