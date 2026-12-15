@@ -524,6 +524,17 @@ function CellPopover({
    */
   async function setProjectHours(i: AllocationItem, target: number): Promise<{ error?: string }> {
     const blockSum = i.blocks.reduce((s, b) => s + b.hours, 0);
+    // Kunden har ingen egen sprinttid den här veckan men allokeringar: all tid hör till allokeringarna.
+    // En kvarglömd sprintjustering (t.ex. från när kunden togs bort en vecka) flyttas in i dem, så att
+    // ändringen alltid landar i blocket – och blocket delas vid veckan precis som annars.
+    if (i.sprintAuto < 0.04 && i.blocks.length > 0) {
+      if (Math.abs(target - (i.sprint + blockSum)) < 0.04 && !i.sprintAdjusted) return {};
+      if (i.sprintAdjusted || i.sprint > 0) {
+        const res = await saveSprintHours(person.id, i.projectId, week.start, null);
+        if (res.error) return res;
+      }
+      return setBlockHours(i, target);
+    }
     if (Math.abs(target - (i.sprint + blockSum)) < 0.04) return {};
     const hasSprint = i.sprint > 0 || i.sprintAuto > 0 || i.sprintAdjusted;
     if (target >= blockSum && (hasSprint || i.blocks.length === 0)) {
@@ -531,11 +542,18 @@ function CellPopover({
       // 0 h utan någon uträknad sprinttid: ta bort justeringen helt i stället för att spara en tom rad
       return saveSprintHours(person.id, i.projectId, week.start, sprintHours < 0.04 && i.sprintAuto < 0.04 ? null : sprintHours);
     }
-    if (target >= blockSum) return updateBlock(i.blocks[0].id, i.blocks[0].hours + (target - blockSum));
-    if (hasSprint && i.sprint > 0) {
+    if (hasSprint && i.sprint > 0 && target < blockSum) {
       const res = await saveSprintHours(person.id, i.projectId, week.start, 0);
       if (res.error) return res;
     }
+    return setBlockHours(i, target);
+  }
+
+  /** Sätter allokeringarnas summa för veckan: mer tid läggs på den första, mindre tas i tur och ordning. */
+  async function setBlockHours(i: AllocationItem, target: number): Promise<{ error?: string }> {
+    const blockSum = i.blocks.reduce((s, b) => s + b.hours, 0);
+    if (Math.abs(target - blockSum) < 0.04) return {};
+    if (target >= blockSum) return updateBlock(i.blocks[0].id, i.blocks[0].hours + (target - blockSum));
     let left = target;
     for (const b of i.blocks) {
       const keep = Math.min(b.hours, left);
