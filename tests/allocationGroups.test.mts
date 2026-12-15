@@ -100,6 +100,24 @@ test("överlappande block hamnar i olika banor", () => {
   for (const lane of lanes) for (let i = 1; i < lane.length; i++) assert.ok(lane[i - 1].last < lane[i].first);
 });
 
+test("en egen bana per kund, även när blocken inte överlappar", () => {
+  const lanes = packLanes(
+    [
+      { first: 0, last: 0, p: "a" },
+      { first: 1, last: 1, p: "b" },
+      { first: 2, last: 3, p: "a" },
+      { first: 2, last: 2, p: "a" },
+    ],
+    (x) => x.p,
+  );
+  // Kund a: två banor (veckorna 2–3 och 2 överlappar), kund b: en bana
+  assert.equal(lanes.length, 3);
+  for (const lane of lanes) {
+    assert.ok(lane.every((x) => x.p === lane[0].p));
+    for (let i = 1; i < lane.length; i++) assert.ok(lane[i - 1].last < lane[i].first);
+  }
+});
+
 test("rätt vecka under fingret, även utanför tabellen", () => {
   assert.equal(weekAt(10, 0, 100, 0, 7), 0);
   assert.equal(weekAt(250, 0, 100, 0, 7), 2);

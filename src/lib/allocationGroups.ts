@@ -94,12 +94,15 @@ export function buildGroups(
   return result.sort((a, b) => a.first - b.first || b.last - a.last || a.key.localeCompare(b.key));
 }
 
-/** Lägger staplarna i rader (banor) så att inga överlappar. Längre/tidigare staplar först. */
-export function packLanes<T extends { first: number; last: number }>(items: T[]): T[][] {
+/**
+ * Lägger staplarna i rader (banor) så att inga överlappar. Längre/tidigare staplar först.
+ * Med `keyOf` delar bara staplar med samma nyckel bana – t.ex. en egen rad per kund.
+ */
+export function packLanes<T extends { first: number; last: number }>(items: T[], keyOf?: (item: T) => string): T[][] {
   const lanes: T[][] = [];
   const sorted = [...items].sort((a, b) => a.first - b.first || b.last - a.last);
   for (const item of sorted) {
-    const lane = lanes.find((l) => l[l.length - 1].last < item.first);
+    const lane = lanes.find((l) => l[l.length - 1].last < item.first && (!keyOf || keyOf(l[0]) === keyOf(item)));
     if (lane) lane.push(item);
     else lanes.push([item]);
   }

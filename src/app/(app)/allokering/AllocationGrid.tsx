@@ -235,6 +235,7 @@ function BlockLanes({
     groups
       .map((g) => ({ g, ...spanOf(g) }))
       .filter((x) => x.last >= offset && x.first < offset + count),
+    (x) => x.g.projectId, // en egen rad per kund
   );
 
   /** Har blocket en kant här att dra i? Inte om den ligger utanför de visade veckorna eller blocket började tidigare. */
@@ -657,6 +658,8 @@ function BlockDialog({
     return () => document.removeEventListener("keydown", key);
   }, [onClose]);
 
+  // Ärende-fältet visas bara när kunden har minst ett ärende
+  const projectTasks = projectId ? view.tasks.filter((t) => t.projectId === projectId) : [];
   // Tiden läggs alltid på veckan man öppnade (blocket kan sedan dras ut eller flyttas i rutnätet)
   const week = view.weeks.find((w) => w.start === initial.week);
 
@@ -700,11 +703,11 @@ function BlockDialog({
             }}
             disabled={pending}
           />
-          {projectId && (
+          {projectTasks.length > 0 && (
             <SearchSelect
               label={tr("Ärende (valfritt)")}
               placeholder={tr("Inget ärende")}
-              options={view.tasks.filter((t) => t.projectId === projectId).map((t) => ({ value: t.id, label: t.label }))}
+              options={projectTasks.map((t) => ({ value: t.id, label: t.label }))}
               value={taskId}
               onChange={setTaskId}
               disabled={pending}
