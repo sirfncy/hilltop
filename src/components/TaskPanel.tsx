@@ -650,7 +650,7 @@ export function TaskPanel({
                           disabled={timerBusy || !timerSubproject}
                           className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
                         >
-                          {tr("Logga")}
+                          {tr("Klar")}
                         </button>
                       </div>
                     </div>

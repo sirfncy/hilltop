@@ -94,7 +94,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
             disabled={busy || (subprojects.length > 1 && !subprojectId)}
             className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
-            {tr("Logga")}
+            {tr("Klar")}
           </button>
           <button
             type="button"

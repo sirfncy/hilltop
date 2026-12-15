@@ -25,7 +25,6 @@ export const tasks: Record<string, string> = {
   "Klockan har gått i över 24 timmar. Lägg in tiden för hand och ta sedan bort klockan.": "The timer has run for more than 24 hours. Add the time manually, then remove the timer.",
   "Mindre än en kvart har gått – ingen tid loggades.": "Less than a quarter hour has passed – no time was logged.",
   "Demoläge – klockan sparas inte.": "Demo mode – the clock isn't saved.",
-  "Logga": "Log",
   "Spara": "Save",
   "Sparar…": "Saving…",
   "Avbryt": "Cancel",
