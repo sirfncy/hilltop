@@ -414,7 +414,7 @@ export function DeadlineInput({ value, onSave }: { value: string | null; onSave:
           onChange={(e) => onSave(e.target.value || null)}
           onBlur={() => setEditing(false)}
           aria-label={tr("Deadline")}
-          className={`rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm outline-none hover:border-line focus:border-primary ${
+          className={`h-9 rounded-md border border-transparent bg-transparent px-1.5 text-sm outline-none hover:border-line focus:border-primary ${
             value ? (overdue ? "text-alert" : "") : "text-muted"
           }`}
         />
@@ -431,7 +431,7 @@ export function DeadlineInput({ value, onSave }: { value: string | null; onSave:
     <button
       type="button"
       onClick={() => setEditing(true)}
-      className="rounded-md px-1.5 py-1 text-sm text-muted hover:bg-subtle hover:text-ink"
+      className="h-9 rounded-md px-1.5 text-sm text-muted hover:bg-subtle hover:text-ink"
     >
       {tr("Lägg till deadline")}
     </button>

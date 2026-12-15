@@ -52,7 +52,7 @@ export function PriorityMenu({ value, onChange, compact = false }: { value: Prio
         aria-label={tr("Prioritet: {label}. Byt", { label: tr(PRIORITY_LABEL[value]) })}
         onClick={() => setOpen((o) => !o)}
         title={compact ? tr(PRIORITY_LABEL[value]) : undefined}
-        className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-line"
+        className={`inline-flex items-center gap-1.5 rounded-md px-1.5 text-sm transition-colors hover:bg-line ${compact ? "py-1" : "h-9"}`}
       >
         <PriorityIcon priority={value} />
         {!compact && tr(PRIORITY_LABEL[value])}

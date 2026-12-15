@@ -612,7 +612,7 @@ export function TaskPanel({
                   initial={card.estimate_hours}
                   onCommit={(estimate_hours) => onPatch({ estimate_hours })}
                   placeholder={tr("t.ex. 1,5 eller 1:15")}
-                  className="w-36"
+                  className="h-9 w-36 !py-0"
                 />
               </Field>
 
@@ -635,14 +635,14 @@ export function TaskPanel({
                         <button
                           type="button"
                           onClick={() => setStoppingTimer(false)}
-                          className="h-8 rounded-md px-2.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink"
+                          className="h-9 rounded-md px-3 text-sm font-medium text-muted hover:bg-subtle hover:text-ink"
                         >
                           {tr("Avbryt")}
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="flex h-7 items-center gap-1.5">
+                    <div className="flex h-9 items-center gap-1.5">
                       <span className="font-mono text-sm tabular-nums">{formatElapsed(elapsedSeconds)}</span>
                       {timer.status === "running" ? (
                         <button
@@ -708,7 +708,7 @@ export function TaskPanel({
                       requireQuarters
                       placeholder={tr("t.ex. 1,5")}
                       emptyUnitLabel={tr("h")}
-                      className="h-8 w-36 !py-0"
+                      className="h-9 w-36 !py-0"
                     />
                     {(detail?.subprojects.length ?? 0) > 1 && (
                       <SubprojectSelect
@@ -724,21 +724,21 @@ export function TaskPanel({
                       <button
                         type="button"
                         onClick={closeQuickEntry}
-                        className="h-8 rounded-md px-2.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink"
+                        className="h-9 rounded-md px-3 text-sm font-medium text-muted hover:bg-subtle hover:text-ink"
                       >
                         {tr("Avbryt")}
                       </button>
                       <button
                         type="submit"
                         disabled={quickSaving}
-                        className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                        className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
                       >
                         {quickSaving ? tr("Sparar…") : tr("Spara")}
                       </button>
                     </div>
                   </form>
                 ) : (
-                  <div className="flex h-7 items-center gap-1.5">
+                  <div className="flex h-9 items-center gap-1.5">
                     <span className={card.estimate_hours != null && card.time_spent + loggedHours > card.estimate_hours ? "font-medium text-alert" : ""}>
                       {formatHours(card.time_spent + loggedHours)}
                     </span>
@@ -756,7 +756,7 @@ export function TaskPanel({
                           }}
                           aria-label={tr("Rapportera tid")}
                           title={tr("Rapportera tid")}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
                         >
                           <Plus size={14} />
                         </button>
@@ -766,7 +766,7 @@ export function TaskPanel({
                           disabled={timerBusy}
                           aria-label={tr("Starta klockan")}
                           title={tr("Starta klockan")}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
                         >
                           <Timer size={14} />
                         </button>
@@ -873,7 +873,8 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
       ) : (
         <div className="mb-1 text-xs text-muted">{label}</div>
       )}
-      {children}
+      {/* Samma höjd på varje rad (36 px) – fält, knappar och brickor linjerar */}
+      <div className="flex min-h-9 flex-col justify-center">{children}</div>
     </div>
   );
 }
@@ -1243,7 +1244,7 @@ function SubprojectSelect({
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
       aria-label={tr("Projekt")}
-      className={`h-8 w-full rounded-md border border-line bg-surface px-2 text-sm outline-none focus:border-primary ${value ? "text-ink" : "text-muted"}`}
+      className={`h-9 w-full rounded-md border border-line bg-surface px-2 text-sm outline-none focus:border-primary ${value ? "text-ink" : "text-muted"}`}
     >
       <option value="">{tr("Välj projekt…")}</option>
       {subprojects.map((sp) => (
