@@ -306,6 +306,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     { data: activeSprint },
     { data: subprojectRows },
     { data: timerRow },
+    { data: lastEntry },
   ] = await Promise.all([
     supabase
       .from("task_comments")
@@ -341,6 +342,18 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
       ? supabase.from("subprojects").select(viewerIsCustomer ? "id, project_id, name, active" : "id, project_id, name, active, hourly_rate").eq("project_id", task.project_id).eq("active", true).order("name")
       : Promise.resolve({ data: [] }),
     supabase.from("task_timers").select("started_at, accumulated_seconds, status").eq("user_id", user.id).eq("task_id", taskId).maybeSingle(),
+    // Projektet du senast registrerade tid på hos den här kunden – förväljs nästa gång
+    task.project_id
+      ? supabase
+          .from("time_entries")
+          .select("subproject_id")
+          .eq("user_id", user.id)
+          .eq("project_id", task.project_id)
+          .not("subproject_id", "is", null)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
   const links = [...(linkA ?? []), ...(linkB ?? [])]
     .map((l) => l.other as unknown as RefRow | null)
@@ -396,6 +409,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     active_sprint_id: activeSprint?.id ?? null,
     // Kunder får aldrig timpriser (de hämtas inte ens)
     subprojects: ((subprojectRows ?? []) as { hourly_rate?: number | string | null }[]).map((sp) => ({ ...sp, hourly_rate: sp.hourly_rate == null ? null : Number(sp.hourly_rate) })) as Subproject[],
+    last_subproject_id: ((subprojectRows ?? []) as unknown as { id: string }[]).some((sp) => sp.id === lastEntry?.subproject_id) ? (lastEntry?.subproject_id ?? null) : null,
     active_timer: timerRow ? { status: timerRow.status as "running" | "paused", started_at: timerRow.started_at, accumulated_seconds: timerRow.accumulated_seconds } : null,
     reads,
     columns,

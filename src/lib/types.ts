@@ -253,6 +253,8 @@ export type TaskDetail = {
   active_sprint_id: string | null;
   /** Aktiva delprojekt – finns fler än ett måste man välja vilket vid tidregistrering */
   subprojects: Subproject[];
+  /** Det aktiva delprojekt du senast registrerade tid på hos kunden – förväljs vid nästa registrering */
+  last_subproject_id: string | null;
   /** Vilka som har öppnat ärendet (inte du själv) */
   reads: TaskRead[];
   /** Kolumnerna på projektets bräde – det man kan välja som status */

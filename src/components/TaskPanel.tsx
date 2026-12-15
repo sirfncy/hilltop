@@ -188,8 +188,10 @@ export function TaskPanel({
 
   const handleStopOrAskSubproject = () => {
     // Valdes projektet redan när klockan startades loggas tiden direkt
-    if ((detail?.subprojects.length ?? 0) > 1 && !timerSubproject) setStoppingTimer(true);
-    else handleStopTimer();
+    if ((detail?.subprojects.length ?? 0) > 1 && !timerSubproject) {
+      setTimerSubproject(detail?.last_subproject_id ?? "");
+      setStoppingTimer(true);
+    } else handleStopTimer();
   };
 
   const closeQuickEntry = () => {
@@ -769,7 +771,11 @@ export function TaskPanel({
                       <>
                         <button
                           type="button"
-                          onClick={() => setQuickEntry(true)}
+                          onClick={() => {
+                            // Förvälj projektet du senast registrerade tid på hos kunden
+                            setQuickSubproject(detail?.last_subproject_id ?? "");
+                            setQuickEntry(true);
+                          }}
                           aria-label={tr("Rapportera tid")}
                           title={tr("Rapportera tid")}
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
