@@ -562,7 +562,12 @@ function TimerItem({
         <select
           autoFocus
           value={subprojectId}
-          onChange={(e) => setSubprojectId(e.target.value)}
+          onChange={(e) => {
+            // Man har redan tryckt Klar – att välja projekt sparar tiden direkt
+            const id = e.target.value;
+            setSubprojectId(id);
+            if (id) void run(() => stopTaskTimer(timer.task_id, id));
+          }}
           aria-label={tr("Projekt")}
           className="mt-2 w-full appearance-none rounded-lg border border-line bg-surface py-1.5 pl-3 pr-8 text-sm outline-none focus:border-primary"
         >

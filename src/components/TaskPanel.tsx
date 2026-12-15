@@ -174,9 +174,9 @@ export function TaskPanel({
     await reload();
   };
 
-  const handleStopTimer = async () => {
+  const handleStopTimer = async (subprojectId: string = timerSubproject) => {
     setTimerBusy(true);
-    const res = await stopTaskTimer(card.id, timerSubproject || null);
+    const res = await stopTaskTimer(card.id, subprojectId || null);
     setTimerBusy(false);
     if (res.error) return setQuickError(res.error);
     setStoppingTimer(false);
@@ -188,10 +188,9 @@ export function TaskPanel({
 
   const handleStopOrAskSubproject = () => {
     // Valdes projektet redan när klockan startades loggas tiden direkt
-    if ((detail?.subprojects.length ?? 0) > 1 && !timerSubproject) {
-      setTimerSubproject(detail?.last_subproject_id ?? "");
-      setStoppingTimer(true);
-    } else handleStopTimer();
+    // Projekt väljs efter Klar – valet i listan sparar tiden direkt
+    if ((detail?.subprojects.length ?? 0) > 1) setStoppingTimer(true);
+    else handleStopTimer();
   };
 
   const closeQuickEntry = () => {
@@ -201,18 +200,6 @@ export function TaskPanel({
     setQuickError(null);
   };
 
-  /** "Starta klocka" i registreringsrutan: ett valt projekt följer med till när klockan stoppas */
-  const startTimerFromQuick = async () => {
-    setTimerBusy(true);
-    const res = await startTaskTimer(card.id);
-    setTimerBusy(false);
-    // Gick det inte stannar rutan kvar, så att det man skrivit inte försvinner
-    if (res.error) return setQuickError(res.error);
-    setTimerSubproject(quickSubproject);
-    closeQuickEntry();
-    notifyTimersChanged();
-    await reload();
-  };
 
   const handleDiscardTimer = async () => {
     setTimerBusy(true);
@@ -635,7 +622,15 @@ export function TaskPanel({
                     // Klockan stoppas: samma staplade upplägg som snabbregistreringen – tid, projekt, knappar
                     <div className="space-y-2">
                       <p className="font-mono text-sm tabular-nums">{formatElapsed(elapsedSeconds)}</p>
-                      <SubprojectSelect subprojects={detail?.subprojects ?? []} value={timerSubproject} onChange={setTimerSubproject} />
+                      <SubprojectSelect
+                        subprojects={detail?.subprojects ?? []}
+                        value={timerSubproject}
+                        disabled={timerBusy}
+                        onChange={(id) => {
+                          setTimerSubproject(id);
+                          if (id) handleStopTimer(id);
+                        }}
+                      />
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
@@ -643,14 +638,6 @@ export function TaskPanel({
                           className="h-8 rounded-md px-2.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink"
                         >
                           {tr("Avbryt")}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleStopTimer}
-                          disabled={timerBusy || !timerSubproject}
-                          className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
-                        >
-                          {tr("Klar")}
                         </button>
                       </div>
                     </div>
@@ -733,16 +720,7 @@ export function TaskPanel({
                         }}
                       />
                     )}
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={startTimerFromQuick}
-                        disabled={timerBusy}
-                        className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-ink-2 hover:bg-subtle hover:text-ink"
-                      >
-                        <Timer size={14} />
-                        {tr("Starta klocka")}
-                      </button>
+                    <div className="flex items-center justify-end gap-1.5">
                       <button
                         type="button"
                         onClick={closeQuickEntry}
@@ -1251,15 +1229,18 @@ function SubprojectSelect({
   subprojects,
   value,
   onChange,
+  disabled,
 }: {
   subprojects: { id: string; name: string }[];
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
 }) {
   const tr = useT();
   return (
     <select
       value={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
       aria-label={tr("Projekt")}
       className={`h-8 w-full rounded-md border border-line bg-surface px-2 text-sm outline-none focus:border-primary ${value ? "text-ink" : "text-muted"}`}

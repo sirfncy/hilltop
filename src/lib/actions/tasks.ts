@@ -236,12 +236,13 @@ export async function stopTaskTimer(taskId: string, subprojectId?: string | null
   if (!row) return { error: tr("Klockan är inte igång.") };
   const running = row.started_at ? Math.max(0, (Date.now() - new Date(row.started_at).getTime()) / 1000) : 0;
   const totalSeconds = row.accumulated_seconds + running;
-  const hours = Math.round((totalSeconds / 3600) * 4) / 4;
+  // Tid sparas i kvartar: närmaste kvart, men minst en kvart så fort klockan gått i en minut
+  const hours = totalSeconds < 60 ? 0 : Math.max(0.25, Math.round((totalSeconds / 3600) * 4) / 4);
   // Bortglömd klocka (över ett dygn): logga inte allt på idag – låt användaren föra in tiden själv
   if (hours > 24) return { error: tr("Klockan har gått i över 24 timmar. Lägg in tiden för hand och ta sedan bort klockan.") };
   if (hours <= 0) {
     await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
-    return { error: tr("Mindre än en kvart har gått – ingen tid loggades.") };
+    return { error: tr("Mindre än en minut har gått – ingen tid loggades.") };
   }
   const res = await quickLogTime(taskId, hours, subprojectId);
   if (res.error) return res;
