@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -593,18 +593,6 @@ function CellPopover({
                   onSave={(h) => run(() => setProjectHours(i, h))}
                 />
                 <span className="text-xs text-muted">h</span>
-                {canManage && i.sprintAdjusted && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => run(() => saveSprintHours(person.id, i.projectId, week.start, null))}
-                    aria-label={tr("Återställ till automatisk fördelning")}
-                    title={tr("Återställ ({n} h)", { n: num(i.sprintAuto + i.block) })}
-                    className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
-                  >
-                    <RotateCcw size={14} />
-                  </button>
-                )}
                 {canManage &&
                   (removable ? (
                     <button

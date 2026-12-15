@@ -285,8 +285,6 @@ export const time: Record<string, string> = {
   "Ta bort allokering för {name}": "Remove allocation for {name}",
   "Inget planerat den här veckan.": "Nothing planned this week.",
   "Sprinttimmar för {name}": "Sprint hours for {name}",
-  "Återställ till automatisk fördelning": "Reset to automatic distribution",
-  "Återställ ({n} h)": "Reset ({n} h)",
   "Dra för att ändra sprinttid för {name}": "Drag to change sprint time for {name}",
   "Välj person.": "Choose a person.",
   "Ange timmar per vecka.": "Enter hours per week.",
