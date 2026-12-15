@@ -33,21 +33,15 @@ export function MonthNav({ prev, next, current, isCurrent }: { prev: string; nex
   );
 }
 
-const STEP_TEXT: Record<BillingStep, { title: string; hint: string }> = {
-  underlag: { title: "Underlag", hint: "Välj kunder att fakturera" },
-  granska: { title: "Granska", hint: "Kontrollera tid och rader" },
-  godkanda: { title: "Godkända", hint: "Redo att skickas" },
-  skickade: { title: "Skickade", hint: "Inget skickat än" },
-};
-
-const UNIT: Record<string, [string, string]> = {
-  kunder: ["{n} kund", "{n} kunder"],
-  utkast: ["{n} utkast", "{n} utkast"],
-  fakturor: ["{n} faktura", "{n} fakturor"],
+const STEP_TITLE: Record<BillingStep, string> = {
+  underlag: "Underlag",
+  granska: "Granska",
+  godkanda: "Godkända",
+  skickade: "Skickade",
 };
 
 /**
- * Faktureringens fyra steg som en rad kort: nummer, namn, antal och belopp. Klick byter steg.
+ * Faktureringens fyra steg som kort: nummer, namn, antal och belopp. Klick byter steg.
  * Ett steg utan något kvar (och som ligger före ett steg med innehåll) får en bock – då är det avklarat.
  */
 export function BillingSteps({
@@ -55,7 +49,7 @@ export function BillingSteps({
   steps,
 }: {
   current: BillingStep;
-  steps: { key: BillingStep; href: string; count: number; amount: number; unit: keyof typeof UNIT }[];
+  steps: { key: BillingStep; href: string; count: number; amount: number }[];
 }) {
   const tr = useT();
   const locale = useLocale();
@@ -66,17 +60,17 @@ export function BillingSteps({
         {steps.map((s, i) => {
           const on = s.key === current;
           const done = s.count === 0 && i < lastWithItems;
-          const text = STEP_TEXT[s.key];
+
           return (
             <li key={s.key} className="relative">
               <Link
                 href={s.href}
                 aria-current={on ? "step" : undefined}
-                className={`group flex h-full flex-col gap-3 rounded-xl border bg-surface p-4 transition-colors ${
+                className={`group flex h-full flex-col gap-2 rounded-xl border bg-surface p-3 transition-colors sm:gap-3 sm:p-4 ${
                   on ? "border-primary shadow-[inset_0_0_0_1px_var(--color-primary)]" : "border-line hover:border-line-strong"
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2">
                   <span
                     className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-medium tabular-nums ${
                       on ? "bg-primary text-on-primary" : done ? "bg-leaf-100 text-leaf-900" : "bg-subtle text-ink-2"
@@ -85,15 +79,11 @@ export function BillingSteps({
                     {done ? <Check size={13} strokeWidth={2.5} aria-label={tr("Klart")} /> : i + 1}
                   </span>
                   <LinkSpinner>
-                    <span className={`text-sm ${on ? "font-medium text-ink" : "text-ink-2 group-hover:text-ink"}`}>{tr(text.title)}</span>
+                    <span className={`truncate text-sm ${on ? "font-medium text-ink" : "text-ink-2 group-hover:text-ink"}`}>{tr(STEP_TITLE[s.key])}</span>
                   </LinkSpinner>
+                  {s.count > 0 && <span className="ml-auto text-xs tabular-nums text-muted">{s.count}</span>}
                 </span>
-                <span className="min-w-0">
-                  <span className="block font-display text-xl font-medium tabular-nums tracking-tight">{formatMoney(s.amount, locale)}</span>
-                  <span className="mt-0.5 block truncate text-xs text-muted">
-                    {s.count ? tr(UNIT[s.unit][s.count === 1 ? 0 : 1], { n: s.count }) : tr(text.hint)}
-                  </span>
-                </span>
+                <span className="block truncate font-display text-lg font-medium tabular-nums tracking-tight sm:text-xl">{formatMoney(s.amount, locale)}</span>
               </Link>
               {i < steps.length - 1 && (
                 <ChevronRight aria-hidden size={14} className="absolute -right-[11px] top-1/2 z-10 hidden -translate-y-1/2 text-line-strong lg:block" />

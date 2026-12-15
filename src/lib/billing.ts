@@ -178,7 +178,7 @@ export function invoiceIssues(i: Pick<InvoiceSummary, "missing_price" | "row_cou
   if (!i.row_count) out.push("Fakturan har inga rader");
   if (i.missing_price) out.push("Timpris saknas");
   if (i.row_count && !i.missing_price && i.amount <= 0) out.push("Beloppet är 0 kr");
-  if (!i.fortnox_customer_number) out.push("Fortnox kundnummer saknas");
+  if (!i.fortnox_customer_number) out.push("Fortnox-nr saknas");
   return out;
 }
 

@@ -213,6 +213,28 @@ export async function approveInvoice(invoiceId: string): Promise<Result> {
   return fail(error, "Fakturan kunde inte godkännas.");
 }
 
+/** Godkänner flera utkast från granskningslistan. Stannar vid första felet; det som hann godkännas räknas. */
+export async function approveInvoices(invoiceIds: string[]): Promise<Result & { count?: number }> {
+  const tr = await getT();
+  if (!invoiceIds.length) return { error: tr("Välj minst en faktura.") };
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
+  const { supabase } = await client();
+  let count = 0;
+  let failure: Result = {};
+  for (const id of invoiceIds) {
+    const { error } = await supabase.rpc("invoice_approve", { p_invoice: id });
+    if (error) {
+      failure = await fail(error, "Fakturan kunde inte godkännas.");
+      break;
+    }
+    count++;
+    revalidatePath(`/fakturering/${id}`);
+  }
+  refresh();
+  if (count) revalidatePath("/tidrapportering");
+  return { ...failure, count };
+}
+
 /** Tillbaka till utkast – tiden låses upp. */
 export async function reopenInvoice(invoiceId: string): Promise<Result> {
   const tr = await getT();

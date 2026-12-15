@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ArrowLeft, Check, Lock, Pencil, Plus, RefreshCw, Send, Settings, Trash2, Undo2, X } from "lucide-react";
 import { useLocale, useT } from "@/components/LocaleProvider";
@@ -61,6 +62,7 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const router = useRouter();
   const draft = inv.status === "utkast";
   const [sentMessage, setSentMessage] = useState<string | null>(null);
   const canFortnox = inv.can_send && fortnoxReady(fortnox);
@@ -117,7 +119,7 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {draft && (
             <>
               {confirmDelete ? (
@@ -136,16 +138,24 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
                   </button>
                 </span>
               ) : (
-                <button type="button" onClick={() => setConfirmDelete(true)} className={btn} title={tr("Tiden blir fri och dyker upp i underlaget igen.")}>
+                <button type="button" onClick={() => setConfirmDelete(true)} className={btn} aria-label={tr("Ta bort utkast")} title={tr("Tiden blir fri och dyker upp i underlaget igen.")}>
                   <Trash2 size={14} />
-                  {tr("Ta bort utkast")}
+                  <span className="hidden sm:inline">{tr("Ta bort utkast")}</span>
                 </button>
               )}
-              <button type="button" onClick={() => act("refresh", () => refreshInvoice(inv.id))} disabled={pending} className={btn} title={tr("Hämtar in ny tid och räknar om raderna med dagens timpriser.")}>
+              <button
+                type="button"
+                onClick={() => act("refresh", () => refreshInvoice(inv.id))}
+                disabled={pending}
+                className={btn}
+                aria-label={tr("Uppdatera underlag")}
+                title={tr("Hämtar in ny tid och räknar om raderna med dagens timpriser.")}
+              >
                 {isBusy("refresh") ? <Spinner size={14} /> : <RefreshCw size={14} />}
-                {tr("Uppdatera underlag")}
+                <span className="hidden sm:inline">{tr("Uppdatera underlag")}</span>
               </button>
-              <button type="button" onClick={() => act("approve", () => approveInvoice(inv.id))} disabled={pending || blocking.length > 0} className={primaryBtn}>
+              {/* Godkänd → tillbaka till granskningen, där nästa utkast väntar */}
+              <button type="button" onClick={() => act("approve", () => approveInvoice(inv.id), () => router.push(backHref))} disabled={pending || blocking.length > 0} className={primaryBtn}>
                 {isBusy("approve") ? <Spinner size={14} /> : <Check size={15} />}
                 {tr("Godkänn faktura")}
               </button>
@@ -170,7 +180,13 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
                 </button>
               )}
               {canFortnox && (
-                <button type="button" onClick={sendToFortnox} disabled={pending || sending || !inv.fortnox_customer_number} className={primaryBtn}>
+                <button
+                  type="button"
+                  onClick={sendToFortnox}
+                  disabled={pending || sending || !inv.fortnox_customer_number}
+                  title={inv.fortnox_customer_number ? undefined : tr("Fortnox kundnummer saknas")}
+                  className={primaryBtn}
+                >
                   {isBusy("fortnox") || sending ? <Spinner size={14} /> : <Send size={14} />}
                   {sending ? tr("Skickas…") : tr("Skicka till Fortnox")}
                 </button>
@@ -180,8 +196,6 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
         </div>
       </header>
 
-      <Progress status={inv.status} />
-
       {error && <Notice tone="error">{error}</Notice>}
       {sentMessage && <Notice tone="success">{sentMessage}</Notice>}
       {!error && inv.status === "klar" && inv.fortnox_status === "error" && (
@@ -190,33 +204,22 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
         </Notice>
       )}
       {draft && blocking.length > 0 && (
-        <Notice tone="warning" title={tr("Det här behöver ordnas innan fakturan kan godkännas")}>
+        <Notice tone="warning" title={tr("Kan inte godkännas än")}>
           <ul className="list-disc pl-4">
             {blocking.map((x) => (
-              <li key={x}>{x === "Timpris saknas" ? tr("Timpris saknas – sätt timpris under kundens inställningar (kugghjulet på kundsidan) och klicka Uppdatera underlag.") : tr(x)}</li>
+              <li key={x}>{x === "Timpris saknas" ? tr("Timpris saknas – sätt timpris på kunden och uppdatera underlaget.") : tr(x)}</li>
             ))}
           </ul>
         </Notice>
       )}
-      {inv.status === "klar" && (
-        <Notice tone="info" title={tr("Godkänd och låst")}>
-          {!inv.can_send
-            ? tr("Tiden kan inte ändras. Admin skickar fakturan. Behöver något rättas kan du öppna den igen.")
-            : canFortnox
-              ? inv.fortnox_customer_number
-                ? tr("Tiden kan inte ändras. Skicka fakturan till Fortnox – den skapas där som ej bokförd – eller öppna den igen om något behöver rättas.")
-                : tr("Fakturan har inget Fortnox kundnummer. Lägg till det under kundens faktureringsuppgifter (kugghjulet vid Uppgifter) innan den skickas.")
-              : tr("Tiden kan inte ändras. Skapa fakturan i Fortnox och markera den som skickad, eller öppna den igen om något behöver rättas.")}
-        </Notice>
-      )}
 
-      <div className={`grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] ${pending ? "opacity-80" : ""}`}>
+      <div className={`grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] ${pending ? "opacity-80" : ""}`}>
         <div className="min-w-0 space-y-6">
           <Rows inv={inv} run={run} draft={draft} vat={vat} />
           <Entries inv={inv} run={run} draft={draft} />
           {draft && inv.held.length > 0 && <Held inv={inv} run={run} />}
         </div>
-        <aside className="space-y-6">
+        <aside className="grid content-start gap-6 md:grid-cols-2 xl:grid-cols-1">
           <Details inv={inv} run={run} draft={draft} todayISO={todayISO} onSettings={() => setSettingsOpen(true)} />
           <History inv={inv} />
         </aside>
@@ -233,34 +236,6 @@ export function InvoiceView({ invoice: inv, todayISO, fortnox = null }: { invoic
         />
       )}
     </div>
-  );
-}
-
-/** Fakturans väg: Utkast → Godkänd → Skickad. */
-function Progress({ status }: { status: InvoiceDetail["status"] }) {
-  const tr = useT();
-  const steps = [
-    { key: "utkast", label: "Utkast" },
-    { key: "klar", label: "Godkänd" },
-    { key: "skickad", label: "Skickad" },
-  ];
-  const at = status === "betald" ? 2 : steps.findIndex((s) => s.key === status);
-  return (
-    <ol aria-label={tr("Fakturans status")} className="flex items-center gap-2 text-sm">
-      {steps.map((s, i) => (
-        <li key={s.key} className="flex items-center gap-2" aria-current={i === at ? "step" : undefined}>
-          <span
-            className={`grid size-5 place-items-center rounded-full text-[11px] font-medium ${
-              i < at ? "bg-leaf-100 text-leaf-900" : i === at ? "bg-primary text-on-primary" : "bg-subtle text-muted"
-            }`}
-          >
-            {i < at ? <Check size={11} strokeWidth={3} /> : i + 1}
-          </span>
-          <span className={i === at ? "font-medium text-ink" : "text-muted"}>{tr(s.label)}</span>
-          {i < steps.length - 1 && <span aria-hidden className={`h-px w-6 sm:w-10 ${i < at ? "bg-leaf-700" : "bg-line-strong"}`} />}
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -285,11 +260,11 @@ function Rows({ inv, run, draft, vat }: { inv: InvoiceDetail; run: Run; draft: b
           <thead>
             <tr className="border-b border-line text-left text-xs text-muted">
               <th scope="col" className="py-2.5 pl-4 pr-3 font-medium sm:pl-5">{tr("Beskrivning")}</th>
-              <th scope="col" className="px-3 py-2.5 text-right font-medium">{tr("Antal")}</th>
+              <th scope="col" className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">{tr("Antal")}</th>
               <th scope="col" className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">{tr("À-pris")}</th>
               <th scope="col" className="px-3 py-2.5 text-right font-medium">{tr("Belopp")}</th>
               {draft && (
-                <th scope="col" className="w-16 py-2.5 pr-3 sm:pr-4">
+                <th scope="col" className="hidden w-16 py-2.5 pr-3 sm:table-cell sm:pr-4">
                   <span className="sr-only">{tr("Åtgärder")}</span>
                 </th>
               )}
@@ -299,7 +274,7 @@ function Rows({ inv, run, draft, vat }: { inv: InvoiceDetail; run: Run; draft: b
             {inv.rows.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-5 py-8 text-center text-muted">
-                  {tr("Inga rader än. Lägg till en egen rad, eller klicka Uppdatera underlag för att hämta in tid.")}
+                  {tr("Inga rader")}
                 </td>
               </tr>
             )}
@@ -318,24 +293,33 @@ function Rows({ inv, run, draft, vat }: { inv: InvoiceDetail; run: Run; draft: b
                 <tr key={r.id} className="group border-b border-line last:border-0">
                   <td className="py-2.5 pl-4 pr-3 sm:pl-5">
                     <span className="block">{r.description}</span>
-                    {r.kind === "manual" && <span className="text-xs text-muted">{tr("Egen rad")}</span>}
+                    <span className="block text-xs text-muted">
+                      <span className="sm:hidden">
+                        {qty(r)} × {r.unit_price == null ? "–" : money(r.unit_price)}
+                        {r.kind === "manual" && " · "}
+                      </span>
+                      {r.kind === "manual" && tr("Egen rad")}
+                    </span>
+                    {r.unit_price == null && (
+                      <span className="mt-1 inline-block sm:hidden">
+                        <Chip tone="error">{tr("Timpris saknas")}</Chip>
+                      </span>
+                    )}
+                    {draft && r.kind === "manual" && (
+                      <span className="-ml-1.5 mt-1 flex sm:hidden">
+                        <RowActions onEdit={() => setEditing(r.id)} onDelete={() => run(() => deleteInvoiceRow(inv.id, r.id))} name={r.description} />
+                      </span>
+                    )}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{qty(r)}</td>
+                  <td className="hidden whitespace-nowrap px-3 py-2.5 text-right tabular-nums sm:table-cell">{qty(r)}</td>
                   <td className="hidden whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink-2 sm:table-cell">
                     {r.unit_price == null ? <Chip tone="error">{tr("Timpris saknas")}</Chip> : money(r.unit_price)}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{r.unit_price == null ? "–" : money(r.quantity * r.unit_price)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right align-top font-medium tabular-nums">{r.unit_price == null ? "–" : money(r.quantity * r.unit_price)}</td>
                   {draft && (
-                    <td className="w-16 py-2 pr-3 text-right sm:pr-4">
+                    <td className="hidden w-16 py-2 pr-3 text-right align-top sm:table-cell sm:pr-4">
                       {r.kind === "manual" && (
-                        <span className="inline-flex">
-                          <button type="button" onClick={() => setEditing(r.id)} aria-label={tr("Ändra {name}", { name: r.description })} title={tr("Ändra")} className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink">
-                            <Pencil size={14} />
-                          </button>
-                          <button type="button" onClick={() => run(() => deleteInvoiceRow(inv.id, r.id))} aria-label={tr("Ta bort {name}", { name: r.description })} title={tr("Ta bort")} className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-alert">
-                            <Trash2 size={14} />
-                          </button>
-                        </span>
+                        <RowActions onEdit={() => setEditing(r.id)} onDelete={() => run(() => deleteInvoiceRow(inv.id, r.id))} name={r.description} />
                       )}
                     </td>
                   )}
@@ -353,7 +337,6 @@ function Rows({ inv, run, draft, vat }: { inv: InvoiceDetail; run: Run; draft: b
             <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-sm text-primary hover:underline">
               <Plus size={14} />
               {tr("Lägg till rad")}
-              <span className="text-muted">· {tr("fastpris, utlägg, rabatt")}</span>
             </button>
           )}
         </div>
@@ -373,6 +356,20 @@ function Rows({ inv, run, draft, vat }: { inv: InvoiceDetail; run: Run; draft: b
         </div>
       </dl>
     </section>
+  );
+}
+
+function RowActions({ onEdit, onDelete, name }: { onEdit: () => void; onDelete: () => void; name: string }) {
+  const tr = useT();
+  return (
+    <span className="inline-flex">
+      <button type="button" onClick={onEdit} aria-label={tr("Ändra {name}", { name })} title={tr("Ändra")} className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink">
+        <Pencil size={14} />
+      </button>
+      <button type="button" onClick={onDelete} aria-label={tr("Ta bort {name}", { name })} title={tr("Ta bort")} className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-alert">
+        <Trash2 size={14} />
+      </button>
+    </span>
   );
 }
 
@@ -458,10 +455,10 @@ function Entries({ inv, run, draft }: { inv: InvoiceDetail; run: Run; draft: boo
                     <input type="checkbox" aria-label={tr("Välj alla")} checked={allOn} onChange={() => setSelected(allOn ? new Set() : new Set(inv.entries.map((e) => e.id)))} className="size-4 accent-[var(--color-primary)]" />
                   </th>
                 )}
-                <th scope="col" className={`py-2.5 font-medium ${draft ? "px-3" : "pl-4 pr-3 sm:pl-5"}`}>{tr("Datum")}</th>
-                <th scope="col" className="px-3 py-2.5 font-medium">{tr("Vad")}</th>
+                <th scope="col" className={`hidden py-2.5 font-medium sm:table-cell ${draft ? "px-3" : "pl-4 pr-3 sm:pl-5"}`}>{tr("Datum")}</th>
+                <th scope="col" className={`py-2.5 font-medium ${draft ? "px-3" : "pl-4 pr-3 sm:px-3"}`}>{tr("Vad")}</th>
                 <th scope="col" className="hidden px-3 py-2.5 font-medium md:table-cell">{tr("Person")}</th>
-                <th scope="col" className="px-3 py-2.5 text-right font-medium">{tr("Arbetat")}</th>
+                <th scope="col" className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">{tr("Arbetat")}</th>
                 <th scope="col" className="py-2.5 pl-3 pr-4 text-right font-medium sm:pr-5">{tr("Debiteras")}</th>
               </tr>
             </thead>
@@ -473,11 +470,11 @@ function Entries({ inv, run, draft }: { inv: InvoiceDetail; run: Run; draft: boo
                       <input type="checkbox" checked={selected.has(e.id)} onChange={() => toggle(e.id)} aria-label={tr("Välj tid {date}", { date: e.date })} className="mt-0.5 size-4 accent-[var(--color-primary)]" />
                     </td>
                   )}
-                  <td className={`whitespace-nowrap py-2.5 align-top tabular-nums text-ink-2 ${draft ? "px-3" : "pl-4 pr-3 sm:pl-5"}`}>
+                  <td className={`hidden whitespace-nowrap py-2.5 align-top tabular-nums text-ink-2 sm:table-cell ${draft ? "px-3" : "pl-4 pr-3 sm:pl-5"}`}>
                     {new Date(`${e.date}T12:00`).toLocaleDateString(loc, { day: "numeric", month: "short" })}
                   </td>
-                  <td className="min-w-[12rem] px-3 py-2.5 align-top">
-                    <EntryWhat e={e} />
+                  <td className={`py-2.5 align-top sm:min-w-[12rem] ${draft ? "px-3" : "pl-4 pr-3 sm:px-3"}`}>
+                    <EntryWhat e={e} date={new Date(`${e.date}T12:00`).toLocaleDateString(loc, { day: "numeric", month: "short" })} worked={e.invoice_hours != null ? hours(e.hours) : null} />
                   </td>
                   <td className="hidden px-3 py-2.5 align-top md:table-cell">
                     <span className="inline-flex items-center gap-2 whitespace-nowrap text-ink-2">
@@ -485,7 +482,7 @@ function Entries({ inv, run, draft }: { inv: InvoiceDetail; run: Run; draft: boo
                       {e.person}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right align-top tabular-nums text-ink-2">{hours(e.hours)}</td>
+                  <td className="hidden whitespace-nowrap px-3 py-2.5 text-right align-top tabular-nums text-ink-2 sm:table-cell">{hours(e.hours)}</td>
                   <td className="py-1.5 pl-3 pr-4 text-right align-top sm:pr-5">
                     {draft ? (
                       <InvoiceHours key={`${e.id}-${e.invoice_hours ?? "x"}`} entry={e} onSave={(h) => run(() => setInvoiceHours(inv.id, e.id, h))} />
@@ -514,7 +511,8 @@ function Entries({ inv, run, draft }: { inv: InvoiceDetail; run: Run; draft: boo
   );
 }
 
-function EntryWhat({ e }: { e: InvoiceEntry }) {
+/** Vad tiden gällde. I mobil kommer datum (och arbetad tid, om den justerats) med här i stället för i egna kolumner. */
+function EntryWhat({ e, date, worked }: { e: InvoiceEntry; date?: string; worked?: string | null }) {
   const tr = useT();
   const title = e.task_key ? `${e.task_key} ${e.task_title ?? ""}` : (e.description ?? e.task_title ?? tr("Ingen beskrivning"));
   const meta = [e.subproject, e.work_type].filter(Boolean).join(" · ");
@@ -523,8 +521,10 @@ function EntryWhat({ e }: { e: InvoiceEntry }) {
       <span className="block">{title}</span>
       {e.task_key && e.description && <span className="block text-xs text-ink-2">{e.description}</span>}
       <span className="block text-xs text-muted">
+        {date && <span className="sm:hidden">{date} · </span>}
         {meta}
         <span className="md:hidden">{meta && e.person ? " · " : ""}{e.person}</span>
+        {worked && <span className="sm:hidden"> · {tr("{h} arbetat", { h: worked })}</span>}
       </span>
       {e.rate == null && (
         <span className="mt-1 inline-block">
@@ -599,9 +599,9 @@ function Held({ inv, run }: { inv: InvoiceDetail; run: Run }) {
       <ul className="divide-y divide-line">
         {inv.held.map((e) => (
           <li key={e.id} className="flex items-start gap-3 px-4 py-2.5 text-sm sm:px-5">
-            <span className="w-14 shrink-0 tabular-nums text-ink-2">{new Date(`${e.date}T12:00`).toLocaleDateString(loc, { day: "numeric", month: "short" })}</span>
+            <span className="hidden w-14 shrink-0 tabular-nums text-ink-2 sm:block">{new Date(`${e.date}T12:00`).toLocaleDateString(loc, { day: "numeric", month: "short" })}</span>
             <span className="min-w-0 flex-1">
-              <EntryWhat e={e} />
+              <EntryWhat e={e} date={new Date(`${e.date}T12:00`).toLocaleDateString(loc, { day: "numeric", month: "short" })} />
             </span>
             <span className="shrink-0 tabular-nums text-ink-2">{formatHoursBilling(e.hours, locale)}</span>
             <button type="button" onClick={() => run(() => invoiceEntriesAction(inv.id, [e.id], "include"))} className="shrink-0 rounded-md px-2 py-0.5 text-sm text-primary hover:bg-subtle">
@@ -675,10 +675,10 @@ function Details({ inv, run, draft, todayISO, onSettings }: { inv: InvoiceDetail
           </select>
         </label>
         <TextField label={tr("Er referens")} value={inv.your_reference} disabled={!draft} onSave={(v) => save({ your_reference: v })} />
-        <TextField label={tr("Ordernummer / kundens referens")} value={inv.order_reference} disabled={!draft} onSave={(v) => save({ order_reference: v })} />
+        <TextField label={tr("Ordernummer")} value={inv.order_reference} disabled={!draft} onSave={(v) => save({ order_reference: v })} />
         <TextField label={tr("Fakturatext")} value={inv.invoice_text} disabled={!draft} multiline onSave={(v) => save({ invoice_text: v })} />
         <div>
-          <span className={label}>{tr("Så visas tiden på fakturan")}</span>
+          <span className={label}>{tr("Rader per")}</span>
           <GroupingChoice value={inv.grouping} disabled={!draft} onChange={(g) => save({ grouping: g })} />
         </div>
       </div>

@@ -81,9 +81,7 @@ function FortnoxPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo;
 
         {!fortnox.configured ? (
           <section className="space-y-3 text-sm">
-            <Notice tone="warning" title={tr("Fortnox är inte uppsatt än")}>
-              {tr("Det behövs en integration i Fortnox Developer Portal. Be den som sköter Hilltop att lägga in nycklarna.")}
-            </Notice>
+            <Notice tone="warning">{tr("Fortnox är inte uppsatt än")}</Notice>
             <ol className="list-decimal space-y-1.5 pl-5 text-ink-2">
               <li>{tr("Skapa en integration i Fortnox Developer Portal och slå på Service account.")}</li>
               <li>{tr("Lägg till adressen nedan som Redirect URI.")}</li>
@@ -108,12 +106,12 @@ function FortnoxPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo;
                     <p className="text-xs text-muted">
                       {[fortnox.organization_number, since && fortnox.connected_by_name ? tr("Kopplat {date} av {name}", { date: since, name: fortnox.connected_by_name }) : since].filter(Boolean).join(" · ")}
                     </p>
-                    {fortnox.needs_reconnect && <p className="mt-1.5 text-xs text-sun-900">{tr("Fortnox godtar inte längre kopplingen (den gäller i 45 dagar utan användning). Koppla igen.")}</p>}
+                    {fortnox.needs_reconnect && <p className="mt-1.5 text-xs text-sun-900">{tr("Kopplingen har gått ut.")}</p>}
                   </>
                 ) : (
                   <>
                     <p className="font-medium">{tr("Inte kopplat")}</p>
-                    <p className="text-xs text-muted">{tr("Koppla en gång för hela företaget. Du loggar in i Fortnox och godkänner kopplingen (kräver att du är systemadministratör där).")}</p>
+                    <p className="text-xs text-muted">{tr("Kräver systemadministratör i Fortnox.")}</p>
                   </>
                 )}
               </div>
@@ -146,15 +144,6 @@ function FortnoxPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo;
           </section>
         )}
 
-        <section className="space-y-3">
-          <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Så skickas fakturorna")}</h3>
-          <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-2">
-            <li>{tr("Godkända fakturor skapas i Fortnox som ej bokförda. Där bokför och skickar ni dem till kunden som vanligt.")}</li>
-            <li>{tr("Kunden väljs med Fortnox kundnummer, som sätts i kundens faktureringsuppgifter.")}</li>
-            <li>{tr("Period, rader, referenser, betalningsvillkor och fakturatext följer med. Vår referens blir kundens projektledare.")}</li>
-            <li>{tr("En faktura skapas aldrig två gånger – Hilltop kollar först om den redan finns i Fortnox.")}</li>
-          </ul>
-        </section>
 
         <form
           className="space-y-3"
@@ -164,9 +153,8 @@ function FortnoxPanel({ fortnox, onClose: onCloseProp }: { fortnox: FortnoxInfo;
           }}
         >
           <Field
-            label={tr("Artikel för timmar")}
+            label={tr("Artikel för timmar (valfritt)")}
             htmlFor="fx-article"
-            hint={tr("Valfritt. Artikelnumret i Fortnox som tidsraderna bokförs på (t.ex. Konsulttimme). Tomt = Fortnox standardkonto för försäljning.")}
           >
             <div className="flex gap-2">
               <input

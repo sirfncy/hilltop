@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { ArrowRight, ChevronDown, FileText, Settings } from "lucide-react";
+import { ArrowRight, ChevronDown, FileText, Pencil, Settings } from "lucide-react";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { Avatar } from "@/components/AssigneeMenu";
@@ -90,22 +90,14 @@ export function ReadyList({
           {periodEnd < billingStart ? (
             // Månaden ligger före faktureringsstarten – den tiden fakturerades i Severa
             <>
-              <div>
-                <p className="text-sm font-medium">{tr("Perioden ligger före faktureringsstarten")}</p>
-                <p className="mt-1 text-sm text-muted">
-                  {tr("Hilltop fakturerar tid från {date}. Tidigare tid fakturerades i Severa.", { date: fmtDate(billingStart, true) })}
-                </p>
-              </div>
+              <p className="text-sm font-medium">{tr("Faktureras från {date}", { date: fmtDate(billingStart, true) })}</p>
               <Link href={`/fakturering?manad=${billingStart.slice(0, 7)}`} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
-                {tr("Gå till första faktureringsmånaden")}
+                {tr("Gå till första månaden")}
                 <ArrowRight size={14} aria-hidden />
               </Link>
             </>
           ) : (
-            <div>
-              <p className="text-sm font-medium">{tr("Inget att fakturera för perioden")}</p>
-              <p className="mt-1 text-sm text-muted">{tr("All debiterbar tid t.o.m. {date} ligger redan på en faktura.", { date: fmtDate(periodEnd, true) })}</p>
-            </div>
+            <p className="text-sm font-medium">{tr("Inget att fakturera")}</p>
           )}
         </div>
       ) : (
@@ -127,9 +119,9 @@ export function ReadyList({
                 <th scope="col" className="px-3 py-3 font-medium">{tr("Kund")}</th>
                 <th scope="col" className="hidden px-3 py-3 font-medium md:table-cell">{tr("Projektledare")}</th>
                 <th scope="col" className="hidden px-3 py-3 font-medium lg:table-cell">{tr("Att kontrollera")}</th>
-                <th scope="col" className="px-3 py-3 text-right font-medium">{tr("Tid")}</th>
+                <th scope="col" className="hidden px-3 py-3 text-right font-medium sm:table-cell">{tr("Tid")}</th>
                 <th scope="col" className="px-3 py-3 text-right font-medium">{tr("Belopp")}</th>
-                <th scope="col" className="w-12 py-3 pl-0 pr-3 sm:pr-4">
+                <th scope="col" className="w-10 py-3 pl-0 pr-2 sm:w-12 sm:pr-4">
                   <span className="sr-only">{tr("Åtgärder")}</span>
                 </th>
               </tr>
@@ -164,7 +156,7 @@ export function ReadyList({
                   <ProjectIcon name={c.name} src={c.icon_url} />
                   <span className="min-w-0 flex-1 truncate text-ink-2">{c.name}</span>
                   {c.held_hours > 0 && <Chip>{tr("{h} pausad", { h: formatHoursBilling(c.held_hours, locale) })}</Chip>}
-                  {c.pending_hours > 0 && <Chip tone="warning">{tr("{h} ej godkända tidsförslag", { h: formatHoursBilling(c.pending_hours, locale) })}</Chip>}
+                  {c.pending_hours > 0 && <Chip tone="warning">{tr("{h} ej godkänd tid", { h: formatHoursBilling(c.pending_hours, locale) })}</Chip>}
                   <SettingsButton onClick={() => setSettingsFor(c)} name={c.name} />
                 </li>
               ))}
@@ -177,7 +169,7 @@ export function ReadyList({
         <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-[var(--shadow-float)] sm:px-5">
           <p className="text-sm text-ink-2">
             {chosen.length === 0
-              ? tr("Välj de kunder som ska faktureras")
+              ? tr("Inga valda")
               : tr("{n} valda · {amount}", {
                   n: chosen.length,
                   amount: formatMoney(
@@ -190,7 +182,7 @@ export function ReadyList({
             type="button"
             onClick={create}
             disabled={!chosen.length || pending}
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-primary px-4 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
             {pending ? <Spinner size={14} /> : null}
             {chosen.length === 1 ? tr("Skapa utkast") : tr("Skapa {n} utkast", { n: chosen.length })}
@@ -226,19 +218,19 @@ function CustomerRow({
   const chips = <Issues c={c} fmtDate={fmtDate} month={month} />;
   return (
     <tr className={`border-b border-line last:border-0 ${c.draft_id ? "bg-subtle/50" : ""}`}>
-      <td className="w-12 py-3 pl-4 pr-0 align-top sm:pl-5">
+      <td className="w-10 py-3 pl-4 pr-0 align-top sm:w-12 sm:pl-5">
         {onToggle && (
           <input type="checkbox" checked={checked} onChange={onToggle} aria-label={tr("Fakturera {name}", { name: c.name })} className="mt-1.5 size-4 accent-[var(--color-primary)]" />
         )}
       </td>
-      <td className="px-3 py-3 align-top">
+      <td className="px-2 py-3 align-top sm:px-3">
         <div className="flex items-center gap-2.5">
           <ProjectIcon name={c.name} src={c.icon_url} />
           <div className="min-w-0">
             <p className="truncate font-medium">{c.name}</p>
             {c.draft_id ? (
-              <Link href={`/fakturering/${c.draft_id}`} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                {tr("Har ett utkast – granska")}
+              <Link href={`/fakturering/${c.draft_id}`} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary hover:underline">
+                {tr("Granska utkast")}
                 <ArrowRight size={12} />
               </Link>
             ) : (
@@ -247,7 +239,7 @@ function CustomerRow({
           </div>
         </div>
         {/* I mobil och mellanstora skärmar ligger varningarna under namnet */}
-        <div className="mt-2 flex flex-wrap gap-1.5 lg:hidden">{chips}</div>
+        <div className="mt-2 flex flex-wrap gap-1.5 empty:hidden lg:hidden">{chips}</div>
       </td>
       <td className="hidden px-3 py-3 align-top md:table-cell">
         {c.manager ? (
@@ -262,13 +254,14 @@ function CustomerRow({
       <td className="hidden px-3 py-3 align-top lg:table-cell">
         <div className="mt-0.5 flex flex-wrap gap-1.5">{chips}</div>
       </td>
-      <td className="whitespace-nowrap px-3 py-3 text-right align-top tabular-nums">
+      <td className="hidden whitespace-nowrap px-3 py-3 text-right align-top tabular-nums sm:table-cell">
         <span className="mt-1 inline-block">{c.draft_id ? "–" : formatHoursBilling(c.ready_hours, locale)}</span>
       </td>
-      <td className="whitespace-nowrap px-3 py-3 text-right align-top font-medium tabular-nums">
-        <span className="mt-1 inline-block">{c.draft_id ? "–" : formatMoney(c.ready_amount, locale)}</span>
+      <td className="whitespace-nowrap px-2 py-3 text-right align-top tabular-nums sm:px-3">
+        <span className="mt-1 block font-medium">{c.draft_id ? "–" : formatMoney(c.ready_amount, locale)}</span>
+        {!c.draft_id && <span className="block text-xs text-muted sm:hidden">{formatHoursBilling(c.ready_hours, locale)}</span>}
       </td>
-      <td className="w-12 py-3 pl-0 pr-3 text-right align-top sm:pr-4">
+      <td className="w-10 py-3 pl-0 pr-2 text-right align-top sm:w-12 sm:pr-4">
         <SettingsButton onClick={onSettings} name={c.name} />
       </td>
     </tr>
@@ -296,11 +289,11 @@ function Issues({ c, fmtDate, month }: { c: BillingCustomer; fmtDate: (iso: stri
         {tr("Timpris saknas · {h}", { h: formatHoursBilling(c.missing_rate_hours, locale) })}
       </Chip>,
     );
-  if (!c.fortnox_customer_number) chips.push(<Chip key="fortnox" tone="warning">{tr("Fortnox kundnummer saknas")}</Chip>);
+  if (!c.fortnox_customer_number) chips.push(<Chip key="fortnox" tone="warning">{tr("Fortnox-nr saknas")}</Chip>);
   if (c.pending_hours > 0)
     chips.push(
       <Chip key="pending" tone="warning" title={tr("Tidsförslag som personen inte har godkänt än. De kommer med när de godkänns.")}>
-        {tr("{h} ej godkända tidsförslag", { h: formatHoursBilling(c.pending_hours, locale) })}
+        {tr("{h} ej godkänd tid", { h: formatHoursBilling(c.pending_hours, locale) })}
       </Chip>,
     );
   if (c.oldest_date && c.oldest_date < `${month}-01`)
@@ -310,7 +303,6 @@ function Issues({ c, fmtDate, month }: { c: BillingCustomer; fmtDate: (iso: stri
       </Chip>,
     );
   if (c.held_hours > 0) chips.push(<Chip key="held">{tr("{h} pausad", { h: formatHoursBilling(c.held_hours, locale) })}</Chip>);
-  if (!chips.length && !c.draft_id) chips.push(<Chip key="ok" tone="success">{tr("Klar att fakturera")}</Chip>);
   return <>{chips}</>;
 }
 
@@ -334,12 +326,21 @@ function PeriodInfo({
   const [pending, startTransition] = useTransition();
   return (
     <div className="space-y-2">
-      <p className="text-sm text-ink-2">
-        {tr("Godkänd, debiterbar tid t.o.m. {end}. Tid före {start} räknas som redan fakturerad.", { end: fmtDate(periodEnd, true), start: fmtDate(billingStart, true) })}{" "}
+      <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
+        <span>{tr("Godkänd tid t.o.m. {end}", { end: fmtDate(periodEnd, true) })}</span>
         {isAdmin && !editing && (
-          <button type="button" onClick={() => setEditing(true)} className="text-primary hover:underline">
-            {tr("Ändra")}
-          </button>
+          <>
+            <span aria-hidden>·</span>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              title={tr("Tid före startdatumet räknas som redan fakturerad")}
+              className="inline-flex items-center gap-1 rounded hover:text-ink"
+            >
+              {tr("Start {date}", { date: fmtDate(billingStart, true) })}
+              <Pencil size={12} aria-hidden />
+            </button>
+          </>
         )}
       </p>
       {editing && (

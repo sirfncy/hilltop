@@ -6,7 +6,7 @@ import { useT } from "@/components/LocaleProvider";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { Segmented } from "@/components/Segmented";
 import { Notice } from "@/components/Notice";
-import { GROUPING_LABEL, type BillingGrouping, type BillingSettings, type InvoiceStatus } from "@/lib/billing";
+import { type BillingGrouping, type BillingSettings, type InvoiceStatus } from "@/lib/billing";
 import { saveBillingSettings } from "@/lib/actions/billing";
 import { FortnoxCustomerField } from "./FortnoxCustomerField";
 
@@ -109,7 +109,7 @@ export function BillingSettingsPanel({
         }}
       >
         {error && <Notice tone="error">{error}</Notice>}
-        <Field label={tr("Fortnox kundnummer")} htmlFor="bs-fortnox" hint={tr("Kundens nummer i Fortnox. Behövs för att fakturan ska kunna skickas dit.")}>
+        <Field label={tr("Fortnox kundnummer")} htmlFor="bs-fortnox">
           <FortnoxCustomerField
             value={form.fortnox_customer_number ?? ""}
             onChange={(v) => set("fortnox_customer_number", v)}
@@ -119,25 +119,25 @@ export function BillingSettingsPanel({
             connected={fortnoxConnected}
           />
         </Field>
-        <Field label={tr("Er referens")} htmlFor="bs-ref" hint={tr("Kontaktpersonen hos kunden som fakturan ställs till.")}>
+        <Field label={tr("Er referens")} htmlFor="bs-ref">
           <input id="bs-ref" value={form.your_reference ?? ""} onChange={(e) => set("your_reference", e.target.value)} className={input} />
         </Field>
-        <Field label={tr("Ordernummer / kundens referens")} htmlFor="bs-order" hint={tr("Valfritt, t.ex. inköpsordernummer eller kostnadsställe.")}>
+        <Field label={tr("Ordernummer")} htmlFor="bs-order">
           <input id="bs-order" value={form.order_reference ?? ""} onChange={(e) => set("order_reference", e.target.value)} className={input} />
         </Field>
-        <Field label={tr("Betalningsvillkor")}>
+        <Field label={tr("Betalningsvillkor (dagar)")}>
           <Segmented
             label={tr("Betalningsvillkor")}
             value={String(form.payment_terms_days)}
             onChange={(v) => set("payment_terms_days", Number(v))}
-            options={[10, 15, 20, 30, 45, 60].map((d) => ({ value: String(d), label: tr("{n} dagar", { n: d }) }))}
+            options={[10, 15, 20, 30, 45, 60].map((d) => ({ value: String(d), label: String(d) }))}
             fill
           />
         </Field>
-        <Field label={tr("Så visas tiden på fakturan")} hint={tr("Rader med olika timpris hålls alltid isär. Hela tidsunderlaget finns kvar i Hilltop.")}>
+        <Field label={tr("Rader per")}>
           <GroupingChoice value={form.grouping} onChange={(g) => set("grouping", g)} />
         </Field>
-        <Field label={tr("Fakturatext")} htmlFor="bs-text" hint={tr("Visas på fakturan, t.ex. avtal eller projektbeskrivning.")}>
+        <Field label={tr("Fakturatext")} htmlFor="bs-text">
           <textarea id="bs-text" rows={3} value={form.invoice_text ?? ""} onChange={(e) => set("invoice_text", e.target.value)} className={`${input} resize-y`} />
         </Field>
         {draftId && (
@@ -159,30 +159,19 @@ export function BillingSettingsPanel({
   );
 }
 
-/** Tre val för hur tiden summeras, med förklaring. */
+const GROUPING_SHORT: Record<BillingGrouping, string> = { project: "Projekt", work_type: "Arbetstyp", person: "Person" };
+
+/** Hur tiden summeras på fakturan: en rad per projekt, per arbetstyp eller per person. Olika timpris hålls alltid isär. */
 export function GroupingChoice({ value, onChange, disabled = false }: { value: BillingGrouping; onChange: (g: BillingGrouping) => void; disabled?: boolean }) {
   const tr = useT();
-  const example: Record<BillingGrouping, string> = {
-    project: "Ny webbplats · 36 h",
-    work_type: "Ny webbplats – Design · 11 h",
-    person: "Ny webbplats – Anna Berg · 13 h",
-  };
+  if (disabled) return <p className="text-sm">{tr(GROUPING_SHORT[value])}</p>;
   return (
-    <div role="radiogroup" aria-label={tr("Så visas tiden på fakturan")} className="space-y-1.5">
-      {(Object.keys(GROUPING_LABEL) as BillingGrouping[]).map((g) => (
-        <label
-          key={g}
-          className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${
-            value === g ? "border-primary bg-primary-soft" : "border-line hover:bg-subtle"
-          } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
-        >
-          <input type="radio" name="grouping" checked={value === g} disabled={disabled} onChange={() => onChange(g)} className="size-4 accent-[var(--color-primary)]" />
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium">{tr(GROUPING_LABEL[g])}</span>
-            <span className="block truncate text-xs text-muted">{tr("T.ex. {example}", { example: tr(example[g]) })}</span>
-          </span>
-        </label>
-      ))}
-    </div>
+    <Segmented
+      label={tr("Rader per")}
+      value={value}
+      onChange={onChange}
+      options={(Object.keys(GROUPING_SHORT) as BillingGrouping[]).map((g) => ({ value: g, label: tr(GROUPING_SHORT[g]) }))}
+      fill
+    />
   );
 }

@@ -66,6 +66,9 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
     return `/fakturering?${p}`;
   };
   const isAdmin = profile?.role === "admin";
+  // Tom lista: länk till steget där det finns något att göra
+  const NEXT_LABEL: Record<BillingStep, string> = { underlag: "Till underlaget", granska: "Till granskningen", godkanda: "Till godkända", skickade: "Till skickade" };
+  const next = (s: BillingStep) => ({ emptyHref: href({ steg: s }), emptyLabel: NEXT_LABEL[s] });
 
   return (
     <div className="page">
@@ -94,10 +97,10 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
       <BillingSteps
         current={step}
         steps={[
-          { key: "underlag", href: href({ steg: "underlag" }), count: ready.length, amount: sum(ready), unit: "kunder" },
-          { key: "granska", href: href({ steg: "granska" }), count: drafts.length, amount: sum(drafts), unit: "utkast" },
-          { key: "godkanda", href: href({ steg: "godkanda" }), count: approved.length, amount: sum(approved), unit: "fakturor" },
-          { key: "skickade", href: href({ steg: "skickade" }), count: sent.length, amount: sum(sent), unit: "fakturor" },
+          { key: "underlag", href: href({ steg: "underlag" }), count: ready.length, amount: sum(ready) },
+          { key: "granska", href: href({ steg: "granska" }), count: drafts.length, amount: sum(drafts) },
+          { key: "godkanda", href: href({ steg: "godkanda" }), count: approved.length, amount: sum(approved) },
+          { key: "skickade", href: href({ steg: "skickade" }), count: sent.length, amount: sum(sent) },
         ]}
       />
 
@@ -105,9 +108,9 @@ async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "search
         {step === "underlag" && (
           <ReadyList customers={customers} month={month} periodEnd={to} billingStart={billingStart} isAdmin={isAdmin} todayISO={today} reviewHref={href({ steg: "granska" })} fortnoxConnected={fortnoxConnected} />
         )}
-        {step === "granska" && <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} emptyHref={href({ steg: "underlag" })} />}
-        {step === "godkanda" && <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} emptyHref={href({ steg: "granska" })} fortnox={fortnox} />}
-        {step === "skickade" && <InvoiceList mode="skickade" invoices={sent} isAdmin={isAdmin} emptyHref={href({ steg: "godkanda" })} />}
+        {step === "granska" && <InvoiceList mode="granska" invoices={drafts} isAdmin={isAdmin} {...next(approved.length ? "godkanda" : "underlag")} />}
+        {step === "godkanda" && <InvoiceList mode="godkanda" invoices={approved} isAdmin={isAdmin} fortnox={fortnox} {...next(drafts.length ? "granska" : "underlag")} />}
+        {step === "skickade" && <InvoiceList mode="skickade" invoices={sent} isAdmin={isAdmin} {...next(approved.length ? "godkanda" : drafts.length ? "granska" : "underlag")} />}
       </div>
     </div>
   );
