@@ -976,7 +976,7 @@ function StatusMenu({
         aria-label={tr("Status: {name}. Byt status", { name: current?.name ?? tr(STATUS_LABEL[status]) })}
         disabled={columns.length === 0}
         onClick={() => setOpen((o) => !o)}
-        className={`ml-1.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow enabled:hover:shadow-sm ${tone.tag}`}
+        className={`ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-shadow enabled:hover:shadow-sm ${tone.tag}`}
       >
         <span className={`size-2 rounded-full ${tone.dot}`} aria-hidden />
         {current?.name ?? tr(STATUS_LABEL[status])}

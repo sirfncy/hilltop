@@ -113,7 +113,7 @@ export function EpicMenu({
         title={current ? tr("Epic: {name}", { name: current.name }) : tr("Välj epic")}
         className={compact ? `flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-shadow hover:shadow-sm hover:ring-2 hover:ring-primary-200 ${
           current ? epicColor(current.color).chip : "border-dashed border-line-strong text-muted"
-        }` : `ml-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-shadow hover:shadow-sm ${
+        }` : `ml-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-shadow hover:shadow-sm ${
           current ? epicColor(current.color).chip : "border-dashed border-line-strong text-muted hover:text-ink"
         }`}
       >
