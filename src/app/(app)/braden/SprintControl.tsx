@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Flag, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { closeSprint } from "@/lib/actions/sprints";
 import type { Sprint } from "@/lib/types";
-import { dateLocale, t, type Locale } from "@/lib/i18n";
+import { t, type Locale } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
 import { SprintPickModal } from "./SprintPickModal";
 
-const shortDate = (date: string, locale: Locale) => new Date(date + "T00:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" });
 
 /**
  * Sprint för valt projekt: visar pågående sprint och låter admin/projektledare
@@ -44,19 +43,11 @@ export function SprintControl({
       setError(res.error ?? null);
     });
 
-  if (!sprint && !plannedSprint && !canManage) return <span className="text-sm text-muted">{t(locale, "Ingen pågående sprint")}</span>;
+  // Sprintens namn och slutdatum visas till vänster på brädet – här bara knapparna
+  if (!canManage) return null;
 
   return (
     <div className="relative flex min-w-0 flex-wrap items-center gap-2">
-      {sprint && (
-        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-primary-200 bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">
-          <Flag size={12} aria-hidden className="shrink-0" />
-          <span className="truncate">{sprint.name}</span>
-          {sprint.ends_on && (
-            <span className="shrink-0 whitespace-nowrap font-normal opacity-80">· {t(locale, "slutar {date}", { date: shortDate(sprint.ends_on, locale) })}</span>
-          )}
-        </span>
-      )}
       {canManage && sprint && (
         <button
           aria-busy={pending}

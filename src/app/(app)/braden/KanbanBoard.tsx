@@ -119,8 +119,6 @@ export function KanbanBoard({
   // Deluppgifternas estimat och registrerade tid räknas alltid med
   const spentOf = (c: BoardCard) => c.time_spent + (c.subtasks.spent ?? 0);
   const estimateOf = (c: BoardCard) => (c.estimate_hours ?? 0) + c.subtasks.hours;
-  const timeSpent = shownCards.reduce((sum, c) => sum + spentOf(c), 0);
-  const estimate = shownCards.reduce((sum, c) => sum + estimateOf(c), 0);
   /** Timmar kvar för korten: estimat minus registrerad tid (aldrig under noll per kort) */
   const hoursLeft = (list: BoardCard[]) => list.reduce((sum, c) => sum + Math.max(0, estimateOf(c) - spentOf(c)), 0);
 
@@ -287,14 +285,27 @@ export function KanbanBoard({
         <Notice tone="error">{error}</Notice>
       )}
 
-      {/* Sprint och tid – egen grå rad över hela bredden */}
+      {/* Sprinten – egen grå rad över hela bredden: namn och slutdatum till vänster, knappar till höger */}
       <div className="flex flex-col gap-2 rounded-lg bg-subtle px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4">
-        <p className="shrink-0 text-sm text-ink-2" title={t(locale, "Registrerad tid och estimat för ärendena som syns på brädet")}>
-          <span className="font-medium text-ink">{formatHours(timeSpent)}</span> {t(locale, "registrerat")}
-          {estimate > 0 && <span className="text-muted"> {t(locale, "av {hours} estimerat", { hours: formatHours(estimate) })}</span>}
+        <p className="flex min-w-0 items-center gap-2 text-sm">
+          {!sprintMode ? (
+            <span className="text-muted">{t(locale, "Löpande arbete – inga sprintar")}</span>
+          ) : activeSprint ? (
+            <>
+              <Flag size={14} aria-hidden className="shrink-0 text-primary" />
+              <span className="truncate font-medium text-ink">{activeSprint.name}</span>
+              {activeSprint.ends_on && (
+                <span className="shrink-0 whitespace-nowrap text-muted">
+                  · {t(locale, "slutar {date}", { date: new Date(activeSprint.ends_on + "T00:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" }) })}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-muted">{t(locale, "Ingen pågående sprint")}</span>
+          )}
         </p>
         <div className="flex min-w-0 items-center gap-2 sm:ml-auto sm:justify-end">
-          {sprintMode ? (
+          {sprintMode && (
             <>
               <SprintControl
                 projectId={projectId}
@@ -307,8 +318,6 @@ export function KanbanBoard({
                 locale={locale}
               />
             </>
-          ) : (
-            <span className="text-sm text-muted">{t(locale, "Löpande arbete – inga sprintar")}</span>
           )}
         </div>
       </div>
