@@ -555,7 +555,7 @@ function TimerItem({
           className="ml-1 inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
         >
           <Check size={15} aria-hidden />
-          {tr("Logga")}
+          {tr("Klar")}
         </button>
       </div>
       {askProject && subprojects.length > 1 && (
