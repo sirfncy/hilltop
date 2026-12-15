@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Users } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { LinkSpinner } from "@/components/Spinner";
 import { Segmented } from "@/components/Segmented";
-import { FilterMenu } from "@/components/FilterMenu";
 import { t, type Locale } from "@/lib/i18n";
 
 type Props = {
@@ -14,27 +12,21 @@ type Props = {
   anchor: string;
   prev: string;
   next: string;
-  person: string;
-  people: { id: string; name: string }[];
   isCurrent: boolean;
 };
 
 const navBtn = "inline-grid size-[34px] shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink";
 
-export function StatsToolbar({ locale, view, anchor, prev, next, person, people, isCurrent }: Props) {
-  const router = useRouter();
-  const href = (o: { vy?: string; d?: string; person?: string }) => {
+export function StatsToolbar({ locale, view, anchor, prev, next, isCurrent }: Props) {
+  const href = (o: { vy?: string; d?: string }) => {
     const p = new URLSearchParams();
     const vy = o.vy ?? view;
-    const pid = o.person ?? person;
     if (vy !== "vecka") p.set("vy", vy);
     if (o.d) p.set("d", o.d);
-    if (pid) p.set("person", pid);
     const s = p.toString();
     return `/statistik${s ? `?${s}` : ""}`;
   };
   const exportParams = new URLSearchParams({ vy: view, d: anchor });
-  if (person) exportParams.set("person", person);
   const prevLabel = t(locale, view === "vecka" ? "Förra veckan" : "Förra månaden");
   const nextLabel = t(locale, view === "vecka" ? "Nästa vecka" : "Nästa månad");
 
@@ -64,15 +56,6 @@ export function StatsToolbar({ locale, view, anchor, prev, next, person, people,
           { value: "vecka", label: t(locale, "Vecka"), href: href({ vy: "vecka", d: anchor }) },
           { value: "manad", label: t(locale, "Månad"), href: href({ vy: "manad", d: anchor }) },
         ]}
-      />
-      <FilterMenu
-        label={t(locale, "Medarbetare")}
-        icon={<Users size={14} className="shrink-0" />}
-        allLabel={t(locale, "Alla medarbetare")}
-        searchPlaceholder={t(locale, "Sök person…")}
-        value={person}
-        options={people.map((p) => ({ value: p.id, label: p.name }))}
-        onChange={(id) => router.push(href({ person: id, d: anchor === "" ? "" : anchor }))}
       />
       <a
         href={`/statistik/export?${exportParams}`}

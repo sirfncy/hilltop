@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { StatsSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
-import { getPeople } from "@/lib/data/people";
 import { billingMonthOf, getStats, parseStatsParams } from "@/lib/data/stats";
 import { getBillingStart, isBillingManager } from "@/lib/data/billing";
 import { fmtHours } from "@/lib/format";
@@ -33,8 +32,8 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
   if (!profile || !["admin", "projektledare"].includes(profile.role)) redirect("/");
   const locale = await getLocale();
   const today = todayDateInTz(await getTimeZone());
-  const { period, person } = parseStatsParams(await searchParams, today);
-  const [rows, people, billingStart, canBill] = await Promise.all([getStats(period, person, today), getPeople(), getBillingStart(), isBillingManager(profile)]);
+  const { period } = parseStatsParams(await searchParams, today);
+  const [rows, billingStart, canBill] = await Promise.all([getStats(period, null, today), getBillingStart(), isBillingManager(profile)]);
   rows.sort((a, b) => a.name.localeCompare(b.name, "sv"));
   const money = (n: number) => new Intl.NumberFormat(dateLocale(locale), { style: "currency", currency: "SEK", maximumFractionDigits: 0 }).format(n);
   const from = new Date(`${period.from}T12:00`);
@@ -69,8 +68,6 @@ async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchPara
             anchor={period.from}
             prev={period.prev}
             next={period.next}
-            person={person ?? ""}
-            people={people.map((p) => ({ id: p.id, name: p.full_name ?? p.email ?? t(locale, "Namnlös") }))}
             isCurrent={isCurrent}
           />
         }

@@ -19,18 +19,18 @@ export async function GET(req: Request) {
   if (!profile || !["admin", "projektledare"].includes(profile.role)) return new Response(tr("Ingen behörighet"), { status: 403 });
   const today = todayDateInTz(await getTimeZone());
   const sp = Object.fromEntries(new URL(req.url).searchParams);
-  const { period, person } = parseStatsParams(sp, today);
+  const { period } = parseStatsParams(sp, today);
   const file = (lines: string[][]) => {
     // BOM + semikolon så att Excel på svenska öppnar filen rätt
     const body = "\uFEFF" + lines.map((l) => l.map(esc).join(";")).join("\r\n") + "\r\n";
     return new Response(body, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="statistik-${period.view}-${period.from}${person ? "-person" : ""}.csv"`,
+        "Content-Disposition": `attachment; filename="statistik-${period.view}-${period.from}.csv"`,
       },
     });
   };
-  const rows = (await getStats(period, person, today)).sort((a, b) => a.name.localeCompare(b.name, "sv"));
+  const rows = (await getStats(period, null, today)).sort((a, b) => a.name.localeCompare(b.name, "sv"));
   const lines = [
     [tr("Projekt"), tr("Delprojekt"), tr("Kod"), tr("Planerat (h)"), tr("Arbetstimmar (h)"), tr("Debiterbart (h)"), tr("Intäkt (kr)"), tr("Fakturerat (kr)"), tr("Ej fakturerat (kr)")],
     ...rows.flatMap((r) => [
