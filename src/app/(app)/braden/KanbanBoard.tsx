@@ -118,6 +118,8 @@ export function KanbanBoard({
   const shownCards = cards.filter(visible);
   const timeSpent = shownCards.reduce((sum, c) => sum + c.time_spent, 0);
   const estimate = shownCards.reduce((sum, c) => sum + (c.estimate_hours ?? 0), 0);
+  /** Timmar kvar för korten: estimat minus registrerad tid (aldrig under noll per kort) */
+  const hoursLeft = (list: BoardCard[]) => list.reduce((sum, c) => sum + Math.max(0, (c.estimate_hours ?? 0) - c.time_spent), 0);
 
   // Personer som har ärenden på brädet
   const assigned = new Set(cards.map((c) => c.assignee_id ?? "none"));
@@ -407,6 +409,11 @@ export function KanbanBoard({
                 <StatusDot status={column.task_status} />
                 <h2 className="text-sm font-medium">{column.name}</h2>
                 <span className="text-xs text-muted">{list.length}</span>
+                {column.task_status !== "done" && hoursLeft(list) > 0 && (
+                  <span className="ml-auto text-xs tabular-nums text-muted" title={t(locale, "Estimat minus registrerad tid")}>
+                    {formatHours(hoursLeft(list))}
+                  </span>
+                )}
               </header>
 
               <ol data-dropzone="true" className="flex min-h-16 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-2">
