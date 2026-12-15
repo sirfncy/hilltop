@@ -138,7 +138,7 @@ export function TimeEntryPanel({
       }}
     >
       <fieldset disabled={locked} className="flex-1 space-y-5 px-6 py-5">
-        {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden är fakturerad och låst. Prata med ekonomi om något behöver ändras.")}</p>}
+        {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden ligger på en godkänd faktura och är låst. Prata med kundens projektledare om något behöver ändras.")}</p>}
 
         {daySuggestions.length > 0 && (
           <div>

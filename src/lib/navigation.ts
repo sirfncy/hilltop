@@ -19,6 +19,8 @@ export type NavItem = {
   icon: LucideIcon;
   /** Vilka roller som ser menyvalet. Utelämnat = alla. */
   roles?: AppRole[];
+  /** Fakturering: admin, och den som är projektledare för minst en kund. */
+  billing?: boolean;
   /** true = sidan är inte byggd än; visas nedtonad i menyn. Ta bort när sidan finns. */
   comingSoon?: boolean;
 };
@@ -31,16 +33,18 @@ export const mainNav: NavItem[] = [
   { label: "Kunder", href: "/projekt", icon: Building2 },
   { label: "Allokering", href: "/allokering", icon: Users },
   { label: "Tidrapportering", href: "/tidrapportering", icon: Clock },
-  { label: "Fakturering", href: "/fakturering", icon: Receipt, roles: ["admin", "projektledare", "ekonomi"], comingSoon: true },
+  { label: "Fakturering", href: "/fakturering", icon: Receipt, billing: true },
   { label: "Support", href: "/support", icon: LifeBuoy },
 ];
 
 /** Administration – visas under ett streck, bara för dem som har rätt roll. */
 export const adminNav: NavItem[] = [
-  { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare", "ekonomi"] },
+  { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare"] },
   { label: "Användare", href: "/anvandare", icon: UserCog, roles: ["admin"] },
 ];
 
-export function canSee(item: NavItem, role: AppRole) {
+/** `canBill` = admin, eller projektledare för minst en kund. */
+export function canSee(item: NavItem, role: AppRole, canBill = false) {
+  if (item.billing) return role === "admin" || canBill;
   return !item.roles || item.roles.includes(role);
 }

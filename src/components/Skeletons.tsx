@@ -87,7 +87,7 @@ export function ListSkeleton({ rows = 6, header = true }: { rows?: number; heade
   );
 }
 
-/** Sidor som ännu inte är byggda (Fakturering, Support): riktig rubrik och rutan med text. */
+/** Sidor som ännu inte är byggda (Support): riktig rubrik och rutan med text. */
 export function PlaceholderSkeleton({ title }: { title: string }) {
   return (
     <Status>
@@ -98,6 +98,107 @@ export function PlaceholderSkeleton({ title }: { title: string }) {
           <Skeleton className="h-3.5 w-2/3" />
           <Skeleton className="h-3.5 w-1/2" />
           <Skeleton className="h-3.5 w-3/5" />
+        </div>
+      </div>
+    </Status>
+  );
+}
+
+/* ───────────────────────── Fakturering ───────────────────────── */
+
+/** Fakturering: rubrik med månadsbläddring, fyra stegkort (≈106 px) och en tabell */
+export function BillingSkeleton() {
+  return (
+    <Status>
+      <Head
+        eyebrow
+        actions={
+          <>
+            <IconBtn />
+            <IconBtn />
+            <IconBtn />
+          </>
+        }
+      />
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex h-[106px] flex-col justify-between rounded-xl border border-line bg-surface p-4">
+            <div className="flex items-center gap-2.5">
+              <Skeleton className="size-6 rounded-full" />
+              <Skeleton className="h-3.5 w-20" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-3 w-16" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-8">
+        <Skeleton className="mb-6 h-4 w-3/5" />
+        <div className={CARD}>
+          <div className="h-[41px] border-b border-line" />
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex h-[57px] items-center gap-3 border-b border-line px-5 last:border-0">
+              <Skeleton className="size-4 rounded" />
+              <Skeleton className="size-7 rounded-full" />
+              <Skeleton className={`h-4 ${["w-32", "w-40", "w-28", "w-36"][i]}`} />
+              <Skeleton className="ml-auto h-4 w-14" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </Status>
+  );
+}
+
+/** En faktura: tillbakalänk, rubrik med ikon, raderna och uppgifterna i en sidokolumn */
+export function InvoiceSkeleton() {
+  return (
+    <Status className="space-y-6">
+      <Skeleton className="h-4 w-24" />
+      <div className="flex items-center gap-3">
+        <Skeleton className="size-11 rounded-full" />
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-48" />
+          <Skeleton className="h-3.5 w-36" />
+        </div>
+        <div className="ml-auto hidden gap-2 sm:flex">
+          <Btn w="w-36" h="h-9" />
+          <Btn w="w-36" h="h-9" />
+        </div>
+      </div>
+      <Skeleton className="h-5 w-72" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-6">
+          {[5, 7].map((rows, n) => (
+            <div key={n} className={CARD}>
+              <div className="flex h-[49px] items-center border-b border-line px-5">
+                <Skeleton className="h-4 w-28" />
+              </div>
+              {Array.from({ length: rows }, (_, i) => (
+                <div key={i} className="flex h-[45px] items-center gap-4 border-b border-line px-5 last:border-0">
+                  <Skeleton className={`h-4 ${pick(i, n)}`} />
+                  <Skeleton className="ml-auto h-4 w-12" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className={`${CARD} h-[520px]`}>
+          <div className="flex h-[49px] items-center border-b border-line px-5">
+            <Skeleton className="h-4 w-20" />
+          </div>
+          <div className="space-y-5 p-5">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-8 w-full" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </Status>

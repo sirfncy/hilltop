@@ -13,7 +13,6 @@ const ROLE: Record<Profile["role"], string> = {
   admin: "Admin",
   projektledare: "Projektledare",
   medarbetare: "Medarbetare",
-  ekonomi: "Ekonomi",
 };
 
 /**

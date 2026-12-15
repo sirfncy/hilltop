@@ -71,7 +71,7 @@ export async function cancelAbsence(id: string): Promise<Result> {
   return {};
 }
 
-/** Admin/ekonomi: godkänn eller neka. Vid nekande kan en anledning följa med (den som ansökt ser den i Inbox). */
+/** Admin: godkänn eller neka. Vid nekande kan en anledning följa med (den som ansökt ser den i Inbox). */
 export async function decideAbsence(id: string, approve: boolean, reason?: string): Promise<Result> {
   if (!isSupabaseConfigured) return {}; // demoläge: beslutet visas men sparas inte
   const tr = await getT();
@@ -87,7 +87,7 @@ export async function decideAbsence(id: string, approve: boolean, reason?: strin
   let { data, error } = await update(note ? { decision_note: note } : {});
   if (error && note) ({ data, error } = await update({})); // innan migrationen för anledning är körd
   if (error) return { error: tr("Beslutet kunde inte sparas.") };
-  if (!data?.length) return { error: tr("Bara admin och ekonomi kan besluta om ledighet – eller så är den redan beslutad.") };
+  if (!data?.length) return { error: tr("Bara admin kan besluta om ledighet – eller så är den redan beslutad.") };
   // Din notis om ansökan är nu hanterad
   await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("absence_id", id).eq("user_id", user.id).is("read_at", null);
   revalidatePath("/tidrapportering");

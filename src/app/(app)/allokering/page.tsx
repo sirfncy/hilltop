@@ -22,7 +22,7 @@ async function Allocation() {
   await connection(); // "denna vecka" räknas vid varje besök
   const profile = await getCurrentProfile();
   const isAdmin = profile?.role === "admin";
-  // Admin/projektledare planerar allokering; medarbetare och ekonomi ser bara
+  // Admin/projektledare planerar allokering; medarbetare ser bara
   const canManage = isAdmin || profile?.role === "projektledare";
   // Admin ser allas allokering, andra bara sin egen
   const view = await getAllocationView(

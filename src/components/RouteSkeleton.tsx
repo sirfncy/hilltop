@@ -6,6 +6,8 @@ import { useClientLocale } from "@/lib/clientLocale";
 import { LocaleProvider } from "./LocaleProvider";
 import {
   AllocationSkeleton,
+  BillingSkeleton,
+  InvoiceSkeleton,
   InboxSkeleton,
   ListSkeleton,
   MyWorkSkeleton,
@@ -38,7 +40,8 @@ function Skeletons() {
   if (pathname === "/statistik") return page(<StatsSkeleton />);
   if (pathname === "/anvandare") return page(<UsersSkeleton />);
   if (pathname === "/installningar") return page(<SettingsSkeleton />);
-  if (pathname === "/fakturering") return page(<PlaceholderSkeleton title="Fakturering" />);
+  if (pathname === "/fakturering") return page(<BillingSkeleton />);
+  if (pathname.startsWith("/fakturering/")) return page(<InvoiceSkeleton />);
   if (pathname === "/support") return page(<PlaceholderSkeleton title="Support" />);
   return page(<ListSkeleton />);
 }

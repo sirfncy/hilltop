@@ -22,8 +22,11 @@ export function Sidebar({
   inboxUnread = ZERO,
   starred: serverStarred = [],
   locale = "sv",
+  canBill = false,
 }: {
   profile: Profile;
+  /** Projektledare för minst en kund – ser Fakturering */
+  canBill?: boolean;
   demo: boolean;
   /** Bara under lokal utveckling: konton att växla mellan. */
   devAccounts?: Profile[] | null;
@@ -58,7 +61,7 @@ export function Sidebar({
     if (PREFETCH_ON_INTENT.has(href) && !intent.has(href)) setIntent((cur) => new Set(cur).add(href));
   };
 
-  const admin = adminNav.filter((i) => canSee(i, profile.role));
+  const admin = adminNav.filter((i) => canSee(i, profile.role, canBill));
   const renderItem = (item: NavItem) => {
     // På ett enskilt projekt är det projektet som är markerat, inte "Projekt"
     const active = item.href === "/projekt" && pathname.startsWith("/projekt/") ? false : pathname === item.href || pathname.startsWith(item.href + "/");
@@ -172,7 +175,7 @@ export function Sidebar({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-3">
-        <ul>{mainNav.filter((i) => canSee(i, profile.role)).map(renderItem)}</ul>
+        <ul>{mainNav.filter((i) => canSee(i, profile.role, canBill)).map(renderItem)}</ul>
         {admin.length > 0 && (
           <>
             <hr className="mx-3 my-4 border-t border-ink/20" />
@@ -256,7 +259,7 @@ export function ProfileMenu({ profile, demo, locale }: { profile: Profile; demo:
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{name}</span>
-          <span className="block text-xs text-muted">{profile.user_type === "kund" ? t(locale, "Kund") : profile.role === "admin" ? "Admin" : profile.role === "ekonomi" ? (locale === "en" ? "Finance" : "Ekonomi") : t(locale, "Användare")}</span>
+          <span className="block text-xs text-muted">{profile.user_type === "kund" ? t(locale, "Kund") : profile.role === "admin" ? "Admin" : t(locale, "Användare")}</span>
         </span>
         <ChevronsUpDown size={14} className="shrink-0 text-muted" />
       </button>

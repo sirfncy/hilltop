@@ -50,7 +50,7 @@ export const time: Record<string, string> = {
   "Ansökan kunde inte skickas.": "The request couldn't be sent.",
   "Den kunde inte tas bort – bara väntande, sjuk- och VAB-anmälningar går att ta bort.": "It couldn't be removed – only pending, sick and childcare (VAB) reports can be removed.",
   "Beslutet kunde inte sparas.": "The decision couldn't be saved.",
-  "Bara admin och ekonomi kan besluta om ledighet – eller så är den redan beslutad.": "Only admin and finance can decide on leave – or it has already been decided.",
+  "Bara admin kan besluta om ledighet – eller så är den redan beslutad.": "Only admins can decide on leave – or it has already been decided.",
   // Mötesrum
   "Demoläge – inga rum hämtas.": "Demo mode – no rooms are fetched.",
   "Bara admin kan hämta rum.": "Only admins can fetch rooms.",
@@ -167,7 +167,7 @@ export const time: Record<string, string> = {
   // Tidspanelen
   "Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30.": "Write how long it took, e.g. 1.5 or 1:30.",
   "Ändra tid": "Edit time",
-  "Tiden är fakturerad och låst. Prata med ekonomi om något behöver ändras.": "The time has been invoiced and is locked. Talk to finance if something needs changing.",
+  "Tiden ligger på en godkänd faktura och är låst. Prata med kundens projektledare om något behöver ändras.": "The time is on an approved invoice and is locked. Talk to the customer's project manager if something needs changing.",
   "Du kommenterade de här ärendena – har du jobbat med dem?": "You commented on these tasks – did you work on them?",
   "(valfritt)": "(optional)",
   "(krävs om kommentar saknas)": "(required unless there's a comment)",

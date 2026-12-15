@@ -57,10 +57,10 @@ Hilltop läser bara kalendern – ingenting ändras där. Du kan koppla från n�
 
 | Roll | Ser |
 |---|---|
-| `admin` | Allt, kan ändra roller |
-| `projektledare` | Allt utom att ändra fakturor |
-| `ekonomi` | Tid, fakturering, statistik |
-| `medarbetare` | Sitt eget arbete, projekt, support |
+| `admin` | Allt, kan ändra roller, all fakturering |
+| `medarbetare` (”Användare”) | Sitt eget arbete, kunder man är med i, support |
+
+Den som är **projektledare för en kund** (väljs i kundens inställningar) ser också kundens fakturering.
 
 Menyval per roll styrs i `src/lib/navigation.ts`. Dataregler (vem får läsa/ändra) ligger i SQL-filen (”Row Level Security”).
 

@@ -28,7 +28,7 @@ export default function Page({ searchParams }: PageProps<"/statistik">) {
 async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchParams">) {
   await connection();
   const profile = await getCurrentProfile();
-  if (!profile || !["admin", "projektledare", "ekonomi"].includes(profile.role)) redirect("/");
+  if (!profile || !["admin", "projektledare"].includes(profile.role)) redirect("/");
   const locale = await getLocale();
   const today = todayDateInTz(await getTimeZone());
   const { period, person } = parseStatsParams(await searchParams, today);

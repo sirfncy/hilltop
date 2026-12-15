@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   await connection();
   const tr = await getT();
   const profile = await getCurrentProfile();
-  if (!profile || !["admin", "projektledare", "ekonomi"].includes(profile.role)) return new Response(tr("Ingen behörighet"), { status: 403 });
+  if (!profile || !["admin", "projektledare"].includes(profile.role)) return new Response(tr("Ingen behörighet"), { status: 403 });
   const today = todayDateInTz(await getTimeZone());
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const { period, person } = parseStatsParams(sp, today);

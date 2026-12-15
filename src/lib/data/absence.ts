@@ -84,10 +84,10 @@ export async function getMyVacation(): Promise<VacationBalance | null> {
   return row ? { total: Number(row.total), used: Number(row.used), remaining: Number(row.remaining), periodStart: row.period_start, periodEnd: row.period_end } : null;
 }
 
-/** Admin/ekonomi: andras ansökningar som väntar på beslut. */
+/** Admin: andras ansökningar som väntar på beslut. */
 export async function getAbsenceToDecide(): Promise<Absence[] | null> {
   const me = await getCurrentProfile();
-  if (!me || (me.role !== "admin" && me.role !== "ekonomi")) return null;
+  if (!me || me.role !== "admin") return null;
   if (!isSupabaseConfigured) return [];
   const supabase = await createClient();
   const { data, error } = await supabase

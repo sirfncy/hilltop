@@ -39,7 +39,7 @@ function weekdaysInPeriod(a: Absence, from: string, to: string, dailyHours: numb
 const SUMMARY_KINDS: AbsenceKind[] = ["sjuk", "vab", "foraldraledighet", "ledighet"];
 
 /**
- * Min frånvaro – för admin/ekonomi: andras som väntar på beslut, sedan två egna sektioner:
+ * Min frånvaro – för admin: andras som väntar på beslut, sedan två egna sektioner:
  * semester (följer semesterperioden) och övrig frånvaro (sjuk, VAB m.m., följer kalenderåret – valbart).
  */
 export function AbsenceList({

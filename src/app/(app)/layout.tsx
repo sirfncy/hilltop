@@ -10,6 +10,7 @@ import { RightRail } from "@/components/RightRail";
 import { WeekGoalConfetti } from "@/components/WeekGoalConfetti";
 import { getProjects, getStarredProjects } from "@/lib/data/projects";
 import { getInboxUnread } from "@/lib/data/inbox";
+import { isBillingManager } from "@/lib/data/billing";
 import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
@@ -65,10 +66,10 @@ async function SidebarWithProfile() {
       </Providers>
     );
   }
-  const [starred, devAccounts, locale] = await Promise.all([starredP, getDevAccounts(), getLocale()]);
+  const [starred, devAccounts, locale, canBill] = await Promise.all([starredP, getDevAccounts(), getLocale(), isBillingManager(profile)]);
   return (
     <Providers sync={false}>
-      <Sidebar starred={starred} profile={profile} demo={!isSupabaseConfigured} devAccounts={devAccounts} inboxUnread={inboxUnread} locale={locale} />
+      <Sidebar starred={starred} profile={profile} canBill={canBill} demo={!isSupabaseConfigured} devAccounts={devAccounts} inboxUnread={inboxUnread} locale={locale} />
     </Providers>
   );
 }

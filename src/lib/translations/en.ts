@@ -3,8 +3,9 @@ import { projects } from "./projects";
 import { tasks } from "./tasks";
 import { time } from "./time";
 import { support } from "./support";
+import { billing } from "./billing";
 
 import { core } from "./core";
 
 // Alla engelska texter: grundlistan i core.ts plus listorna per område
-export const en: Record<string, string> = { ...common, ...projects, ...tasks, ...time, ...support, ...core };
+export const en: Record<string, string> = { ...common, ...projects, ...tasks, ...time, ...support, ...billing, ...core };

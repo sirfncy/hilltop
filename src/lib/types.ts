@@ -1,4 +1,4 @@
-export type AppRole = "admin" | "projektledare" | "medarbetare" | "ekonomi";
+export type AppRole = "admin" | "projektledare" | "medarbetare";
 
 /** Anställdas yrkesroll – styr vilken arbetstyp som är förvald vid tidrapportering. */
 export type WorkRole = "designer" | "backend" | "frontend" | "projektledare";
