@@ -500,7 +500,7 @@ function BarLabel({ name, hours }: { name: string; hours: number[] }) {
 
 /**
  * Sprinttid som stapel: räknas fram ur sprintarnas ärenden och fylls i automatiskt. Ser annorlunda
- * ut än allokeringar (neutral, streckad kant, flagga som på brädet) och går inte att dra i – tiden
+ * ut än allokeringar (neutral med streckad kant) och går inte att dra i – tiden
  * ändras i veckorutan eller genom sprinten.
  */
 function SprintBar({
@@ -541,7 +541,6 @@ function SprintBar({
           openLeft ? "rounded-l-none border-l-0" : "rounded-l-md"
         } ${openRight ? "rounded-r-none border-r-0" : "rounded-r-md"}`}
       >
-        <Flag size={11} className="shrink-0 opacity-70" aria-hidden />
         <BarLabel name={name} hours={hours} />
       </button>
     </div>
