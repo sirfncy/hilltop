@@ -95,8 +95,8 @@ export function KanbanBoard({
   const sprintMode = workMode === "sprint";
   // Sprinten som ärenden importeras till: pågående, annars den förberedda
   const importTarget = sprintMode ? (activeSprint ?? plannedSprint) : null;
-  // Sprintprojekt utan sprint: brädet är tomt och nya ärenden skapas i backloggen, inte här
-  const noSprint = sprintMode && !importTarget;
+  // Sprintprojekt utan startad sprint: brädet är tomt och nya ärenden skapas i backloggen, inte här
+  const noSprint = sprintMode && !activeSprint;
   // Riktigt kolumn-id → kolumn i vyn
   const keyOf = new Map(columns.flatMap((c) => Object.values(c.byProject).map((id) => [id, c.key] as const)));
 
@@ -347,7 +347,7 @@ export function KanbanBoard({
 
       {noSprint && (
         <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-line px-6 py-8 text-center">
-          <p className="font-medium">{t(locale, "Ingen sprint än")}</p>
+          <p className="font-medium">{t(locale, plannedSprint ? "Sprinten är inte startad" : "Ingen sprint än")}</p>
           <p className="max-w-md text-sm text-muted">
             {canManageSprint
               ? t(locale, "Brädet visar sprintens ärenden. Konfigurera en sprint och välj ärenden från backloggen.")

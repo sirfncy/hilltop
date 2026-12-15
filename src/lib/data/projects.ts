@@ -188,16 +188,13 @@ export async function getBoardView(
   const active = projectId ? sprints.find((sp) => sp.status === "active" && sp.project_id === projectId) : undefined;
   const activeSprint: Sprint | null = active ? { id: active.id, name: active.name, starts_on: active.starts_on, ends_on: active.ends_on } : null;
 
-  // Förberedd sprint som ligger först – visas på brädet tills den startas
+  // Förberedd sprint som ligger först – öppnas i Konfigurera sprint (syns inte på brädet förrän den startas)
   const planned = projectId ? sprints.find((sp) => sp.status === "planned" && sp.project_id === projectId) : undefined;
   const plannedSprint: Sprint | null = planned ? { id: planned.id, name: planned.name, starts_on: planned.starts_on, ends_on: planned.ends_on } : null;
-  const firstPlanned = new Map<string, string>();
-  for (const sp of sprints) if (sp.status === "planned" && !firstPlanned.has(sp.project_id)) firstPlanned.set(sp.project_id, sp.id);
-  const projectsWithSprints = new Set(sprints.map((sp) => sp.project_id));
   const dayAgo = Date.now() - 24 * 3600 * 1000;
 
-  // Brädet = aktiv sprint, annars den förberedda. Löpande projekt visar allt utom backloggen, och klart försvinner efter ett dygn.
-  // Ett sprintprojekt utan sprint har ett tomt bräde: allt ligger i backloggen (ett ärende finns bara på ett ställe).
+  // Brädet = den startade sprinten. Löpande projekt visar allt utom backloggen, och klart försvinner efter ett dygn.
+  // Ett sprintprojekt utan startad sprint har ett tomt bräde: förberedda sprintar och backloggen syns under Backlog.
   const visibleTasks = (tasks ?? []).filter((t) => {
     if (includeClosedSprints) return true;
     if (continuous.has(t.project_id)) {
@@ -206,7 +203,6 @@ export async function getBoardView(
       return !(t.status === "done" && t.completed_at && Date.parse(t.completed_at) < dayAgo);
     }
     if (projectsInSprint.has(t.project_id)) return t.sprint_id != null && activeIds.has(t.sprint_id);
-    if (projectsWithSprints.has(t.project_id)) return t.sprint_id != null && t.sprint_id === firstPlanned.get(t.project_id);
     return false;
   });
 
