@@ -185,7 +185,7 @@ export function SprintPickModal({
             <div role="group" aria-label={t(locale, "Förberedda sprintar")} className="flex flex-wrap items-center gap-1.5">
               {planned.map((s) => (
                 <SprintChip key={s.id} active={selected === s.id} onClick={() => choose(s.id)}>
-                  {s.name} · {(tasks ?? []).filter((x) => x.sprint_id === s.id).length}
+                  {s.name}
                 </SprintChip>
               ))}
               <SprintChip active={selected === NEW} onClick={() => choose(NEW)}>
