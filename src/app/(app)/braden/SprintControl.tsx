@@ -57,13 +57,6 @@ export function SprintControl({
           )}
         </span>
       )}
-      {!sprint && plannedSprint && (
-        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs text-ink-2">
-          <Flag size={12} aria-hidden className="shrink-0" />
-          <span className="truncate">{plannedSprint.name}</span>
-          <span className="hidden shrink-0 whitespace-nowrap text-muted sm:inline">· {t(locale, "förberedd, inte startad")}</span>
-        </span>
-      )}
       {canManage && sprint && (
         <button
           aria-busy={pending}

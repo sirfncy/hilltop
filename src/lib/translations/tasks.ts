@@ -185,7 +185,6 @@ export const tasks: Record<string, string> = {
   "Kortet flyttades, men ordningen kunde inte sparas helt.": "The card was moved, but the order couldn't be fully saved.",
   "Kortet kunde inte sparas.": "The card couldn't be saved.",
   "Ingen pågående sprint": "No active sprint",
-  "förberedd, inte startad": "prepared, not started",
   "{n} dagar kvar": "{n} days left",
   "1 dag kvar": "1 day left",
   "Sista dagen": "Last day",
