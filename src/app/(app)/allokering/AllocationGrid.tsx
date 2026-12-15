@@ -630,7 +630,7 @@ function CellPopover({
   );
 }
 
-/** Allokera tid för personen vars ruta man klickade på: kund, kommentar, timmar per vecka och en eller flera veckor. */
+/** Allokera tid för personen och veckan man klickade på: kund, ärende, kommentar och timmar. */
 function BlockDialog({
   view,
   initial,
@@ -648,8 +648,6 @@ function BlockDialog({
   const [taskId, setTaskId] = useState("");
   const [note, setNote] = useState("");
   const [hours, setHours] = useState("");
-  const [from, setFrom] = useState(initial.week);
-  const [to, setTo] = useState(initial.week);
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box);
 
@@ -659,31 +657,32 @@ function BlockDialog({
     return () => document.removeEventListener("keydown", key);
   }, [onClose]);
 
-  const starts = view.weeks.map((w) => w.start);
-  const chosen = starts.filter((w) => w >= from && w <= to);
+  // Tiden läggs alltid på veckan man öppnade (blocket kan sedan dras ut eller flyttas i rutnätet)
+  const week = view.weeks.find((w) => w.start === initial.week);
 
   function submit() {
     const h = Number(hours.replace(",", "."));
     if (!personId) return setError(tr("Välj person."));
     if (!projectId) return setError(tr("Välj en kund."));
-    if (!(h > 0)) return setError(tr("Ange timmar per vecka."));
-    if (chosen.length === 0) return setError(tr("Slutveckan kan inte vara före startveckan."));
+    if (!(h > 0)) return setError(tr("Ange timmar."));
     setError(null);
     startTransition(async () => {
-      const res = await addBlock({ userId: personId, projectId, weeks: chosen, hoursPerWeek: h, note, taskId: taskId || null });
+      const res = await addBlock({ userId: personId, projectId, weeks: [initial.week], hoursPerWeek: h, note, taskId: taskId || null });
       if (res.error) setError(res.error);
       else onClose();
     });
   }
 
-  const weekLabel = (w: AllocationWeek) => `${tr("v. {n}", { n: w.number })} · ${w.label}`;
   const field = "w-full rounded-lg border border-line bg-transparent px-3 py-2 outline-none focus:border-primary";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={tr("Allokera tid")} tabIndex={-1} className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-lg">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-medium text-ink">{tr("Allokera tid")}</h2>
+          <h2 className="flex items-baseline gap-2 font-display text-lg font-medium text-ink">
+            {tr("Allokera tid")}
+            {week && <span className="text-sm font-normal text-muted">{tr("v. {n}", { n: week.number })} · {week.label}</span>}
+          </h2>
           <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={16} />
           </button>
@@ -722,40 +721,8 @@ function BlockDialog({
               className={`mt-1 ${field} placeholder:text-muted`}
             />
           </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm text-ink-2">
-              {tr("Från vecka")}
-              <select
-                value={from}
-                disabled={pending}
-                onChange={(e) => {
-                  setFrom(e.target.value);
-                  if (to < e.target.value) setTo(e.target.value);
-                }}
-                className={`mt-1 ${field}`}
-              >
-                {view.weeks.map((w) => (
-                  <option key={w.start} value={w.start}>
-                    {weekLabel(w)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm text-ink-2">
-              {tr("Till och med")}
-              <select value={to} disabled={pending} onChange={(e) => setTo(e.target.value)} className={`mt-1 ${field}`}>
-                {view.weeks
-                  .filter((w) => w.start >= from)
-                  .map((w) => (
-                    <option key={w.start} value={w.start}>
-                      {weekLabel(w)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          </div>
           <label className="block text-sm text-ink-2">
-            {tr("Timmar per vecka")}
+            {tr("Timmar")}
             <input
               inputMode="decimal"
               value={hours}
@@ -770,11 +737,7 @@ function BlockDialog({
 
         {error && <Notice tone="error" className="mt-4">{error}</Notice>}
 
-        <div className="mt-6 flex items-center justify-between gap-3">
-          <span className="text-xs text-muted">
-            {chosen.length > 1 ? tr("{n} veckor", { n: chosen.length }) : chosen.length === 1 ? tr("1 vecka") : ""}
-            {chosen.length > 0 && Number(hours.replace(",", ".")) > 0 ? ` · ${tr("{n} h totalt", { n: num(chosen.length * Number(hours.replace(",", "."))) })}` : ""}
-          </span>
+        <div className="mt-6 flex items-center justify-end gap-3">
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-ink-2 hover:bg-subtle">
               {tr("Avbryt")}
