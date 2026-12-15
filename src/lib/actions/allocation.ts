@@ -95,6 +95,24 @@ export async function resizeBlock(id: string, from: string, to: string): Promise
   return {};
 }
 
+/** Flyttar hela blocket (alla dess veckor) så att det börjar veckan `from`. Timmarna per vecka följer med. */
+export async function moveBlock(id: string, from: string): Promise<Result> {
+  const tr = await getT();
+  if (!id) return { error: tr("Okänd blockad.") };
+  if (!DATE.test(from)) return { error: tr("Ogiltig vecka.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – allokeringar sparas inte.") };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("move_allocation_group", { p_id: id, p_from: from });
+  if (error) {
+    console.error("moveBlock:", error.message);
+    const known = ["Blocket finns inte längre. Ladda om sidan.", "Blocket kan inte börja i en vecka som redan varit.", "Ett block som redan har börjat kan inte flyttas."];
+    return { error: tr(known.includes(error.message) ? error.message : SAVE_ERROR) };
+  }
+  revalidatePath("/allokering");
+  return {};
+}
+
 export async function deleteBlock(id: string): Promise<Result> {
   return updateBlock(id, 0);
 }

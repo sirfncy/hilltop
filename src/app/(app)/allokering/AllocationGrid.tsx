@@ -6,7 +6,7 @@ import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchSelect } from "@/components/SearchSelect";
 import { Avatar } from "@/components/AssigneeMenu";
-import { addBlock, resizeBlock, saveSprintHours, updateBlock } from "@/lib/actions/allocation";
+import { addBlock, moveBlock, resizeBlock, saveSprintHours, updateBlock } from "@/lib/actions/allocation";
 import { dragSpan, packLanes, spreadHours, weekAt, type AllocationGroup } from "@/lib/allocationGroups";
 import type { AllocationItem, AllocationPerson, AllocationView, AllocationWeek } from "@/lib/data/allocation";
 import { Notice } from "@/components/Notice";
@@ -182,7 +182,8 @@ function useIsMobile() {
 type Span = { first: number; last: number };
 /** Höjd per bana: stapel 28 px + 4 px luft */
 const LANE = 32;
-type Drag = Span & { key: string; edge: "start" | "end"; pointerId: number; left: number; width: number; moved: boolean };
+/** edge "move" = hela blocket dras; `grab` är veckan man tog tag i och `x` var pekaren började */
+type Drag = Span & { key: string; edge: "start" | "end" | "move"; pointerId: number; left: number; width: number; moved: boolean; grab: number; x: number };
 
 /**
  * Allokeringsblocken som staplar under personens veckor. Kanterna går att dra (eller flytta med
@@ -214,6 +215,8 @@ function BlockLanes({
   // Det nya spannet visas direkt, tills servern skickat tillbaka de nya veckorna
   const [saved, setSaved] = useOptimistic<Record<string, Span>, { key: string; span: Span }>({}, (prev, { key, span }) => ({ ...prev, [key]: span }));
   const lastIndex = weeks.length - 1;
+  // Ett block kan inte flyttas till en vecka som redan varit
+  const minStart = Math.max(0, weeks.findIndex((w) => w.current));
 
   // Esc avbryter en pågående dragning
   const dragging = drag !== null;
@@ -235,11 +238,20 @@ function BlockLanes({
   );
 
   /** Har blocket en kant här att dra i? Inte om den ligger utanför de visade veckorna eller blocket började tidigare. */
-  const handleEdge = (g: AllocationGroup, edge: Drag["edge"]) =>
+  const handleEdge = (g: AllocationGroup, edge: "start" | "end") =>
     edge === "start" ? g.first >= offset && !g.startsBefore : g.last <= offset + count - 1 && !g.endsAfter;
 
-  function commit(g: AllocationGroup, span: Span) {
+  function commit(g: AllocationGroup, span: Span, move = false) {
     if (span.first === g.first && span.last === g.last) return;
+    if (move) {
+      onError(null);
+      startTransition(async () => {
+        setSaved({ key: g.key, span });
+        const res = await moveBlock(g.anchorId, weeks[span.first].start);
+        if (res.error) onError(res.error);
+      });
+      return;
+    }
     if (!spreadHours(total(g), span.last - span.first + 1)) return onError(tr("För lite tid för att fördela på så många veckor."));
     onError(null);
     startTransition(async () => {
@@ -261,13 +273,22 @@ function BlockLanes({
     } catch {
       // pekaren finns inte längre (t.ex. avbruten beröring) – dragningen fungerar ändå så länge den är över handtaget
     }
-    setDrag({ key: g.key, edge, first: g.first, last: g.last, pointerId: e.pointerId, left: rect.left, width: rect.width / count, moved: false });
+    const grab = offset + weekAt(e.clientX, rect.left, rect.width / count, -offset, lastIndex - offset);
+    setDrag({ key: g.key, edge, first: g.first, last: g.last, pointerId: e.pointerId, left: rect.left, width: rect.width / count, moved: false, grab, x: e.clientX });
   }
 
   function move(e: React.PointerEvent, g: AllocationGroup) {
     if (!drag || drag.pointerId !== e.pointerId) return;
     // Index bland alla veckor; utanför de visade veckorna (mobil) räknas veckorna vidare
     const target = offset + weekAt(e.clientX, drag.left, drag.width, -offset, lastIndex - offset);
+    if (drag.edge === "move") {
+      // Hela blocket: flytta lika många veckor som pekaren, men inte före första möjliga veckan eller efter den sista
+      const len = g.last - g.first;
+      const first = Math.max(minStart, Math.min(lastIndex - len, g.first + (target - drag.grab)));
+      const moved = drag.moved || Math.abs(e.clientX - drag.x) > 4;
+      if (first !== drag.first || moved !== drag.moved) setDrag({ ...drag, first, last: first + len, moved });
+      return;
+    }
     const span = dragSpan(drag.edge, g.first, g.last, target, 0, lastIndex);
     if (span.first !== drag.first || span.last !== drag.last) setDrag({ ...drag, ...span, moved: true });
   }
@@ -275,10 +296,21 @@ function BlockLanes({
   function up(e: React.PointerEvent, g: AllocationGroup) {
     if (!drag || drag.pointerId !== e.pointerId) return;
     setDrag(null);
+    if (drag.edge === "move") {
+      // Ingen rörelse = ett vanligt klick: öppna veckan man klickade på
+      if (!drag.moved) {
+        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        const from = Math.max(g.first, offset);
+        const to = Math.min(g.last, offset + count - 1);
+        onOpen(weeks[from + weekAt(e.clientX, r.left, r.width / (to - from + 1), 0, to - from)], r);
+        return;
+      }
+      return commit(g, drag, true);
+    }
     commit(g, drag);
   }
 
-  function onKey(e: React.KeyboardEvent, g: AllocationGroup, edge: Drag["edge"]) {
+  function onKey(e: React.KeyboardEvent, g: AllocationGroup, edge: "start" | "end") {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     if (pending) return;
@@ -304,7 +336,9 @@ function BlockLanes({
             const hoursLabel = weeksCount > 1 ? tr("{n} h/v", { n: num(perWeek) }) : tr("{n} h", { n: num(total(g)) });
             const range = weeksCount > 1 ? tr("v. {a}–{b}", { a: weeks[first].number, b: weeks[last].number }) : tr("v. {n}", { n: weeks[first].number });
             const resizable = canManage && g.resizable;
-            const handle = (edge: Drag["edge"]) => (
+            // Hela blocket går att flytta om det inte redan har börjat
+            const movable = resizable && !g.startsBefore && g.first >= minStart;
+            const handle = (edge: "start" | "end") => (
               <span
                 role="slider"
                 tabIndex={0}
@@ -342,15 +376,21 @@ function BlockLanes({
                   type="button"
                   aria-busy={busy}
                   aria-label={tr("{name}, {range}, {hours}", { name, range, hours: hoursLabel })}
-                  title={[name, g.note, range].filter(Boolean).join(" · ")}
+                  title={[name, g.note, range, movable ? tr("Dra för att flytta, klicka för att öppna veckan") : null].filter(Boolean).join(" · ")}
+                  onPointerDown={movable ? (e) => down(e, g, "move") : undefined}
+                  onPointerMove={movable ? (e) => move(e, g) : undefined}
+                  onPointerUp={movable ? (e) => up(e, g) : undefined}
+                  onPointerCancel={movable ? () => setDrag(null) : undefined}
                   onClick={(e) => {
+                    // Musklick sköts av pointerup när blocket går att flytta; tangentbordet (Enter/mellanslag) kommer hit
+                    if (movable && e.detail !== 0) return;
                     const r = e.currentTarget.getBoundingClientRect();
                     const i = from + weekAt(e.clientX, r.left, r.width / (to - from + 1), 0, to - from);
                     onOpen(weeks[i], r);
                   }}
                   className={`flex size-full items-center gap-2 border border-primary-200 bg-primary-soft px-2.5 text-left text-xs text-primary transition-shadow hover:border-primary/40 ${
                     openLeft ? "rounded-l-none border-l-0" : "rounded-l-md"
-                  } ${openRight ? "rounded-r-none border-r-0" : "rounded-r-md"} ${isDragged ? "shadow-md ring-2 ring-primary/30" : ""} ${resizable ? "sm:px-3" : ""}`}
+                  } ${openRight ? "rounded-r-none border-r-0" : "rounded-r-md"} ${isDragged ? "shadow-md ring-2 ring-primary/30" : ""} ${resizable ? "sm:px-3" : ""} ${movable ? (isDragged && drag.edge === "move" && drag.moved ? "cursor-grabbing" : "cursor-grab") : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
                   <span className="shrink-0 tabular-nums opacity-80">{isDragged ? `${range} · ${hoursLabel}` : hoursLabel}</span>

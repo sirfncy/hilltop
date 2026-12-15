@@ -273,6 +273,8 @@ export const time: Record<string, string> = {
   "{name}, {range}, {hours}": "{name}, {range}, {hours}",
   "Blocket finns inte längre. Ladda om sidan.": "The block no longer exists. Reload the page.",
   "Blocket kan inte börja i en vecka som redan varit.": "The block can't start in a week that has passed.",
+  "Ett block som redan har börjat kan inte flyttas.": "A block that has already started can't be moved.",
+  "Dra för att flytta, klicka för att öppna veckan": "Drag to move, click to open the week",
   "För lite tid för att fördela på så många veckor.": "Too little time to spread over that many weeks.",
   "Ett block kan vara högst 52 veckor.": "A block can be at most 52 weeks.",
   "{name}, vecka {n}": "{name}, week {n}",
