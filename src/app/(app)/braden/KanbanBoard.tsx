@@ -116,10 +116,13 @@ export function KanbanBoard({
 
   // Tid för det som syns på brädet
   const shownCards = cards.filter(visible);
-  const timeSpent = shownCards.reduce((sum, c) => sum + c.time_spent, 0);
-  const estimate = shownCards.reduce((sum, c) => sum + (c.estimate_hours ?? 0), 0);
+  // Deluppgifternas estimat och registrerade tid räknas alltid med
+  const spentOf = (c: BoardCard) => c.time_spent + (c.subtasks.spent ?? 0);
+  const estimateOf = (c: BoardCard) => (c.estimate_hours ?? 0) + c.subtasks.hours;
+  const timeSpent = shownCards.reduce((sum, c) => sum + spentOf(c), 0);
+  const estimate = shownCards.reduce((sum, c) => sum + estimateOf(c), 0);
   /** Timmar kvar för korten: estimat minus registrerad tid (aldrig under noll per kort) */
-  const hoursLeft = (list: BoardCard[]) => list.reduce((sum, c) => sum + Math.max(0, (c.estimate_hours ?? 0) - c.time_spent), 0);
+  const hoursLeft = (list: BoardCard[]) => list.reduce((sum, c) => sum + Math.max(0, estimateOf(c) - spentOf(c)), 0);
 
   // Personer som har ärenden på brädet
   const assigned = new Set(cards.map((c) => c.assignee_id ?? "none"));

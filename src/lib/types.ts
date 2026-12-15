@@ -121,7 +121,8 @@ export type BoardCard = {
   priority: Priority;
   ai_generated: boolean;
   /** Deluppgifter: antal, antal klara och summa estimat */
-  subtasks: { total: number; done: number; hours: number };
+  /** Deluppgifter: antal, klara, estimat och registrerad tid (spent) */
+  subtasks: { total: number; done: number; hours: number; spent?: number };
   /** När ärendet skapades (ISO) och antal kommentarer – visas i tabellvyn */
   created_at?: string;
   comment_count?: number;

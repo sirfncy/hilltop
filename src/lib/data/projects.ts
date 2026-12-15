@@ -214,7 +214,7 @@ export async function getBoardView(
     const ids = visibleTasks.map((t) => t.id);
     const [{ data: totals, error: timeError }, { data: subRows }, { data: commentRows }] = await Promise.all([
       supabase.rpc("task_time_totals", { task_ids: ids }),
-      supabase.from("tasks").select("parent_id, status, estimate_hours").in("parent_id", ids),
+      supabase.from("tasks").select("id, parent_id, status, estimate_hours").in("parent_id", ids),
       supabase.from("task_comments").select("task_id").in("task_id", ids),
     ]);
     for (const row of commentRows ?? []) commentsByTask.set(row.task_id, (commentsByTask.get(row.task_id) ?? 0) + 1);
@@ -226,6 +226,16 @@ export async function getBoardView(
       if (sub.status === "done") agg.done += 1;
       agg.hours += Number(sub.estimate_hours ?? 0);
       subsByTask.set(sub.parent_id!, agg);
+    }
+    // Registrerad tid på deluppgifterna – räknas in i ärendets "timmar kvar"
+    const subIds = (subRows ?? []).map((s) => s.id);
+    if (subIds.length) {
+      const parentOf = new Map((subRows ?? []).map((s) => [s.id, s.parent_id!]));
+      const { data: subTotals } = await supabase.rpc("task_time_totals", { task_ids: subIds });
+      for (const row of (subTotals ?? []) as { task_id: string; hours: number | string }[]) {
+        const agg = subsByTask.get(parentOf.get(row.task_id)!);
+        if (agg) agg.spent = (agg.spent ?? 0) + Number(row.hours);
+      }
     }
   }
 
