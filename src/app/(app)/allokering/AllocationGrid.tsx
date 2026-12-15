@@ -128,6 +128,11 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
                         <td colSpan={count} className="px-1 pb-2">
                           <BlockLanes
                             groups={groups}
+                            hoursAt={(projectId, i) => {
+                              // Samma siffra som raden i veckorutan: kundens sprinttid + allokeringar den veckan
+                              const it = itemsFor(person.id, view.weeks[i].start).find((x) => x.projectId === projectId);
+                              return it ? it.sprint + it.block : 0;
+                            }}
                             weeks={view.weeks}
                             offset={offset}
                             count={count}
@@ -199,8 +204,11 @@ function BlockLanes({
   canManage,
   onError,
   onOpen,
+  hoursAt,
 }: {
   groups: AllocationGroup[];
+  /** Kundens timmar en vecka (index bland alla veckor) – samma som i veckorutan */
+  hoursAt: (projectId: string, weekIndex: number) => number;
   weeks: AllocationWeek[];
   offset: number;
   count: number;
@@ -334,7 +342,17 @@ function BlockLanes({
             const isDragged = drag?.key === g.key;
             const spread = spreadHours(total(g), weeksCount);
             const perWeek = (spread ?? g.hours).reduce((s, h) => s + h, 0) / weeksCount;
-            const hoursLabel = weeksCount > 1 ? tr("{n} h/v", { n: num(perWeek) }) : tr("{n} h", { n: num(total(g)) });
+            // Medan blocket dras eller sparas visas den nya fördelningen; annars veckans faktiska timmar
+            const preview = isDragged || busy;
+            const weekHours = Array.from({ length: to - from + 1 }, (_, k) => hoursAt(g.projectId, from + k));
+            const allSame = weekHours.every((h) => Math.abs(h - weekHours[0]) < 0.01);
+            const hoursLabel = preview
+              ? weeksCount > 1
+                ? tr("{n} h/v", { n: num(perWeek) })
+                : tr("{n} h", { n: num(total(g)) })
+              : allSame
+                ? tr(weekHours.length > 1 ? "{n} h/v" : "{n} h", { n: num(weekHours[0]) })
+                : weekHours.map((h, k) => tr("v. {n}: {h} h", { n: weeks[from + k].number, h: num(h) })).join(", ");
             const range = weeksCount > 1 ? tr("v. {a}–{b}", { a: weeks[first].number, b: weeks[last].number }) : tr("v. {n}", { n: weeks[first].number });
             const resizable = canManage && g.resizable;
             // Hela blocket går att flytta om det inte redan har börjat
@@ -393,8 +411,22 @@ function BlockLanes({
                     openLeft ? "rounded-l-none border-l-0" : "rounded-l-md"
                   } ${openRight ? "rounded-r-none border-r-0" : "rounded-r-md"} ${isDragged ? "shadow-md ring-2 ring-primary/30" : ""} ${resizable ? "sm:px-3" : ""} ${movable ? (isDragged && drag.edge === "move" && drag.moved ? "cursor-grabbing" : "cursor-grab") : ""}`}
                 >
-                  <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
-                  <span className="shrink-0 tabular-nums opacity-80">{isDragged ? `${range} · ${hoursLabel}` : hoursLabel}</span>
+                  {preview || allSame ? (
+                    <>
+                      <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+                      <span className="shrink-0 tabular-nums opacity-80">{isDragged ? `${range} · ${hoursLabel}` : hoursLabel}</span>
+                    </>
+                  ) : (
+                    // Olika timmar olika veckor: varje veckas siffra står under sin vecka, precis som i veckorutan
+                    <span className="grid min-w-0 flex-1 items-center" style={{ gridTemplateColumns: `repeat(${weekHours.length}, minmax(0, 1fr))` }}>
+                      {weekHours.map((h, k) => (
+                        <span key={k} className="flex min-w-0 items-center gap-2 pr-2">
+                          {k === 0 && <span className="min-w-0 flex-1 truncate font-medium">{name}</span>}
+                          <span className="ml-auto shrink-0 tabular-nums opacity-80">{tr("{n} h", { n: num(h) })}</span>
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </button>
                 {/* Handtagen avgörs av blockets sparade spann: drar man förbi de synliga veckorna (mobil) ligger
                     handtaget kvar vid kanten, annars tappar man fingret mitt i dragningen */}

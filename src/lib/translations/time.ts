@@ -265,6 +265,7 @@ export const time: Record<string, string> = {
   Person: "Person",
   "v. {n}": "w. {n}",
   "{n} h/v": "{n} h/w",
+  "v. {n}: {h} h": "w. {n}: {h} h",
   "{n} h": "{n} h",
   "v. {a}–{b}": "w. {a}–{b}",
   "Föregående veckor": "Previous weeks",
