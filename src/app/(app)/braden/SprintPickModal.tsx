@@ -5,11 +5,11 @@ import { createPortal } from "react-dom";
 import { GripVertical, Minus, Plus, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { Notice } from "@/components/Notice";
-import { TaskSearch, matchesSearch } from "@/components/PersonFilter";
+import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { formatHours } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
 import { startSprint } from "@/lib/actions/sprints";
-import { getSprintPrep, saveSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
+import { getSprintPrep, saveSprintPrep, type PrepColumn, type PrepTask } from "@/lib/actions/sprintPrep";
 import type { Person, Sprint } from "@/lib/types";
 
 type Zone = "sprint" | "backlog";
@@ -48,6 +48,9 @@ export function SprintPickModal({
   // Vilken sprint varje ärende ligger i (null = backloggen)
   const [placed, setPlaced] = useState<Record<string, string | null>>({});
   const [planned, setPlanned] = useState<{ id: string; name: string; ends_on: string | null }[]>([]);
+  const [columns, setColumns] = useState<PrepColumn[]>([]);
+  // Personer att visa sprintens timmar för (tomt = alla)
+  const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
   // Sprinten som konfigureras: en förberedd (dess id) eller "new" = en ny
   const [selected, setSelected] = useState<string>(plannedSprint?.id ?? NEW);
   const [name, setName] = useState(plannedSprint?.name ?? `Sprint ${sprintCount + 1}`);
@@ -67,6 +70,7 @@ export function SprintPickModal({
       if (!alive) return;
       setTasks(d.backlog);
       setPlanned(d.planned);
+      setColumns(d.columns);
       setPlaced(Object.fromEntries(d.backlog.map((x) => [x.id, x.sprint_id])));
     });
     return () => {
@@ -82,7 +86,19 @@ export function SprintPickModal({
 
   const sprintTasks = useMemo(() => (tasks ?? []).filter((x) => placed[x.id] === selected), [tasks, placed, selected]);
   const backlogTasks = useMemo(() => (tasks ?? []).filter((x) => !placed[x.id] && matchesSearch(x, query)), [tasks, placed, query]);
-  const hours = sprintTasks.reduce((s, x) => s + x.hours, 0);
+  // Personfiltret gäller sprintens lista och timmar
+  const sprintPeople = useMemo(() => new Set(sprintTasks.map((x) => x.assignee_id ?? "none")), [sprintTasks]);
+  // Personer som inte längre har något i sprinten räknas inte (annars blir listan tom utan förklaring)
+  const activeFilter = [...personFilter].filter((id) => sprintPeople.has(id));
+  const shownSprint = activeFilter.length ? sprintTasks.filter((x) => activeFilter.includes(x.assignee_id ?? "none")) : sprintTasks;
+  // Timmar kvar (estimat minus registrerat) per kolumn på brädet: Att göra, Pågår, Granskning …
+  const left = (x: PrepTask) => Math.max(0, x.hours - x.spent);
+  const firstColumn = columns[0]?.id;
+  const byColumn = columns.map((c) => ({
+    ...c,
+    hours: shownSprint.filter((x) => (columns.some((k) => k.id === x.column_id) ? x.column_id : firstColumn) === c.id).reduce((sum, x) => sum + left(x), 0),
+  }));
+  const hoursLeft = shownSprint.reduce((sum, x) => sum + left(x), 0);
 
   const place = (id: string, zone: Zone) => setPlaced((prev) => ({ ...prev, [id]: zone === "sprint" ? selected : null }));
 
@@ -208,10 +224,24 @@ export function SprintPickModal({
                 aria-label={t(locale, "Slutdatum")}
                 className="min-w-0 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink outline-none focus:border-primary"
               />
-              <span className="w-full text-sm text-ink-2 sm:ml-auto sm:w-auto">
-                {sprintTasks.length} {sprintTasks.length === 1 ? t(locale, "ärende") : t(locale, "ärenden")} · {formatHours(hours)}
-              </span>
             </div>
+            {sprintTasks.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <PersonFilter people={people} assigned={sprintPeople} value={personFilter} onChange={setPersonFilter} />
+                <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm sm:ml-auto">
+                  {byColumn.map((c) => (
+                    <div key={c.id} className="flex items-baseline gap-1.5">
+                      <dt className="text-muted">{c.name}</dt>
+                      <dd className="font-medium tabular-nums">{formatHours(c.hours)}</dd>
+                    </div>
+                  ))}
+                  <div className="flex items-baseline gap-1.5 border-l border-line pl-5">
+                    <dt className="text-muted">{t(locale, "Kvar")}</dt>
+                    <dd className="font-medium tabular-nums">{formatHours(hoursLeft)}</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
             <ul className={`mt-2 flex min-h-20 flex-col divide-y divide-line rounded-xl border border-dashed bg-surface ${over === "sprint" ? "border-primary" : "border-line"}`}>
               {!tasks && <li className="flex flex-1 items-center justify-center px-5 py-3 text-center text-sm text-muted">{t(locale, "Hämtar backloggen…")}</li>}
               {tasks && sprintTasks.length === 0 && (
@@ -219,7 +249,7 @@ export function SprintPickModal({
                   {canDrag ? t(locale, "Dra hit ärenden från backloggen.") : t(locale, "Lägg till ärenden från backloggen med +.")}
                 </li>
               )}
-              {sprintTasks.map((x) => row(x, "sprint"))}
+              {shownSprint.map((x) => row(x, "sprint"))}
             </ul>
           </section>
 

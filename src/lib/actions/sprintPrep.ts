@@ -20,18 +20,26 @@ export type PrepTask = {
   sprint_id: string | null;
   /** Löpande kunder: ligger i backloggen (inte på brädet) */
   in_backlog: boolean;
+  /** Brädkolumnen ärendet står i (t.ex. "Pågår") */
+  column_id: string | null;
+  /** Registrerad tid (godkänd) på ärendet och dess deluppgifter */
+  spent: number;
 };
+
+/** Brädets kolumner som inte betyder klart – för "timmar kvar" per kolumn */
+export type PrepColumn = { id: string; name: string };
 
 export type PrepData = {
   backlog: PrepTask[];
+  columns: PrepColumn[];
   planned: { id: string; name: string; ends_on: string | null }[];
 };
 
 /** Backloggen och de planerade sprintarna för ett projekt – underlag för att förbereda en sprint. */
 export async function getSprintPrep(projectId: string): Promise<PrepData> {
-  if (!isSupabaseConfigured) return { backlog: [], planned: [] };
+  if (!isSupabaseConfigured) return { backlog: [], planned: [], columns: [] };
   const supabase = await createClient();
-  const [{ data: planned }, { data: project }] = await Promise.all([
+  const [{ data: planned }, { data: project }, { data: boards }] = await Promise.all([
     supabase
       .from("sprints")
       .select("id, name, ends_on")
@@ -39,12 +47,17 @@ export async function getSprintPrep(projectId: string): Promise<PrepData> {
       .eq("status", "planned")
       .order("starts_on", { ascending: true, nullsFirst: false }),
     supabase.from("projects").select("code").eq("id", projectId).maybeSingle(),
+    supabase.from("boards").select("board_columns(id, name, position, task_status)").eq("project_id", projectId).order("created_at").limit(1),
   ]);
+  const columns = ((boards?.[0]?.board_columns ?? []) as { id: string; name: string; position: number; task_status: string | null }[])
+    .filter((c) => c.task_status !== "done")
+    .sort((a, b) => a.position - b.position)
+    .map((c) => ({ id: c.id, name: c.name }));
   const plannedIds = (planned ?? []).map((s) => s.id);
 
   let query = supabase
     .from("tasks")
-    .select("id, number, title, estimate_hours, assignee_id, epic_id, sprint_id, in_backlog, jira_issue_key, epics(name)")
+    .select("id, number, title, estimate_hours, assignee_id, epic_id, sprint_id, in_backlog, board_column_id, jira_issue_key, epics(name)")
     .eq("project_id", projectId)
     .is("parent_id", null)
     .neq("status", "done")
@@ -54,14 +67,23 @@ export async function getSprintPrep(projectId: string): Promise<PrepData> {
 
   const ids = (tasks ?? []).map((t) => t.id);
   const subHours = new Map<string, number>();
+  const spent = new Map<string, number>();
   if (ids.length) {
-    const { data: subs } = await supabase.from("tasks").select("parent_id, estimate_hours").in("parent_id", ids);
+    const { data: subs } = await supabase.from("tasks").select("id, parent_id, estimate_hours").in("parent_id", ids);
     for (const s of subs ?? []) subHours.set(s.parent_id!, (subHours.get(s.parent_id!) ?? 0) + Number(s.estimate_hours ?? 0));
+    // Registrerad tid på ärendet och dess deluppgifter räknas på ärendet
+    const parentOf = new Map((subs ?? []).map((s) => [s.id, s.parent_id!]));
+    const { data: totals } = await supabase.rpc("task_time_totals", { task_ids: [...ids, ...parentOf.keys()] });
+    for (const row of (totals ?? []) as { task_id: string; hours: number | string }[]) {
+      const id = parentOf.get(row.task_id) ?? row.task_id;
+      spent.set(id, (spent.get(id) ?? 0) + Number(row.hours));
+    }
   }
 
   const code = project?.code ?? null;
   return {
     planned: (planned ?? []) as PrepData["planned"],
+    columns,
     backlog: (tasks ?? []).map((t) => ({
       id: t.id,
       key: t.jira_issue_key ?? (code && t.number ? `${code}-${t.number}` : null),
@@ -72,6 +94,8 @@ export async function getSprintPrep(projectId: string): Promise<PrepData> {
       epic_name: (t.epics as unknown as { name: string } | null)?.name ?? null,
       sprint_id: t.sprint_id,
       in_backlog: Boolean(t.in_backlog),
+      column_id: t.board_column_id,
+      spent: spent.get(t.id) ?? 0,
     })),
   };
 }

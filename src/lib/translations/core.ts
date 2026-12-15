@@ -31,6 +31,7 @@ export const core: Record<string, string> = {
   "Konfigurera sprint": "Configure sprint",
   "Ingen sprint än": "No sprint yet",
   "Sprinten är inte startad": "The sprint hasn't started",
+  "Kvar": "Left",
   "Brädet visar sprintens ärenden. Konfigurera en sprint och välj ärenden från backloggen.": "The board shows the sprint's tasks. Configure a sprint and pick tasks from the backlog.",
   "Brädet visar sprintens ärenden. Allt annat ligger i backloggen.": "The board shows the sprint's tasks. Everything else is in the backlog.",
   Slutdatum: "End date",
