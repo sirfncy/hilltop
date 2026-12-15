@@ -187,8 +187,29 @@ export function TaskPanel({
   };
 
   const handleStopOrAskSubproject = () => {
-    if ((detail?.subprojects.length ?? 0) > 1) setStoppingTimer(true);
+    // Valdes projektet redan när klockan startades loggas tiden direkt
+    if ((detail?.subprojects.length ?? 0) > 1 && !timerSubproject) setStoppingTimer(true);
     else handleStopTimer();
+  };
+
+  const closeQuickEntry = () => {
+    setQuickEntry(false);
+    setQuickHours("");
+    setQuickSubproject("");
+    setQuickError(null);
+  };
+
+  /** "Starta klocka" i registreringsrutan: ett valt projekt följer med till när klockan stoppas */
+  const startTimerFromQuick = async () => {
+    setTimerBusy(true);
+    const res = await startTaskTimer(card.id);
+    setTimerBusy(false);
+    // Gick det inte stannar rutan kvar, så att det man skrivit inte försvinner
+    if (res.error) return setQuickError(res.error);
+    setTimerSubproject(quickSubproject);
+    closeQuickEntry();
+    notifyTimersChanged();
+    await reload();
   };
 
   const handleDiscardTimer = async () => {
@@ -607,183 +628,168 @@ export function TaskPanel({
               </Field>
 
               <Field label={tr("Tid registrerad")}>
-                <div className="flex h-7 flex-wrap items-center gap-1.5">
-                  {timer && canLogTime ? (
-                    <>
-                      <span className="font-mono text-sm tabular-nums">{formatElapsed(elapsedSeconds)}</span>
-                      {stoppingTimer ? (
-                        <>
-                          <select
-                            value={timerSubproject}
-                            onChange={(e) => setTimerSubproject(e.target.value)}
-                            aria-label={tr("Projekt")}
-                            className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs outline-none focus:border-primary"
-                          >
-                            <option value="">{tr("Välj projekt…")}</option>
-                            {detail?.subprojects.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            onClick={handleStopTimer}
-                            disabled={timerBusy || !timerSubproject}
-                            className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
-                          >
-                            {tr("Logga")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setStoppingTimer(false)}
-                            aria-label={tr("Avbryt")}
-                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
-                          >
-                            <X size={14} />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          {timer.status === "running" ? (
-                            <button
-                              type="button"
-                              onClick={handlePauseTimer}
-                              disabled={timerBusy}
-                              aria-label={tr("Pausa klockan")}
-                              title={tr("Pausa klockan")}
-                              className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
-                            >
-                              <Pause size={14} />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={handleStartTimer}
-                              disabled={timerBusy}
-                              aria-label={tr("Återuppta klockan")}
-                              title={tr("Återuppta klockan")}
-                              className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
-                            >
-                              <Play size={14} />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={handleStopOrAskSubproject}
-                            disabled={timerBusy}
-                            aria-label={tr("Logga tid och stoppa klockan")}
-                            title={tr("Logga tid och stoppa klockan")}
-                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-primary"
-                          >
-                            <Check size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleDiscardTimer}
-                            disabled={timerBusy}
-                            aria-label={tr("Ta bort klockan utan att logga tid")}
-                            title={tr("Ta bort klockan utan att logga tid")}
-                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
-                          >
-                            <X size={14} />
-                          </button>
-                        </>
-                      )}
-                    </>
-                  ) : quickEntry && canLogTime ? (
-                    <form
-                      className="flex flex-wrap items-center gap-1.5"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        saveQuickTime();
-                      }}
-                    >
-                      <HoursField
-                        value={quickHours}
-                        onChange={(t) => {
-                          setQuickHours(t);
-                          setQuickError(null);
-                        }}
-                        inputRef={quickInput}
-                        requireQuarters
-                        placeholder=""
-                        emptyUnitLabel={tr("h")}
-                        className="h-7 w-12 !py-0"
-                      />
-                      {(detail?.subprojects.length ?? 0) > 1 && (
-                        <select
-                          value={quickSubproject}
-                          onChange={(e) => {
-                            setQuickSubproject(e.target.value);
-                            setQuickError(null);
-                          }}
-                          aria-label={tr("Projekt")}
-                          className="h-7 rounded-md border border-line bg-surface px-1.5 text-xs outline-none focus:border-primary"
+                {timer && canLogTime ? (
+                  stoppingTimer ? (
+                    // Klockan stoppas: samma staplade upplägg som snabbregistreringen – tid, projekt, knappar
+                    <div className="space-y-2">
+                      <p className="font-mono text-sm tabular-nums">{formatElapsed(elapsedSeconds)}</p>
+                      <SubprojectSelect subprojects={detail?.subprojects ?? []} value={timerSubproject} onChange={setTimerSubproject} />
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setStoppingTimer(false)}
+                          className="h-8 rounded-md px-2.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink"
                         >
-                          <option value="">{tr("Välj projekt…")}</option>
-                          {detail?.subprojects.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
+                          {tr("Avbryt")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleStopTimer}
+                          disabled={timerBusy || !timerSubproject}
+                          className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                        >
+                          {tr("Logga")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex h-7 items-center gap-1.5">
+                      <span className="font-mono text-sm tabular-nums">{formatElapsed(elapsedSeconds)}</span>
+                      {timer.status === "running" ? (
+                        <button
+                          type="button"
+                          onClick={handlePauseTimer}
+                          disabled={timerBusy}
+                          aria-label={tr("Pausa klockan")}
+                          title={tr("Pausa klockan")}
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+                        >
+                          <Pause size={14} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleStartTimer()}
+                          disabled={timerBusy}
+                          aria-label={tr("Återuppta klockan")}
+                          title={tr("Återuppta klockan")}
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+                        >
+                          <Play size={14} />
+                        </button>
                       )}
                       <button
-                        type="submit"
-                        disabled={quickSaving}
-                        className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                        type="button"
+                        onClick={handleStopOrAskSubproject}
+                        disabled={timerBusy}
+                        aria-label={tr("Logga tid och stoppa klockan")}
+                        title={tr("Logga tid och stoppa klockan")}
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-primary"
                       >
-                        {quickSaving ? tr("Sparar…") : tr("Spara")}
+                        <Check size={14} />
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setQuickEntry(false);
-                          setQuickHours("");
-                          setQuickSubproject("");
-                          setQuickError(null);
-                        }}
-                        aria-label={tr("Avbryt")}
+                        onClick={handleDiscardTimer}
+                        disabled={timerBusy}
+                        aria-label={tr("Ta bort klockan utan att logga tid")}
+                        title={tr("Ta bort klockan utan att logga tid")}
                         className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
                       >
                         <X size={14} />
                       </button>
-                    </form>
-                  ) : (
-                    <>
-                      <span className={card.estimate_hours != null && card.time_spent + loggedHours > card.estimate_hours ? "font-medium text-alert" : ""}>
-                        {formatHours(card.time_spent + loggedHours)}
-                      </span>
-                      {card.estimate_hours != null && card.estimate_hours > 0 && (
-                        <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
-                      )}
-                      {canLogTime && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => setQuickEntry(true)}
-                            aria-label={tr("Rapportera tid")}
-                            title={tr("Rapportera tid")}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
-                          >
-                            <Plus size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleStartTimer}
-                            disabled={timerBusy}
-                            aria-label={tr("Starta klockan")}
-                            title={tr("Starta klockan")}
-                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
-                          >
-                            <Timer size={14} />
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
+                    </div>
+                  )
+                ) : quickEntry && canLogTime ? (
+                  // Staplat: tid, projekt (om kunden har flera) och knappar på var sin rad – inget som radbryts konstigt
+                  <form
+                    className="space-y-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      saveQuickTime();
+                    }}
+                  >
+                    <HoursField
+                      value={quickHours}
+                      onChange={(t) => {
+                        setQuickHours(t);
+                        setQuickError(null);
+                      }}
+                      inputRef={quickInput}
+                      requireQuarters
+                      placeholder={tr("t.ex. 1,5")}
+                      emptyUnitLabel={tr("h")}
+                      className="h-8 w-36 !py-0"
+                    />
+                    {(detail?.subprojects.length ?? 0) > 1 && (
+                      <SubprojectSelect
+                        subprojects={detail?.subprojects ?? []}
+                        value={quickSubproject}
+                        onChange={(v) => {
+                          setQuickSubproject(v);
+                          setQuickError(null);
+                        }}
+                      />
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={startTimerFromQuick}
+                        disabled={timerBusy}
+                        className="mr-auto inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-ink-2 hover:bg-subtle hover:text-ink"
+                      >
+                        <Timer size={14} />
+                        {tr("Starta klocka")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={closeQuickEntry}
+                        className="h-8 rounded-md px-2.5 text-xs font-medium text-muted hover:bg-subtle hover:text-ink"
+                      >
+                        {tr("Avbryt")}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={quickSaving}
+                        className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                      >
+                        {quickSaving ? tr("Sparar…") : tr("Spara")}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="flex h-7 items-center gap-1.5">
+                    <span className={card.estimate_hours != null && card.time_spent + loggedHours > card.estimate_hours ? "font-medium text-alert" : ""}>
+                      {formatHours(card.time_spent + loggedHours)}
+                    </span>
+                    {card.estimate_hours != null && card.estimate_hours > 0 && (
+                      <span className="text-muted"> {tr("av")} {formatHours(card.estimate_hours)}</span>
+                    )}
+                    {canLogTime && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setQuickEntry(true)}
+                          aria-label={tr("Rapportera tid")}
+                          title={tr("Rapportera tid")}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
+                        >
+                          <Plus size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStartTimer()}
+                          disabled={timerBusy}
+                          aria-label={tr("Starta klockan")}
+                          title={tr("Starta klockan")}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line text-ink-2 hover:border-primary hover:bg-subtle hover:text-ink"
+                        >
+                          <Timer size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
                 {card.estimate_hours != null && card.estimate_hours > 0 && (
                   <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-subtle" aria-hidden>
                     {!quickEntry && !timer && (
@@ -1233,3 +1239,31 @@ function CommentSeen({ comment, detail }: { comment: Comment; detail: TaskDetail
   return <SeenIcon label={tr("Sedd av {names}", { names: seenBy.map((r) => r.name ?? tr("okänd")).join(", ") })} />;
 }
 
+
+/** Projektval i högerspalten: full bredd så att långa projektnamn får plats */
+function SubprojectSelect({
+  subprojects,
+  value,
+  onChange,
+}: {
+  subprojects: { id: string; name: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const tr = useT();
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={tr("Projekt")}
+      className={`h-8 w-full rounded-md border border-line bg-surface px-2 text-sm outline-none focus:border-primary ${value ? "text-ink" : "text-muted"}`}
+    >
+      <option value="">{tr("Välj projekt…")}</option>
+      {subprojects.map((sp) => (
+        <option key={sp.id} value={sp.id}>
+          {sp.name}
+        </option>
+      ))}
+    </select>
+  );
+}

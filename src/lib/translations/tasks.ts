@@ -13,6 +13,8 @@ export const tasks: Record<string, string> = {
   "Registrera tid": "Log time",
   "Rapportera tid": "Log time",
   "Starta klockan": "Start the clock",
+  "Starta klocka": "Start timer",
+  "t.ex. 1,5": "e.g. 1.5",
   "Pausa klockan": "Pause the clock",
   "Återuppta klockan": "Resume the clock",
   "Logga tid och stoppa klockan": "Log time and stop the clock",
