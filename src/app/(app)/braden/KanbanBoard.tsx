@@ -286,41 +286,37 @@ export function KanbanBoard({
       )}
 
       {/* Sprinten – egen grå rad över hela bredden: namn och slutdatum till vänster, knappar till höger */}
-      <div className="flex flex-col gap-2 rounded-lg bg-subtle px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4">
-        <p className="flex min-w-0 items-center gap-2 text-sm">
-          {!sprintMode ? (
-            <span className="text-muted">{t(locale, "Löpande arbete – inga sprintar")}</span>
-          ) : activeSprint ? (
-            <>
-              <Flag size={14} aria-hidden className="shrink-0 text-primary" />
-              <span className="truncate font-medium text-ink">{activeSprint.name}</span>
-              {activeSprint.ends_on && (
-                <span className="shrink-0 whitespace-nowrap text-muted">
-                  · {t(locale, "slutar {date}", { date: new Date(activeSprint.ends_on + "T00:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" }) })}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-muted">{t(locale, "Ingen pågående sprint")}</span>
-          )}
-        </p>
-        <div className="flex min-w-0 items-center gap-2 sm:ml-auto sm:justify-end">
-          {sprintMode && (
-            <>
-              <SprintControl
-                projectId={projectId}
-                sprint={activeSprint}
-                plannedSprint={plannedSprint}
-                sprintCount={sprintCount}
-                canManage={canManageSprint}
-                todayISO={todayISO}
-                people={people}
-                locale={locale}
-              />
-            </>
-          )}
+      {sprintMode && (
+        <div className="flex flex-col gap-2 rounded-lg bg-subtle px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4">
+          <p className="flex min-w-0 items-center gap-2 text-sm">
+            {activeSprint ? (
+              <>
+                <Flag size={14} aria-hidden className="shrink-0 text-primary" />
+                <span className="truncate font-medium text-ink">{activeSprint.name}</span>
+                {activeSprint.ends_on && (
+                  <span className="shrink-0 whitespace-nowrap text-muted">
+                    · {t(locale, "slutar {date}", { date: new Date(activeSprint.ends_on + "T00:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" }) })}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-muted">{t(locale, "Ingen pågående sprint")}</span>
+            )}
+          </p>
+          <div className="flex min-w-0 items-center gap-2 sm:ml-auto sm:justify-end">
+            <SprintControl
+              projectId={projectId}
+              sprint={activeSprint}
+              plannedSprint={plannedSprint}
+              sprintCount={sprintCount}
+              canManage={canManageSprint}
+              todayISO={todayISO}
+              people={people}
+              locale={locale}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <TaskSearch value={query} onChange={setQuery} />

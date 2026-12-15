@@ -202,7 +202,6 @@ export const tasks: Record<string, string> = {
   "1 ärende valda": "1 task selected",
   "{n} ärenden valda": "{n} tasks selected",
   "Projektet har ingen kolumn som heter ”{name}”.": "The project has no column called “{name}”.",
-  "Löpande arbete – inga sprintar": "Continuous work – no sprints",
   "Vy": "View",
   "Kanban": "Kanban",
   "Tabell": "Table",
