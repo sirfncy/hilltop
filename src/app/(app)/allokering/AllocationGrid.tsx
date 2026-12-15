@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, Plus, Trash2, X } from "lucide-react";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -91,7 +91,8 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
               </thead>
               {view.people.map((person) => {
                 const groups = view.groups[person.id] ?? [];
-                const shown = groups.some((g) => g.last >= offset && g.first < offset + count);
+                const sprints = sprintRuns(view.weeks.map((w) => itemsFor(person.id, w.start)));
+                const shown = [...groups, ...sprints].some((g) => g.last >= offset && g.first < offset + count);
                 return (
                   <tbody key={person.id} className="border-b border-line last:border-b-0">
                     <tr>
@@ -128,8 +129,9 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
                         <td colSpan={count} className="px-1 pb-2">
                           <BlockLanes
                             groups={groups}
+                            sprints={sprints}
                             hoursAt={(projectId, i) => {
-                              // Samma siffra som raden i veckorutan: kundens sprinttid + allokeringar den veckan
+                              // Kundens hela tid den veckan = summan av raderna i veckorutan (estimerat + sprint)
                               const it = itemsFor(person.id, view.weeks[i].start).find((x) => x.projectId === projectId);
                               return it ? it.sprint + it.block : 0;
                             }}
@@ -184,6 +186,36 @@ function useIsMobile() {
   return useSyncExternalStore(subscribeMobile, () => window.matchMedia(MOBILE_QUERY).matches, () => false);
 }
 
+/** Sprinttid räknas bara som sprint när kunden faktiskt har sprintärenden den veckan */
+const sprintPart = (i: AllocationItem) => (i.sprintAuto >= 0.04 ? i.sprint : 0);
+/** Allokerad tid: blocken, plus en kvarglömd justering hos en kund utan sprint */
+const allocPart = (i: AllocationItem) => i.block + (i.sprintAuto >= 0.04 ? 0 : i.sprint);
+
+/** Sprinttid som stapel: en kunds veckor i följd med bara sprinttid, utan allokering (index bland alla veckor) */
+type SprintRun = { key: string; projectId: string; first: number; last: number; hours: number[] };
+
+function sprintRuns(weeks: AllocationItem[][]): SprintRun[] {
+  const runs: SprintRun[] = [];
+  const projects = new Set(weeks.flatMap((items) => items.map((i) => i.projectId)));
+  for (const projectId of projects) {
+    let run: SprintRun | null = null;
+    weeks.forEach((items, w) => {
+      const item = items.find((i) => i.projectId === projectId);
+      // Veckor där kunden har en allokering ritas av allokeringens stapel – en stapel per kund och vecka
+      const h = item && item.blocks.length === 0 ? sprintPart(item) : 0;
+      if (h < 0.04) return void (run = null);
+      if (run && run.last === w - 1) {
+        run.last = w;
+        run.hours.push(h);
+      } else {
+        run = { key: `sprint-${projectId}-${w}`, projectId, first: w, last: w, hours: [h] };
+        runs.push(run);
+      }
+    });
+  }
+  return runs;
+}
+
 type Span = { first: number; last: number };
 /** Höjd per bana: stapel 28 px + 4 px luft */
 const LANE = 32;
@@ -205,8 +237,11 @@ function BlockLanes({
   onError,
   onOpen,
   hoursAt,
+  sprints,
 }: {
   groups: AllocationGroup[];
+  /** Sprinttiden, som egna staplar (räknas fram ur sprintarna – går inte att dra i) */
+  sprints: SprintRun[];
   /** Kundens timmar en vecka (index bland alla veckor) – samma som i veckorutan */
   hoursAt: (projectId: string, weekIndex: number) => number;
   weeks: AllocationWeek[];
@@ -239,11 +274,13 @@ function BlockLanes({
   const total = (g: AllocationGroup) => g.hours.reduce((s, h) => s + h, 0);
   const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? tr("Okänd kund");
 
-  const lanes = packLanes(
-    groups
-      .map((g) => ({ g, ...spanOf(g) }))
-      .filter((x) => x.last >= offset && x.first < offset + count),
-    (x) => x.g.projectId, // en egen rad per kund
+  type LaneItem = Span & { projectId: string; g?: AllocationGroup; s?: SprintRun };
+  const lanes = packLanes<LaneItem>(
+    [
+      ...sprints.map((s) => ({ s, projectId: s.projectId, first: s.first, last: s.last })),
+      ...groups.map((g) => ({ g, projectId: g.projectId, ...spanOf(g) })),
+    ].filter((x) => x.last >= offset && x.first < offset + count),
+    (x) => x.projectId, // en egen rad per kund
   );
 
   /** Har blocket en kant här att dra i? Inte om den ligger utanför de visade veckorna eller blocket började tidigare. */
@@ -331,7 +368,9 @@ function BlockLanes({
     // Alla staplar i samma behållare (top per bana), så att en stapel som byter bana under dragningen inte tappar fingret
     <div data-lanes className="relative" style={{ height: lanes.length * LANE - 4 }}>
       {lanes.flatMap((lane, n) =>
-          lane.map(({ g, first, last }) => {
+          lane.map(({ g, s, first, last }) => {
+            if (s) return <SprintBar key={s.key} run={s} name={nameOf(s.projectId)} top={n * LANE} offset={offset} count={count} weeks={weeks} onOpen={onOpen} />;
+            if (!g) return null;
             const from = Math.max(first, offset);
             const to = Math.min(last, offset + count - 1);
             const openLeft = first < offset || g.startsBefore;
@@ -411,21 +450,13 @@ function BlockLanes({
                     openLeft ? "rounded-l-none border-l-0" : "rounded-l-md"
                   } ${openRight ? "rounded-r-none border-r-0" : "rounded-r-md"} ${isDragged ? "shadow-md ring-2 ring-primary/30" : ""} ${resizable ? "sm:px-3" : ""} ${movable ? (isDragged && drag.edge === "move" && drag.moved ? "cursor-grabbing" : "cursor-grab") : ""}`}
                 >
-                  {preview || allSame ? (
+                  {preview ? (
                     <>
                       <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
                       <span className="shrink-0 tabular-nums opacity-80">{isDragged ? `${range} · ${hoursLabel}` : hoursLabel}</span>
                     </>
                   ) : (
-                    // Olika timmar olika veckor: varje veckas siffra står under sin vecka, precis som i veckorutan
-                    <span className="grid min-w-0 flex-1 items-center" style={{ gridTemplateColumns: `repeat(${weekHours.length}, minmax(0, 1fr))` }}>
-                      {weekHours.map((h, k) => (
-                        <span key={k} className="flex min-w-0 items-center gap-2 pr-2">
-                          {k === 0 && <span className="min-w-0 flex-1 truncate font-medium">{name}</span>}
-                          <span className="ml-auto shrink-0 tabular-nums opacity-80">{tr("{n} h", { n: num(h) })}</span>
-                        </span>
-                      ))}
-                    </span>
+                    <BarLabel name={name} hours={weekHours} />
                   )}
                 </button>
                 {/* Handtagen avgörs av blockets sparade spann: drar man förbi de synliga veckorna (mobil) ligger
@@ -436,6 +467,82 @@ function BlockLanes({
             );
           }),
       )}
+    </div>
+  );
+}
+
+/**
+ * Stapelns text: namnet och timmarna. Samma timmar alla veckor = "X h/v"; olika = varje veckas
+ * siffra under sin vecka, precis som i veckorutan.
+ */
+function BarLabel({ name, hours }: { name: string; hours: number[] }) {
+  const tr = useT();
+  const allSame = hours.every((h) => Math.abs(h - hours[0]) < 0.01);
+  if (allSame)
+    return (
+      <>
+        <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
+        <span className="shrink-0 tabular-nums opacity-80">{tr(hours.length > 1 ? "{n} h/v" : "{n} h", { n: num(hours[0]) })}</span>
+      </>
+    );
+  return (
+    <span className="grid min-w-0 flex-1 items-center" style={{ gridTemplateColumns: `repeat(${hours.length}, minmax(0, 1fr))` }}>
+      {hours.map((h, k) => (
+        <span key={k} className="flex min-w-0 items-center gap-2 pr-2">
+          {k === 0 && <span className="min-w-0 flex-1 truncate font-medium">{name}</span>}
+          <span className="ml-auto shrink-0 tabular-nums opacity-80">{tr("{n} h", { n: num(h) })}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Sprinttid som stapel: räknas fram ur sprintarnas ärenden och fylls i automatiskt. Ser annorlunda
+ * ut än allokeringar (neutral, streckad kant, flagga som på brädet) och går inte att dra i – tiden
+ * ändras i veckorutan eller genom sprinten.
+ */
+function SprintBar({
+  run,
+  name,
+  top,
+  offset,
+  count,
+  weeks,
+  onOpen,
+}: {
+  run: SprintRun;
+  name: string;
+  top: number;
+  offset: number;
+  count: number;
+  weeks: AllocationWeek[];
+  onOpen: (week: AllocationWeek, rect: DOMRect) => void;
+}) {
+  const tr = useT();
+  const from = Math.max(run.first, offset);
+  const to = Math.min(run.last, offset + count - 1);
+  const hours = run.hours.slice(from - run.first, to - run.first + 1);
+  const openLeft = run.first < offset;
+  const openRight = run.last > offset + count - 1;
+  const range = run.first === run.last ? tr("v. {n}", { n: weeks[run.first].number }) : tr("v. {a}–{b}", { a: weeks[run.first].number, b: weeks[run.last].number });
+  return (
+    <div className="absolute h-7" style={{ top, left: `calc(${((from - offset) / count) * 100}% + 2px)`, width: `calc(${((to - from + 1) / count) * 100}% - 4px)` }}>
+      <button
+        type="button"
+        aria-label={tr("Sprinttid för {name}, {range}", { name, range })}
+        title={tr("Sprinttid för {name}, {range} – räknas fram ur sprintens ärenden", { name, range })}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          onOpen(weeks[from + weekAt(e.clientX, r.left, r.width / (to - from + 1), 0, to - from)], r);
+        }}
+        className={`flex size-full items-center gap-1.5 border border-dashed border-line-strong bg-subtle px-2.5 text-left text-xs text-ink-2 hover:border-muted ${
+          openLeft ? "rounded-l-none border-l-0" : "rounded-l-md"
+        } ${openRight ? "rounded-r-none border-r-0" : "rounded-r-md"}`}
+      >
+        <Flag size={11} className="shrink-0 opacity-70" aria-hidden />
+        <BarLabel name={name} hours={hours} />
+      </button>
     </div>
   );
 }
@@ -552,7 +659,7 @@ function CellPopover({
   /** Sätter allokeringarnas summa för veckan: mer tid läggs på den första, mindre tas i tur och ordning. */
   async function setBlockHours(i: AllocationItem, target: number): Promise<{ error?: string }> {
     const blockSum = i.blocks.reduce((s, b) => s + b.hours, 0);
-    if (Math.abs(target - blockSum) < 0.04) return {};
+    if (Math.abs(target - blockSum) < 0.04 || i.blocks.length === 0) return {};
     if (target >= blockSum) return updateBlock(i.blocks[0].id, i.blocks[0].hours + (target - blockSum));
     let left = target;
     for (const b of i.blocks) {
@@ -623,43 +730,61 @@ function CellPopover({
       {rows.length > 0 && (
         <ul className="mt-4">
           {/* En rad per kund: uträknad sprinttid och allokerad tid läggs ihop */}
-          {rows.map((i) => {
+          {rows.flatMap((i) => {
             const name = nameOf(i.projectId);
-            const hours = i.sprint + i.block;
-            const details = i.blocks.flatMap((b) => [b.taskId ? tasks.find((t) => t.id === b.taskId)?.label : null, b.note]).filter(Boolean);
-            const removable = i.blocks.length > 0 || i.sprint > 0;
-            return (
-              <li key={i.projectId} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm text-ink">{name}</div>
-                  {details.map((d, n) => (
-                    <div key={n} className="truncate text-xs text-muted">{d}</div>
-                  ))}
-                </div>
-                <HoursInput
-                  key={hours}
-                  value={hours}
-                  label={tr("Timmar för {name}", { name })}
-                  disabled={pending || !canManage}
-                  onSave={(h) => run(() => setProjectHours(i, h))}
-                />
-                <span className="text-xs text-muted">h</span>
-                {canManage &&
-                  (removable ? (
+            const details = i.blocks.flatMap((b) => [b.taskId ? tasks.find((t) => t.id === b.taskId)?.label : null, b.note]).filter(Boolean) as string[];
+            const sprint = sprintPart(i);
+            const alloc = allocPart(i);
+            // En rad per stapel: sprinttiden (räknas fram ur sprinten) och den allokerade tiden var för sig
+            const parts: { kind: "sprint" | "alloc"; hours: number }[] = [];
+            if (i.blocks.length > 0 || alloc > 0) parts.push({ kind: "alloc", hours: alloc });
+            if (sprint > 0) parts.push({ kind: "sprint", hours: sprint });
+            return parts.map(({ kind, hours }) => {
+              const save = (h: number) =>
+                kind === "sprint"
+                  ? saveSprintHours(person.id, i.projectId, week.start, h)
+                  : i.sprintAuto >= 0.04
+                    ? setBlockHours(i, h) // sprinten rörs inte
+                    : setProjectHours(i, h); // tar också hand om en kvarglömd justering
+              return (
+                <li key={`${i.projectId}-${kind}`} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 truncate text-sm text-ink">
+                      {kind === "sprint" && <Flag size={12} className="shrink-0 text-muted" aria-hidden />}
+                      <span className="truncate">{name}</span>
+                    </div>
+                    {kind === "sprint" ? (
+                      <div className="truncate text-xs text-muted">{tr("Sprinttid – räknas fram ur sprinten")}</div>
+                    ) : (
+                      details.map((d, n) => (
+                        <div key={n} className="truncate text-xs text-muted">
+                          {d}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <HoursInput
+                    key={hours}
+                    value={hours}
+                    label={kind === "sprint" ? tr("Sprinttid för {name}", { name }) : tr("Timmar för {name}", { name })}
+                    disabled={pending || !canManage}
+                    onSave={(h) => run(() => save(h))}
+                  />
+                  <span className="text-xs text-muted">h</span>
+                  {canManage && (
                     <button
                       type="button"
                       disabled={pending}
-                      onClick={() => run(() => setProjectHours(i, 0))}
-                      aria-label={tr("Ta bort allokering för {name}", { name })}
+                      onClick={() => run(() => save(0))}
+                      aria-label={kind === "sprint" ? tr("Ta bort sprinttid för {name}", { name }) : tr("Ta bort allokering för {name}", { name })}
                       className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink disabled:text-disabled-ink"
                     >
                       <Trash2 size={14} />
                     </button>
-                  ) : (
-                    <span className="size-[22px]" aria-hidden />
-                  ))}
-              </li>
-            );
+                  )}
+                </li>
+              );
+            });
           })}
         </ul>
       )}
