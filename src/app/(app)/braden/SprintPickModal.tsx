@@ -213,9 +213,9 @@ export function SprintPickModal({
               </span>
             </div>
             <ul className={`mt-2 flex min-h-20 flex-col divide-y divide-line rounded-xl border border-dashed bg-surface ${over === "sprint" ? "border-primary" : "border-line"}`}>
-              {!tasks && <li className="flex flex-1 items-center px-5 py-3 text-sm text-muted">{t(locale, "Hämtar backloggen…")}</li>}
+              {!tasks && <li className="flex flex-1 items-center justify-center px-5 py-3 text-center text-sm text-muted">{t(locale, "Hämtar backloggen…")}</li>}
               {tasks && sprintTasks.length === 0 && (
-                <li className="flex flex-1 items-center px-4 py-3 text-sm text-muted sm:px-5">
+                <li className="flex flex-1 items-center justify-center px-4 py-3 text-center text-sm text-muted sm:px-5">
                   {canDrag ? t(locale, "Dra hit ärenden från backloggen.") : t(locale, "Lägg till ärenden från backloggen med +.")}
                 </li>
               )}
@@ -230,9 +230,9 @@ export function SprintPickModal({
                 <TaskSearch value={query} onChange={setQuery} />
               </span>
             </div>
-            <ul className={`mt-2 flex min-h-20 flex-col divide-y divide-line rounded-xl border bg-surface ${over === "backlog" ? "border-primary" : "border-line"}`}>
+            <ul className={`mt-1 flex min-h-20 flex-col divide-y divide-line rounded-lg transition-colors ${over === "backlog" ? "bg-primary-soft/40" : ""}`}>
               {tasks && backlogTasks.length === 0 && (
-                <li className="flex flex-1 items-center px-5 py-3 text-sm text-muted">{tasks.length === 0 || !query ? t(locale, "Backloggen är tom.") : t(locale, "Inga träffar.")}</li>
+                <li className="flex flex-1 items-center py-3 text-sm text-muted">{tasks.length === 0 || !query ? t(locale, "Backloggen är tom.") : t(locale, "Inga träffar.")}</li>
               )}
               {backlogTasks.map((x) => row(x, "backlog"))}
             </ul>
