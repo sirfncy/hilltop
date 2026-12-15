@@ -729,6 +729,16 @@ function CellPopover({
 
       {rows.length > 0 && (
         <ul className="mt-4">
+          {/* Rubriker över fälten, bara när någon kund har sprinttid – annars finns bara ett fält */}
+          {rows.some((i) => i.sprintAuto >= 0.04) && (
+            <li aria-hidden className="flex items-center justify-end gap-2 pb-1 text-[11px] text-muted">
+              <span className="w-[62px] text-center">{tr("Sprint")}</span>
+              <span className="w-2" />
+              <span className="w-14 pr-1.5 text-right">{tr("Estimerat")}</span>
+              <span className="w-2" />
+              {canManage && <span className="w-[22px]" />}
+            </li>
+          )}
           {/* En rad per kund: uträknad sprinttid och allokerad tid läggs ihop */}
           {rows.map((i) => {
             const name = nameOf(i.projectId);
@@ -749,17 +759,26 @@ function CellPopover({
                   ))}
                 </div>
                 {hasSprint && (
-                  <span className="flex items-center gap-0.5 text-muted" title={tr("Tiden kommer från sprinten")}>
-                    <Flag size={12} className="shrink-0" aria-hidden />
-                    <HoursInput
-                      className="w-10"
-                      key={sprint}
-                      value={sprint}
-                      label={tr("Sprinttid för {name}", { name })}
-                      disabled={pending || !canManage}
-                      onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h))}
-                    />
-                  </span>
+                  <>
+                    {/* Sprinttiden som en egen bricka, så att den inte förväxlas med den estimerade tiden */}
+                    <span
+                      className="flex w-[62px] items-center gap-0.5 rounded-md bg-subtle pl-1.5 text-muted"
+                      title={tr("Tiden kommer från sprinten")}
+                    >
+                      <Flag size={12} className="shrink-0" aria-hidden />
+                      <HoursInput
+                        className="w-10"
+                        key={sprint}
+                        value={sprint}
+                        label={tr("Sprinttid för {name}", { name })}
+                        disabled={pending || !canManage}
+                        onSave={(h) => run(() => saveSprintHours(person.id, i.projectId, week.start, h))}
+                      />
+                    </span>
+                    <span aria-hidden className="w-2 text-center text-sm text-muted">
+                      +
+                    </span>
+                  </>
                 )}
                 <HoursInput
                   key={alloc}
@@ -768,7 +787,7 @@ function CellPopover({
                   disabled={pending || !canManage}
                   onSave={(h) => run(() => saveAlloc(h))}
                 />
-                <span className="text-xs text-muted">h</span>
+                <span className="w-2 text-xs text-muted">h</span>
                 {canManage && (
                   <button
                     type="button"
