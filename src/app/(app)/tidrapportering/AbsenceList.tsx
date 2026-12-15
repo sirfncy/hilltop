@@ -116,15 +116,10 @@ export function AbsenceList({
           </dl>
         </section>
 
-        {yearItems.length > 0 && (
-          <section aria-label={tr("Ansökningar, frånvaro {year}", { year })} className="lg:col-start-1 lg:row-start-2">
-            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-              {yearItems.map((a) => (
-                <MineRow key={a.id} item={a} todayISO={todayISO} />
-              ))}
-            </ul>
-          </section>
-        )}
+        <section aria-label={tr("Ansökningar, frånvaro {year}", { year })} className="lg:col-start-1 lg:row-start-2">
+          <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{tr("Ansökningar")}</h3>
+          <Requests items={yearItems} todayISO={todayISO} />
+        </section>
 
         <section className="mt-4 flex flex-col lg:col-start-2 lg:row-start-1 lg:mt-0" aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
           <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium lg:h-7">
@@ -145,17 +140,26 @@ export function AbsenceList({
           </div>
         </section>
 
-        {vacationItems.length > 0 && (
-          <section aria-label={tr("Ansökningar, semester")} className="lg:col-start-2 lg:row-start-2">
-            <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-              {vacationItems.map((a) => (
-                <MineRow key={a.id} item={a} todayISO={todayISO} />
-              ))}
-            </ul>
-          </section>
-        )}
+        <section aria-label={tr("Ansökningar, semester")} className="lg:col-start-2 lg:row-start-2">
+          <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{tr("Ansökningar")}</h3>
+          <Requests items={vacationItems} todayISO={todayISO} />
+        </section>
       </div>
     </div>
+  );
+}
+
+/** Egna ansökningar – eller en tom ruta som säger att det inte finns några än */
+function Requests({ items, todayISO }: { items: Absence[]; todayISO: string }) {
+  const tr = useT();
+  if (items.length === 0)
+    return <p className="rounded-xl border border-line bg-surface px-4 py-5 text-center text-sm text-muted">{tr("Inga ansökningar än.")}</p>;
+  return (
+    <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+      {items.map((a) => (
+        <MineRow key={a.id} item={a} todayISO={todayISO} />
+      ))}
+    </ul>
   );
 }
 
