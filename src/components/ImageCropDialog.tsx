@@ -53,6 +53,8 @@ export function ImageCropDialog({
   useLayoutEffect(() => {
     const el = stageRef.current;
     if (!el) return;
+    // Fokus i rutan direkt, så att piltangenter, +/− och Enter fungerar utan att klicka först
+    el.focus({ preventScroll: true });
     const ro = new ResizeObserver(() => setStage(el.clientWidth));
     ro.observe(el);
     return () => ro.disconnect();
@@ -196,7 +198,6 @@ export function ImageCropDialog({
           tabIndex={0}
           role="application"
           aria-label={tr("Utsnitt. Flytta med piltangenterna, zooma med plus och minus.")}
-          autoFocus
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}

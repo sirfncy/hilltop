@@ -1,12 +1,12 @@
 /**
  * Beskär och komprimerar profilbilder och projektikoner i webbläsaren innan de laddas upp.
- * Största visningen är 96 px (Inställningar → Min profil); 256 px räcker även för skärmar med tre gånger så täta pixlar.
+ * Största visningen är 96 px (Inställningar → Min profil). 512 px ger gott om marginal även på de skarpaste skärmarna.
  */
-export const IMAGE_OUT_SIZE = 256;
-/** Originalbilden läses bara lokalt, så den får vara stor. Det som laddas upp blir oftast 5–20 kB. */
+export const IMAGE_OUT_SIZE = 512;
+/** Originalbilden läses bara lokalt, så den får vara stor. Det som laddas upp blir oftast 20–80 kB. */
 export const IMAGE_MAX_SOURCE_MB = 25;
 /** Spärr innan uppladdning (samma gräns som i Storage, se migrationen avatar_upload_limits). */
-export const IMAGE_MAX_UPLOAD_BYTES = 512 * 1024;
+export const IMAGE_MAX_UPLOAD_BYTES = 1024 * 1024;
 
 export type CropArea = { x: number; y: number; size: number };
 
@@ -43,7 +43,7 @@ function downscale(img: CanvasImageSource, area: CropArea, out: number) {
 export async function cropToBlob(img: HTMLImageElement, area: CropArea): Promise<{ blob: Blob; ext: string }> {
   const out = Math.min(IMAGE_OUT_SIZE, Math.max(1, Math.round(area.size)));
   const canvas = downscale(img, area, out);
-  const webp = await toBlob(canvas, "image/webp", 0.8);
+  const webp = await toBlob(canvas, "image/webp", 0.88);
   if (webp && webp.type === "image/webp") return { blob: webp, ext: "webp" };
   // JPEG saknar genomskinlighet: lägg en vit botten under
   const flat = document.createElement("canvas");
@@ -52,7 +52,7 @@ export async function cropToBlob(img: HTMLImageElement, area: CropArea): Promise
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, out, out);
   ctx.drawImage(canvas, 0, 0);
-  const jpeg = await toBlob(flat, "image/jpeg", 0.82);
+  const jpeg = await toBlob(flat, "image/jpeg", 0.88);
   if (!jpeg) throw new Error("Kunde inte skapa bilden");
   return { blob: jpeg, ext: "jpg" };
 }
