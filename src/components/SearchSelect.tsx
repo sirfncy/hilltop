@@ -4,7 +4,8 @@ import { useId, useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import { useT } from "./LocaleProvider";
 
-export type SearchOption = { value: string; label: string; hint?: string };
+/** disabled = syns men går inte att välja (t.ex. ett rum som redan är bokat) */
+export type SearchOption = { value: string; label: string; hint?: string; disabled?: boolean };
 
 /**
  * Rullgardin man kan skriva i för att söka. Piltangenter flyttar, Enter väljer, Esc stänger.
@@ -46,6 +47,7 @@ export function SearchSelect({
   const items: SearchOption[] = emptyLabel && !q ? [{ value: "", label: emptyLabel }, ...matches] : matches;
 
   function choose(option: SearchOption) {
+    if (option.disabled) return;
     onChange(option.value);
     setOpen(false);
     setQuery("");
@@ -136,11 +138,14 @@ export function SearchSelect({
                 choose(o);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm ${i === active ? "bg-subtle" : ""} ${
+              aria-disabled={o.disabled || undefined}
+              className={`flex items-center gap-2 px-3 py-1.5 text-sm ${o.disabled ? "cursor-not-allowed text-muted" : "cursor-pointer"} ${i === active ? "bg-subtle" : ""} ${
                 o.value ? "" : "text-muted"
               }`}
             >
-              {o.hint && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{o.hint}</span>}
+              {o.hint && (
+                <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${o.disabled ? "bg-subtle text-muted" : "bg-primary-soft text-primary"}`}>{o.hint}</span>
+              )}
               <span className="min-w-0 flex-1 truncate">{o.label}</span>
               {o.value === value && <Check size={14} className="shrink-0 text-primary" />}
             </li>

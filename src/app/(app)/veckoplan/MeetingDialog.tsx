@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Check, MapPin, Video, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { SearchSelect } from "@/components/SearchSelect";
-import { checkAvailability, listMeetingRooms, sendMeetingInvite, type Availability } from "@/lib/actions/meetings";
+import { busyRooms, checkAvailability, listMeetingRooms, sendMeetingInvite, type Availability } from "@/lib/actions/meetings";
 import type { MeetingRoom } from "@/lib/google";
 import type { Person } from "@/lib/types";
 import { Notice } from "@/components/Notice";
@@ -29,6 +29,8 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
   const [rooms, setRooms] = useState<MeetingRoom[] | null>(null);
   const [roomId, setRoomId] = useState("");
   const [availability, setAvailability] = useState<Availability | null>(null);
+  /** Rum som är bokade under mötets tid, och för vilken tid listan gäller */
+  const [taken, setTaken] = useState<{ key: string; ids: ReadonlySet<string> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ meet?: string; link?: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -71,6 +73,26 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
       clearTimeout(timer);
     };
   }, [date, start, end, attendeeKey, roomToCheck]);
+
+  // Vilka rum är upptagna under mötets tid? Upptagna rum går inte att välja.
+  const timeKey = `${date} ${start} ${end}`;
+  const roomIdsKey = online || !rooms ? "" : rooms.map((r) => r.id).join(",");
+  useEffect(() => {
+    if (!roomIdsKey) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      const [d, s, e] = timeKey.split(" ");
+      busyRooms({ date: d, start: s, end: e, roomIds: roomIdsKey.split(",") }).then(
+        (ids) => alive && setTaken(ids ? { key: timeKey, ids: new Set(ids) } : null),
+      );
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [timeKey, roomIdsKey]);
+  const takenNow = taken?.key === timeKey ? taken.ids : null;
+  const roomTaken = Boolean(room && (takenNow?.has(room.id) || availability?.busy.some((b) => b.id === room.id)));
 
   // Ny starttid flyttar sluttiden lika mycket
   const moveStart = (next: string) => {
@@ -239,7 +261,14 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
                     label={tr("Rum")}
                     placeholder={tr("Välj rum…")}
                     emptyLabel={tr("Inget rum")}
-                    options={rooms.map((r) => ({ value: r.id, label: roomHint(r, tr) ? `${r.name} (${roomHint(r, tr)})` : r.name }))}
+                    options={[...rooms]
+                      .sort((a, b) => Number(takenNow?.has(a.id) ?? false) - Number(takenNow?.has(b.id) ?? false))
+                      .map((r) => ({
+                        value: r.id,
+                        label: roomHint(r, tr) ? `${r.name} (${roomHint(r, tr)})` : r.name,
+                        hint: takenNow?.has(r.id) ? tr("Upptaget") : undefined,
+                        disabled: takenNow?.has(r.id) && r.id !== roomId,
+                      }))}
                     value={roomId}
                     onChange={setRoomId}
                   />
@@ -272,12 +301,13 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
 
             <AvailabilityNote availability={availability} nameOf={nameOf} />
 
+            {roomTaken && room && <Notice tone="error">{tr("{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.", { room: room.name })}</Notice>}
             {error && <Notice tone="error">{error}</Notice>}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
                 {tr("Avbryt")}
               </button>
-              <button aria-busy={pending} type="submit" disabled={pending} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
+              <button aria-busy={pending} type="submit" disabled={pending || roomTaken} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
                 {pending ? tr("Skickar…") : tr("Skicka inbjudan")}
               </button>
             </div>

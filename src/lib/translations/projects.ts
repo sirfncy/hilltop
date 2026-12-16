@@ -342,4 +342,6 @@ export const projects: Record<string, string> = {
   "kr": "SEK",
   "Ange ett timpris mellan 0 och 99 999 kr.": "Enter an hourly rate between 0 and 99,999 SEK.",
   "Totalt": "Total",
+  "Upptaget": "Taken",
+  "{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.": "{room} is already booked at that time. Pick another room or time.",
 };

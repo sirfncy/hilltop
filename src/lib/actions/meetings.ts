@@ -54,10 +54,18 @@ export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: 
   if (attendees.length === 0) return { error: tr("Lägg till minst en deltagare.") };
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inga möten skickas.") };
 
+  const start = await localISO(input.date, input.start);
+  const end = await localISO(input.date, input.end);
+  // Ett rum får aldrig dubbelbokas: kolla igen precis före bokningen, ifall någon hann före
+  if (!input.online && input.room) {
+    const busy = await getBusy([input.room.id], start, end);
+    if (busy?.busy.length) return { error: tr("{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.", { room: input.room.name }) };
+  }
+
   const res = await createMeeting({
     title: input.title.trim(),
-    start: await localISO(input.date, input.start),
-    end: await localISO(input.date, input.end),
+    start,
+    end,
     attendees,
     description: input.description.trim(),
     location: input.location.trim(),
@@ -113,4 +121,19 @@ export async function checkAvailability(input: {
     unknown: res.unknown,
     checked: ids.length,
   };
+}
+
+/** Demoläge: Stora rummet är alltid upptaget, så att spärren syns */
+const DEMO_BUSY_ROOM = "stora@resource.calendar.google.com";
+
+/** Vilka av rummen som redan är bokade under mötets tid. null = går inte att kolla just nu. */
+export async function busyRooms(input: { date: string; start: string; end: string; roomIds: string[] }): Promise<string[] | null> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !/^\d{2}:\d{2}$/.test(input.start) || !/^\d{2}:\d{2}$/.test(input.end)) return null;
+  if (input.end <= input.start) return null;
+  const ids = [...new Set(input.roomIds)].slice(0, 50);
+  if (!isSupabaseConfigured) return ids.filter((id) => id === DEMO_BUSY_ROOM);
+  if (ids.length === 0) return [];
+  const tz = await getTimeZone();
+  const res = await getBusy(ids, zonedToUtc(input.date, input.start, tz), zonedToUtc(input.date, input.end, tz));
+  return res ? res.busy.map((b) => b.id) : null;
 }
