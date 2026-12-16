@@ -41,6 +41,12 @@ export const CLAUDE_TASKS = {
    * lämnade "senast fredag" odaterat. Opus valde rätt roll, satte datum och flaggade intrångsförsöket i texten.
    */
   mailTask: { model: "claude-opus-5-5", effort: "low" },
+  /**
+   * Fråga Hilltop: svar på fritt formulerade frågor, där Claude hämtar underlaget med verktyg i flera steg.
+   * Haiku valde samma verktyg och filter som Opus i testerna, gav lika bra svar och ignorerade instruktioner
+   * i ärendetexter – och svarar snabbare, vilket märks när man sitter och väntar.
+   */
+  askHilltop: { model: "claude-haiku-5-5", effort: "low" },
 } as const satisfies Record<string, { model: string; effort: "low" | "medium" | "high" }>;
 
 export type ClaudeTask = keyof typeof CLAUDE_TASKS;
@@ -118,5 +124,62 @@ export async function askClaude(
   } catch (e) {
     console.error(`Claude (${task}):`, e instanceof Error ? e.message : e);
     return { error: "failed" };
+  }
+}
+
+export type ClaudeMessage = { role: "user" | "assistant"; content: unknown };
+export type ClaudeResponse = {
+  stop_reason?: string;
+  content: { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }[];
+};
+
+/**
+ * Ett anrop med verktyg (tool use), för uppgifter där Claude själv hämtar underlag i flera steg.
+ * Hela samtalet mellanlagras automatiskt, så varje nytt steg läser det föregående billigt.
+ * Svaret skickas tillbaka oförändrat i nästa steg (även Claudes tankeblock). null = fel.
+ */
+export async function claudeWithTools(
+  task: ClaudeTask,
+  opts: { system: string; tools: { name: string; description: string; input_schema: Record<string, unknown> }[]; messages: ClaudeMessage[]; maxTokens: number },
+): Promise<ClaudeResponse | null> {
+  const { model, effort } = CLAUDE_TASKS[task];
+  const fallback = !model.startsWith("claude-haiku");
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": process.env.ANTHROPIC_API_KEY!,
+        "anthropic-version": "2026-10-21",
+        ...(fallback ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {}),
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: opts.maxTokens,
+        cache_control: { type: "ephemeral" },
+        system: opts.system,
+        tools: opts.tools,
+        messages: opts.messages,
+        output_config: { effort },
+        ...(fallback ? { fallbacks: "default" } : {}),
+      }),
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => null)) as { error?: { type?: string; message?: string } } | null;
+      console.error(`Claude (${task}) svarade ${res.status} (${err?.error?.type ?? "okänt fel"}${process.env.NODE_ENV !== "production" ? `: ${err?.error?.message}` : ""})`);
+      return null;
+    }
+    const out = (await res.json()) as ClaudeResponse & {
+      usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
+    };
+    if (process.env.NODE_ENV !== "production" && out.usage) {
+      const u = out.usage;
+      console.info(`Claude (${task}, ${model}): in ${u.input_tokens} · cache läst ${u.cache_read_input_tokens ?? 0} · cache skriven ${u.cache_creation_input_tokens ?? 0} · ut ${u.output_tokens}`);
+    }
+    return out;
+  } catch (e) {
+    console.error(`Claude (${task}):`, e instanceof Error ? e.message : e);
+    return null;
   }
 }

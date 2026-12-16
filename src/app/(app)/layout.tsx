@@ -6,6 +6,7 @@ import { RouteSkeleton } from "@/components/RouteSkeleton";
 import { PageLoading } from "@/components/Spinner";
 import { Sidebar } from "@/components/Sidebar";
 import { CustomerSidebar } from "@/components/CustomerSidebar";
+import { claudeEnabled } from "@/lib/ai/claude";
 import { RightRail } from "@/components/RightRail";
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 import { WeekGoalConfetti } from "@/components/WeekGoalConfetti";
@@ -78,11 +79,11 @@ async function SidebarWithProfile() {
 /** Verktygsraden och anteckningspanelen till höger. Kunder får bara Sök och Skapa, inga anteckningar eller tid. */
 async function RailWithProfile() {
   await connection();
-  const profile = await getCurrentProfile();
+  const [profile, claude] = await Promise.all([getCurrentProfile(), claudeEnabled()]);
   if (!profile) return null;
   return (
     <Providers sync={false}>
-      <RightRail meId={profile.id} role={profile.role} customer={profile.user_type === "kund"} />
+      <RightRail meId={profile.id} role={profile.role} customer={profile.user_type === "kund"} claude={claude} />
       {/* Kortkommandon för hela appen – "?" visar listan */}
       <KeyboardShortcuts customer={profile.user_type === "kund"} />
       {/* Konfetti när veckans tid är registrerad – kunder rapporterar ingen tid */}

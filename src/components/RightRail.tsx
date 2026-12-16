@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Check, Clock, Loader2, NotebookPen, Pause, Play, Plus, Search, X } from "lucide-react";
+import { Check, Clock, Loader2, NotebookPen, Pause, Play, Plus, Search, Sparkles, X } from "lucide-react";
+import { AskHilltopPanel } from "./AskHilltop";
 import { CreateMenu } from "./CreateMenu";
 import { SearchMenu } from "./SearchMenu";
 import { NotesPanel } from "./NotesPanel";
@@ -64,9 +65,9 @@ const PANEL_W = 400;
  *  · en flytande verktygsrad nere till höger – Anteckningar, Sök, Tid och Skapa
  *  · anteckningspanelen som fälls ut från höger och kan visas eller döljas var du än är
  */
-export function RightRail({ meId, role, customer = false }: { meId: string; role: AppRole; customer?: boolean }) {
+export function RightRail({ meId, role, customer = false, claude = false }: { meId: string; role: AppRole; customer?: boolean; claude?: boolean }) {
   if (customer) return <CustomerDock meId={meId} role={role} />;
-  return <StaffRail meId={meId} role={role} />;
+  return <StaffRail meId={meId} role={role} claude={claude} />;
 }
 
 /**
@@ -116,8 +117,10 @@ function CustomerDock({ meId, role }: { meId: string; role: AppRole }) {
   );
 }
 
-function StaffRail({ meId, role }: { meId: string; role: AppRole }) {
+function StaffRail({ meId, role, claude }: { meId: string; role: AppRole; claude: boolean }) {
   const tr = useT();
+  const [askOpen, setAskOpen] = useState(false);
+  const closeAsk = useCallback(() => setAskOpen(false), []);
   const locale = useLocale();
   const mod = useModKey();
   const router = useRouter();
@@ -197,6 +200,11 @@ function StaffRail({ meId, role }: { meId: string; role: AppRole }) {
           )}
         />
         <TimeButton />
+        {claude && (
+          <DockButton label={tr("Fråga Hilltop")} active={askOpen} onClick={() => setAskOpen((o) => !o)}>
+            <Sparkles size={22} strokeWidth={1.8} />
+          </DockButton>
+        )}
         <CreateMenu
           meId={meId}
           locale={locale}
@@ -215,6 +223,7 @@ function StaffRail({ meId, role }: { meId: string; role: AppRole }) {
           )}
         />
       </div>
+      {claude && <AskHilltopPanel open={askOpen} onClose={closeAsk} besideNotes={notesOpen} />}
     </>
   );
 }
