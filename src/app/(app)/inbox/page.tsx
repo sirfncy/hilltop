@@ -6,6 +6,7 @@ import { getInbox, getInboxGoogle } from "@/lib/data/inbox";
 import { InboxFeed } from "./InboxFeed";
 import { InboxGoogleProvider, ProvideInboxGoogle } from "./InboxGoogle";
 import { getLocale } from "@/lib/locale";
+import { claudeEnabled } from "@/lib/ai/claude";
 
 export const metadata = { title: "Inbox · Hilltop" };
 
@@ -28,8 +29,8 @@ async function Inbox() {
   "use cache: private";
   cacheLife(PRIVATE_PAGE);
   return inPrivateScope(async () => {
-    const [data, locale] = await Promise.all([getInbox(), getLocale()]);
-    return <InboxFeed data={data} locale={locale} />;
+    const [data, locale, claude] = await Promise.all([getInbox(), getLocale(), claudeEnabled()]);
+    return <InboxFeed data={data} locale={locale} claude={claude} />;
   });
 }
 

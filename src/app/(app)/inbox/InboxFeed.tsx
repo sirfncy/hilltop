@@ -6,11 +6,11 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useTra
 import { seenThisSession, setInboxUnread } from "@/lib/inboxUnreadStore";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
+import { Loader2, AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
-import { hideInboxItem, markInboxSeen, respondToInvite } from "@/lib/actions/inbox";
+import { autoTaskFromMail, hideInboxItem, markInboxSeen, respondToInvite } from "@/lib/actions/inbox";
 import type { InboxData, InboxGoogle, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
@@ -60,6 +60,9 @@ const NOTI_TONE: Record<NotificationType, string> = {
   absence_cancelled: TONE.gray,
 };
 /** Knappar i raderna: samma storlek överallt */
+/** Mejl som Claude håller på att göra till ärenden (knappen visar att det pågår) */
+const DraftingCtx = createContext<Set<string>>(new Set());
+
 const BTN = "inline-flex items-center gap-1.5 rounded-md border border-line px-3.5 py-2 text-sm text-ink-2 hover:bg-subtle disabled:cursor-not-allowed disabled:border-transparent disabled:bg-disabled disabled:text-disabled-ink";
 const BTN_PRIMARY = "inline-flex items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink";
 /** Ett kort tonar först bort, sedan fälls raden ihop så att kortet under glider upp. */
@@ -129,7 +132,7 @@ function notificationHref(n: AppNotification) {
 }
 
 /** Flödet med allt som är relevant för dig. Kugghjulet öppnar en sidopanel där man väljer vad som ska visas. */
-export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale }) {
+export function InboxFeed({ data, locale, claude = false }: { data: InboxData; locale: Locale; claude?: boolean }) {
   const tz = useTimeZone();
   // Mejl och inbjudningar från Google kommer en stund efter resten och sorteras in när de är framme
   const fromGoogle = useInboxGoogle();
@@ -142,7 +145,27 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
   const [cleared, setCleared] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ mail: Extract<InboxItem, { kind: "mail" }>; mode: "task" | "plan" } | null>(null);
-  const [done, setDone] = useState<{ text: string; href: string } | null>(null);
+  const [done, setDone] = useState<{ text: string; href: string; link?: string } | null>(null);
+  // Mejl som Claude håller på att göra till ärenden
+  const [drafting, setDrafting] = useState<Set<string>>(new Set());
+  const openMail = (mail: Extract<InboxItem, { kind: "mail" }>, mode: "task" | "plan") => {
+    if (mode === "plan" || !claude) return setDialog({ mail, mode });
+    setDrafting((cur) => new Set([...cur, mail.id]));
+    setError(null);
+    void autoTaskFromMail(mail.id.replace(/^mail-/, ""))
+      .then((res) => {
+        if (res.manual) return setDialog({ mail, mode });
+        if (res.error) return setError(t(locale, res.error));
+        setCleared((c) => new Set([...c, mail.id]));
+        setDone({
+          text: t(locale, "Claude skapade {key} i {project}.", { key: res.key ?? t(locale, "ärendet"), project: res.projectName ?? "" }),
+          href: `/projekt/${res.projectId}?arende=${res.taskId}`,
+          link: t(locale, "Öppna ärendet"),
+        });
+      })
+      .catch(() => setDialog({ mail, mode }))
+      .finally(() => setDrafting((cur) => new Set([...cur].filter((id) => id !== mail.id))));
+  };
   const [, startTransition] = useTransition();
 
   const visible = useMemo(
@@ -248,7 +271,7 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
       {done && (
         <Notice tone="success" className="mb-6" title={done.text}>
           <Link href={done.href} className="text-primary hover:underline">
-            {done.href === "/veckoplan" ? t(locale, "Öppna veckoplanen") : t(locale, "Öppna brädet")}
+            {done.link ?? (done.href === "/veckoplan" ? t(locale, "Öppna veckoplanen") : t(locale, "Öppna brädet"))}
           </Link>
         </Notice>
       )}
@@ -260,26 +283,28 @@ export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale })
           <CaughtUp locale={locale} />
         </div>
       ) : (
-        <div className="space-y-8">
-          {groups.map(([day, items]) => (
-            <section key={day}>
-              <h2 className="mb-3 font-medium">{dayLabel(day, data.todayISO, locale)}</h2>
-              <ul className="space-y-2">
-                {items.map((i) => (
-                  <li
-                    key={i.id}
-                    style={{ transition: EXIT_TRANSITION, transitionDelay: `${leaving.get(i.id) ?? 0}ms` }}
-                    className={`grid ${leaving.has(i.id) ? "pointer-events-none grid-rows-[0fr] opacity-0 !mb-0" : "grid-rows-[1fr]"}`}
-                  >
-                    <div className={leaving.has(i.id) ? "min-h-0 overflow-hidden" : "min-h-0"}>
-                      <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => exit([i.id], () => clearIds([i.id]))} onHide={() => exit([i.id], () => hide(i.id))} onMail={(mail, mode) => setDialog({ mail, mode })} onSeen={() => markSeen(i)} seen={isSeen(i)} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <DraftingCtx.Provider value={drafting}>
+          <div className="space-y-8">
+            {groups.map(([day, items]) => (
+              <section key={day}>
+                <h2 className="mb-3 font-medium">{dayLabel(day, data.todayISO, locale)}</h2>
+                <ul className="space-y-2">
+                  {items.map((i) => (
+                    <li
+                      key={i.id}
+                      style={{ transition: EXIT_TRANSITION, transitionDelay: `${leaving.get(i.id) ?? 0}ms` }}
+                      className={`grid ${leaving.has(i.id) ? "pointer-events-none grid-rows-[0fr] opacity-0 !mb-0" : "grid-rows-[1fr]"}`}
+                    >
+                      <div className={leaving.has(i.id) ? "min-h-0 overflow-hidden" : "min-h-0"}>
+                        <Row item={i} todayISO={data.todayISO} locale={locale} onClear={() => exit([i.id], () => clearIds([i.id]))} onHide={() => exit([i.id], () => hide(i.id))} onMail={openMail} onSeen={() => markSeen(i)} seen={isSeen(i)} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </DraftingCtx.Provider>
       )}
 
       {dialog && (
@@ -447,6 +472,7 @@ function RowBody({
   onSeen: () => void;
 }) {
   const tz = useTimeZone();
+  const drafting = useContext(DraftingCtx).has(item.id);
   const dismiss = <HideButton onClick={onHide} locale={locale} />;
   switch (item.kind) {
     case "notification":
@@ -488,8 +514,9 @@ function RowBody({
           meta={(size) => <Meta name={item.from} time={clock(item.at, tz)} size={size} />}
           action={
             <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-              <button type="button" onClick={() => onMail(item, "task")} className={BTN}>
-                <ListPlus size={13} /> {t(locale, "Skapa ärende")}
+              <button type="button" onClick={() => onMail(item, "task")} disabled={drafting} className={BTN}>
+                {drafting ? <Loader2 size={13} className="animate-spin" /> : <ListPlus size={13} />}
+                {drafting ? t(locale, "Claude skapar ärendet…") : t(locale, "Skapa ärende")}
               </button>
               <button type="button" onClick={() => onMail(item, "plan")} className={BTN}>
                 <CalendarPlus size={13} /> {t(locale, "Lägg i veckoplan")}

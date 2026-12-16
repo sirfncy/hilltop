@@ -7,6 +7,8 @@ import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { revalidatePath } from "next/cache";
 import { getGoogleAccessToken } from "@/lib/google";
+import { claudeEnabled } from "@/lib/ai/claude";
+import { draftTaskFromMail } from "@/lib/mailTask";
 
 type Result = { error?: string };
 
@@ -193,6 +195,84 @@ export async function createTaskFromMail(input: MailTaskInput): Promise<Result &
   revalidatePath("/veckoplan");
   if (input.projectId) revalidatePath(`/projekt/${input.projectId}`);
   return { taskId: data.id };
+}
+
+export type AutoMailTask = Result & {
+  /** true = Claude är avstängt eller svarade inte – öppna formuläret i stället */
+  manual?: boolean;
+  taskId?: string;
+  key?: string | null;
+  projectId?: string;
+  projectName?: string;
+};
+
+/**
+ * Claude gör mejlet till ett färdigt ärende: skriver rubrik och beskrivning och väljer projekt, epic,
+ * ansvarig och prioritet. Mejlets originaltext sparas under beskrivningen. Allt hämtas och sparas med
+ * din egen inloggning, så Claude kan bara välja projekt och personer som du ser.
+ */
+export async function autoTaskFromMail(messageId: string): Promise<AutoMailTask> {
+  const tr = await getT();
+  if (!/^[\w-]+$/.test(messageId)) return { error: tr("Ogiltigt mejl.") };
+  if (!(await claudeEnabled())) return { manual: true };
+  // Demoläge: inget sparas, men flödet syns som på riktigt
+  if (!isSupabaseConfigured) return { taskId: "webb-2", key: "WEB-2", projectId: "webb", projectName: "Kund AB" };
+
+  const supabase = await createClient();
+  const auth = await getAuth();
+  if (!auth.user) return { error: tr("Inte inloggad.") };
+  const token = await getGoogleAccessToken();
+  if (!token) return { error: tr("Koppla Google under Inställningar först.") };
+  const mail = await mailText(token, messageId);
+  if (!mail) return { error: tr("Mejlet kunde inte hämtas från Gmail.") };
+
+  const draft = await draftTaskFromMail(supabase, mail).catch(() => null);
+  if (!draft) return { manual: true };
+
+  const description = [
+    draft.description,
+    "––––––––",
+    `Från: ${mail.from}`,
+    `Ämne: ${mail.subject}`,
+    mail.date && `Mottaget: ${mail.date}`,
+    `Mejlet i Gmail (fungerar bara för mottagaren): https://mail.google.com/mail/u/0/#inbox/${messageId}`,
+    mail.body,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const { data, error } = await supabase
+    .from("tasks")
+    .insert({
+      title: draft.title,
+      description,
+      project_id: draft.projectId,
+      epic_id: draft.epicId,
+      priority: draft.priority,
+      status: "inbox",
+      source: "gmail",
+      external_id: messageId,
+      assignee_id: draft.assigneeId ?? auth.user.id,
+      ai_generated: true,
+    })
+    .select("id, number, projects(name, code)")
+    .single();
+  if (error || !data) {
+    console.error("autoTaskFromMail:", error?.message);
+    return { manual: true };
+  }
+  after(() => autoEstimateTask(data.id));
+  const hidden = await hideInboxItem(`mail-${messageId}`);
+  if (hidden.error) console.error("hideInboxItem:", hidden.error);
+  revalidatePath("/braden");
+  revalidatePath(`/projekt/${draft.projectId}`);
+  const project = data.projects as unknown as { name: string; code: string | null } | null;
+  return {
+    taskId: data.id,
+    key: project?.code && data.number ? `${project.code}-${data.number}` : null,
+    projectId: draft.projectId,
+    projectName: project?.name ?? "",
+  };
 }
 
 const TODO_ID = /^[0-9a-f-]{36}$/;

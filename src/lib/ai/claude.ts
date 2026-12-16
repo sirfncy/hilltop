@@ -35,6 +35,12 @@ export const CLAUDE_TASKS = {
    * och skrev för långa motiveringar. Supportärenden är få, ca 1 öre per ärende med Opus.
    */
   supportTriage: { model: "claude-opus-5-5", effort: "low" },
+  /**
+   * Mejl → färdigt ärende: rubrik, beskrivning, projekt, epic, ansvarig och prioritet. Testad mot Haiku: båda
+   * valde rätt kund och stod emot en gömd instruktion i mejlet, men Haiku gav textändringar till designern och
+   * lämnade "senast fredag" odaterat. Opus valde rätt roll, satte datum och flaggade intrångsförsöket i texten.
+   */
+  mailTask: { model: "claude-opus-5-5", effort: "low" },
 } as const satisfies Record<string, { model: string; effort: "low" | "medium" | "high" }>;
 
 export type ClaudeTask = keyof typeof CLAUDE_TASKS;
