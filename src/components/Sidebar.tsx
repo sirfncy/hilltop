@@ -13,7 +13,7 @@ import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { TimeReminder } from "./TimeReminder";
 
 /** Sidor vars innehåll ligger i privat cache och därför kan förhämtas (se src/lib/privateCache.ts). */
-const PREFETCH_ON_INTENT = new Set(["/mitt-arbete", "/tidrapportering", "/veckoplan"]);
+const PREFETCH_ON_INTENT = new Set(["/mitt-arbete", "/tidrapportering", "/veckoplan", "/prospekt"]);
 
 export function Sidebar({
   profile,

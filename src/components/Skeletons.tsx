@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useT } from "./LocaleProvider";
+import { PROSPECT_STATUSES, isOpen } from "@/lib/prospects";
 
 /**
  * Skelett som visas medan data läses in. Varje sida har sitt eget skelett med samma rubrik,
@@ -674,6 +675,62 @@ export function ProjectSkeleton({ tab = "bradet" }: { tab?: string }) {
         ))}
       </nav>
       {active === "bradet" ? <BoardBody /> : active === "backlog" || active === "avslutade" ? <TaskListBody /> : active === "anvandare" ? <MembersBody /> : <RowsBody />}
+    </Status>
+  );
+}
+
+/* ───────────────────────── Prospekt ───────────────────────── */
+
+/** Antal kort per kolumn i skelettet: flest längst till vänster, som en vanlig pipeline */
+const PROSPECT_CARDS = [3, 2, 2, 1, 1, 0];
+
+/**
+ * Prospekt: riktig rubrik och knapp, tre siffror, sök och vyväljare, och tavlans sex kolumner
+ * med riktiga namn och färgprickar (samma mått som ProspectBoard).
+ */
+export function ProspectsSkeleton() {
+  const tr = useT();
+  return (
+    <Status className="flex min-h-0 flex-1 flex-col">
+      <Head title="Prospekt" actions={<Btn w="w-32" />} />
+      <div className="mb-5 flex flex-wrap items-center gap-x-8 gap-y-3">
+        {["Öppen pipeline", "Vunna", "Att följa upp"].map((label) => (
+          <div key={label}>
+            <span className="block text-xs text-muted">{tr(label)}</span>
+            <div className="mt-0.5 flex h-7 items-center gap-2">
+              <Skeleton className="h-5 w-16" />
+              <Skeleton className="h-3 w-12" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mb-3 flex items-center gap-2">
+        <Skeleton className="h-[34px] w-60" />
+        <Skeleton className="ml-2 size-7 rounded-full" />
+        <Skeleton className="ml-auto h-8 w-[60px]" />
+      </div>
+      <div className="-mx-1 flex min-h-[420px] flex-1 gap-3 overflow-hidden px-1 pb-2">
+        {PROSPECT_STATUSES.map((s, col) => (
+          <section key={s.key} className={`flex shrink-0 flex-col rounded-xl bg-subtle ${isOpen(s.key) ? "w-[17rem]" : "w-64"}`}>
+            <header className="flex items-center gap-2 px-3 pb-2 pt-3">
+              <span className={`size-2 rounded-full ${s.dot}`} aria-hidden />
+              <span className="text-sm font-medium">{tr(s.label)}</span>
+            </header>
+            <div className="flex flex-col gap-2 px-2 pb-2">
+              {Array.from({ length: PROSPECT_CARDS[col] }, (_, i) => (
+                <div key={i} className="rounded-lg border border-line bg-surface px-3 py-2.5 shadow-card">
+                  <Skeleton className={`h-4 ${pick(i, col)}`} />
+                  <Skeleton className={`mt-2 h-3 ${pick(i, col + 2)}`} />
+                  <div className="mt-3 flex items-center justify-between">
+                    <Skeleton className="h-3 w-12" />
+                    <Skeleton className="size-6 rounded-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </Status>
   );
 }

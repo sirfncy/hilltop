@@ -13,7 +13,8 @@ import { useTimeZone } from "@/components/TimeZoneProvider";
 import { dateLocale } from "@/lib/i18n";
 import { formatInTz } from "@/lib/timezone";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { addActivity, convertProspect, deleteActivity, deleteContact, deleteProspect, loadActivities, saveContact } from "@/lib/actions/prospects";
+import { activitiesFor, forgetActivities } from "./activityCache";
+import { addActivity, convertProspect, deleteActivity, deleteContact, deleteProspect, saveContact } from "@/lib/actions/prospects";
 import {
   ACTIVITY_KINDS,
   KIND_OF,
@@ -74,13 +75,14 @@ export function ProspectPanel({
   const demo = !isSupabaseConfigured;
 
   async function reload() {
-    const res = await loadActivities(p.id).catch(() => ({ activities: null }));
+    forgetActivities(p.id);
+    const res = await activitiesFor(p.id);
     if (res.activities) setActivities(res.activities);
     else setLoadFailed(true);
   }
   useEffect(() => {
     let live = true;
-    loadActivities(p.id)
+    activitiesFor(p.id)
       .then((res) => {
         if (!live) return;
         if (res.activities) setActivities(res.activities);

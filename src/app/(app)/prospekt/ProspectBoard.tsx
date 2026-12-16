@@ -1,5 +1,6 @@
 "use client";
 
+import { activitiesFor, forgetActivities } from "./activityCache";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Building2, Columns3, CornerDownRight, Plus, Rows3, Search } from "lucide-react";
@@ -144,6 +145,7 @@ export function ProspectBoard({
     setItems((cur) => cur.map((p) => updated.get(p.id) ?? p));
     setError(null);
     reset();
+    if (card.status !== to.status) forgetActivities(card.id); // statusbytet hamnar i loggen
     if (to.status === "vunnen" && card.status !== "vunnen" && !card.project_id && isAdmin) {
       setConvertFor(card.id);
       setOpenId(card.id);
@@ -421,6 +423,8 @@ function Card({
       aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
       title={tr("Alt + pil vänster/höger flyttar kortet")}
       onClick={onOpen}
+      onPointerEnter={() => void activitiesFor(p.id)}
+      onFocus={() => void activitiesFor(p.id)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
@@ -646,6 +650,7 @@ function ProspectList({
               tabIndex={0}
               aria-label={`${p.name}. ${tr("Öppna")}`}
               onClick={() => onOpen(p.id)}
+              onPointerEnter={() => void activitiesFor(p.id)}
               onKeyDown={(e) => {
                 if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                   e.preventDefault();

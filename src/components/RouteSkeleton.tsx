@@ -14,6 +14,7 @@ import {
   PlaceholderSkeleton,
   ProjectSkeleton,
   ProjectsSkeleton,
+  ProspectsSkeleton,
   SettingsSkeleton,
   StatsSkeleton,
   TimeSkeleton,
@@ -35,6 +36,7 @@ function Skeletons() {
   if (pathname === "/veckoplan" || pathname === "/") return <div className="page h-full"><WeekSkeleton /></div>;
   if (pathname === "/projekt") return page(<ProjectsSkeleton />);
   if (pathname.startsWith("/projekt/")) return page(<ProjectSkeleton tab={tab} />);
+  if (pathname === "/prospekt") return <div className="page flex min-h-full flex-col"><ProspectsSkeleton /></div>;
   if (pathname === "/allokering") return page(<AllocationSkeleton />);
   if (pathname === "/tidrapportering") return page(<TimeSkeleton />);
   if (pathname === "/statistik") return page(<StatsSkeleton />);

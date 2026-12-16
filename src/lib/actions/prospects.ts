@@ -188,11 +188,11 @@ export async function deleteContact(prospectId: string, id: string): Promise<Res
 
 /** Aktivitetsloggen – hämtas när panelen öppnas. */
 export async function loadActivities(prospectId: string): Promise<{ activities: ProspectActivity[] | null }> {
-  if (!demo()) {
-    if (!UUID.test(prospectId)) return { activities: null };
-    await staff();
-  }
-  return { activities: await getActivities(prospectId) };
+  if (demo()) return { activities: await getActivities(prospectId) };
+  if (!UUID.test(prospectId)) return { activities: null };
+  // Behörighet och logg hämtas samtidigt; loggen lämnas bara ut om behörigheten håller
+  const [, activities] = await Promise.all([staff(), getActivities(prospectId)]);
+  return { activities };
 }
 
 /** Loggar något du gjort ("Skickat offert på ny webb"). */

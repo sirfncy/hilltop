@@ -1,7 +1,8 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
+import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import { PageHeader } from "@/components/PageHeader";
-import { ListSkeleton } from "@/components/Skeletons";
+import { ProspectsSkeleton } from "@/components/Skeletons";
 import { Notice } from "@/components/Notice";
 import { getCurrentProfile } from "@/lib/auth";
 import { getT } from "@/lib/locale";
@@ -17,17 +18,29 @@ export const metadata = { title: "Prospekt · Hilltop" };
 export default function Page({ searchParams }: PageProps<"/prospekt">) {
   return (
     <div className="page flex min-h-full flex-col">
-      <Suspense fallback={<ListSkeleton />}>
+      <Suspense fallback={<ProspectsSkeleton />}>
         <Prospects searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-/** Prospekt: företag vi vill göra till kunder. Alla anställda ser alla; kunder ser inget. */
 async function Prospects({ searchParams }: Pick<PageProps<"/prospekt">, "searchParams">) {
-  await connection(); // "idag" räknas per besök, inte vid bygget
-  const [profile, tr, tz, params] = await Promise.all([getCurrentProfile(), getT(), getTimeZone(), searchParams]);
+  const { prospekt } = await searchParams;
+  return <ProspectsContent open={typeof prospekt === "string" ? prospekt : null} />;
+}
+
+/** Prospekt. Privat cache: kan förhämtas när man för musen över Prospekt i menyn. */
+async function ProspectsContent({ open }: { open: string | null }) {
+  "use cache: private";
+  cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(() => renderProspects(open));
+}
+
+/** Prospekt: företag vi vill göra till kunder. Alla anställda ser alla; kunder ser inget. */
+async function renderProspects(openParam: string | null) {
+  // Allt hämtas samtidigt. Kunder får inga prospekt av databasen ändå, så det kostar inget att fråga direkt.
+  const [profile, tr, tz, prospects, people] = await Promise.all([getCurrentProfile(), getT(), getTimeZone(), getProspects(), getPeople()]);
   if (!profile || profile.user_type === "kund") {
     return (
       <>
@@ -36,7 +49,6 @@ async function Prospects({ searchParams }: Pick<PageProps<"/prospekt">, "searchP
       </>
     );
   }
-  const [prospects, people] = await Promise.all([getProspects(), getPeople()]);
   if (!prospects) {
     return (
       <>
@@ -47,7 +59,7 @@ async function Prospects({ searchParams }: Pick<PageProps<"/prospekt">, "searchP
       </>
     );
   }
-  const open = typeof params.prospekt === "string" && prospects.some((p) => p.id === params.prospekt) ? params.prospekt : null;
+  const open = openParam && prospects.some((p) => p.id === openParam) ? openParam : null;
   return (
     <ProspectBoard
       prospects={prospects}
