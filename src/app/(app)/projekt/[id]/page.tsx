@@ -76,8 +76,12 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
   // Kunder ser aldrig kundens inställningar, oavsett roll
   const canSeeSettings = !isCustomer && (role === "admin" || role === "projektledare");
   const paused = project.status === "pausat";
-  const openCount = view.cards.filter((c) => c.status !== "done").length;
-  const doneCount = view.cards.length - openCount;
+  const open = view.cards.filter((c) => c.status !== "done");
+  const doneCount = view.cards.length - open.length;
+  // Backlog-siffran räknar inte det som ligger på brädet (aktiva sprinten, eller "på brädet" i löpande projekt)
+  const onBoard = (c: (typeof open)[number]) =>
+    project.work_mode === "continuous" ? !c.in_backlog : Boolean(sprints.active && c.sprint_id === sprints.active.id);
+  const openCount = open.filter((c) => !onBoard(c)).length;
   // Brädet visar bara den aktiva sprinten, så det hämtas separat (och bara när fliken är öppen)
   const [board, openRef] =
     tab === "bradet"
