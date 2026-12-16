@@ -35,7 +35,7 @@ export async function createProject(_: FormState, formData: FormData): Promise<F
   if (me?.role !== "admin") return { error: tr("Du har inte behörighet att skapa projekt.") };
   // Id skapas här: du blir medlem först när raden finns, så den kan inte läsas tillbaka i samma anrop
   const data = { id: crypto.randomUUID() };
-  const { error } = await supabase.from("projects").insert({ id: data.id, name, code, project_manager_id: user.id });
+  const { error } = await supabase.from("projects").insert({ id: data.id, name, code, project_manager_id: user.id, work_mode: "continuous" });
 
   if (error) {
     if (error.code === "23505") return { error: tr("Nyckeln {code} används redan av ett annat projekt.", { code }) };
@@ -44,7 +44,7 @@ export async function createProject(_: FormState, formData: FormData): Promise<F
   }
 
   revalidatePath("/projekt");
-  redirect(`/projekt/${data.id}`);
+  redirect(`/projekt/${data.id}?ny=1`); // inställningarna öppnas direkt första gången
 }
 
 /** Skapar en task i ett projekt. Nummer (t.ex. HIL-4) och kolumn sätts av databasen. */

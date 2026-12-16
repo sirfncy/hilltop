@@ -3,7 +3,7 @@
 import { useT } from "@/components/LocaleProvider";
 import { Segmented } from "@/components/Segmented";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { FolderOpen, Plus, Settings, Trash2, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
 import type { Person, Project, Subproject } from "@/lib/types";
@@ -35,9 +35,28 @@ function rememberTab(tab: Tab) {
 }
 
 /** Kugghjul (bara för admin) som öppnar projektets inställningar i en sidopanel. */
-export function ProjectSettingsButton({ project, people, subprojects }: { project: Project; people: Person[]; subprojects: Subproject[] }) {
+export function ProjectSettingsButton({
+  project,
+  people,
+  subprojects,
+  openNow = false,
+}: {
+  project: Project;
+  people: Person[];
+  subprojects: Subproject[];
+  /** Nyss skapad kund: inställningarna öppnas direkt (bara den här gången) */
+  openNow?: boolean;
+}) {
   const tr = useT();
-  const [open, setOpenState] = useState(() => remembered.openFor === project.id);
+  const [open, setOpenState] = useState(() => openNow || remembered.openFor === project.id);
+  // Ta bort ?ny=1 ur adressen, så att inställningarna inte öppnas igen vid omladdning
+  useEffect(() => {
+    if (!openNow) return;
+    rememberOpen(project.id);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("ny");
+    window.history.replaceState(window.history.state, "", url);
+  }, [openNow, project.id]);
   const setOpen = (next: boolean) => {
     rememberOpen(next ? project.id : null);
     setOpenState(next);

@@ -42,7 +42,7 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
 }
 
 async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[id]">, "params" | "searchParams">) {
-  const [{ id }, { flik, arende }] = await Promise.all([params, searchParams, connection()]);
+  const [{ id }, { flik, arende, ny }] = await Promise.all([params, searchParams, connection()]);
   const tr = await getT();
   const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare", "support"] as const;
   const requested = TABS.find((t) => t === flik) ?? "bradet";
@@ -103,7 +103,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             {!isCustomer && <StarButton projectId={project.id} name={project.name} starred={starred} />}
           </div>
         </div>
-        {canSeeSettings && <ProjectSettingsButton project={project} people={people} subprojects={subprojects} />}
+        {canSeeSettings && <ProjectSettingsButton project={project} people={people} subprojects={subprojects} openNow={ny === "1"} />}
       </header>
 
       {paused && (

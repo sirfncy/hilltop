@@ -10,6 +10,7 @@ import { suggestCode } from "@/lib/prospects";
 export function NewProject() {
   const tr = useT();
   const dialog = useRef<HTMLDialogElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [state, action, pending] = useActionState(createProject, undefined);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -19,7 +20,11 @@ export function NewProject() {
     <>
       <button
         type="button"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          dialog.current?.showModal();
+          // Namnfältet ska vara markerat, inte stängkrysset (dialogen fokuserar annars första knappen)
+          nameInput.current?.focus();
+        }}
         className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
       >
         <Plus size={16} />
@@ -49,6 +54,7 @@ export function NewProject() {
           <label className="mt-5 block">
             <span className="block text-xs text-ink-2">{tr("Namn")}</span>
             <input
+              ref={nameInput}
               name="name"
               required
               autoFocus
