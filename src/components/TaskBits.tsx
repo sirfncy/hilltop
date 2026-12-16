@@ -84,12 +84,12 @@ export function PriorityMenu({ value, onChange, compact = false }: { value: Prio
 
 /** Liten markering för ärenden som Claude skapat (från mejl, Slack eller chatt). */
 /** Liten ikon bredvid ett estimat som Claude har föreslagit – försvinner när någon ändrar estimatet. */
-export function AiEstimateMark() {
+export function AiEstimateMark({ label = "Uppskattat av Claude" }: { label?: string }) {
   const tr = useT();
   return (
-    <span title={tr("Uppskattat av Claude")} className="inline-flex shrink-0 text-primary">
+    <span title={tr(label)} className="inline-flex shrink-0 text-primary">
       <Sparkles size={11} aria-hidden />
-      <span className="sr-only">{tr("Uppskattat av Claude")}</span>
+      <span className="sr-only">{tr(label)}</span>
     </span>
   );
 }

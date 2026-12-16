@@ -28,6 +28,13 @@ export const CLAUDE_TASKS = {
   invoiceSummary: { model: "claude-opus-5-5", effort: "low" },
   /** Timuppskattning av nya ärenden – körs för nästan varje nytt ärende. Haiku låg nära Opus i testerna (±1 h) och lät sig inte styras av instruktioner i titeln. */
   estimate: { model: "claude-haiku-5-5", effort: "low" },
+  /**
+   * Sortering av nya supportärenden: prioritet, projekt och ansvarig. Testad mot Haiku: båda satte rätt
+   * prioritet och projekt och ignorerade instruktioner i kundens text, men Haiku lät nästan alltid veckans
+   * supportperson ta ärendet även när det krävde en annan roll (t.ex. backend för ett räknefel i kassan)
+   * och skrev för långa motiveringar. Supportärenden är få, ca 1 öre per ärende med Opus.
+   */
+  supportTriage: { model: "claude-opus-5-5", effort: "low" },
 } as const satisfies Record<string, { model: string; effort: "low" | "medium" | "high" }>;
 
 export type ClaudeTask = keyof typeof CLAUDE_TASKS;

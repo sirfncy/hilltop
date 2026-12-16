@@ -106,6 +106,7 @@ export function TaskPanel({
           first_response_at: card.support.first_response_at,
           started_at: card.support.started_at,
           resolved_at: card.support.resolved_at,
+          triage_note: card.support.triage_note ?? detail.support.triage_note,
         }
       : detail.support
     : card.support;
@@ -899,6 +900,16 @@ function SupportFields({
           <a href={support.url} target="_blank" rel="noopener noreferrer" className="block truncate text-primary underline-offset-2 hover:underline">
             {support.url.replace(/^https?:\/\//, "")}
           </a>
+        </Field>
+      )}
+      {editable && support.triage_note && (
+        <Field label={tr("Sorterat av Claude")}>
+          <p className="flex gap-1.5 text-xs leading-relaxed text-ink-2">
+            <span className="mt-0.5">
+              <AiEstimateMark label="Sorterat av Claude" />
+            </span>
+            {support.triage_note}
+          </p>
         </Field>
       )}
       {(support.started_at || support.resolved_at) && (

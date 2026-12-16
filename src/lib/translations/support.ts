@@ -40,6 +40,7 @@ export const support: Record<string, string> = {
   // Ärendepanelen
   "Tid kvar": "Time left",
   "Påbörja senast": "Start by",
+  "Sorterat av Claude": "Sorted by Claude",
   "Rapporterad av": "Reported by",
   kund: "customer",
   "Var det händer": "Where it happens",

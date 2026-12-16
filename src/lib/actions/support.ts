@@ -1,6 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { triageSupportTicket } from "@/lib/supportTriage";
+import { getTimeZone } from "@/lib/timezone-server";
 import { getT } from "@/lib/locale";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -75,6 +78,9 @@ export async function createSupportTicket(input: NewSupportTicket): Promise<Resu
   }
   const { data: row } = await supabase.from("tasks").select("number, projects(code)").eq("id", id).maybeSingle();
   const code = (row?.projects as unknown as { code: string | null } | null)?.code;
+  // Claude sätter prioritet, projekt och ansvarig i bakgrunden – kunden behöver inte vänta
+  const tz = await getTimeZone();
+  after(() => triageSupportTicket(id, tz));
   sendEmailsSoon();
   refresh();
   return { id, key: code && row?.number ? `${code}-${row.number}` : null };

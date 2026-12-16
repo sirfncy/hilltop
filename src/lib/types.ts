@@ -146,6 +146,8 @@ export type SupportInfo = {
   reporter_avatar: string | null;
   /** Länk till sidan där felet syns */
   url: string | null;
+  /** Claudes motivering när ärendet sorterades (bara anställda ser den) */
+  triage_note?: string | null;
 };
 
 export type Sprint = {
