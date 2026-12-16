@@ -49,7 +49,6 @@ export function UserPanel({ user, meId, onClose: onCloseProp }: { user: AdminUse
     });
   }
   const toggle = (href: string) => save(hidden.includes(href) ? hidden.filter((h) => h !== href) : [...hidden, href]);
-  const shownCount = items.filter((i) => !hidden.includes(i.href)).length;
 
   return (
     <Slideover onClose={onClose} closing={closing} label={name} width={460}>
@@ -96,11 +95,6 @@ export function UserPanel({ user, meId, onClose: onCloseProp }: { user: AdminUse
         <section className="mt-8">
           <div className="flex items-baseline gap-2">
             <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Sidomeny")}</h3>
-            {!customer && (
-              <span className="text-xs text-muted">
-                · {tr("{n} av {total} visas", { n: shownCount, total: items.length })}
-              </span>
-            )}
             {!customer && hidden.length > 0 && (
               <button type="button" onClick={() => save([])} className="ml-auto rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
                 {tr("Visa alla")}

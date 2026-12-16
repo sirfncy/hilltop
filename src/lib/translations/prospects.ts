@@ -106,7 +106,6 @@ export const prospects: Record<string, string> = {
   "Öppna {name}": "Open {name}",
   "Anpassad meny": "Custom menu",
   Sidomeny: "Side menu",
-  "{n} av {total} visas": "{n} of {total} shown",
   "Visa {page}": "Show {page}",
   "Bara för admin och projektledare": "Only for admins and project managers",
   "Kunder har en egen meny med bara sitt projekt. Där finns inget att välja.": "Customers have their own menu with only their project. There's nothing to choose.",
