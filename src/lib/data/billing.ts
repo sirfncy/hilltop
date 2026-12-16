@@ -233,12 +233,14 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
   }
   if (!inv) return null;
   const r = inv as unknown as InvoiceDbRow;
-  const [held, settings, subRates] = await Promise.all([
+  const [held, settings, subRates, summary] = await Promise.all([
     r.status === "utkast" && r.project_id
       ? supabase.from("time_entries").select(ENTRY_COLUMNS).eq("project_id", r.project_id).eq("billing_hold", true).is("invoice_id", null).eq("status", "approved").eq("billable", true).lte("date", r.period_end ?? "9999-12-31").limit(500)
       : Promise.resolve({ data: [] as EntryDb[] }),
     r.project_id ? getBillingSettings(r.project_id) : Promise.resolve(null),
     subprojectRates(r.project_id),
+    // Egen fråga, så att fakturan går att öppna även innan kolumnerna finns i databasen
+    supabase.from("invoices").select("summary_text, summary_edited").eq("id", id).maybeSingle().then((res) => (res.error ? { data: null } : res)),
   ]);
   const project = r.project_id ? meta.get(r.project_id) : undefined;
   const mapEntry = (e: EntryDb) => toEntry(e, project?.hourly_rate ?? null, subRates);
@@ -247,6 +249,8 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
     your_reference: r.your_reference,
     order_reference: r.order_reference,
     invoice_text: r.invoice_text,
+    summary_text: (summary.data?.summary_text as string | null | undefined) ?? null,
+    summary_edited: summary.data ? Boolean(summary.data.summary_edited) : null,
     grouping: r.grouping,
     payment_terms_days: r.payment_terms_days,
     vat_rate: num(r.vat_rate),
@@ -373,6 +377,9 @@ function demoInvoices(): InvoiceSummary[] {
   ];
 }
 
+const DEMO_INVOICE_SUMMARY =
+  "Den här månaden har vi byggt den nya startsidan, med design och utveckling, och tagit fram sökfunktionen. Vi har också förbättrat bildformaten i toppbilden, påbörjat kontaktsidan och haft löpande avstämningar med er.";
+
 function demoInvoice(id: string): InvoiceDetail | null {
   const summary = demoInvoices().find((i) => i.id === id);
   if (!summary) return null;
@@ -418,6 +425,9 @@ function demoInvoice(id: string): InvoiceDetail | null {
     your_reference: "Lina Kund",
     order_reference: "PO-2291",
     invoice_text: null,
+    // Demoläge: som om Claude redan skrivit texten utifrån tidraderna
+    summary_text: DEMO_INVOICE_SUMMARY,
+    summary_edited: false,
     grouping: "work_type",
     payment_terms_days: 30,
     vat_rate: 25,

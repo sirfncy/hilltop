@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { Check, Copy, Sparkles } from "lucide-react";
+import { Bot, Check, Copy, Sparkles } from "lucide-react";
 import { deleteAllApiTokens } from "@/lib/actions/apiTokens";
+import { saveClaudeEnabled } from "@/lib/actions/settings";
 import type { ClaudeConnectionStatus } from "@/lib/mcp/tokens";
 import { Notice } from "@/components/Notice";
 import { t, type Locale } from "@/lib/i18n";
@@ -20,10 +21,13 @@ const NOT_SET_UP = "Inte uppsatt än – nycklar saknas i .env.local";
 export function Integrations({
   message,
   claude,
+  team,
   locale,
 }: {
   message: Msg;
   claude: { status: ClaudeConnectionStatus; connected: boolean };
+  /** Bara för admin: Claude-funktionerna för hela teamet */
+  team: { enabled: boolean; keyMissing: boolean } | null;
   locale: Locale;
 }) {
   return (
@@ -32,6 +36,7 @@ export function Integrations({
         <Notice tone={message.ok ? "success" : "warning"}>{message.text}</Notice>
       )}
 
+      {team && <ClaudeTeamCard enabled={team.enabled} keyMissing={team.keyMissing} />}
       <ClaudeCard status={claude.status} connected={claude.connected} locale={locale} />
     </div>
   );
@@ -103,7 +108,59 @@ function Disconnect({ action, onDone }: { action: () => Promise<{ error?: string
 }
 
 // ---------------------------------------------------------------------------
-// Claude
+// Claude för teamet (admin)
+// ---------------------------------------------------------------------------
+
+/**
+ * Admin slår på/av det Claude gör åt alla i Hilltop: dagssammanfattningen, release notes och
+ * fakturatexten. Skilt från connectorn nedan, som var och en kopplar i sin egen Claude.
+ */
+function ClaudeTeamCard({ enabled, keyMissing }: { enabled: boolean; keyMissing: boolean }) {
+  const tr = useT();
+  const [value, setValue] = useState(enabled);
+  const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const toggle = () => {
+    const next = !value;
+    setValue(next);
+    startTransition(async () => {
+      const res = await saveClaudeEnabled(next);
+      if (res.error) setValue(!next);
+      setMsg(res.error ? { text: res.error } : { text: tr("Sparat."), ok: true });
+    });
+  };
+
+  return (
+    <section className="flex items-start gap-3 rounded-xl border border-line bg-surface px-5 py-4">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+        <Bot size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 id="claude-team-title" className="font-medium">{tr("Claude i Hilltop")}</h3>
+        <p className="mt-0.5 text-sm text-muted">{tr("Skriver fakturatexter och release notes automatiskt och sammanfattar dagen i tidrapporteringen. Gäller hela teamet.")}</p>
+        {keyMissing && <p className="mt-1 text-xs text-alert">{tr("Claude är inte uppsatt än (ANTHROPIC_API_KEY saknas).")}</p>}
+      </div>
+      <div className="flex shrink-0 items-center gap-2 pt-1">
+        {pending && <span className="text-xs text-muted">{tr("Sparar…")}</span>}
+        {!pending && msg && <span className={`text-xs ${msg.ok ? "text-leaf-900" : "text-alert"}`}>{msg.text}</span>}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={value}
+          aria-labelledby="claude-team-title"
+          onClick={toggle}
+          className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${value ? "bg-primary" : "bg-line-strong"}`}
+        >
+          <span className={`absolute left-0.5 top-0.5 size-4 rounded-full bg-surface transition-transform ${value ? "translate-x-4" : ""}`} />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Claude (connectorn – din egen Claude)
 // ---------------------------------------------------------------------------
 
 const noSubscribe = () => () => {};
@@ -124,10 +181,10 @@ function ClaudeCard({ status, connected, locale }: { status: ClaudeConnectionSta
   const action =
     status !== "ready" ? <Unavailable /> : isConnected ? <Disconnect action={deleteAllApiTokens} onDone={() => setLoggedOut(true)} /> : null;
 
-  if (status !== "ready" || isConnected) return <Card icon={<Sparkles size={18} />} name="Claude" action={action} />;
+  if (status !== "ready" || isConnected) return <Card icon={<Sparkles size={18} />} name={tr("Hilltop i din Claude")} action={action} />;
 
   return (
-    <Card icon={<Sparkles size={18} />} name="Claude" action={action}>
+    <Card icon={<Sparkles size={18} />} name={tr("Hilltop i din Claude")} action={action}>
       <li className="bg-subtle px-5 py-5">
         {error && (
           <div className="mb-4">

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getBoardView } from "./projects";
 import type { Task } from "@/lib/types";
+import { demoReleaseNotes } from "@/lib/releaseNotes";
 
 export type ReleaseStatus = "unreleased" | "released" | "archived";
 
@@ -19,6 +20,8 @@ export type Release = {
   name: string;
   description: string | null;
   notes: string | null;
+  /** Release notes skrivna av Claude och inte ändrade av någon än (skrivs om när ärendena ändras) */
+  notes_auto: boolean;
   start_date: string | null; // YYYY-MM-DD
   release_date: string | null; // YYYY-MM-DD
   status: ReleaseStatus;
@@ -96,7 +99,9 @@ export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[]
     return defs
       .map((d) => {
         const included = list.filter((t) => t.release_id === d.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status }));
-        return { ...d, project_id: projectId, notes: null, created_at: "2026-11-01T09:00:00Z", tasks: included, total: included.length, done: included.filter((t) => t.status === "done").length };
+        // Demoläge: som om Claude redan skrivit texten utifrån ärendena
+        const notes = included.length ? demoReleaseNotes(included.map((t) => t.title)) : null;
+        return { ...d, project_id: projectId, notes, notes_auto: Boolean(notes), created_at: "2026-11-01T09:00:00Z", tasks: included, total: included.length, done: included.filter((t) => t.status === "done").length };
       })
       .sort(sortReleases);
   }
@@ -104,7 +109,8 @@ export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[]
   const [{ data, error }, list] = await Promise.all([
     supabase
       .from("releases")
-      .select("id, project_id, name, description, notes, start_date, release_date, status, released_at, created_at")
+      // "*" så att sidan fungerar även innan kolumnen notes_auto finns
+      .select("*")
       .eq("project_id", projectId),
     tasks ? Promise.resolve(tasks) : getReleaseTasks(projectId),
   ]);
@@ -118,6 +124,7 @@ export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[]
       const included = list.filter((t) => t.release_id === r.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status }));
       return {
         ...r,
+        notes_auto: Boolean((r as { notes_auto?: boolean }).notes_auto),
         tasks: included,
         total: included.length,
         done: included.filter((t) => t.status === "done").length,

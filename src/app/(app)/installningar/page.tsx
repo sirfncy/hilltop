@@ -2,8 +2,9 @@ import { Suspense } from "react";
 import { SettingsSkeleton } from "@/components/Skeletons";
 import { PageHeader } from "@/components/PageHeader";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
+import { getAppSettingsRow, getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
 import { getClaudeConnection } from "@/lib/mcp/tokens";
+import { anthropicConfigured } from "@/lib/ai/claude";
 import { Integrations as IntegrationList } from "./Integrations";
 import { NotifySettings } from "./NotifySettings";
 import { EmailSettings } from "./EmailSettings";
@@ -131,12 +132,14 @@ async function Notifications({ locale }: { locale: Locale }) {
 async function Integrations({ google, locale }: { google?: string; locale: Locale }) {
   const found = google ? MESSAGES[google] : undefined;
   const message = found ? { ...found, text: tr(locale, found.text) } : null;
-  const claude = await getClaudeConnection();
+  // Admininställningen (för hela teamet) är skild från connectorn (din egen Claude)
+  const [claude, profile, settings] = await Promise.all([getClaudeConnection(), getCurrentProfile(), getAppSettingsRow()]);
 
   return (
     <IntegrationList
       message={message}
       claude={{ status: claude.status, connected: claude.tokens.length > 0 }}
+      team={profile?.role === "admin" ? { enabled: settings?.claude_enabled !== false, keyMissing: isSupabaseConfigured && !anthropicConfigured() } : null}
       locale={locale}
     />
   );

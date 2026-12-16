@@ -48,6 +48,22 @@ export async function saveWeeklyHours(hours: number): Promise<Result> {
   return {};
 }
 
+/** Admin: Claude-funktionerna (dagssammanfattning, releasetext, fakturatext) på eller av för hela teamet. */
+export async function saveClaudeEnabled(enabled: boolean): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("app_settings")
+    .update({ claude_enabled: enabled, updated_at: new Date().toISOString() })
+    .eq("id", 1)
+    .select("id");
+  if (error) return { error: tr("Inställningen kunde inte sparas.") };
+  if (!data?.length) return { error: tr("Bara admin kan ändra den här inställningen.") };
+  revalidatePath("/", "layout");
+  return {};
+}
+
 /** Admin: ledig halvdag innan röd dag – halva dagen fylls då i automatiskt. */
 export async function saveHalfDayBeforeHoliday(enabled: boolean): Promise<Result> {
   const tr = await getT();

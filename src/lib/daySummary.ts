@@ -1,26 +1,21 @@
 /**
  * Claude sammanfattar vad du har suttit med en viss dag (idag: dagen hittills) och föreslår
  * ärenden att lägga tid på – befintliga eller nya. Claude rapporterar ingen tid själv; du fyller i själv.
- * Visas på Tidrapportering när Claude är kopplat (minst en nyckel). Kräver ANTHROPIC_API_KEY.
+ * Visas på Tidrapportering när admin har slagit på Claude för teamet. Kräver ANTHROPIC_API_KEY.
  */
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getClaudeConnection } from "@/lib/mcp/tokens";
 import { getRecentMeetings } from "@/lib/google";
 import { getProjectsWithTasks } from "@/lib/data/time";
-import { ANTHROPIC_MODEL, anthropicConfigured } from "@/lib/ai/claude";
+import { anthropicConfigured, askClaude, claudeEnabled } from "@/lib/ai/claude";
 import { clockInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 
-/** Ska knappen visas? Demoläge: ja, med påhittad text. */
-export async function daySummaryEnabled(): Promise<boolean> {
-  if (!isSupabaseConfigured) return true;
-  const claude = await getClaudeConnection();
-  return claude.tokens.length > 0;
-}
+/** Ska knappen visas? Styrs av admininställningen för Claude (demoläge: ja, med påhittad text). */
+export const daySummaryEnabled = claudeEnabled;
 
 const SYSTEM = `Du hjälper en person på en svensk byrå att tidrapportera i verktyget Hilltop.
-Du får det som hänt i Hilltop och i kalendern under EN dag (för idag: dagen hittills): ärenden personen jobbat med, kommentarer personen skrev, möten och tid som redan är rapporterad. Du får också personens projekt och deras öppna ärenden, var och ett med en kort ref.
+Du får det som hänt i Hilltop och i kalendern under EN dag (för idag: dagen hittills): ärenden personen jobbat med, kommentarer personen skrev, möten och tid som redan är rapporterad. Du får också personens projekt och deras öppna ärenden, var och ett med en kort ref (ärenden ur dagens underlag som inte står i projektlistan har egna refs under <fler_arenden>).
 
 Svara med:
 - summary: en mycket kort kommentar på svenska (1–2 korta meningar, högst cirka 35 ord, du-form) om vad personen främst verkat ha suttit med. Nämn ärendenycklar (t.ex. WEB-12) i stället för långa titlar. Inga detaljer om kommentarernas innehåll; ärendena listas separat. Gissa inte timmar och påstå inget som inte stöds av underlaget. Finns nästan inget underlag: säg det rakt ut i en mening.
@@ -46,27 +41,25 @@ export type SummaryNewTask = { project_id: string; project_label: string; title:
 
 export type DaySummaryResult = { text?: string; error?: string; tasks?: SummaryTask[]; newTasks?: SummaryNewTask[] };
 
-const schema = (taskRefs: string[], projectRefs: string[]) => {
-  const ref = (refs: string[]) => (refs.length ? { type: "string", enum: refs } : { type: "string" });
-  return {
-    type: "object",
-    additionalProperties: false,
-    required: ["summary", "tasks", "new_tasks"],
-    properties: {
-      summary: { type: "string", description: "1–2 korta meningar om dagen på svenska" },
-      tasks: { type: "array", items: ref(taskRefs), description: "Befintliga ärenden att lägga tid på, högst 6" },
-      new_tasks: {
-        type: "array",
-        description: "Nya ärenden att skapa, högst 3",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["project_ref", "title"],
-          properties: { project_ref: ref(projectRefs), title: { type: "string" } },
-        },
+/** Refs valideras efteråt (okända ignoreras) – schemat är detsamma varje gång, så det stör inte mellanlagringen. */
+const SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["summary", "tasks", "new_tasks"],
+  properties: {
+    summary: { type: "string", description: "1–2 korta meningar om dagen på svenska" },
+    tasks: { type: "array", items: { type: "string", description: "Ref till ett ärende, t.ex. T3" }, description: "Befintliga ärenden att lägga tid på, högst 6" },
+    new_tasks: {
+      type: "array",
+      description: "Nya ärenden att skapa, högst 3",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["project_ref", "title"],
+        properties: { project_ref: { type: "string", description: "Ref till ett projekt, t.ex. P2" }, title: { type: "string" } },
       },
     },
-  };
+  },
 };
 
 export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult> {
@@ -81,7 +74,7 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
       newTasks: [{ project_id: "demo-web", project_label: "WEB · Kund AB", title: "Workshop: vision till strategi" }],
     };
   }
-  if (!(await daySummaryEnabled())) return { error: "Koppla Claude under Inställningar → Integrationer." };
+  if (!(await daySummaryEnabled())) return { error: "Claude är avstängt för teamet (Inställningar → Integrationer)." };
   if (!anthropicConfigured()) return { error: "Claude är inte uppsatt än (ANTHROPIC_API_KEY saknas)." };
 
   const supabase = await createClient();
@@ -144,30 +137,40 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
   if (lines.at(-1) === "<moten>") lines.push("(inga eller kalendern inte kopplad)");
   lines.push("</moten>");
 
-  // Ärenden Claude kan föreslå: först de ur underlaget (kommentarer först), sedan öppna ärenden i dina projekt.
+  // Ärenden Claude kan föreslå. Först dina projekt med öppna ärenden – den listan ändras sällan och skickas
+  // först i anropet så att den kan mellanlagras (samma refs varje gång). Ärenden ur dagens underlag som inte
+  // finns i listan får egna refs efteråt, tillsammans med det som är nytt för dagen.
   // Bara projekt som går att rapportera tid på (inte pausade).
   const projectById = new Map(projects.map((p) => [p.id, p]));
   const candidates: SummaryTask[] = [];
   const seen = new Set<string>();
-  const add = (t: SummaryTask | null) => {
-    if (t && !seen.has(t.id) && projectById.has(t.project_id) && candidates.length < 250) {
+  const add = (t: SummaryTask | null, max: number) => {
+    if (t && !seen.has(t.id) && projectById.has(t.project_id) && candidates.length < max) {
       seen.add(t.id);
       candidates.push(t);
     }
   };
-  for (const t of [...commentRows.map((c) => c.tasks), ...touchedRows, ...((created.data ?? []) as unknown as TaskRef[])]) add(toSummaryTask(t));
-  for (const p of projects) for (const t of p.tasks.filter((t) => !t.done).slice(0, 30)) add({ id: t.id, project_id: p.id, key: t.key, title: t.title });
+  for (const p of projects) for (const t of p.tasks.filter((t) => !t.done).slice(0, 30)) add({ id: t.id, project_id: p.id, key: t.key, title: t.title }, 250);
+  const listed = candidates.length;
+  for (const t of [...commentRows.map((c) => c.tasks), ...touchedRows, ...((created.data ?? []) as unknown as TaskRef[])]) add(toSummaryTask(t), listed + 60);
   const taskRef = new Map(candidates.map((t, i) => [`T${i + 1}`, t]));
   const projectRef = new Map(projects.map((p, i) => [`P${i + 1}`, p]));
+  const refOfProject = new Map([...projectRef].map(([ref, p]) => [p.id, ref]));
 
-  lines.push("<projekt_och_arenden>");
+  const stable: string[] = ["<projekt_och_arenden>"];
   for (const [pref, p] of projectRef) {
-    lines.push(`<projekt ref="${pref}">${p.code ? `${p.code} · ` : ""}${p.name}`);
-    for (const [tref, t] of taskRef) if (t.project_id === p.id) lines.push(`  - ${tref}: ${t.key ? `${t.key} ` : ""}${clip(t.title, 120)}`);
-    lines.push("</projekt>");
+    stable.push(`<projekt ref="${pref}">${p.code ? `${p.code} · ` : ""}${p.name}`);
+    for (const [tref, t] of [...taskRef].slice(0, listed)) if (t.project_id === p.id) stable.push(`  - ${tref}: ${t.key ? `${t.key} ` : ""}${clip(t.title, 120)}`);
+    stable.push("</projekt>");
   }
-  if (!projectRef.size) lines.push("(inga)");
-  lines.push("</projekt_och_arenden>");
+  if (!projectRef.size) stable.push("(inga)");
+  stable.push("</projekt_och_arenden>");
+
+  if (candidates.length > listed) {
+    lines.push("<fler_arenden>");
+    for (const [tref, t] of [...taskRef].slice(listed)) lines.push(`- ${tref} (projekt ${refOfProject.get(t.project_id)}): ${t.key ? `${t.key} ` : ""}${clip(t.title, 120)}`);
+    lines.push("</fler_arenden>");
+  }
 
   lines.push("<redan_rapporterat>");
   const loggedRows = (logged.data ?? []) as unknown as { hours: number; description: string | null; status: string; projects: { name: string } | null; tasks: { title: string } | null }[];
@@ -178,32 +181,10 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
   lines.push("</redan_rapporterat>");
 
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY!,
-        "anthropic-version": "2026-10-21",
-        "anthropic-beta": "server-side-fallback-2026-07-01",
-      },
-      body: JSON.stringify({
-        model: ANTHROPIC_MODEL,
-        max_tokens: 3000,
-        system: SYSTEM,
-        messages: [{ role: "user", content: lines.join("\n") }],
-        output_config: { effort: "low", format: { type: "json_schema", schema: schema([...taskRef.keys()], [...projectRef.keys()]) } },
-        fallbacks: "default",
-      }),
-      cache: "no-store",
-    });
-    if (!res.ok) {
-      const err = (await res.json().catch(() => null)) as { error?: { type?: string } } | null;
-      console.error(`summarizeMyDay: Claude svarade ${res.status} (${err?.error?.type ?? "okänt fel"})`);
-      return { error: "Claude kunde inte sammanfatta dagen just nu. Försök igen om en stund." };
-    }
-    const data = (await res.json()) as { stop_reason?: string; content?: { type: string; text?: string }[] };
-    if (data.stop_reason === "refusal") return { error: "Claude kunde inte sammanfatta den här dagen." };
-    const raw = [...(data.content ?? [])].reverse().find((b) => b.type === "text")?.text;
+    const res = await askClaude("daySummary", { system: SYSTEM, stable: stable.join("\n"), input: lines.join("\n"), maxTokens: 3000, schema: SCHEMA });
+    if (res.error === "refusal") return { error: "Claude kunde inte sammanfatta den här dagen." };
+    if (res.error === "failed") return { error: "Claude kunde inte sammanfatta dagen just nu. Försök igen om en stund." };
+    const raw = res.text;
     if (!raw) return { error: "Claude gav inget svar." };
     const parsed = JSON.parse(raw) as { summary?: unknown; tasks?: unknown; new_tasks?: unknown };
     const text = String(parsed.summary ?? "").trim();

@@ -6,7 +6,7 @@ import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useState, useTransition } from "react";
 import { Check, ChevronRight, Copy, Loader2, Plus, Rocket, Search, Sparkles, Trash2, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
-import { createRelease, deleteRelease, markReleased, setTaskRelease, suggestReleaseNotes, updateRelease } from "@/lib/actions/releases";
+import { createRelease, deleteRelease, markReleased, refreshReleaseNotes, setTaskRelease, updateRelease } from "@/lib/actions/releases";
 import type { Release, ReleaseStatus, ReleaseTaskOption } from "@/lib/data/releases";
 import { Notice } from "@/components/Notice";
 
@@ -58,6 +58,7 @@ export function Releases({
   tasks,
   activeSprintTaskIds = [],
   canManage = true,
+  claude = false,
 }: {
   projectId: string;
   releases: Release[];
@@ -67,6 +68,8 @@ export function Releases({
   activeSprintTaskIds?: string[];
   /** Kunder kan bara se releaser, inte skapa nya */
   canManage?: boolean;
+  /** Claude skriver release notes automatiskt (admininställning) */
+  claude?: boolean;
 }) {
   const tr = useT();
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +101,7 @@ export function Releases({
             expanded={open === release.id}
             onToggle={() => setOpen((o) => (o === release.id ? null : release.id))}
             run={run}
+            claude={claude}
           />
         ))}
         {canManage && (
@@ -118,6 +122,7 @@ export function Releases({
           projectId={projectId}
           tasks={free}
           activeSprintTaskIds={activeSprintTaskIds}
+          claude={claude}
           onClose={() => setCreating(false)}
         />
       )}
@@ -131,12 +136,14 @@ function ReleaseRow({
   expanded,
   onToggle,
   run,
+  claude,
 }: {
   release: Release;
   free: ReleaseTaskOption[];
   expanded: boolean;
   onToggle: () => void;
   run: Run;
+  claude: boolean;
 }) {
   const tr = useT();
   const locale = useLocale();
@@ -169,15 +176,26 @@ function ReleaseRow({
         <span className={`w-20 shrink-0 rounded px-1.5 py-0.5 text-center text-[11px] font-medium ${status.className}`}>{tr(status.label)}</span>
       </button>
 
-      {expanded && <ReleaseDetails key={`${release.id}-${release.notes ?? ""}`} release={release} free={free} run={run} />}
+      {expanded && <ReleaseDetails key={`${release.id}-${release.notes ?? ""}`} release={release} free={free} run={run} claude={claude} />}
     </li>
   );
 }
 
-function ReleaseDetails({ release, free, run }: { release: Release; free: ReleaseTaskOption[]; run: Run }) {
+function ReleaseDetails({ release, free, run, claude }: { release: Release; free: ReleaseTaskOption[]; run: Run; claude: boolean }) {
   const tr = useT();
   const locale = useLocale();
   const [notes, setNotes] = useState(release.notes ?? "");
+  const [writing, startWriting] = useTransition();
+  // Claude får skriva om texten när den är tom eller Claudes egen och inte ändrad (inte heller i rutan just nu)
+  const claudeMayWrite = claude && notes === (release.notes ?? "") && (!notes.trim() || release.notes_auto);
+
+  /** Lägg till / ta bort ett ärende – och låt sedan Claude skriva om texten i bakgrunden. */
+  const changeTasks = (action: () => Promise<{ error?: string }>) =>
+    run(async () => {
+      const res = await action();
+      if (!res.error && claudeMayWrite) startWriting(() => refreshReleaseNotes(release.id).then(() => undefined, () => undefined));
+      return res;
+    });
   const [copied, setCopied] = useState(false);
   const released = release.status !== "unreleased";
 
@@ -202,6 +220,19 @@ function ReleaseDetails({ release, free, run }: { release: Release; free: Releas
         <label htmlFor={`notes-${release.id}`} className="text-xs font-medium text-ink-2">
           {tr("Release notes")}
         </label>
+        {writing ? (
+          <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted">
+            <Loader2 size={12} className="animate-spin" />
+            {tr("Claude skriver…")}
+          </span>
+        ) : (
+          release.notes_auto && notes === (release.notes ?? "") && (
+            <span className="ml-2 inline-flex items-center gap-1 text-xs text-muted">
+              <Sparkles size={12} />
+              {tr("Skriven av Claude")}
+            </span>
+          )
+        )}
         <textarea
           id={`notes-${release.id}`}
           value={notes}
@@ -226,7 +257,7 @@ function ReleaseDetails({ release, free, run }: { release: Release; free: Releas
                 <span className="shrink-0 text-xs text-muted">{tr(TASK_STATUS[t.status])}</span>
                 <button
                   type="button"
-                  onClick={() => run(() => setTaskRelease(t.id, null))}
+                  onClick={() => changeTasks(() => setTaskRelease(t.id, null))}
                   aria-label={tr("Ta bort {name} från releasen", { name: t.key ?? t.title })}
                   className="shrink-0 rounded-md p-1 text-muted hover:bg-subtle hover:text-ink"
                 >
@@ -243,7 +274,7 @@ function ReleaseDetails({ release, free, run }: { release: Release; free: Releas
             disabled={free.length === 0}
             options={free.map((t) => ({ value: t.id, label: t.title, hint: t.key ?? undefined }))}
             value=""
-            onChange={(taskId) => taskId && run(() => setTaskRelease(taskId, release.id))}
+            onChange={(taskId) => taskId && changeTasks(() => setTaskRelease(taskId, release.id))}
           />
         </div>
       </div>
@@ -291,17 +322,19 @@ function ReleaseDetails({ release, free, run }: { release: Release; free: Releas
   );
 }
 
-/** Sidopanel: namn, datum, vilka ärenden som ingår och en kommentar (som Claude kan föreslå). */
+/** Sidopanel: namn, datum, vilka ärenden som ingår och en kommentar (lämnas den tom skriver Claude den). */
 function NewReleasePanel({
   projectId,
   tasks,
   activeSprintTaskIds,
+  claude,
   onClose: onCloseProp,
 }: {
   projectId: string;
   /** Ärenden som inte redan ligger i en release */
   tasks: ReleaseTaskOption[];
   activeSprintTaskIds: string[];
+  claude: boolean;
   onClose: () => void;
 }) {
   const tr = useT();
@@ -314,7 +347,6 @@ function NewReleasePanel({
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
-  const [drafting, startDrafting] = useTransition();
 
   const inSprint = new Set(activeSprintTaskIds);
   const q = query.trim().toLowerCase();
@@ -443,34 +475,15 @@ function NewReleasePanel({
       </div>
 
       <div>
-        <div className="flex items-center justify-between">
-          <label htmlFor="release-notes" className="text-xs text-ink-2">
-            {tr("Kommentar")}
-          </label>
-          <button
-            type="button"
-            disabled={drafting}
-            onClick={() =>
-              startDrafting(async () => {
-                const res = await suggestReleaseNotes(name, [...picked]);
-                if (res.error) return setError(res.error);
-                setError(null);
-                setNotes(res.text ?? "");
-              })
-            }
-            title={tr("Låt Claude skriva ett förslag utifrån valda ärenden")}
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-ink-2 hover:bg-subtle hover:text-ink disabled:opacity-60"
-          >
-            {drafting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-            {drafting ? tr("Claude skriver…") : tr("Låt Claude skriva")}
-          </button>
-        </div>
+        <label htmlFor="release-notes" className="text-xs text-ink-2">
+          {tr("Kommentar")}
+        </label>
         <textarea
           id="release-notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={6}
-          placeholder={tr("Vad är nytt i den här releasen?")}
+          placeholder={claude && picked.size ? tr("Lämna tomt så skriver Claude den utifrån ärendena.") : tr("Vad är nytt i den här releasen?")}
           className="mt-1 w-full resize-y rounded-lg border border-line px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-primary"
         />
       </div>
@@ -491,7 +504,7 @@ function NewReleasePanel({
         disabled={saving || !name.trim()}
         className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
       >
-        {saving ? tr("Skapar…") : tr("Skapa release")}
+        {saving ? (claude && picked.size && !notes.trim() ? tr("Claude skriver…") : tr("Skapar…")) : tr("Skapa release")}
       </button>
     </footer>
     </Slideover>

@@ -4,7 +4,7 @@ import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { draftReleaseNotes } from "@/lib/releaseNotes";
+import { autoWriteReleaseNotes } from "@/lib/releaseNotes";
 
 type Result = { error?: string };
 
@@ -17,7 +17,7 @@ function refresh() {
 
 const nameTaken = (error: { code?: string }) => error.code === "23505";
 
-/** Skapar en ny release i projektet, med kommentar (release notes) och valda ärenden. */
+/** Skapar en ny release i projektet, med kommentar (release notes) och valda ärenden. Utan kommentar skriver Claude den. */
 export async function createRelease(
   projectId: string,
   input: { name: string; release_date?: string | null; description?: string | null; notes?: string | null; taskIds?: string[] },
@@ -51,16 +51,21 @@ export async function createRelease(
       refresh();
       return { error: tr("Releasen skapades, men ärendena kunde inte läggas till.") };
     }
+    if (!input.notes?.trim()) await autoWriteReleaseNotes(data.id);
   }
   refresh();
   return {};
 }
 
-/** Claude föreslår en kommentar utifrån valda ärenden. */
-export async function suggestReleaseNotes(name: string, taskIds: string[]): Promise<Result & { text?: string }> {
-  const tr = await getT();
-  const res = await draftReleaseNotes(name, taskIds);
-  return res.error ? { ...res, error: tr(res.error) } : res;
+/**
+ * Efter att ärenden lagts till eller tagits bort: Claude skriver om release notes, om texten är tom eller
+ * skriven av Claude och inte ändrad av någon. Anropas i bakgrunden från sidan, så att ändringen inte väntar på Claude.
+ */
+export async function refreshReleaseNotes(releaseId: string): Promise<{ notes?: string | null; auto?: boolean }> {
+  const res = await autoWriteReleaseNotes(releaseId);
+  if (!res) return {};
+  refresh();
+  return res;
 }
 
 /** Ändrar namn, datum, beskrivning, release notes eller status. */
@@ -76,13 +81,17 @@ export async function updateRelease(
   },
 ): Promise<Result> {
   const tr = await getT();
-  const change: Record<string, string | null> = {};
+  const change: Record<string, string | boolean | null> = {};
   if (patch.name !== undefined) {
     if (!patch.name.trim()) return { error: tr("Namnet får inte vara tomt.") };
     change.name = patch.name.trim();
   }
   if (patch.description !== undefined) change.description = patch.description?.trim() || null;
-  if (patch.notes !== undefined) change.notes = patch.notes?.trim() ? patch.notes : null;
+  if (patch.notes !== undefined) {
+    change.notes = patch.notes?.trim() ? patch.notes : null;
+    // En människa har ändrat texten – Claude skriver inte över den
+    change.notes_auto = false;
+  }
   for (const key of ["start_date", "release_date"] as const) {
     const value = patch[key];
     if (value === undefined) continue;
@@ -98,7 +107,12 @@ export async function updateRelease(
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
 
   const supabase = await createClient();
-  const { data, error } = await supabase.from("releases").update(change).eq("id", id).select("id");
+  let { data, error } = await supabase.from("releases").update(change).eq("id", id).select("id");
+  // Innan kolumnen notes_auto finns i databasen: spara utan den
+  if (error && "notes_auto" in change && /notes_auto/.test(error.message)) {
+    delete change.notes_auto;
+    ({ data, error } = await supabase.from("releases").update(change).eq("id", id).select("id"));
+  }
   if (error) {
     console.error("updateRelease:", error.message);
     return { error: nameTaken(error) ? tr("Det finns redan en release med det namnet.") : tr("Releasen kunde inte sparas.") };

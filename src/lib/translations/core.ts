@@ -270,7 +270,7 @@ export const core: Record<string, string> = {
   "Claude kunde inte sammanfatta den här dagen.": "Claude couldn't summarize this day.",
   "Claude kunde inte sammanfatta dagen just nu.": "Claude couldn't summarize the day right now.",
   "Claude gav inget svar.": "Claude didn't answer.",
-  "Koppla Claude under Inställningar → Integrationer.": "Connect Claude under Settings → Integrations.",
+  "Claude är avstängt för teamet (Inställningar → Integrationer).": "Claude is turned off for the team (Settings → Integrations).",
   "Lägg i veckoplan": "Add to weekly plan",
   "Dölj utan att läsa": "Hide without reading",
   "Skapa ärende av mejl": "Create task from email",
@@ -318,4 +318,8 @@ export const core: Record<string, string> = {
   "Välj både dag och månad.": "Choose both day and month.",
   "Det datumet finns inte.": "That date doesn't exist.",
   "Födelsedagen kunde inte sparas.": "The birthday couldn't be saved.",
+  "Skriven av Claude": "Written by Claude",
+  "Claude i Hilltop": "Claude in Hilltop",
+  "Hilltop i din Claude": "Hilltop in your Claude",
+  "Skriver fakturatexter och release notes automatiskt och sammanfattar dagen i tidrapporteringen. Gäller hela teamet.": "Writes invoice texts and release notes automatically and summarizes the day in time reporting. Applies to the whole team.",
 };

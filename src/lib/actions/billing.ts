@@ -6,6 +6,7 @@ import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getT } from "@/lib/locale";
 import { isMonth, monthRange, type BillingGrouping, type BillingSettings } from "@/lib/billing";
+import { ensureInvoiceSummaryFor, type SummaryState } from "@/lib/invoiceSummary";
 
 /*
  * Fakturering. Allt som ändrar status eller vilken tid som ligger på en faktura görs av
@@ -122,6 +123,8 @@ export type InvoicePatch = Partial<{
   your_reference: string | null;
   order_reference: string | null;
   invoice_text: string | null;
+  /** Sammanfattningen till kunden – ändras den av en människa skriver Claude inte över den */
+  summary_text: string | null;
   grouping: BillingGrouping;
 }>;
 
@@ -136,8 +139,8 @@ function cleanPatch(patch: InvoicePatch): InvoicePatch | null {
     if (!Number.isInteger(d) || d < 0 || d > 365) return null;
     out.payment_terms_days = d;
   }
-  for (const k of ["your_reference", "order_reference", "invoice_text"] as const) {
-    if (k in patch) out[k] = (patch[k] ?? "").trim().slice(0, k === "invoice_text" ? 1000 : 120) || null;
+  for (const k of ["your_reference", "order_reference", "invoice_text", "summary_text"] as const) {
+    if (k in patch) out[k] = (patch[k] ?? "").trim().slice(0, k === "invoice_text" || k === "summary_text" ? 1000 : 120) || null;
   }
   if ("grouping" in patch) {
     if (!patch.grouping || !GROUPINGS.includes(patch.grouping)) return null;
@@ -153,7 +156,9 @@ export async function updateInvoice(invoiceId: string, patch: InvoicePatch): Pro
   if (!clean) return { error: tr("Kontrollera fälten och försök igen.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const { supabase } = await client();
-  const { data, error } = await supabase.from("invoices").update(clean).eq("id", invoiceId).select("id");
+  // Egen text = Claude rör den inte längre. Tömd text = Claude får skriva en ny.
+  const row = "summary_text" in clean ? { ...clean, summary_edited: Boolean(clean.summary_text), summary_basis: null } : clean;
+  const { data, error } = await supabase.from("invoices").update(row).eq("id", invoiceId).select("id");
   refresh(invoiceId);
   if (!error && !data?.length) return { error: tr("Fakturan är godkänd – öppna den igen för att ändra") };
   return fail(error, "Ändringen kunde inte sparas.");
@@ -202,11 +207,22 @@ export async function deleteInvoiceRow(invoiceId: string, rowId: string): Promis
   return fail(error, "Raden kunde inte tas bort.");
 }
 
-/** Steg 2 → 3. Låser tiden och raderna. */
+/**
+ * Claude skriver (eller skriver om) sammanfattningen på ett utkast om underlaget har ändrats. Anropas i
+ * bakgrunden från fakturan, så att sidan inte väntar på Claude, och innan fakturan godkänns.
+ */
+export async function ensureInvoiceSummary(invoiceId: string): Promise<SummaryState | null> {
+  if (!isSupabaseConfigured) return null;
+  await client();
+  return ensureInvoiceSummaryFor(invoiceId);
+}
+
+/** Steg 2 → 3. Låser tiden och raderna. Sammanfattningen skrivs klart först, så att den följer med. */
 export async function approveInvoice(invoiceId: string): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const { supabase } = await client();
+  await ensureInvoiceSummaryFor(invoiceId);
   const { error } = await supabase.rpc("invoice_approve", { p_invoice: invoiceId });
   refresh(invoiceId);
   revalidatePath("/tidrapportering");
@@ -219,6 +235,7 @@ export async function approveInvoices(invoiceIds: string[]): Promise<Result & { 
   if (!invoiceIds.length) return { error: tr("Välj minst en faktura.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const { supabase } = await client();
+  await Promise.all(invoiceIds.map((id) => ensureInvoiceSummaryFor(id)));
   // Alla samtidigt – varje faktura godkänns var för sig i databasen, så ett fel stoppar inte de andra
   const results = await Promise.all(invoiceIds.map((id) => supabase.rpc("invoice_approve", { p_invoice: id })));
   let count = 0;

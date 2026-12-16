@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Lock, Pencil, Plus, RefreshCw, Send, Settings, Trash2, Undo2, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Loader2, Lock, Pencil, Plus, RefreshCw, Send, Settings, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { ProjectIcon } from "@/components/ProjectIcon";
 import { Avatar } from "@/components/AssigneeMenu";
@@ -33,6 +33,7 @@ import {
   approveInvoice,
   deleteInvoice,
   deleteInvoiceRow,
+  ensureInvoiceSummary,
   invoiceEntriesAction,
   markInvoicesSent,
   refreshInvoice,
@@ -43,7 +44,7 @@ import {
   type InvoicePatch,
 } from "@/lib/actions/billing";
 import { sendInvoicesToFortnox } from "@/lib/actions/fortnox";
-import { periodText } from "@/lib/fortnoxInvoice";
+import { invoiceRemarks, periodText } from "@/lib/fortnoxInvoice";
 import { Segmented } from "@/components/Segmented";
 import { BillingSettingsPanel, ChangeVsPrevious, Chip, GroupingChoice, StatusChip } from "../BillingBits";
 
@@ -65,9 +66,12 @@ export function InvoiceView({
   fortnox = null,
   queue = null,
   previous = null,
+  claude = false,
 }: {
   invoice: InvoiceDetail;
   todayISO: string;
+  /** Claude skriver sammanfattningen till kunden automatiskt (admininställning) */
+  claude?: boolean;
   fortnox?: FortnoxInfo | null;
   /** Förra/nästa faktura i samma steg (utkast att granska eller godkända att skicka) */
   queue?: InvoiceQueue | null;
@@ -266,6 +270,7 @@ export function InvoiceView({
           ) : (
             <>
               <Rows inv={inv} run={run} pending={pending} draft={draft} vat={vat} previous={previous} />
+              {(inv.summary_text || (claude && draft && inv.summary_edited !== null)) && <Summary inv={inv} run={run} draft={draft} claude={claude} />}
               <Entries inv={inv} run={run} draft={draft} />
               {draft && inv.held.length > 0 && <Held inv={inv} run={run} />}
             </>
@@ -398,9 +403,98 @@ function Preview({ inv, vat, todayISO }: { inv: InvoiceDetail; vat: number; toda
         </div>
       </dl>
 
-      {inv.invoice_text && <p className="mt-8 whitespace-pre-line text-sm text-ink-2">{inv.invoice_text}</p>}
+      {invoiceRemarks(inv) && <p className="mt-8 whitespace-pre-line text-sm text-ink-2">{invoiceRemarks(inv)}</p>}
       <p className="mt-10 text-xs text-muted">{tr("Logga, adress och utseende kommer från Fortnox.")}</p>
     </article>
+  );
+}
+
+/* ───────────────────────── Sammanfattning till kunden ───────────────────────── */
+
+/**
+ * "Den här månaden har vi …" – Claude skriver texten av sig själv utifrån tidraderna och skriver om den när
+ * underlaget ändras. Ändrar man texten själv blir den kvar som den är. Följer med till Fortnox (Övrig information).
+ */
+function Summary({ inv, run, draft, claude }: { inv: InvoiceDetail; run: Run; draft: boolean; claude: boolean }) {
+  const tr = useT();
+  const [text, setText] = useState(inv.summary_text ?? "");
+  const [saved, setSaved] = useState(inv.summary_text);
+  const [edited, setEdited] = useState(Boolean(inv.summary_edited));
+  const [writing, startWriting] = useTransition();
+  // Följer med när texten ändras utifrån (ny sidladdning)
+  const [seen, setSeen] = useState(inv.summary_text);
+  if (seen !== inv.summary_text) {
+    setSeen(inv.summary_text);
+    setSaved(inv.summary_text);
+    setText(inv.summary_text ?? "");
+    setEdited(Boolean(inv.summary_edited));
+  }
+
+  // Underlaget i kort form – ändras det (tid pausas, timmar justeras, rader läggs till) får Claude skriva om texten
+  const basis = `${inv.rows.map((r) => `${r.description}:${r.quantity}`).join("|")}#${inv.entries.map((e) => `${e.id}:${e.invoice_hours ?? e.hours}`).join("|")}`;
+  const auto = draft && claude && !edited && inv.summary_edited !== null;
+  useEffect(() => {
+    if (!auto) return;
+    let live = true;
+    startWriting(async () => {
+      // Texten är en hjälp – går anropet fel ligger fakturan kvar som den är
+      const res = await ensureInvoiceSummary(inv.id).catch(() => null);
+      if (!live || !res || res.edited) return;
+      setSaved(res.text);
+      setText((cur) => (cur === (saved ?? "") ? (res.text ?? "") : cur));
+    });
+    return () => {
+      live = false;
+    };
+    // Bara när underlaget ändras – inte vid varje tangenttryck
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, basis, inv.id]);
+
+  const blur = () => {
+    const next = text.trim() || null;
+    if (next === (saved ?? null)) return;
+    setSaved(next);
+    setEdited(Boolean(next));
+    run(() => updateInvoice(inv.id, { summary_text: next }));
+  };
+
+  return (
+    <section className={CARD} aria-labelledby="summary-title">
+      <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <h2 id="summary-title" className="font-medium">{tr("Text till kunden")}</h2>
+        {writing && !text ? null : writing ? (
+          <span className="inline-flex items-center gap-1 text-xs text-muted">
+            <Loader2 size={12} className="animate-spin" />
+            {tr("Claude skriver…")}
+          </span>
+        ) : (
+          !edited && text && (
+            <span className="inline-flex items-center gap-1 text-xs text-muted">
+              <Sparkles size={12} />
+              {tr("Skriven av Claude")}
+            </span>
+          )
+        )}
+      </div>
+      <div className="px-4 py-4 sm:px-5">
+        {writing && !text ? (
+          <p className="inline-flex items-center gap-1.5 text-sm text-muted">
+            <Loader2 size={14} className="animate-spin" />
+            {tr("Claude skriver…")}
+          </p>
+        ) : (
+          <textarea
+            aria-labelledby="summary-title"
+            rows={4}
+            value={text}
+            disabled={!draft}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={blur}
+            className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-primary disabled:border-transparent disabled:bg-transparent disabled:px-0 disabled:text-ink-2"
+          />
+        )}
+      </div>
+    </section>
   );
 }
 

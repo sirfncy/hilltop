@@ -60,6 +60,11 @@ export type FortnoxInvoiceOptions = {
   today: string;
 };
 
+/** Texten under raderna (Fortnox: Remarks / Övrig information) – sammanfattningen och kundens fasta text. */
+export function invoiceRemarks(inv: Pick<InvoiceDetail, "summary_text" | "invoice_text">): string {
+  return [inv.summary_text, inv.invoice_text].map((t) => (t ?? "").trim()).filter(Boolean).join("\n\n");
+}
+
 export function toFortnoxInvoice(inv: InvoiceDetail, opts: FortnoxInvoiceOptions): Record<string, unknown> {
   if (!inv.fortnox_customer_number) throw new Error("Fortnox kundnummer saknas");
   const invoiceDate = inv.invoice_date ?? opts.today;
@@ -97,6 +102,8 @@ export function toFortnoxInvoice(inv: InvoiceDetail, opts: FortnoxInvoiceOptions
   if (inv.your_reference) invoice.YourReference = cut(inv.your_reference, MAX.yourReference);
   if (inv.order_reference) invoice.YourOrderNumber = cut(inv.order_reference, MAX.orderNumber);
   if (opts.ourReference) invoice.OurReference = cut(opts.ourReference, MAX.ourReference);
-  if (inv.invoice_text) invoice.Remarks = cut(inv.invoice_text, MAX.remarks);
+  // Övrig information på fakturan: Claudes sammanfattning av månaden först, sedan kundens fasta fakturatext
+  const remarks = invoiceRemarks(inv);
+  if (remarks) invoice.Remarks = cut(remarks, MAX.remarks);
   return invoice;
 }
