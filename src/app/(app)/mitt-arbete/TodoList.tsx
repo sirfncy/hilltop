@@ -83,7 +83,8 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
                 </button>
                 <span className={`min-w-0 flex-1 text-sm ${todo.done ? "text-muted line-through" : ""}`}>{todo.title}</span>
                 {planning === todo.id ? (
-                  <div className="w-56 shrink-0">
+                  // Fältet är 32 px, ikonerna 26 px: negativ marginal så att raden inte växer
+                  <div className="-my-[3px] w-56 shrink-0">
                     <SearchSelect
                       autoFocus
                       size="sm"
