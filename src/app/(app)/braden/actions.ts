@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { autoEstimateTask } from "@/lib/aiEstimate";
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
@@ -104,6 +106,7 @@ export async function createCard(
     .single();
 
   if (error) return { error: tr("Kortet kunde inte sparas.") };
+  if (extra.estimate_hours == null) after(() => autoEstimateTask(data.id));
   sendEmailsSoon();
   revalidatePath("/braden");
   revalidatePath("/projekt", "layout");

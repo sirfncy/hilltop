@@ -84,6 +84,7 @@ export async function getMyWork(userId: string | null): Promise<{ cards: MyWorkC
       sprint_id: t.sprint_id,
       priority: (t.priority === "urgent" ? "high" : (t.priority ?? "medium")) as BoardCard["priority"],
       ai_generated: Boolean(t.ai_generated),
+      estimate_by_ai: Boolean(t.estimate_by_ai),
       subtasks: subs.get(t.id) ?? { total: 0, done: 0, hours: 0 },
       on_board: t.board_column_id != null && inScope,
     };

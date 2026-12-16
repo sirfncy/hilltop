@@ -86,6 +86,7 @@ async function toTickets(rows: Row[]): Promise<SupportTicket[]> {
       sprint_id: (t.sprint_id as string | null) ?? null,
       priority: ((t.priority as string) === "urgent" ? "high" : (t.priority as Priority)) ?? "medium",
       ai_generated: Boolean(t.ai_generated),
+      estimate_by_ai: Boolean(t.estimate_by_ai),
       subtasks: { total: 0, done: 0, hours: 0 },
       created_at: t.created_at,
       comment_count: comments.get(t.id) ?? 0,

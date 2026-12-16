@@ -26,7 +26,7 @@ import { HoursField, isQuarter, parseHours } from "./HoursField";
 import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
-import { AiBadge, Lightbox, MentionText, MentionTextarea, PRIORITY_LABEL, PriorityIcon, PriorityMenu, findMentions } from "./TaskBits";
+import { AiBadge, AiEstimateMark, Lightbox, MentionText, MentionTextarea, PRIORITY_LABEL, PriorityIcon, PriorityMenu, findMentions } from "./TaskBits";
 import { SlaBadge, SupportMark, SupportTypeMenu } from "./SupportBits";
 import { setSupportType } from "@/lib/actions/support";
 import { customerStatus } from "@/lib/support";
@@ -666,6 +666,12 @@ export function TaskPanel({
                   placeholder={tr("t.ex. 1,5 eller 1:15")}
                   className="h-9 w-36 !py-0"
                 />
+                {card.estimate_by_ai && card.estimate_hours != null && (
+                  <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted">
+                    <AiEstimateMark />
+                    {tr("Uppskattat av Claude")}
+                  </span>
+                )}
               </Field>
 
               <Field label={tr("Tid registrerad")}>

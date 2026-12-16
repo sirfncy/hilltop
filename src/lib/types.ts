@@ -116,6 +116,8 @@ export type BoardCard = {
   sprint_id: string | null;
   priority: Priority;
   ai_generated: boolean;
+  /** Estimatet är Claudes förslag (visas med en liten ikon tills någon ändrar det) */
+  estimate_by_ai?: boolean;
   /** Deluppgifter: antal, antal klara och summa estimat */
   /** Deluppgifter: antal, klara, estimat och registrerad tid (spent) */
   subtasks: { total: number; done: number; hours: number; spent?: number };

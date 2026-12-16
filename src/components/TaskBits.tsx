@@ -83,6 +83,17 @@ export function PriorityMenu({ value, onChange, compact = false }: { value: Prio
 }
 
 /** Liten markering för ärenden som Claude skapat (från mejl, Slack eller chatt). */
+/** Liten ikon bredvid ett estimat som Claude har föreslagit – försvinner när någon ändrar estimatet. */
+export function AiEstimateMark() {
+  const tr = useT();
+  return (
+    <span title={tr("Uppskattat av Claude")} className="inline-flex shrink-0 text-primary">
+      <Sparkles size={11} aria-hidden />
+      <span className="sr-only">{tr("Uppskattat av Claude")}</span>
+    </span>
+  );
+}
+
 export function AiBadge({ withLabel = false }: { withLabel?: boolean }) {
   const tr = useT();
   return (

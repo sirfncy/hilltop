@@ -6,7 +6,7 @@ import { AssigneeMenu } from "@/components/AssigneeMenu";
 import { EpicMenu } from "@/components/EpicMenu";
 import { hoursText, parseHours } from "@/components/HoursField";
 import { SeenIcon, formatSeen } from "@/components/Seen";
-import { AiBadge, PriorityMenu, useClickOutside } from "@/components/TaskBits";
+import { AiBadge, AiEstimateMark, PriorityMenu, useClickOutside } from "@/components/TaskBits";
 import { TASK_STATUS } from "@/components/TaskChip";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { getProjectColumns, type TaskPatch } from "@/lib/actions/tasks";
@@ -156,7 +156,7 @@ export function StatusCell({ card, onMove }: { card: BoardCard; onMove: (column:
 }
 
 /** Estimatet som text; klick gör det till ett fält (Enter eller klick utanför sparar, Esc avbryter). */
-function EstimateCell({ value, onChange }: { value: number | null; onChange: (hours: number | null) => void }) {
+function EstimateCell({ value, byAi, onChange }: { value: number | null; byAi?: boolean; onChange: (hours: number | null) => void }) {
   const tr = useT();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
@@ -175,7 +175,14 @@ function EstimateCell({ value, onChange }: { value: number | null; onChange: (ho
         }}
         className="w-full rounded-md px-1.5 py-1 text-right text-xs tabular-nums text-muted transition-colors hover:bg-line hover:text-ink"
       >
-        {value != null ? formatHours(value) : <span className="text-line-strong">–</span>}
+        {value != null ? (
+          <span className="inline-flex items-center gap-1">
+            {byAi && <AiEstimateMark />}
+            {formatHours(value)}
+          </span>
+        ) : (
+          <span className="text-line-strong">–</span>
+        )}
       </button>
     );
   }
@@ -297,7 +304,7 @@ export function TaskRow({
         <EpicMenu compact epics={epics.filter((e) => e.project_id === t.project_id)} value={t.epic_id} onChange={(epic_id) => patch(t.id, { epic_id })} onCreate={(name, color) => addEpic(t.project_id, name, color)} />
       </Cell>
       <Cell className={TASK_COL.estimate}>
-        <EstimateCell value={t.estimate_hours} onChange={(estimate_hours) => patch(t.id, { estimate_hours })} />
+        <EstimateCell value={t.estimate_hours} byAi={t.estimate_by_ai} onChange={(estimate_hours) => patch(t.id, { estimate_hours })} />
       </Cell>
       <Cell className={TASK_COL.prio}>
         <PriorityMenu compact value={t.priority} onChange={(priority) => patch(t.id, { priority })} />

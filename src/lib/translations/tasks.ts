@@ -52,6 +52,7 @@ export const tasks: Record<string, string> = {
   "Prioritet: {label}. Byt": "Priority: {label}. Change",
   "Välj prioritet": "Choose priority",
   "Skapat av Claude": "Created by Claude",
+  "Uppskattat av Claude": "Estimated by Claude",
   "Nämn en person": "Mention someone",
   "Länka ett ärende": "Link a task",
   "Fet text": "Bold text",

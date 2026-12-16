@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { autoEstimateTask } from "@/lib/aiEstimate";
 import { getT } from "@/lib/locale";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -241,8 +243,9 @@ export async function planInboxTodo(id: string, projectId: string): Promise<Resu
   if (!auth.user) return { error: tr("Inte inloggad.") };
   const { data: todo } = await supabase.from("inbox_todos").select("title, description, estimate_hours").eq("id", id).maybeSingle();
   if (!todo) return { error: tr("Hittade inte saken.") };
-  const { error } = await supabase.from("tasks").insert({ title: todo.title, description: todo.description, estimate_hours: todo.estimate_hours, project_id: projectId, status: "inbox", assignee_id: auth.user.id });
+  const { data: created, error } = await supabase.from("tasks").insert({ title: todo.title, description: todo.description, estimate_hours: todo.estimate_hours, project_id: projectId, status: "inbox", assignee_id: auth.user.id }).select("id").single();
   if (error) return { error: tr("Ärendet kunde inte skapas.") };
+  if (todo.estimate_hours == null) after(() => autoEstimateTask(created.id));
   const { error: todoError } = await supabase.from("inbox_todos").delete().eq("id", id);
   if (todoError) {
     console.error("planInboxTodo (delete):", todoError.message);

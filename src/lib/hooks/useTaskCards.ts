@@ -54,7 +54,7 @@ export function useTaskCards(
           : {
               ...c,
               ...(change.title !== undefined && { title: change.title }),
-              ...(change.estimate_hours !== undefined && { estimate_hours: change.estimate_hours }),
+              ...(change.estimate_hours !== undefined && { estimate_hours: change.estimate_hours, estimate_by_ai: false }),
               ...(change.assignee_id !== undefined && {
                 assignee_id: change.assignee_id,
                 assignee_name: assignee ? (assignee.full_name ?? assignee.email) : null,

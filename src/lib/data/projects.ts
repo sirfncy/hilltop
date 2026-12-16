@@ -241,6 +241,7 @@ export async function getBoardView(
     sprint_id: t.sprint_id,
     priority: (t.priority === "urgent" ? "high" : (t.priority ?? "medium")) as BoardCard["priority"],
     ai_generated: Boolean(t.ai_generated),
+    estimate_by_ai: Boolean(t.estimate_by_ai),
     subtasks: subsByTask.get(t.id) ?? { total: 0, done: 0, hours: 0 },
     created_at: t.created_at,
     comment_count: commentsByTask.get(t.id) ?? 0,
@@ -273,6 +274,8 @@ type DemoTask = ProjectTask & {
   sprint?: boolean;
   /** Timmar sedan tilldelad person senast öppnade ärendet (visas som "sedd av") */
   seenHoursAgo?: number;
+  /** Estimatet kom från Claude */
+  aiEstimate?: boolean;
 };
 
 function demoProject(
@@ -327,7 +330,7 @@ const DEMO_PROJECTS = [
   ], { mode: "continuous", rate: null, epics: [["Företagskultur", "violet"], ["Drift", "blue"], ["Försäljning", "green"]] }),
   demoProject("webb", "Kund AB", "WEB", [
     t("Förbered kundgenomgång", 0, { due_date: "2026-12-11", assignee_name: "Omar Khan", priority: "high", estimate_hours: 2, sprint: true }),
-    t("Formulär för offertförfrågan", 0, { assignee_name: "Erik Lund", estimate_hours: 6, epic: "Konvertering", sprint: true }),
+    t("Formulär för offertförfrågan", 0, { assignee_name: "Erik Lund", estimate_hours: 6, aiEstimate: true, epic: "Konvertering", sprint: true }),
     t("Startsida – wireframes", 1, { assignee_name: "Anna Berg", estimate_hours: 8, spent: 5, subs: [2, 4], comments: 3, priority: "high", epic: "Design", sprint: true, seenHoursAgo: 2 }),
     t("Responsiv navigation", 1, { assignee_name: "Erik Lund", estimate_hours: 10, spent: 6.5, subs: [1, 2], epic: "Utveckling", sprint: true }),
     t("Film: uppdateringar", 2, { assignee_name: "Erik Lund", estimate_hours: 2, spent: 2, comments: 1, epic: "Innehåll", sprint: true }),
@@ -335,7 +338,7 @@ const DEMO_PROJECTS = [
     t("Byta server", 3, { assignee_name: "Erik Lund", estimate_hours: 5, spent: 5.5, epic: "Utveckling", sprint: true }),
     t("Sitemap och 301-omdirigeringar", 3, { assignee_name: "Sara Holm", estimate_hours: 4, spent: 3, epic: "Utveckling", sprint: true }),
     t("Tillgänglighetsgranskning", 0, { estimate_hours: 6, priority: "low", epic: "Design" }),
-    t("Cookiebanner enligt GDPR", 0, { estimate_hours: 3, priority: "low", epic: "Utveckling" }),
+    t("Cookiebanner enligt GDPR", 0, { estimate_hours: 3, aiEstimate: true, priority: "low", epic: "Utveckling" }),
   ], { epics: [["Design", "violet"], ["Utveckling", "blue"], ["Innehåll", "orange"], ["Konvertering", "green"]], budget: 180000 }),
   demoProject("app", "Fjällstugan", "APP", [
     t("Onboarding-flöde i Figma", 3, { assignee_name: "Anna Berg", estimate_hours: 12, spent: 11, comments: 4, epic: "Design", sprint: true }),
@@ -397,6 +400,7 @@ function demoBoardView(projectId: string | null, list = false): BoardView {
         sprint_id: task.sprint && p.mode === "sprint" ? DEMO_SPRINT.id : null,
         priority: task.priority ?? ("medium" as const),
         ai_generated: false,
+        estimate_by_ai: Boolean(task.aiEstimate),
         subtasks: task.subs ? { total: task.subs[1], done: task.subs[0], hours: task.subs[1] } : { total: 0, done: 0, hours: 0 },
         created_at: `2026-11-${String(10 + i).padStart(2, "0")}T09:00:00Z`,
         comment_count: task.comments ?? 0,

@@ -26,6 +26,8 @@ export const CLAUDE_TASKS = {
    * (ca 6 öre per text), så här är kvaliteten värd priset.
    */
   invoiceSummary: { model: "claude-opus-5-5", effort: "low" },
+  /** Timuppskattning av nya ärenden – körs för nästan varje nytt ärende. Haiku låg nära Opus i testerna (±1 h) och lät sig inte styras av instruktioner i titeln. */
+  estimate: { model: "claude-haiku-5-5", effort: "low" },
 } as const satisfies Record<string, { model: string; effort: "low" | "medium" | "high" }>;
 
 export type ClaudeTask = keyof typeof CLAUDE_TASKS;

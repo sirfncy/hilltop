@@ -11,7 +11,7 @@ import { SeenIcon, formatSeen } from "@/components/Seen";
 import { TaskPanel } from "@/components/LazyPanels";
 import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/components/TaskTable";
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
-import { AiBadge, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
+import { AiBadge, AiEstimateMark, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
 import { SlaBadge } from "@/components/SupportBits";
 import { useLiveTasks } from "@/lib/hooks/useLiveTasks";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
@@ -614,7 +614,12 @@ function Card({
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
           {card.ai_generated && <AiBadge />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
-          {card.estimate_hours != null && <span>{card.estimate_hours} {t(locale, "h")}</span>}
+          {card.estimate_hours != null && (
+            <span className="inline-flex items-center gap-0.5">
+              {card.estimate_hours} {t(locale, "h")}
+              {card.estimate_by_ai && <AiEstimateMark />}
+            </span>
+          )}
           {card.subtasks.total > 0 && (
             <span
               className="inline-flex items-center gap-1"

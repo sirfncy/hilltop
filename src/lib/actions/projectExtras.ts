@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { autoEstimateTask } from "@/lib/aiEstimate";
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
@@ -188,7 +190,7 @@ export async function createProjectTask(
       if (!member) return { error: tr("Personen är inte med i projektet.") };
     }
   }
-  const { error } = await supabase.from("tasks").insert({
+  const { data: created, error } = await supabase.from("tasks").insert({
     title,
     project_id: projectId,
     assignee_id: input.assignee_id === undefined ? auth.user?.id : input.assignee_id,
@@ -197,8 +199,9 @@ export async function createProjectTask(
     epic_id: input.epic_id || null,
     in_backlog: input.in_backlog ?? false,
     status: "inbox", // databasen lägger det i brädets första kolumn och tar dess status
-  });
+  }).select("id").single();
   if (error) return { error: tr("Ärendet kunde inte sparas.") };
+  if (input.estimate_hours == null) after(() => autoEstimateTask(created.id));
   refresh(projectId);
   return {};
 }
