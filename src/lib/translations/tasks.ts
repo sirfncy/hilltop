@@ -223,8 +223,6 @@ export const tasks: Record<string, string> = {
   "Backloggen är tom": "The backlog is empty",
   "Du har inget projekt att skapa ärendet i än.": "You don't have a project to create the task in yet.",
   // Historik, följ, sprintrapport, kortkommandon, Ingen tilldelad
-  "Inga ärenden utan tilldelning på bräden just nu.": "No unassigned tasks on boards right now.",
-  "Inga ärenden utan tilldelning i backloggar.": "No unassigned tasks in backlogs.",
   "Sprintrapporter": "Sprint reports",
   "Du": "You",
   "Dölj historik": "Hide history",

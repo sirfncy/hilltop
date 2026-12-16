@@ -38,15 +38,14 @@ async function MyWorkContent({ person }: { person: string | null }) {
 async function renderMyWork({ person }: { person: string | null }) {
   const [me, people, tr] = await Promise.all([getCurrentProfile(), getPeople(), getT()]);
   const isLead = me?.role === "admin" || me?.role === "projektledare";
-  // "none" = ärenden som ingen är tilldelad (alla får se dem). Bara projektledare/admin får titta på andras arbete.
-  const unassigned = person === "none";
-  const viewed = isLead && person && !unassigned ? people.find((p) => p.id === person) : undefined;
+  // Bara projektledare/admin får titta på andras arbete. Otilldelade ärenden hittas på kundens bräde.
+  const viewed = isLead && person ? people.find((p) => p.id === person) : undefined;
   const userId = viewed?.id ?? me?.id ?? "";
-  const other = unassigned || Boolean(viewed);
+  const other = Boolean(viewed);
   // Ärenden, snabbuppgifter och projekt hämtas samtidigt.
   // Snabbuppgifter är privata: de visas bara på din egen sida
   const [{ cards, epics }, [todos, projects, locale]] = await Promise.all([
-    unassigned ? getMyWork(null) : userId ? getMyWork(userId) : { cards: [], epics: [] },
+    userId ? getMyWork(userId) : { cards: [], epics: [] },
     other ? ([null, [], "sv"] as const) : Promise.all([getTodos().catch(() => []), getProjects(), getLocale()]),
   ]);
 
@@ -54,10 +53,10 @@ async function renderMyWork({ person }: { person: string | null }) {
     <div className="page">
       <PageHeader
         title={tr("Mitt arbete")}
-        actions={<PersonSwitcher people={isLead ? people : []} value={unassigned ? "none" : (viewed?.id ?? "")} />}
+        actions={isLead && <PersonSwitcher people={people} value={viewed?.id ?? ""} />}
       />
       {todos && <TodoList initial={todos} projects={projects.map((p) => ({ id: p.id, name: p.name, code: p.code }))} locale={locale} />}
-      <MyWorkList key={unassigned ? "none" : userId} cards={cards} epics={epics} people={people} meId={me?.id ?? null} unassigned={unassigned} />
+      <MyWorkList key={userId} cards={cards} epics={epics} people={people} meId={me?.id ?? null} />
     </div>
   );
 }
