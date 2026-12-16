@@ -1,7 +1,6 @@
 "use server";
 
 import { getT } from "@/lib/locale";
-import { CLAUDE_FEATURES, type ClaudeFeature } from "@/lib/claudeFeatures";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -113,24 +112,3 @@ export async function getReminderStatus(dateISO: string): Promise<{
   return { ...settings, required: Math.max(0, required - awayHours), logged };
 }
 
-/** Admin: slår av eller på en Claude-funktion för hela teamet (sidan Funktioner). */
-export async function saveClaudeFeature(feature: ClaudeFeature, enabled: boolean): Promise<Result> {
-  const tr = await getT();
-  if (!CLAUDE_FEATURES.some((f) => f.key === feature) || typeof enabled !== "boolean") return { error: tr("Okänd funktion.") };
-  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
-  const { supabase } = await requireUser();
-  const { data: row } = await supabase.from("app_settings").select("claude_features").eq("id", 1).maybeSingle();
-  const current = row?.claude_features && typeof row.claude_features === "object" ? (row.claude_features as Record<string, boolean>) : {};
-  const next = { ...current };
-  if (enabled) delete next[feature];
-  else next[feature] = false;
-  const { data, error } = await supabase
-    .from("app_settings")
-    .update({ claude_features: next, updated_at: new Date().toISOString() })
-    .eq("id", 1)
-    .select("id");
-  if (error) return { error: tr("Inställningen kunde inte sparas.") };
-  if (!data?.length) return { error: tr("Bara admin kan ändra den här inställningen.") };
-  revalidatePath("/", "layout");
-  return {};
-}

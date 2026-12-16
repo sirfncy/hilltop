@@ -186,7 +186,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
             tasks={releaseTasks}
             activeSprintTaskIds={view.cards.filter((c) => sprints.active && c.sprint_id === sprints.active.id).map((c) => c.id)}
             canManage={!isCustomer}
-            claude={!isCustomer && (await claudeEnabled("releaseNotes"))}
+            claude={!isCustomer && (await claudeEnabled())}
           />
         )}
         {tab === "dokument" && <ProjectDocuments projectId={project.id} documents={documents} notes={notes} drive={drive} driveFolder={project.drive_folder_id ? { id: project.drive_folder_id, name: project.drive_folder_name } : null} />}

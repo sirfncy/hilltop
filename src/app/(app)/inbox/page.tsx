@@ -29,7 +29,7 @@ async function Inbox() {
   "use cache: private";
   cacheLife(PRIVATE_PAGE);
   return inPrivateScope(async () => {
-    const [data, locale, claude] = await Promise.all([getInbox(), getLocale(), claudeEnabled("mailTask")]);
+    const [data, locale, claude] = await Promise.all([getInbox(), getLocale(), claudeEnabled()]);
     return <InboxFeed data={data} locale={locale} claude={claude} />;
   });
 }

@@ -785,26 +785,6 @@ export function UsersSkeleton() {
 }
 
 /** Profilinställningar: rubrik, fyra flikar och Min profil (avatar, formulär, språk). Texten är översatt, så här bara staplar. */
-/** Funktioner: en lista med namn, beskrivning och reglage. */
-export function FeaturesSkeleton() {
-  return (
-    <Status>
-      <Head title="Funktioner" />
-      <ul className="max-w-2xl divide-y divide-line rounded-xl border border-line bg-surface">
-        {Array.from({ length: 7 }, (_, i) => (
-          <li key={i} className="flex items-start gap-4 px-5 py-4">
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className={`h-3.5 ${["w-36", "w-28", "w-24", "w-32", "w-28", "w-32", "w-28"][i]}`} />
-              <Skeleton className={`h-3 ${["w-80", "w-64", "w-72", "w-80", "w-72", "w-80", "w-72"][i]} max-w-full`} />
-            </div>
-            <Skeleton className="mt-0.5 h-5 w-9 rounded-full" />
-          </li>
-        ))}
-      </ul>
-    </Status>
-  );
-}
-
 export function SettingsSkeleton() {
   return (
     <Status>

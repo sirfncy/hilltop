@@ -26,7 +26,7 @@ async function Invoice({ params }: Pick<PageProps<"/fakturering/[id]">, "params"
   // Ogiltiga id:n (inte uuid) ger "finns inte" i stället för ett databasfel
   if (!/^[0-9a-f-]{36}$/i.test(id) && !id.startsWith("demo-")) notFound();
   // Fakturan hämtas samtidigt som behörigheten kontrolleras (databasen visar ändå bara det man får se)
-  const data = Promise.all([getInvoice(id), getFortnoxInfo(), getInvoiceIndex(), claudeEnabled("invoiceSummary")]);
+  const data = Promise.all([getInvoice(id), getFortnoxInfo(), getInvoiceIndex(), claudeEnabled()]);
   data.catch(() => {});
   if (!(await isBillingManager(profile))) redirect("/");
   const [invoice, fortnox, index, claude] = await data;

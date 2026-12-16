@@ -79,7 +79,7 @@ async function SidebarWithProfile() {
 /** Verktygsraden och anteckningspanelen till höger. Kunder får bara Sök och Skapa, inga anteckningar eller tid. */
 async function RailWithProfile() {
   await connection();
-  const [profile, claude] = await Promise.all([getCurrentProfile(), claudeEnabled("askHilltop")]);
+  const [profile, claude] = await Promise.all([getCurrentProfile(), claudeEnabled()]);
   if (!profile) return null;
   return (
     <Providers sync={false}>

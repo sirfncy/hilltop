@@ -1,10 +1,8 @@
 /**
  * Gemensamt för alla anrop till Claude (Anthropics API): vilken modell och ansträngning varje uppgift får,
- * om Claude är påslaget för teamet, och själva anropet med mellanlagring (prompt caching).
+ * om Claude är påslaget, och själva anropet med mellanlagring (prompt caching).
  */
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getAppSettingsRow } from "@/lib/settings";
-import { featureOn, type ClaudeFeature } from "@/lib/claudeFeatures";
 
 export const anthropicConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
@@ -48,19 +46,17 @@ export const CLAUDE_TASKS = {
    * i ärendetexter – och svarar snabbare, vilket märks när man sitter och väntar.
    */
   askHilltop: { model: "claude-haiku-5-5", effort: "low" },
-} as const satisfies Record<ClaudeFeature, { model: string; effort: "low" | "medium" | "high" }>;
+} as const satisfies Record<string, { model: string; effort: "low" | "medium" | "high" }>;
 
 export type ClaudeTask = keyof typeof CLAUDE_TASKS;
 
 /**
- * Är en Claude-funktion på för teamet? Admin slår av och på varje funktion på sidan Funktioner,
- * och nyckeln (ANTHROPIC_API_KEY) måste finnas. Demoläge: alltid på, med påhittade texter.
- * (Om Hilltop är kopplat i någons egen Claude – connectorn – spelar ingen roll här.)
+ * Är Claude-funktionen på? Alla funktioner är alltid på när nyckeln (ANTHROPIC_API_KEY) finns.
+ * Demoläge: alltid på, med påhittade texter. (Connectorn – Hilltop i någons egen Claude – spelar ingen roll här.)
  */
-export async function claudeEnabled(feature: ClaudeFeature): Promise<boolean> {
+export async function claudeEnabled(): Promise<boolean> {
   if (!isSupabaseConfigured) return true;
-  if (!anthropicConfigured()) return false;
-  return featureOn((await getAppSettingsRow())?.claude_features, feature);
+  return anthropicConfigured();
 }
 
 type Block = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };

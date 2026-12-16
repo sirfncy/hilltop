@@ -214,7 +214,7 @@ export type AutoMailTask = Result & {
 export async function autoTaskFromMail(messageId: string): Promise<AutoMailTask> {
   const tr = await getT();
   if (!/^[\w-]+$/.test(messageId)) return { error: tr("Ogiltigt mejl.") };
-  if (!(await claudeEnabled("mailTask"))) return { manual: true };
+  if (!(await claudeEnabled())) return { manual: true };
   // Demoläge: inget sparas, men flödet syns som på riktigt
   if (!isSupabaseConfigured) return { taskId: "webb-2", key: "WEB-2", projectId: "webb", projectName: "Kund AB" };
 

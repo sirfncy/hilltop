@@ -1,7 +1,6 @@
 /**
  * Release notes som Claude skriver automatiskt utifrån ärendena i releasen – när releasen skapas och när
  * ärenden läggs till eller tas bort. Text som en människa har skrivit eller ändrat skrivs aldrig över.
- * Admin slår av och på den under Funktioner i sidomenyn.
  */
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -53,7 +52,7 @@ async function draft(releaseId: string): Promise<string | "none" | null> {
  * Returnerar den text som gäller efteråt. Tyst vid fel – texten är en hjälp, inget som får stoppa något.
  */
 export async function autoWriteReleaseNotes(releaseId: string): Promise<{ notes: string | null; auto: boolean } | null> {
-  if (!isSupabaseConfigured || !(await claudeEnabled("releaseNotes"))) return null;
+  if (!isSupabaseConfigured || !(await claudeEnabled())) return null;
   const supabase = await createClient();
   // "*" så att det fungerar även innan kolumnen notes_auto finns (då skrivs bara tomma texter)
   const { data: current } = await supabase.from("releases").select("*").eq("id", releaseId).maybeSingle();

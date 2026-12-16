@@ -10,7 +10,6 @@ import {
   BarChart3,
   UserCog,
   Handshake,
-  ToggleRight,
   type LucideIcon,
 } from "lucide-react";
 import type { AppRole } from "@/lib/types";
@@ -44,14 +43,13 @@ export const mainNav: NavItem[] = [
 export const adminNav: NavItem[] = [
   { label: "Statistik & rapporter", href: "/statistik", icon: BarChart3, roles: ["admin", "projektledare"] },
   { label: "Användare", href: "/anvandare", icon: UserCog, roles: ["admin"] },
-  { label: "Funktioner", href: "/funktioner", icon: ToggleRight, roles: ["admin"] },
 ];
 
 /**
  * Menyval som admin kan dölja för en person (Användare → klicka på personen). Användare och Funktioner
  * går inte att dölja, så att ingen admin kan stänga ute sig själv.
  */
-export const HIDEABLE_NAV: NavItem[] = [...mainNav, ...adminNav.filter((i) => i.href !== "/anvandare" && i.href !== "/funktioner")];
+export const HIDEABLE_NAV: NavItem[] = [...mainNav, ...adminNav.filter((i) => i.href !== "/anvandare")];
 export const NAV_HREFS = HIDEABLE_NAV.map((i) => i.href);
 
 /** `canBill` = admin, eller projektledare för minst en kund. `hidden` = menyval som admin har dolt för personen. */

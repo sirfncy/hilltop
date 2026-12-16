@@ -3,7 +3,6 @@
  * faktiskt tog. Värdet sparas i estimate_hours med estimate_by_ai = true (en liten ikon visar det) tills
  * en människa ändrar estimatet. Körs i bakgrunden efter att ärendet har skapats (`after`), med den
  * inloggades egen session – Claude ser bara ärenden och tidssummor som personen själv får se.
- * Admin slår av och på den under Funktioner i sidomenyn.
  */
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -68,7 +67,7 @@ async function history(supabase: Db): Promise<string | null> {
  */
 export async function autoEstimateTask(taskId: string, db?: Db): Promise<void> {
   try {
-    if (!isSupabaseConfigured || !(await claudeEnabled("estimate"))) return;
+    if (!isSupabaseConfigured || !(await claudeEnabled())) return;
     const supabase = db ?? (await createClient());
     const { data: task } = await supabase
       .from("tasks")
