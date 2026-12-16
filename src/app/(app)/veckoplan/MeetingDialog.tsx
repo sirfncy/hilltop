@@ -15,7 +15,22 @@ type Tr = (text: string, vars?: Record<string, string | number>) => string;
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
 /** Skicka en mötesinbjudan via Google Kalender: titel, tid, deltagare, rum eller Google Meet. */
-export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, onClose }: { people: Person[]; defaultDate: string; defaultStart?: string | null; defaultEnd?: string | null; onClose: () => void }) {
+export function MeetingDialog({
+  people,
+  defaultDate,
+  defaultStart,
+  defaultEnd,
+  onTimeChange,
+  onClose,
+}: {
+  people: Person[];
+  defaultDate: string;
+  defaultStart?: string | null;
+  defaultEnd?: string | null;
+  /** Säger till kalendern när dag eller tid ändras, så att markeringen flyttar med */
+  onTimeChange?: (time: { date: string; start: string; end: string }) => void;
+  onClose: () => void;
+}) {
   const tr = useT();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(defaultDate);
@@ -24,7 +39,6 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
   const [attendees, setAttendees] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [online, setOnline] = useState(true);
-  const [location, setLocation] = useState("");
   const [description, setDescription] = useState("");
   const [rooms, setRooms] = useState<MeetingRoom[] | null>(null);
   const [roomId, setRoomId] = useState("");
@@ -47,6 +61,10 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
   const personOf = (email: string) => people.find((p) => p.email?.toLowerCase() === email);
   const room = online ? null : (rooms?.find((r) => r.id === roomId) ?? null);
   const nameOf = (id: string) => (id === room?.id ? room.name : (personOf(id)?.full_name ?? id));
+
+  useEffect(() => {
+    onTimeChange?.({ date, start, end });
+  }, [date, start, end, onTimeChange]);
 
   // Rummen hämtas först när man väljer "På plats"
   useEffect(() => {
@@ -150,7 +168,7 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
                   attendees: query ? [...attendees, query] : attendees,
                   description,
                   online,
-                  location,
+                  location: "",
                   room,
                 });
                 if (res.error) return setError(res.error);
@@ -236,7 +254,7 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
             <div role="radiogroup" aria-label={tr("Var")} className="grid grid-cols-2 gap-2">
               {[
                 { value: true, label: tr("Digitalt"), hint: tr("Google Meet-länk skapas"), Icon: Video },
-                { value: false, label: tr("På plats"), hint: tr("Ange rum eller adress"), Icon: MapPin },
+                { value: false, label: tr("På plats"), hint: tr("Välj ett rum"), Icon: MapPin },
               ].map((o) => (
                 <button
                   key={o.label}
@@ -278,15 +296,6 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
                     {tr("{room} har {n} platser – mötet har {people} personer med dig.", { room: room.name, n: room.capacity, people: attendees.length + 1 })}
                   </Notice>
                 )}
-                {!room && (
-                  <input
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder={rooms?.length ? tr("…eller skriv en adress") : tr("Rum eller adress")}
-                    aria-label={tr("Plats")}
-                    className={field}
-                  />
-                )}
               </div>
             )}
 
@@ -299,7 +308,14 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
               className={`${field} resize-none`}
             />
 
-            <AvailabilityNote availability={availability} nameOf={nameOf} />
+            <AvailabilityNote
+              availability={availability}
+              nameOf={nameOf}
+              onPick={(t) => {
+                setStart(t.start);
+                setEnd(t.end);
+              }}
+            />
 
             {roomTaken && room && <Notice tone="error">{tr("{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.", { room: room.name })}</Notice>}
             {error && <Notice tone="error">{error}</Notice>}
@@ -322,14 +338,22 @@ export function MeetingDialog({ people, defaultDate, defaultStart, defaultEnd, o
 const roomHint = (r: MeetingRoom, tr: Tr) => [r.location, r.capacity ? tr("{n} platser", { n: r.capacity }) : null].filter(Boolean).join(" · ");
 
 /** Visar vilka deltagare och rum som redan är bokade under mötets tid. */
-function AvailabilityNote({ availability, nameOf }: { availability: Availability | null; nameOf: (id: string) => string }) {
+function AvailabilityNote({
+  availability,
+  nameOf,
+  onPick,
+}: {
+  availability: Availability | null;
+  nameOf: (id: string) => string;
+  onPick: (time: { start: string; end: string }) => void;
+}) {
   const tr = useT();
   if (!availability) return null;
-  const { busy, unknown, checked } = availability;
+  const { busy, unknown, checked, suggestions } = availability;
   return (
     <div role="status" aria-live="polite" className="space-y-1.5 text-sm">
       {busy.length > 0 ? (
-        <Notice tone="warning" title={tr("Redan bokat under den tiden")}>
+        <Notice tone="warning" title={tr("Redan bokad under den tiden")}>
           <ul className="space-y-0.5">
             {busy.map((b) => (
               <li key={b.id}>
@@ -337,6 +361,23 @@ function AvailabilityNote({ availability, nameOf }: { availability: Availability
               </li>
             ))}
           </ul>
+          {suggestions.length > 0 && (
+            <div className="mt-2.5">
+              <p className="text-xs opacity-80">{tr("Alla kan:")}</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {suggestions.map((t) => (
+                  <button
+                    key={t.start}
+                    type="button"
+                    onClick={() => onPick(t)}
+                    className="rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-ink hover:border-primary hover:text-primary"
+                  >
+                    {t.start}–{t.end}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </Notice>
       ) : unknown.length === checked ? null : (
         <p className="flex items-center gap-1.5 text-ink-2">

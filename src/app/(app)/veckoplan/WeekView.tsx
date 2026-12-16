@@ -3,7 +3,7 @@
 import { notifyTimeSaved } from "@/lib/timeSaved";
 import { Segmented } from "@/components/Segmented";
 import { LinkSpinner } from "@/components/Spinner";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Video, X } from "lucide-react";
 import type { InboxTodo } from "@/lib/data/inbox";
@@ -110,6 +110,10 @@ export function WeekView({
   const tasks = useMemo(() => (events?.length ? [...ownTasks, ...events] : ownTasks), [ownTasks, events]);
   const [meeting, setMeeting] = useState<Draft | null>(null);
   const [chooser, setChooser] = useState<Draft | null>(null);
+  // Mötesdialogens tid styr markeringen i kalendern
+  const moveMeeting = useCallback((t: { date: string; start: string; end: string }) => {
+    setMeeting((m) => (m && (m.date !== t.date || m.start !== t.start || m.end !== t.end) ? { ...m, ...t } : m));
+  }, []);
   const [ask, setAsk] = useState<Pending | null>(null);
   // Bockar som ändrats här men inte hunnit komma tillbaka från servern
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
@@ -211,7 +215,16 @@ export function WeekView({
         }
       />
 
-      {meeting && <MeetingDialog people={people} defaultDate={meeting.date} defaultStart={meeting.start} defaultEnd={meeting.end} onClose={() => setMeeting(null)} />}
+      {meeting && (
+        <MeetingDialog
+          people={people}
+          defaultDate={meeting.date}
+          defaultStart={meeting.start}
+          defaultEnd={meeting.end}
+          onTimeChange={moveMeeting}
+          onClose={() => setMeeting(null)}
+        />
+      )}
       {chooser && (
         <ChooseKind
           draft={chooser}

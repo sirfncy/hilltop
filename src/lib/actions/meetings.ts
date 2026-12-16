@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createMeeting, getBusy, getMeetingRooms, type MeetingRoom } from "@/lib/google";
+import { createMeeting, getBusy, getMeetingRooms, type BusyResult, type MeetingRoom } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getAuth } from "@/lib/supabase/server";
 import { getRooms } from "@/lib/data/rooms";
@@ -96,10 +96,40 @@ export type Availability = {
   unknown: string[];
   /** Hur många kalendrar som kollades */
   checked: number;
+  /** Lediga tider samma dag, nära den valda och lika långa – när någon är upptagen */
+  suggestions: { start: string; end: string }[];
 };
 
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const toClock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-/** Kollar om deltagare och rum redan är bokade under mötets tid. null = går inte att kolla just nu. */
+/**
+ * Upp till tre lediga tider samma dag med samma längd, närmast den valda först (i kvartar, inom 08–18
+ * eller mötets egen tid om den ligger utanför). Inga tider som redan har passerat.
+ */
+function freeSlots(date: string, start: string, end: string, tz: string, periods: { start: string; end: string }[]) {
+  const from = toMin(start);
+  const length = toMin(end) - from;
+  const first = Math.min(8 * 60, from);
+  const last = Math.max(18 * 60, toMin(end)) - length;
+  const busy = periods.map((p) => ({ s: Date.parse(p.start), e: Date.parse(p.end) }));
+  const now = Date.now();
+  const candidates: number[] = [];
+  for (let m = Math.ceil(first / 15) * 15; m <= last; m += 15) if (m !== from) candidates.push(m);
+  candidates.sort((a, b) => Math.abs(a - from) - Math.abs(b - from) || b - a);
+  const out: { start: string; end: string }[] = [];
+  for (const m of candidates) {
+    const s = Date.parse(zonedToUtc(date, toClock(m), tz));
+    const e = Date.parse(zonedToUtc(date, toClock(m + length), tz));
+    if (s < now || busy.some((b) => b.s < e && b.e > s)) continue;
+    out.push({ start: toClock(m), end: toClock(m + length) });
+    if (out.length === 3) break;
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+
+/** Kollar om deltagare och rum redan är bokade under mötets tid, och föreslår lediga tider i närheten. null = går inte att kolla just nu. */
 export async function checkAvailability(input: {
   date: string;
   start: string;
@@ -107,19 +137,37 @@ export async function checkAvailability(input: {
   attendees: string[];
   roomId?: string | null;
 }): Promise<Availability | null> {
-  if (!isSupabaseConfigured) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !/^\d{2}:\d{2}$/.test(input.start) || !/^\d{2}:\d{2}$/.test(input.end)) return null;
   if (input.end <= input.start) return null;
   const ids = [...new Set(input.attendees.map((a) => a.trim().toLowerCase()).filter((a) => EMAIL.test(a)))].slice(0, 40);
   if (input.roomId) ids.push(input.roomId);
+  if (ids.length === 0) return null;
   const tz = await getTimeZone();
-  const res = await getBusy(ids, zonedToUtc(input.date, input.start, tz), zonedToUtc(input.date, input.end, tz));
-  if (!res) return null;
   const clock = (iso: string) => clockInTz(iso, tz);
+
+  // Hela arbetsdagen hämtas på en gång, så att samma svar räcker för både krockar och förslag
+  const dayFrom = toClock(Math.min(8 * 60, toMin(input.start)));
+  const dayTo = toClock(Math.max(18 * 60, toMin(input.end)));
+  let res: BusyResult | null;
+  if (!isSupabaseConfigured) {
+    // Demoläge: första deltagaren är alltid upptagen 09:00–11:00, så att varningen och förslagen syns
+    const demo = [{ start: zonedToUtc(input.date, "09:00", tz), end: zonedToUtc(input.date, "11:00", tz) }];
+    res = { busy: ids[0] && ids[0] !== input.roomId ? [{ id: ids[0], periods: demo }] : [], unknown: [] };
+  } else res = await getBusy(ids, zonedToUtc(input.date, dayFrom, tz), zonedToUtc(input.date, dayTo, tz));
+  if (!res) return null;
+
+  const meetFrom = Date.parse(zonedToUtc(input.date, input.start, tz));
+  const meetTo = Date.parse(zonedToUtc(input.date, input.end, tz));
+  const overlaps = (p: { start: string; end: string }) => Date.parse(p.start) < meetTo && Date.parse(p.end) > meetFrom;
+  const busy = res.busy
+    .map((b) => ({ id: b.id, periods: b.periods.filter(overlaps) }))
+    .filter((b) => b.periods.length > 0)
+    .map((b) => ({ id: b.id, times: b.periods.map((p) => `${clock(p.start)}–${clock(p.end)}`) }));
   return {
-    busy: res.busy.map((b) => ({ id: b.id, times: b.periods.map((p) => `${clock(p.start)}–${clock(p.end)}`) })),
+    busy,
     unknown: res.unknown,
     checked: ids.length,
+    suggestions: busy.length ? freeSlots(input.date, input.start, input.end, tz, res.busy.flatMap((b) => b.periods)) : [],
   };
 }
 
