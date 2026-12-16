@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { cacheLife } from "next/cache";
+import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import { UsersSkeleton } from "@/components/Skeletons";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
@@ -33,18 +35,38 @@ export default function Page({ searchParams }: PageProps<"/anvandare">) {
 
 /** Bjud in-knappen med projekten kunder kan kopplas till. */
 async function Invite() {
+  "use cache: private";
+  cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(renderInvite);
+}
+
+async function renderInvite() {
   const projects = await getProjects(true);
   return <InviteButton canInvite={serviceConfigured} projects={projects.map((p) => ({ id: p.id, name: p.name }))} />;
 }
 
-/** Bara admin: alla användare och väntande inbjudningar i varsin flik. */
 async function Users({ searchParams }: Pick<PageProps<"/anvandare">, "searchParams">) {
-  const [profile, params, tr] = await Promise.all([getCurrentProfile(), searchParams, getT()]);
+  const { flik } = await searchParams;
+  return <UsersContent tab={flik === "inbjudna" ? "inbjudna" : "anvandare"} />;
+}
+
+/** Användare. Privat cache: kan förhämtas när man för musen över Användare i menyn. */
+async function UsersContent({ tab }: { tab: "anvandare" | "inbjudna" }) {
+  "use cache: private";
+  cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(() => renderUsers(tab));
+}
+
+/** Bara admin: alla användare och väntande inbjudningar i varsin flik. */
+async function renderUsers(tab: "anvandare" | "inbjudna") {
+  // Användarna hämtas samtidigt som behörigheten; de visas bara för admin (databasen släpper ändå bara ut det man får se)
+  const users = getAllUsers();
+  users.catch(() => {});
+  const [profile, tr] = await Promise.all([getCurrentProfile(), getT()]);
   if (profile?.role !== "admin") return <p className="text-sm text-muted">{tr("Bara admin kan hantera användare.")}</p>;
-  const users = await getAllUsers();
-  const invited = users.filter((u) => u.invited && u.active);
-  const members = users.filter((u) => !u.invited);
-  const tab = params.flik === "inbjudna" ? "inbjudna" : "anvandare";
+  const all = await users;
+  const invited = all.filter((u) => u.invited && u.active);
+  const members = all.filter((u) => !u.invited);
 
   const tabs = [
     { key: "anvandare", label: tr("Användare"), count: members.filter((u) => u.active).length, href: "/anvandare" },

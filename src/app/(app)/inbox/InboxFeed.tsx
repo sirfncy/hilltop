@@ -19,6 +19,7 @@ import { Avatar, AvatarStack } from "@/components/AssigneeMenu";
 import { Reactions } from "@/components/Reactions";
 import { TaskChip } from "@/components/TaskChip";
 import { DenyDialog, ReasonDialog } from "./AbsenceDialog";
+import { useInboxGoogle } from "./InboxGoogle";
 import { decideAbsence } from "@/lib/actions/absence";
 import { ABSENCE_STYLE, type AbsenceKind } from "@/lib/absence";
 import type { AwayCluster } from "@/lib/data/birthday";
@@ -128,19 +129,10 @@ function notificationHref(n: AppNotification) {
 }
 
 /** Flödet med allt som är relevant för dig. Kugghjulet öppnar en sidopanel där man väljer vad som ska visas. */
-export function InboxFeed({ data, google, locale }: { data: InboxData; google?: Promise<InboxGoogle>; locale: Locale }) {
+export function InboxFeed({ data, locale }: { data: InboxData; locale: Locale }) {
   const tz = useTimeZone();
   // Mejl och inbjudningar från Google kommer en stund efter resten och sorteras in när de är framme
-  const [fromGoogle, setFromGoogle] = useState<InboxGoogle | null>(null);
-  useEffect(() => {
-    if (!google) return;
-    let active = true;
-    // Promise.resolve: löftet från servern är bara "then-bart", utan .catch
-    Promise.resolve(google).then((g) => active && setFromGoogle(g)).catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [google]);
+  const fromGoogle = useInboxGoogle();
   const allItems = useMemo(
     () => (fromGoogle?.items.length ? [...data.items, ...fromGoogle.items].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : data.items),
     [data.items, fromGoogle],

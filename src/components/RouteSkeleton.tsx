@@ -11,7 +11,7 @@ import {
   InboxSkeleton,
   ListSkeleton,
   MyWorkSkeleton,
-  PlaceholderSkeleton,
+  SupportSkeleton,
   ProjectSkeleton,
   ProjectsSkeleton,
   ProspectsSkeleton,
@@ -44,7 +44,7 @@ function Skeletons() {
   if (pathname === "/installningar") return page(<SettingsSkeleton />);
   if (pathname === "/fakturering") return page(<BillingSkeleton />);
   if (pathname.startsWith("/fakturering/")) return page(<InvoiceSkeleton />);
-  if (pathname === "/support") return page(<PlaceholderSkeleton title="Support" />);
+  if (pathname === "/support") return page(<SupportSkeleton />);
   return page(<ListSkeleton />);
 }
 

@@ -1,6 +1,7 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
+import { cacheLife } from "next/cache";
+import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import Link from "next/link";
-import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { StatsSkeleton } from "@/components/Skeletons";
@@ -27,13 +28,38 @@ export default function Page({ searchParams }: PageProps<"/statistik">) {
 }
 
 async function Stats({ searchParams }: Pick<PageProps<"/statistik">, "searchParams">) {
-  await connection();
-  const profile = await getCurrentProfile();
-  if (!profile || !["admin", "projektledare"].includes(profile.role)) redirect("/");
-  const locale = await getLocale();
-  const today = todayDateInTz(await getTimeZone());
-  const { period } = parseStatsParams(await searchParams, today);
-  const [rows, billingStart, canBill] = await Promise.all([getStats(period, null, today), getBillingStart(), isBillingManager(profile)]);
+  const { redirectTo, page } = await StatsContent({ params: await searchParams });
+  if (redirectTo) redirect(redirectTo);
+  return page;
+}
+
+type Params = Record<string, string | string[] | undefined>;
+
+/**
+ * Statistik. Privat cache: kan förhämtas när man för musen över Statistik i menyn.
+ * Omdirigeringen görs utanför cachen, så här lämnas bara adressen tillbaka.
+ */
+async function StatsContent({ params }: { params: Params }): Promise<{ redirectTo?: string; page?: ReactNode }> {
+  "use cache: private";
+  cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(async () => {
+    const page = await renderStats(params);
+    return page ? { page } : { redirectTo: "/" };
+  });
+}
+
+async function renderStats(params: Params) {
+  // Siffrorna hämtas samtidigt som behörigheten kontrolleras; de visas bara för admin och projektledare
+  const tzToday = getTimeZone().then((tz) => todayDateInTz(tz));
+  const numbers = tzToday.then((today) => {
+    const { period } = parseStatsParams(params, today);
+    return Promise.all([getStats(period, null, today), getBillingStart()]);
+  });
+  numbers.catch(() => {});
+  const [profile, locale, today] = await Promise.all([getCurrentProfile(), getLocale(), tzToday]);
+  if (!profile || !["admin", "projektledare"].includes(profile.role)) return null;
+  const { period } = parseStatsParams(params, today);
+  const [[rows, billingStart], canBill] = await Promise.all([numbers, isBillingManager(profile)]);
   rows.sort((a, b) => a.name.localeCompare(b.name, "sv"));
   const money = (n: number) => new Intl.NumberFormat(dateLocale(locale), { style: "currency", currency: "SEK", maximumFractionDigits: 0 }).format(n);
   const from = new Date(`${period.from}T12:00`);

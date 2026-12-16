@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { cacheLife } from "next/cache";
+import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import { ProjectsSkeleton } from "@/components/Skeletons";
 import { PageHeader } from "@/components/PageHeader";
 import { getCurrentProfile } from "@/lib/auth";
@@ -19,7 +21,14 @@ export default function Page() {
   );
 }
 
+/** Kunder. Privat cache: kan förhämtas när man för musen över Kunder i menyn. */
 async function ProjectList() {
+  "use cache: private";
+  cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(renderProjectList);
+}
+
+async function renderProjectList() {
   const [projects, profile, tr] = await Promise.all([getProjects(true), getCurrentProfile(), getT()]);
   const canCreate = profile?.role === "admin"; // bara admin kan lägga till nya kunder
 

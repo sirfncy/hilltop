@@ -1,5 +1,6 @@
-import { Suspense } from "react";
-import { connection } from "next/server";
+import { Suspense, type ReactNode } from "react";
+import { cacheLife } from "next/cache";
+import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { BillingSkeleton } from "@/components/Skeletons";
@@ -37,20 +38,47 @@ export default function Page({ searchParams }: PageProps<"/fakturering">) {
 }
 
 async function Billing({ searchParams }: Pick<PageProps<"/fakturering">, "searchParams">) {
-  await connection();
-  const [profile, sp, tz, locale, tr] = await Promise.all([getCurrentProfile(), searchParams, getTimeZone(), getLocale(), getT()]);
-  const today = todayInTz(tz);
-  const month = isMonth(sp.manad) ? sp.manad : previousMonth(today);
+  const { manad, steg, fortnox } = await searchParams;
+  const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : null);
+  const { redirectTo, page } = await BillingContent({ manad: one(manad), steg: one(steg), fortnox: one(fortnox) });
+  if (redirectTo) redirect(redirectTo);
+  return page;
+}
+
+type Params = { manad: string | null; steg: string | null; fortnox: string | null };
+
+/**
+ * Fakturering. Privat cache: kan förhämtas när man för musen över Fakturering i menyn.
+ * Omdirigeringen görs utanför cachen, så här lämnas bara adressen tillbaka.
+ */
+async function BillingContent(sp: Params): Promise<{ redirectTo?: string; page?: ReactNode }> {
+  "use cache: private";
+  cacheLife(PRIVATE_PAGE);
+  return inPrivateScope(async () => {
+    const page = await renderBilling(sp);
+    return page ? { page } : { redirectTo: "/" };
+  });
+}
+
+async function renderBilling(sp: Params) {
+  // Tidszonen avgör vilken månad som visas; datan hämtas sedan samtidigt som behörigheten kontrolleras
+  // (databasen visar ändå bara det man får se)
+  const monthP = getTimeZone().then((tz) => {
+    const today = todayInTz(tz);
+    return { today, month: isMonth(sp.manad) ? sp.manad : previousMonth(today) };
+  });
+  const data = monthP.then(({ month }) => {
+    const { from, to } = monthRange(month);
+    return Promise.all([getBillingOverview(to), getInvoices(from, to), getInvoiceIndex(), getBillingStart(), getFortnoxInfo()]);
+  });
+  data.catch(() => {});
+  const [profile, { today, month }, locale, tr] = await Promise.all([getCurrentProfile(), monthP, getLocale(), getT()]);
   const step: BillingStep = BILLING_STEPS.find((s) => s === sp.steg) ?? "underlag";
   const { from, to } = monthRange(month);
-
-  // Datan hämtas samtidigt som behörigheten kontrolleras (databasen visar ändå bara det man får se)
-  const data = Promise.all([getBillingOverview(to), getInvoices(from, to), getInvoiceIndex(), getBillingStart(), getFortnoxInfo()]);
-  data.catch(() => {});
-  if (!(await isBillingManager(profile))) redirect("/");
+  if (!(await isBillingManager(profile))) return null;
   const [customers, invoices, index, billingStart, fortnox] = await data;
   const fortnoxConnected = fortnoxReady(fortnox);
-  const fortnoxMessage = typeof sp.fortnox === "string" ? FORTNOX_MESSAGES[sp.fortnox] : undefined;
+  const fortnoxMessage = sp.fortnox ? FORTNOX_MESSAGES[sp.fortnox] : undefined;
   const ready = customers.filter((c) => !c.draft_id && c.ready_hours > 0);
   const drafts = invoices.filter((i) => i.status === "utkast");
   const approved = invoices.filter((i) => i.status === "klar");
