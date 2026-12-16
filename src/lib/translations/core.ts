@@ -4,7 +4,7 @@
  */
 export const core: Record<string, string> = {
   // Veckoplan: tomma rutor i kalendern
-  "Klicka för att lägga in något här": "Click to add something here",
+  "Klicka eller dra för att lägga in något här": "Click or drag to add something here",
   "Lägg in något kl.": "Add something at",
   // Brädet: flytta kort med tangentbordet
   Öppna: "Open",

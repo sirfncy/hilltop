@@ -304,7 +304,7 @@ export function WeekView({
               ))}
             </div>
             {days.map((d) => (
-              <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} onPick={(hour) => setChooser({ date: d.iso, start: toTime(hour), end: toTime(hour + 0.5) })}>
+              <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} onPick={(from, to) => setChooser({ date: d.iso, start: toTime(from), end: toTime(to) })}>
                 {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
                   const top = (startH - START_HOUR) * HOUR_PX;
                   const height = Math.max((endH - startH) * HOUR_PX, 24);
@@ -318,6 +318,7 @@ export function WeekView({
                         left: `calc(${(col / cols) * 100}% + 4px)`,
                         width: `calc(${100 / cols}% - 8px)`,
                       }}
+                      data-card
                       onClick={(e) => e.stopPropagation()}
                     >
                       {card(t, true, endH - startH < 0.75)}
@@ -391,18 +392,45 @@ function layoutDay(items: Task[], tz: string) {
   return placed;
 }
 
-/** En dag i tidsrutnätet. Klick på tom yta väljer närmaste halvtimme. */
-function DayColumn({ children, onPick, today, locale, className = "" }: { children: React.ReactNode; onPick: (hour: number) => void; today?: boolean; locale: Locale; className?: string }) {
+/** En kvart i timmar – minsta tid man kan lägga in. */
+const QUARTER = 0.25;
+
+/**
+ * En dag i tidsrutnätet. Tryck på tom yta väljer en kvart; håll inne och dra för att göra tiden längre
+ * (uppåt eller nedåt, i kvartar). När man släpper får man välja vad som ska läggas in.
+ */
+function DayColumn({ children, onPick, today, locale, className = "" }: { children: React.ReactNode; onPick: (from: number, to: number) => void; today?: boolean; locale: Locale; className?: string }) {
+  const [drag, setDrag] = useState<{ anchor: number; from: number; to: number } | null>(null);
+  const quarterAt = (e: React.PointerEvent<HTMLDivElement>) => {
+    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    const q = START_HOUR + Math.floor(y / (HOUR_PX * QUARTER)) * QUARTER;
+    return Math.min(Math.max(q, START_HOUR), END_HOUR - QUARTER);
+  };
+  const span = (anchor: number, at: number) => (at >= anchor ? { from: anchor, to: at + QUARTER } : { from: at, to: anchor + QUARTER });
+
   return (
     <div
       data-day
-      className={`relative cursor-pointer border-l border-line ${today ? "bg-subtle/50" : ""} ${className}`}
-      title={t(locale, "Klicka för att lägga in något här")}
-      onClick={(e) => {
-        const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-        const hour = START_HOUR + Math.floor(y / (HOUR_PX / 2)) / 2;
-        onPick(Math.min(Math.max(hour, START_HOUR), END_HOUR - 0.5));
+      className={`relative cursor-pointer select-none border-l border-line ${today ? "bg-subtle/50" : ""} ${className}`}
+      title={t(locale, "Klicka eller dra för att lägga in något här")}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || (e.target as HTMLElement).closest("[data-card]")) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const at = quarterAt(e);
+        setDrag({ anchor: at, from: at, to: at + QUARTER });
       }}
+      onPointerMove={(e) => {
+        if (!drag) return;
+        const next = span(drag.anchor, quarterAt(e));
+        if (next.from !== drag.from || next.to !== drag.to) setDrag({ ...drag, ...next });
+      }}
+      onPointerUp={() => {
+        if (!drag) return;
+        setDrag(null);
+        onPick(drag.from, drag.to);
+      }}
+      onPointerCancel={() => setDrag(null)}
     >
       {Array.from({ length: END_HOUR - START_HOUR }, (_, i) => (
         <div key={i} className="border-b border-line/70" style={{ height: HOUR_PX }}>
@@ -410,7 +438,7 @@ function DayColumn({ children, onPick, today, locale, className = "" }: { childr
             const at = START_HOUR + i + half;
             const label = `${String(Math.floor(at)).padStart(2, "0")}:${half ? "30" : "00"}`;
             // Varje halvtimme är en knapp för tangentbord och skärmläsare. Bara första är ett Tab-stopp per dag;
-            // pil upp/ner flyttar mellan halvtimmarna.
+            // pil upp/ner flyttar mellan halvtimmarna. Musen hanteras av dagen ovan (tryck och dra).
             return (
               <button
                 key={half}
@@ -420,7 +448,7 @@ function DayColumn({ children, onPick, today, locale, className = "" }: { childr
                 aria-label={`${t(locale, "Lägg in något kl.")} ${label}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  onPick(at);
+                  if (e.detail === 0) onPick(at, at + QUARTER); // bara tangentbord – klick med musen sköts av dagen
                 }}
                 onKeyDown={(e) => {
                   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -435,6 +463,15 @@ function DayColumn({ children, onPick, today, locale, className = "" }: { childr
           })}
         </div>
       ))}
+      {drag && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-1 z-10 rounded-md border border-primary bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary"
+          style={{ top: (drag.from - START_HOUR) * HOUR_PX + 1, height: (drag.to - drag.from) * HOUR_PX - 2 }}
+        >
+          {toTime(drag.from)}–{toTime(drag.to)}
+        </div>
+      )}
       {children}
     </div>
   );
@@ -711,7 +748,7 @@ function ChooseKind({ draft, onPick, onClose }: { draft: Draft; onPick: (kind: "
   const opt = "flex items-center gap-3 rounded-lg border border-line px-4 py-3 text-left hover:border-line-strong hover:bg-subtle";
   return (
     <Modal label={tr("Vad vill du lägga in?")} onClose={onClose}>
-      <p className="mt-1 text-sm text-muted">{tr("Kl. {time}", { time: draft.start })}</p>
+      <p className="mt-1 text-sm text-muted">{tr("Kl. {time}", { time: `${draft.start}–${draft.end}` })}</p>
       <div className="mt-4 grid gap-2">
         <button type="button" autoFocus onClick={() => onPick("task")} className={opt}>
           <CalendarCheck size={18} className="text-ink-2" />
