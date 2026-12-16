@@ -43,8 +43,8 @@ export async function createProject(_: FormState, formData: FormData): Promise<F
     return { error: tr("Projektet kunde inte sparas.") };
   }
 
-  revalidatePath("/projekt");
-  redirect(`/projekt/${data.id}?ny=1`); // inställningarna öppnas direkt första gången
+  revalidatePath("/kunder");
+  redirect(`/kunder/${data.id}?ny=1`); // inställningarna öppnas direkt första gången
 }
 
 /** Skapar en task i ett projekt. Nummer (t.ex. HIL-4) och kolumn sätts av databasen. */
@@ -60,7 +60,7 @@ export async function createTask(projectId: string, _: FormState, formData: Form
     .insert({ title, project_id: projectId, assignee_id: user.id, status: "inbox" });
 
   if (error) return { error: tr("Tasken kunde inte sparas.") };
-  revalidatePath(`/projekt/${projectId}`);
+  revalidatePath(`/kunder/${projectId}`);
   revalidatePath("/braden");
   return {};
 }
@@ -77,7 +77,7 @@ export async function renameProject(projectId: string, name: string): Promise<{ 
   if (error) return { error: tr("Namnet kunde inte sparas.") };
   if (!data?.length) return { error: tr("Bara projektets medlemmar och admin kan byta namn på projekt.") };
 
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
   revalidatePath("/braden");
   return {};
 }
@@ -93,8 +93,8 @@ async function requireAdmin() {
 }
 
 function refreshProject(projectId: string) {
-  revalidatePath("/projekt", "layout");
-  revalidatePath(`/projekt/${projectId}`);
+  revalidatePath("/kunder", "layout");
+  revalidatePath(`/kunder/${projectId}`);
   revalidatePath("/braden");
   revalidatePath("/tidrapportering");
   revalidatePath("/veckoplan");
@@ -241,7 +241,7 @@ export async function setProjectIcon(projectId: string, url: string | null): Pro
   if (me?.user_type === "kund") return { error: tr("Du har inte behörighet att ändra projektet.") };
   const { data, error } = await supabase.from("projects").update({ icon_url: url }).eq("id", projectId).select("id");
   if (error || !data?.length) return { error: tr("Ikonen kunde inte sparas.") };
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
   return {};
 }
 

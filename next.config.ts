@@ -41,6 +41,14 @@ const nextConfig: NextConfig = {
     // hämtas om. Egna ändringar (server actions) tömmer minnet, så det man själv sparat syns ändå direkt.
     staleTimes: { dynamic: 30 },
   },
+  // Kunderna låg tidigare under /projekt. Gamla länkar (mejl, bokmärken, delade ärendelänkar) skickas vidare,
+  // med ?arende=, ?flik= osv. kvar.
+  async redirects() {
+    return [
+      { source: "/projekt", destination: "/kunder", permanent: true },
+      { source: "/projekt/:path*", destination: "/kunder/:path*", permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

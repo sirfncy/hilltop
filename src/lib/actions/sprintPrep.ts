@@ -151,7 +151,7 @@ export async function saveSprintPrep(
   }
 
   revalidatePath("/braden");
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
   revalidatePath("/allokering");
   return { id: id! };
 }

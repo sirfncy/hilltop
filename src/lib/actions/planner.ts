@@ -25,7 +25,7 @@ function refresh() {
   revalidatePath("/veckoplan");
   revalidatePath("/tidrapportering");
   revalidatePath("/braden");
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
 }
 
 /** Timmar mellan två tidpunkter, avrundat till kvart. null om det inte går att räkna. */

@@ -10,7 +10,7 @@ type Result = { error?: string };
 
 function refresh() {
   revalidatePath("/braden");
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
 }
 
 /** Felmeddelanden från databasfunktionerna är på svenska – de översätts som vanlig text. */

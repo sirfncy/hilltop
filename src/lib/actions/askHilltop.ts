@@ -10,9 +10,9 @@ import { todayInTz } from "@/lib/timezone";
 
 /** Demoläge: ett svar i samma stil som Claudes, med länkar till demoärendena. */
 const DEMO_ANSWER = `Erik Lund har tre öppna ärenden i Kund AB den här sprinten:
-- [WEB-2 Formulär för offertförfrågan](/projekt/webb?arende=webb-2) – att göra, 6 h
-- [WEB-4 Responsiv navigation](/projekt/webb?arende=webb-4) – pågår, 6,5 av 10 h
-- [WEB-5 Film: uppdateringar](/projekt/webb?arende=webb-5) – i granskning
+- [WEB-2 Formulär för offertförfrågan](/kunder/webb?arende=webb-2) – att göra, 6 h
+- [WEB-4 Responsiv navigation](/kunder/webb?arende=webb-4) – pågår, 6,5 av 10 h
+- [WEB-5 Film: uppdateringar](/kunder/webb?arende=webb-5) – i granskning
 
 Inget av dem är försenat.`;
 

@@ -80,7 +80,7 @@ function CustomerDock({ meId, role }: { meId: string; role: AppRole }) {
   const mod = useModKey();
   const pathname = usePathname();
   // Projektet du är i är förvalt när du skapar ett ärende
-  const projectId = pathname.match(/^\/projekt\/([^/]+)/)?.[1] ?? "";
+  const projectId = pathname.match(/^\/kunder\/([^/]+)/)?.[1] ?? "";
   return (
     <div className="fixed bottom-4 right-4 z-30 flex items-center gap-1 sm:bottom-5 sm:right-5 rounded-full border border-line bg-surface p-1.5 shadow-float">
       <SearchMenu
@@ -535,7 +535,7 @@ function TimerItem({
   return (
     <li className="rounded-lg px-3 py-2.5">
       {timer.project_id ? (
-        <Link href={`/projekt/${timer.project_id}?arende=${timer.task_id}`} onClick={onNavigate} className="line-clamp-2 text-sm hover:underline">
+        <Link href={`/kunder/${timer.project_id}?arende=${timer.task_id}`} onClick={onNavigate} className="line-clamp-2 text-sm hover:underline">
           {title}
         </Link>
       ) : (

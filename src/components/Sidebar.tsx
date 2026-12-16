@@ -20,7 +20,7 @@ const PREFETCH_ON_INTENT = new Set([
   "/tidrapportering",
   "/veckoplan",
   "/prospekt",
-  "/projekt",
+  "/kunder",
   "/allokering",
   "/fakturering",
   "/support",
@@ -80,7 +80,7 @@ export function Sidebar({
   const admin = adminNav.filter((i) => canSee(i, profile.role, canBill, hidden));
   const renderItem = (item: NavItem) => {
     // På ett enskilt projekt är det projektet som är markerat, inte "Projekt"
-    const active = item.href === "/projekt" && pathname.startsWith("/projekt/") ? false : pathname === item.href || pathname.startsWith(item.href + "/");
+    const active = item.href === "/kunder" && pathname.startsWith("/kunder/") ? false : pathname === item.href || pathname.startsWith(item.href + "/");
     const Icon = item.icon;
 
     // Sidor som inte är byggda än: nedtonade och inte klickbara
@@ -123,14 +123,14 @@ export function Sidebar({
           {t(locale, item.label)}
           {item.href === "/inbox" && <InboxDot count={inboxUnread} locale={locale} />}
         </Link>
-        {item.href === "/projekt" && starred.length > 0 && (
+        {item.href === "/kunder" && starred.length > 0 && (
           <ul aria-label={t(locale, "Stjärnmarkerade projekt")} className="mb-1 mt-0.5">
             {starred.map((p) => {
-              const open = pathname === `/projekt/${p.id}` || pathname.startsWith(`/projekt/${p.id}/`);
+              const open = pathname === `/kunder/${p.id}` || pathname.startsWith(`/kunder/${p.id}/`);
               return (
                 <li key={p.id}>
                   <Link
-                    href={`/projekt/${p.id}`}
+                    href={`/kunder/${p.id}`}
                     aria-current={open ? "page" : undefined}
                     className={`flex items-center gap-2.5 rounded-md py-1.5 pl-[22px] pr-3 text-[13px] transition-colors ${
                       open ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"

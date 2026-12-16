@@ -41,7 +41,7 @@ async function renderSupport(): Promise<{ redirectTo?: string; page?: ReactNode 
   const [me, tz] = await Promise.all([getCurrentProfile(), getTimeZone()]);
   if (!me) return { redirectTo: "/login" };
   // Kunder har sin support inne i projektet
-  if (me.user_type === "kund") return { redirectTo: "/projekt" };
+  if (me.user_type === "kund") return { redirectTo: "/kunder" };
   const todayISO = todayInTz(tz);
   const data = await getSupportDashboard(todayISO);
   return {

@@ -425,7 +425,7 @@ function withRichText(text: string, found: Map<string, ResolvedTask | null>, key
       const key = m[6];
       const t = found.get(key);
       if (t) {
-        const href = t.project_id ? `/projekt/${t.project_id}?arende=${t.id}` : null;
+        const href = t.project_id ? `/kunder/${t.project_id}?arende=${t.id}` : null;
         nodes.push(<TaskChip key={`${keyPrefix}-k-${i}`} title={t.title} taskKey={key} status={t.status} href={href} />);
       } else nodes.push(full);
     }

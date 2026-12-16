@@ -956,7 +956,7 @@ function CopyLinkButton({ projectId, taskId, className = "" }: { projectId: stri
     <button
       type="button"
       onClick={async () => {
-        const url = `${window.location.origin}/projekt/${projectId}?arende=${taskId}`;
+        const url = `${window.location.origin}/kunder/${projectId}?arende=${taskId}`;
         await navigator.clipboard.writeText(url);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);

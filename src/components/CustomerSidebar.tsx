@@ -64,7 +64,7 @@ export function CustomerSidebar({
     setMobileOpen(false);
   }
 
-  const activeProjectId = pathname.match(/^\/projekt\/([^/]+)/)?.[1] ?? null;
+  const activeProjectId = pathname.match(/^\/kunder\/([^/]+)/)?.[1] ?? null;
   const flik = searchParams.get("flik");
   // Bara satt när vi faktiskt är inne på ett projekt – annars ska ingen flik vara markerad (t.ex. på Inbox)
   const activeTab = activeProjectId ? (PROJECT_TABS.find((x) => x.key === flik)?.key ?? "bradet") : null;
@@ -126,7 +126,7 @@ export function CustomerSidebar({
                   return (
                     <li key={tab.key} className={tab.key === "support" ? "pt-4" : "py-px"}>
                       <Link
-                        href={tab.key === "bradet" ? `/projekt/${p.id}` : `/projekt/${p.id}?flik=${tab.key}`}
+                        href={tab.key === "bradet" ? `/kunder/${p.id}` : `/kunder/${p.id}?flik=${tab.key}`}
                         aria-current={active ? "page" : undefined}
                         className={tab.key === "support" ? supportClass(active) : itemClass(active)}
                       >
@@ -141,7 +141,7 @@ export function CustomerSidebar({
                   return (
                     <li key={p.id} className="py-px">
                       <Link
-                        href={`/projekt/${p.id}`}
+                        href={`/kunder/${p.id}`}
                         className={itemClass(false)}
                       >
                         <FolderKanban size={18} strokeWidth={1.8} className={open ? "text-primary" : "text-muted"} />
@@ -155,7 +155,7 @@ export function CustomerSidebar({
                             return (
                               <li key={tab.key} className={tab.key === "support" ? "pt-3" : "py-px"}>
                                 <Link
-                                  href={tab.key === "bradet" ? `/projekt/${p.id}` : `/projekt/${p.id}?flik=${tab.key}`}
+                                  href={tab.key === "bradet" ? `/kunder/${p.id}` : `/kunder/${p.id}?flik=${tab.key}`}
                                   aria-current={active ? "page" : undefined}
                                   className={tab.key === "support" ? supportClass(active) : itemClass(active)}
                                 >

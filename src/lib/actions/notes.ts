@@ -15,7 +15,7 @@ const DEMO = { error: "Demoläge – inget sparas." };
 const UUID = /^[0-9a-f-]{36}$/;
 
 function refresh(projectId?: string | null) {
-  if (projectId) revalidatePath(`/projekt/${projectId}`, "page");
+  if (projectId) revalidatePath(`/kunder/${projectId}`, "page");
 }
 
 export type NotesPanelData = {

@@ -12,7 +12,7 @@ const GO_TO: Record<string, { href: string; label: string }> = {
   i: { href: "/inbox", label: "Inbox" },
   m: { href: "/mitt-arbete", label: "Mitt arbete" },
   v: { href: "/veckoplan", label: "Veckoplan" },
-  k: { href: "/projekt", label: "Kunder" },
+  k: { href: "/kunder", label: "Kunder" },
   a: { href: "/allokering", label: "Allokering" },
   t: { href: "/tidrapportering", label: "Tidrapportering" },
   s: { href: "/support", label: "Support" },

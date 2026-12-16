@@ -694,7 +694,7 @@ function Convert({
           <Building2 size={13} aria-hidden />
           {tr("Blev kund")}
         </p>
-        <Link href={`/projekt/${p.project_id}`} className="mt-1 flex items-center gap-1.5 text-sm font-medium text-ink hover:underline">
+        <Link href={`/kunder/${p.project_id}`} className="mt-1 flex items-center gap-1.5 text-sm font-medium text-ink hover:underline">
           <span className="truncate">{p.project_name ?? tr("Öppna kunden")}</span>
           <ArrowRight size={14} className="shrink-0" aria-hidden />
         </Link>

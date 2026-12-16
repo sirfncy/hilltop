@@ -31,7 +31,7 @@ async function requireUser() {
 
 function refresh() {
   revalidatePath("/braden");
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
 }
 
 export type TaskPatch = {
@@ -902,7 +902,7 @@ export async function reorderTasks(projectId: string, changes: { id: string; lis
     changes.map((c) => supabase.from("tasks").update({ list_order: c.list_order }).eq("id", c.id).eq("project_id", projectId)),
   );
   if (results.some((r) => r.error)) return { error: tr("Ordningen kunde inte sparas.") };
-  revalidatePath(`/projekt/${projectId}`);
+  revalidatePath(`/kunder/${projectId}`);
   return {};
 }
 

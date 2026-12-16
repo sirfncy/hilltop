@@ -64,7 +64,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm">
       <TimerIcon size={15} className="shrink-0 text-primary" aria-hidden />
       {timer.project_id ? (
-        <Link href={`/projekt/${timer.project_id}?arende=${timer.task_id}`} className="min-w-0 truncate font-medium hover:underline">
+        <Link href={`/kunder/${timer.project_id}?arende=${timer.task_id}`} className="min-w-0 truncate font-medium hover:underline">
           {timer.task_key ? `${timer.task_key} · ` : ""}
           {timer.task_title}
         </Link>

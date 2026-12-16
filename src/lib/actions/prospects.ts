@@ -263,7 +263,7 @@ export async function convertProspect(id: string, input: { name: string; code: s
     return { error: tr("Kunden skapades, men prospektet kunde inte kopplas till den."), projectId, projectName: name };
   }
   refresh();
-  revalidatePath("/projekt");
+  revalidatePath("/kunder");
   return { projectId, projectName: name };
 }
 

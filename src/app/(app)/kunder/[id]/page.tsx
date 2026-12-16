@@ -31,7 +31,7 @@ import { PageTabs } from "@/components/PageTabs";
 
 export const metadata = { title: "Projekt · Hilltop" };
 
-export default function Page({ params, searchParams }: PageProps<"/projekt/[id]">) {
+export default function Page({ params, searchParams }: PageProps<"/kunder/[id]">) {
   return (
     <div className="page">
       <Suspense fallback={<ProjectPageSkeleton />}>
@@ -41,7 +41,7 @@ export default function Page({ params, searchParams }: PageProps<"/projekt/[id]"
   );
 }
 
-async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[id]">, "params" | "searchParams">) {
+async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id]">, "params" | "searchParams">) {
   const [{ id }, { flik, arende, ny }] = await Promise.all([params, searchParams, connection()]);
   const tr = await getT();
   const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare", "support"] as const;
@@ -118,13 +118,13 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/projekt/[i
           label={tr("Projekt")}
           current={tab}
           tabs={[
-            { key: "bradet", label: tr("Brädet"), count: null, href: `/projekt/${project.id}` },
-            { key: "backlog", label: tr("Backlog"), count: openCount, href: `/projekt/${project.id}?flik=backlog` },
-            { key: "avslutade", label: tr("Avslutade"), count: doneCount || null, href: `/projekt/${project.id}?flik=avslutade` },
-            { key: "epics", label: tr("Epics"), count: view.epics.length, href: `/projekt/${project.id}?flik=epics` },
-            { key: "releaser", label: tr("Releaser"), count: releases.length, href: `/projekt/${project.id}?flik=releaser` },
-            { key: "dokument", label: tr("Dokument"), count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/projekt/${project.id}?flik=dokument` },
-            { key: "anvandare", label: tr("Användare"), count: members.members.length, href: `/projekt/${project.id}?flik=anvandare` },
+            { key: "bradet", label: tr("Brädet"), count: null, href: `/kunder/${project.id}` },
+            { key: "backlog", label: tr("Backlog"), count: openCount, href: `/kunder/${project.id}?flik=backlog` },
+            { key: "avslutade", label: tr("Avslutade"), count: doneCount || null, href: `/kunder/${project.id}?flik=avslutade` },
+            { key: "epics", label: tr("Epics"), count: view.epics.length, href: `/kunder/${project.id}?flik=epics` },
+            { key: "releaser", label: tr("Releaser"), count: releases.length, href: `/kunder/${project.id}?flik=releaser` },
+            { key: "dokument", label: tr("Dokument"), count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/kunder/${project.id}?flik=dokument` },
+            { key: "anvandare", label: tr("Användare"), count: members.members.length, href: `/kunder/${project.id}?flik=anvandare` },
           ]}
         />
       )}

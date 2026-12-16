@@ -91,7 +91,7 @@ Menyval per roll styrs i `src/lib/navigation.ts`. Dataregler (vem får läsa/än
 | En sida | `src/app/(app)/<sida>/page.tsx` |
 | Veckoplanen | `src/app/(app)/veckoplan/page.tsx` |
 | Kanban-tavlan | `src/app/(app)/braden/KanbanBoard.tsx` |
-| Projekt och tasks | `src/app/(app)/projekt/` |
+| Projekt och tasks | `src/app/(app)/kunder/` |
 | Databasen | `supabase/migrations/` (ny fil per ändring) |
 
 ## 6. Jobba med Claude Code

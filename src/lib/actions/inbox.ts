@@ -195,7 +195,7 @@ export async function createTaskFromMail(input: MailTaskInput): Promise<Result &
   if (hidden.error) console.error("hideInboxItem:", hidden.error);
   revalidatePath("/braden");
   revalidatePath("/veckoplan");
-  if (input.projectId) revalidatePath(`/projekt/${input.projectId}`);
+  if (input.projectId) revalidatePath(`/kunder/${input.projectId}`);
   return { taskId: data.id };
 }
 
@@ -267,7 +267,7 @@ export async function autoTaskFromMail(messageId: string): Promise<AutoMailTask>
   const hidden = await hideInboxItem(`mail-${messageId}`);
   if (hidden.error) console.error("hideInboxItem:", hidden.error);
   revalidatePath("/braden");
-  revalidatePath(`/projekt/${draft.projectId}`);
+  revalidatePath(`/kunder/${draft.projectId}`);
   const project = data.projects as unknown as { name: string; code: string | null } | null;
   return {
     taskId: data.id,
@@ -364,7 +364,7 @@ export async function planInboxTodo(id: string, projectId: string): Promise<Resu
     return { error: tr("Ärendet skapades, men saken ligger kvar i listan. Ta bort den där.") };
   }
   revalidatePath("/braden");
-  revalidatePath(`/projekt/${projectId}`);
+  revalidatePath(`/kunder/${projectId}`);
   revalidatePath("/mitt-arbete");
   return {};
 }

@@ -462,7 +462,7 @@ function Card({
         {p.follow_up_on && !closed && <FollowUpChip date={p.follow_up_on} today={today} />}
         {p.project_id && (
           <Link
-            href={`/projekt/${p.project_id}`}
+            href={`/kunder/${p.project_id}`}
             onClick={(e) => e.stopPropagation()}
             className="inline-flex items-center gap-1 rounded bg-leaf-100 px-1.5 py-0.5 font-medium text-leaf-900 hover:underline"
           >

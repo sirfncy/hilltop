@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
   }
   if (wanted?.startsWith("drive:")) {
     const projectId = wanted.slice(6);
-    const back = new URL(/^[0-9a-f-]{36}$/.test(projectId) ? `/projekt/${projectId}?flik=dokument` : "/installningar", request.url);
+    const back = new URL(/^[0-9a-f-]{36}$/.test(projectId) ? `/kunder/${projectId}?flik=dokument` : "/installningar", request.url);
     const res = NextResponse.redirect(back);
     res.cookies.delete({ name: "google_oauth_state", path: "/api/google" });
     return res;

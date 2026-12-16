@@ -4,7 +4,7 @@ import { useT } from "@/components/LocaleProvider";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2 } from "lucide-react";
-import { setProjectIcon } from "@/app/(app)/projekt/actions";
+import { setProjectIcon } from "@/app/(app)/kunder/actions";
 import { IMAGE_MAX_SOURCE_MB, uploadAvatarImage } from "@/lib/imageCrop";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { ImageCropDialog } from "./ImageCropDialog";

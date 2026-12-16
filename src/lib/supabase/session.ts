@@ -37,7 +37,7 @@ export async function updateSession(request: NextRequest) {
 
   // Kunder får bara se projekt, sin Inbox (bara sådant som rör dem) och sina egna inställningar – alla andra sidor skickas till projektlistan
   const path = request.nextUrl.pathname;
-  const customerAllowed = ["/projekt", "/inbox", "/installningar", "/api", "/oauth", "/_next"].some((p) => path === p || path.startsWith(p + "/"));
+  const customerAllowed = ["/kunder", "/inbox", "/installningar", "/api", "/oauth", "/_next"].some((p) => path === p || path.startsWith(p + "/"));
   if (data?.claims && !isPublic && !customerAllowed) {
     // Kund eller anställd följer med i inloggningen (app_metadata, se migreringen user_type_claim).
     // Äldre inloggningar utan uppgiften frågar databasen tills de förnyats.
@@ -48,7 +48,7 @@ export async function updateSession(request: NextRequest) {
         : (await supabase.from("profiles").select("user_type").eq("id", data.claims.sub).maybeSingle()).data?.user_type;
     if (userType === "kund") {
       const url = request.nextUrl.clone();
-      url.pathname = "/projekt";
+      url.pathname = "/kunder";
       url.search = "";
       return NextResponse.redirect(url);
     }

@@ -71,7 +71,7 @@ function linkFor(n: Row): string {
   const base = appOrigin();
   // Kundens mejl leder till supportfliken i projektet, med ärendet öppet
   if ((n.type === "support_received" || n.type === "support_started" || n.type === "support_resolved") && n.project_id && n.task_id) {
-    return `${base}/projekt/${n.project_id}?flik=support&arende=${n.task_id}`;
+    return `${base}/kunder/${n.project_id}?flik=support&arende=${n.task_id}`;
   }
   if (n.type === "time_approval" || n.type.startsWith("absence_")) return `${base}/tidrapportering`;
   if (n.task_id) return `${base}/braden?${n.project_id ? `projekt=${n.project_id}&` : ""}arende=${n.task_id}`;

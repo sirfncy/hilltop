@@ -12,7 +12,7 @@ const DEMO = { error: "Demoläge – releaser sparas inte." };
 const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
 function refresh() {
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
 }
 
 const nameTaken = (error: { code?: string }) => error.code === "23505";

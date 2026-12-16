@@ -31,7 +31,7 @@ export const mainNav: NavItem[] = [
   { label: "Inbox", href: "/inbox", icon: Inbox },
   { label: "Mitt arbete", href: "/mitt-arbete", icon: UserRound },
   { label: "Veckoplan", href: "/veckoplan", icon: CalendarDays },
-  { label: "Kunder", href: "/projekt", icon: Building2 },
+  { label: "Kunder", href: "/kunder", icon: Building2 },
   { label: "Prospekt", href: "/prospekt", icon: Handshake },
   { label: "Allokering", href: "/allokering", icon: Users },
   { label: "Tidrapportering", href: "/tidrapportering", icon: Clock },

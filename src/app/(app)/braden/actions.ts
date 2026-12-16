@@ -54,7 +54,7 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
   if (status === "done" && before?.status !== "done") await suggestTimeOnDone(cardId);
 
   revalidatePath("/braden");
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
   // Kortet är flyttat; brädet laddas om från servern så att skärmen visar den ordning som faktiskt sparades
   if (results.some((r) => r.error)) return { error: tr("Kortet flyttades, men ordningen kunde inte sparas helt."), moved: true };
   return {};
@@ -109,7 +109,7 @@ export async function createCard(
   if (extra.estimate_hours == null) after(() => autoEstimateTask(data.id));
   sendEmailsSoon();
   revalidatePath("/braden");
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
   const code = (data.projects as unknown as { code: string | null } | null)?.code;
   return { id: data.id, key: code && data.number ? `${code}-${data.number}` : null };
 }

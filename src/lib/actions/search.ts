@@ -100,7 +100,7 @@ export async function searchEverything(raw: string): Promise<SearchHit[]> {
   const name = (p: unknown) => (p as { name: string } | null)?.name ?? null;
 
   for (const p of projects.data ?? []) {
-    out.push({ id: p.id, category: "project", title: p.name, detail: p.code, href: `/projekt/${p.id}` });
+    out.push({ id: p.id, category: "project", title: p.name, detail: p.code, href: `/kunder/${p.id}` });
   }
 
   // Nyckelträffar först, sedan titel-/beskrivningsträffar utan dubletter
@@ -122,15 +122,15 @@ export async function searchEverything(raw: string): Promise<SearchHit[]> {
       category: "task",
       title: r.title,
       detail: [code, r.projects?.name, STATUS[r.status] && tr(STATUS[r.status])].filter(Boolean).join(" · "),
-      href: r.project_id ? `/projekt/${r.project_id}?arende=${r.id}` : "/mitt-arbete",
+      href: r.project_id ? `/kunder/${r.project_id}?arende=${r.id}` : "/mitt-arbete",
     });
   }
 
   for (const e of epics.data ?? []) {
-    out.push({ id: e.id, category: "epic", title: e.name, detail: name(e.projects), href: `/projekt/${e.project_id}?flik=epics` });
+    out.push({ id: e.id, category: "epic", title: e.name, detail: name(e.projects), href: `/kunder/${e.project_id}?flik=epics` });
   }
   for (const r of releases.data ?? []) {
-    out.push({ id: r.id, category: "release", title: r.name, detail: name(r.projects), href: `/projekt/${r.project_id}?flik=releaser` });
+    out.push({ id: r.id, category: "release", title: r.name, detail: name(r.projects), href: `/kunder/${r.project_id}?flik=releaser` });
   }
   for (const d of docs.data ?? []) {
     out.push({ id: d.id, category: "document", title: d.title, detail: name(d.projects), href: null, url: d.url });
@@ -195,7 +195,7 @@ export async function getRecentHits(): Promise<SearchHit[]> {
         category: "task" as const,
         title: t.title,
         detail: [code, t.projects?.name, STATUS[t.status] && tr(STATUS[t.status])].filter(Boolean).join(" · "),
-        href: t.project_id ? `/projekt/${t.project_id}?arende=${t.id}` : "/mitt-arbete",
+        href: t.project_id ? `/kunder/${t.project_id}?arende=${t.id}` : "/mitt-arbete",
       };
     });
 }

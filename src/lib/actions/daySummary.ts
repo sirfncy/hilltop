@@ -28,6 +28,6 @@ export async function createSuggestedTask(projectId: string, title: string): Pro
   if (error || !data) return { error: tr("Ärendet kunde inte skapas.") };
   revalidatePath("/tidrapportering");
   revalidatePath("/braden");
-  revalidatePath(`/projekt/${projectId}`);
+  revalidatePath(`/kunder/${projectId}`);
   return { taskId: data.id };
 }

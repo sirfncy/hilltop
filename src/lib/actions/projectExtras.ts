@@ -12,7 +12,7 @@ const DEMO = { error: "Demoläge – inget sparas." };
 
 function refresh(projectId?: string) {
   revalidatePath("/braden");
-  revalidatePath(projectId ? `/projekt/${projectId}` : "/projekt", projectId ? "page" : "layout");
+  revalidatePath(projectId ? `/kunder/${projectId}` : "/kunder", projectId ? "page" : "layout");
   revalidatePath("/allokering");
 }
 

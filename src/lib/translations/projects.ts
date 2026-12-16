@@ -344,4 +344,9 @@ export const projects: Record<string, string> = {
   "{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.": "{room} is already booked at that time. Pick another room or time.",
   "Sök dokument…": "Search documents…",
   "Sök dokument": "Search documents",
+  "Visa kunder": "Show customers",
+  "Aktiva": "Active",
+  "Pausade": "Paused",
+  "Inga pausade kunder.": "No paused customers.",
+  "Inga aktiva kunder.": "No active customers.",
 };

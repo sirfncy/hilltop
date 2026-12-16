@@ -25,7 +25,7 @@ async function requireUser() {
 
 function refresh() {
   revalidatePath("/support");
-  revalidatePath("/projekt", "layout");
+  revalidatePath("/kunder", "layout");
 }
 
 export type NewSupportTicket = {

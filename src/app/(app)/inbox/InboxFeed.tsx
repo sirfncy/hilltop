@@ -127,7 +127,7 @@ function notificationHref(n: AppNotification) {
   if (n.type === "time_approval" || n.type.startsWith("absence_")) return "/tidrapportering";
   if (n.note_id) return `/inbox?anteckning=${n.note_id}`; // öppnas i anteckningspanelen till höger
   // Ärenden utan projekt (t.ex. från veckoplanen) finns inte på något bräde – de syns i Mitt arbete
-  if (n.task_id) return n.project_id ? `/projekt/${n.project_id}?arende=${n.task_id}` : "/mitt-arbete";
+  if (n.task_id) return n.project_id ? `/kunder/${n.project_id}?arende=${n.task_id}` : "/mitt-arbete";
   return null;
 }
 
@@ -159,7 +159,7 @@ export function InboxFeed({ data, locale, claude = false }: { data: InboxData; l
         setCleared((c) => new Set([...c, mail.id]));
         setDone({
           text: t(locale, "Claude skapade {key} i {project}.", { key: res.key ?? t(locale, "ärendet"), project: res.projectName ?? "" }),
-          href: `/projekt/${res.projectId}?arende=${res.taskId}`,
+          href: `/kunder/${res.projectId}?arende=${res.taskId}`,
           link: t(locale, "Öppna ärendet"),
         });
       })
