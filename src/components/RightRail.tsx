@@ -187,6 +187,11 @@ function StaffRail({ meId, role, claude }: { meId: string; role: AppRole; claude
         }`}
         style={{ ["--panel-w" as string]: `${PANEL_W}px` }}
       >
+        {claude && (
+          <DockButton label={tr("Fråga Hilltop")} active={askOpen} onClick={() => setAskOpen((o) => !o)}>
+            <Sparkles size={22} strokeWidth={1.8} />
+          </DockButton>
+        )}
         <DockButton label={notesOpen ? tr("Dölj anteckningar") : tr("Visa anteckningar")} hint="N" active={notesOpen} onClick={() => writeNotesOpen(!notesOpen)}>
           <NotebookPen size={22} strokeWidth={1.8} />
         </DockButton>
@@ -200,11 +205,6 @@ function StaffRail({ meId, role, claude }: { meId: string; role: AppRole; claude
           )}
         />
         <TimeButton />
-        {claude && (
-          <DockButton label={tr("Fråga Hilltop")} active={askOpen} onClick={() => setAskOpen((o) => !o)}>
-            <Sparkles size={22} strokeWidth={1.8} />
-          </DockButton>
-        )}
         <CreateMenu
           meId={meId}
           locale={locale}
@@ -223,7 +223,7 @@ function StaffRail({ meId, role, claude }: { meId: string; role: AppRole; claude
           )}
         />
       </div>
-      {claude && <AskHilltopPanel open={askOpen} onClose={closeAsk} besideNotes={notesOpen} />}
+      {claude && <AskHilltopPanel open={askOpen} onClose={closeAsk} />}
     </>
   );
 }

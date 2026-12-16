@@ -49,10 +49,10 @@ function Answer({ text, onNavigate }: { text: string; onNavigate: () => void }) 
 }
 
 /**
- * Fråga Hilltop: en ruta ovanför verktygsraden där man frågar fritt om ärenden, projekt, tid och frånvaro.
- * Svaren bygger bara på det man själv får se. Rutan ligger kvar när man följer en länk, så att man kan fråga vidare.
+ * Fråga Hilltop: en ruta som ser ut som sökrutan, där man frågar fritt om ärenden, projekt, tid och frånvaro.
+ * Svaren bygger bara på det man själv får se. Samtalet finns kvar om man stänger och öppnar rutan igen.
  */
-export function AskHilltopPanel({ open, onClose, besideNotes = false }: { open: boolean; onClose: () => void; besideNotes?: boolean }) {
+export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const tr = useT();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
@@ -93,80 +93,80 @@ export function AskHilltopPanel({ open, onClose, besideNotes = false }: { open: 
   }
 
   if (!open) return null;
+  const busy = Boolean(asking);
   return createPortal(
-    <div
-      role="dialog"
-      aria-label={tr("Fråga Hilltop")}
-      className={`dialog fixed bottom-24 right-4 z-[60] flex max-h-[min(36rem,calc(100dvh-8rem))] w-[calc(100%-2rem)] max-w-md flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl sm:right-5 ${besideNotes ? "lg:right-[calc(400px+1.25rem)]" : ""}`}
-    >
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="flex items-center gap-2 text-sm font-medium">
-          <Sparkles size={15} className="text-primary" aria-hidden />
-          {tr("Fråga Hilltop")}
-        </h2>
-        <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
-          <X size={16} />
-        </button>
-      </div>
-
-      {(turns.length > 0 || asking) && (
-        <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4" aria-live="polite">
-          {turns.map((t, i) => (
-            <div key={i} className="space-y-2">
-              <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{t.q}</p>
-              <Answer text={t.a} onNavigate={() => undefined} />
-            </div>
-          ))}
-          {asking && (
-            <div className="space-y-2">
-              <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{asking}</p>
-              <p className="flex items-center gap-2 text-sm text-muted">
-                <Loader2 size={14} className="animate-spin" aria-hidden />
-                {tr("Claude letar…")}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          ask();
-        }}
-        className={`flex items-end gap-2 px-3 py-3 ${turns.length || asking ? "border-t border-line" : ""}`}
+    <>
+      <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={onClose} aria-hidden />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={tr("Fråga Hilltop")}
+        className="dialog fixed left-1/2 top-20 z-[70] flex max-h-[min(44rem,calc(100dvh-7rem))] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
       >
-        <textarea
-          ref={input}
-          rows={1}
-          value={question}
-          maxLength={1000}
-          onChange={(e) => setQuestion(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              ask();
-            }
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask();
           }}
-          placeholder={tr("Vad är försenat den här veckan?")}
-          aria-label={tr("Fråga")}
-          className="max-h-32 min-h-10 flex-1 resize-none rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none [field-sizing:content] focus:border-primary"
-        />
-        <button
-          type="submit"
-          disabled={!question.trim() || Boolean(asking)}
-          aria-label={tr("Fråga")}
-          className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+          className="flex items-center gap-4 border-b border-line px-6 transition-shadow focus-within:shadow-[inset_0_-2px_0_var(--color-primary)]"
         >
-          <ArrowUp size={18} />
-        </button>
-      </form>
-      {error && (
-        <p role="alert" className="px-4 pb-3 text-xs text-alert">
-          {error}
-        </p>
-      )}
-    </div>,
+          <Sparkles size={22} className="shrink-0 text-primary" aria-hidden />
+          <textarea
+            ref={input}
+            rows={1}
+            value={question}
+            maxLength={1000}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                ask();
+              }
+            }}
+            placeholder={tr("Fråga Hilltop, t.ex. vad är försenat den här veckan?")}
+            aria-label={tr("Fråga")}
+            className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-5 text-lg outline-none [field-sizing:content] focus-visible:shadow-none! focus-visible:outline-none! placeholder:text-muted"
+          />
+          {busy ? (
+            <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
+              <Loader2 size={14} className="animate-spin" aria-hidden />
+              {tr("Claude letar…")}
+            </span>
+          ) : (
+            question.trim() && (
+              <button
+                type="submit"
+                aria-label={tr("Fråga")}
+                className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-on-primary hover:bg-primary-hover"
+              >
+                <ArrowUp size={16} />
+              </button>
+            )
+          )}
+          <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+            <X size={20} />
+          </button>
+        </form>
+
+        {error && (
+          <p role="alert" className="px-6 pt-4 text-sm text-alert">
+            {error}
+          </p>
+        )}
+
+        {(turns.length > 0 || asking) && (
+          <div ref={scroller} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5" aria-live="polite">
+            {turns.map((t, i) => (
+              <div key={i} className="space-y-2">
+                <p className="text-sm font-medium text-ink-2">{t.q}</p>
+                <Answer text={t.a} onNavigate={onClose} />
+              </div>
+            ))}
+            {asking && <p className="text-sm font-medium text-ink-2">{asking}</p>}
+          </div>
+        )}
+      </div>
+    </>,
     document.body,
   );
 }

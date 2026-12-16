@@ -269,7 +269,7 @@ export const core: Record<string, string> = {
   "Fråga Hilltop": "Ask Hilltop",
   "Fråga": "Ask",
   "Claude letar…": "Claude is looking…",
-  "Vad är försenat den här veckan?": "What is overdue this week?",
+  "Fråga Hilltop, t.ex. vad är försenat den här veckan?": "Ask Hilltop, e.g. what is overdue this week?",
   "Skriv en fråga.": "Write a question.",
   "Frågan är för lång.": "The question is too long.",
   "Inte tillgängligt.": "Not available.",

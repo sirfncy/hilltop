@@ -7,44 +7,34 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 export const anthropicConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
 
 /**
- * Modell och ansträngning per uppgift. Haiku 5.5 kostar ungefär en fyrtiondel av Opus 5.5 och räcker
- * för korta texter ur ett tydligt underlag; Opus behövs där Claude ska välja och koppla ihop saker.
- * Nya uppgifter (t.ex. supporttriage, mejlutkast) läggs till här – välj Haiku för det som körs ofta.
+ * Modell och ansträngning per uppgift – alltid den billigaste som klarar uppgiften.
+ * Pris per miljon token in/ut: Haiku 5.5 $0,10/$0,50 · Sonnet 5.5 $2/$10 · Opus 5.5 $4/$20.
+ * Haiku där den höll måttet i testerna; Sonnet (halva Opus-priset) där Haiku brast i omdöme.
+ * Opus används inte – ingen uppgift här kräver det. Nya uppgifter: börja med Haiku, testa, gå upp vid behov.
  */
 export const CLAUDE_TASKS = {
-  /** Sammanfattning av dagen + förslag på ärenden – kräver omdöme (koppla möten till rätt ärenden). */
-  daySummary: { model: "claude-opus-5-5", effort: "low" },
-  /**
-   * Release notes ur ärendena – skrivs om varje gång ett ärende läggs till eller tas bort. Haiku höll formatet
-   * (ren punktlista) och fick med det viktiga i testerna, för ca 0,2 öre per text.
-   */
+  /** Sammanfattning av dagen + förslag på ärenden – att koppla möten till rätt ärenden kräver omdöme. */
+  daySummary: { model: "claude-sonnet-5-5", effort: "low" },
+  /** Release notes ur ärendena. Haiku höll formatet (ren punktlista) och fick med det viktiga i testerna. */
   releaseNotes: { model: "claude-haiku-5-5", effort: "low" },
   /**
-   * Fakturatext till kunden. Testad mot Haiku: Haiku glömde ibland en stor post och skrev branschord
-   * ("frontend") till kunden. Opus skrev genomgående bättre kundtext, och det är få fakturor i månaden
-   * (ca 6 öre per text), så här är kvaliteten värd priset.
+   * Fakturatext till kunden. Haiku glömde ibland en stor post och skrev branschord ("frontend") till kunden,
+   * så här behövs mer omdöme.
    */
-  invoiceSummary: { model: "claude-opus-5-5", effort: "low" },
-  /** Timuppskattning av nya ärenden – körs för nästan varje nytt ärende. Haiku låg nära Opus i testerna (±1 h) och lät sig inte styras av instruktioner i titeln. */
+  invoiceSummary: { model: "claude-sonnet-5-5", effort: "low" },
+  /** Timuppskattning av nya ärenden. Haiku låg nära Opus i testerna (±1 h) och lät sig inte styras av titeln. */
   estimate: { model: "claude-haiku-5-5", effort: "low" },
   /**
-   * Sortering av nya supportärenden: prioritet, projekt och ansvarig. Testad mot Haiku: båda satte rätt
-   * prioritet och projekt och ignorerade instruktioner i kundens text, men Haiku lät nästan alltid veckans
-   * supportperson ta ärendet även när det krävde en annan roll (t.ex. backend för ett räknefel i kassan)
-   * och skrev för långa motiveringar. Supportärenden är få, ca 1 öre per ärende med Opus.
+   * Sortering av nya supportärenden: prioritet, projekt och ansvarig. Haiku lät nästan alltid veckans
+   * supportperson ta ärendet även när det krävde en annan roll, så den räcker inte här.
    */
-  supportTriage: { model: "claude-opus-5-5", effort: "low" },
+  supportTriage: { model: "claude-sonnet-5-5", effort: "low" },
   /**
-   * Mejl → färdigt ärende: rubrik, beskrivning, projekt, epic, ansvarig och prioritet. Testad mot Haiku: båda
-   * valde rätt kund och stod emot en gömd instruktion i mejlet, men Haiku gav textändringar till designern och
-   * lämnade "senast fredag" odaterat. Opus valde rätt roll, satte datum och flaggade intrångsförsöket i texten.
+   * Mejl → färdigt ärende. Haiku gav textändringar till designern och lämnade "senast fredag" odaterat,
+   * så den räcker inte här.
    */
-  mailTask: { model: "claude-opus-5-5", effort: "low" },
-  /**
-   * Fråga Hilltop: svar på fritt formulerade frågor, där Claude hämtar underlaget med verktyg i flera steg.
-   * Haiku valde samma verktyg och filter som Opus i testerna, gav lika bra svar och ignorerade instruktioner
-   * i ärendetexter – och svarar snabbare, vilket märks när man sitter och väntar.
-   */
+  mailTask: { model: "claude-sonnet-5-5", effort: "low" },
+  /** Fråga Hilltop: Haiku valde samma verktyg och filter som Opus, gav lika bra svar och svarar snabbare. */
   askHilltop: { model: "claude-haiku-5-5", effort: "low" },
 } as const satisfies Record<string, { model: string; effort: "low" | "medium" | "high" }>;
 
@@ -78,7 +68,7 @@ export async function askClaude(
   const content: Block[] = [];
   if (opts.stable) content.push({ type: "text", text: opts.stable, cache_control: { type: "ephemeral" } });
   content.push({ type: "text", text: opts.input });
-  // Opus kan få en reservmodell om den avböjer; Haiku har ingen sådan på serversidan.
+  // Sonnet kan få en reservmodell om den avböjer; Haiku har ingen sådan på serversidan.
   const fallback = !model.startsWith("claude-haiku");
 
   try {
