@@ -343,4 +343,6 @@ export const projects: Record<string, string> = {
   "Totalt": "Total",
   "Upptaget": "Taken",
   "{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.": "{room} is already booked at that time. Pick another room or time.",
+  "Sök dokument…": "Search documents…",
+  "Sök dokument": "Search documents",
 };

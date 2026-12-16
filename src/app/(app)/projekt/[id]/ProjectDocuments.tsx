@@ -3,7 +3,7 @@
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
 import { useState, useTransition } from "react";
-import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, NotebookPen, Presentation, Trash2 } from "lucide-react";
+import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, NotebookPen, Presentation, Search, Trash2 } from "lucide-react";
 import { addProjectDocument, deleteProjectDocument } from "@/lib/actions/projectExtras";
 import type { DriveListing, ProjectDocument } from "@/lib/data/projectExtras";
 import type { Note } from "@/lib/data/notes";
@@ -38,18 +38,36 @@ export function ProjectDocuments({
   const [pending, startTransition] = useTransition();
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
+  // Sökningen filtrerar alla flikar på en gång; tomt = allt syns
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const match = (text: string) => !q || text.toLowerCase().includes(q);
+  const shownDocs = documents.filter((d) => match(`${d.title} ${d.url}`));
+  const shownNotes = notes.filter((n) => match(n.body));
+  const shownDrive = drive && q ? { ...drive, files: drive.files.filter((f) => match(`${f.name} ${f.path}`)) } : drive;
 
   // Varje sort av dokument får en egen flik, så att inget hamnar långt ner. Tomma sorter visas inte (utom Länkar, där man lägger till).
   const tabs = [
-    ...(driveFolder ? [{ key: "files", label: tr("Filer"), count: drive?.files.length ?? 0 }] : []),
-    ...(notes.length > 0 ? [{ key: "notes", label: tr("Anteckningar"), count: notes.length }] : []),
-    { key: "links", label: tr("Länkar"), count: documents.length },
+    ...(driveFolder ? [{ key: "files", label: tr("Filer"), count: shownDrive?.files.length ?? 0 }] : []),
+    ...(notes.length > 0 ? [{ key: "notes", label: tr("Anteckningar"), count: shownNotes.length }] : []),
+    { key: "links", label: tr("Länkar"), count: shownDocs.length },
   ];
   const [picked, setPicked] = useState(tabs[0].key);
   const tab = tabs.some((x) => x.key === picked) ? picked : tabs[0].key;
 
   return (
     <div className="space-y-6">
+      <div className="relative max-w-sm">
+        <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={tr("Sök dokument…")}
+          aria-label={tr("Sök dokument")}
+          className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-primary"
+        />
+      </div>
       {tabs.length > 1 && (
       <div role="tablist" aria-label={tr("Dokumenttyp")} className="flex gap-6 overflow-x-auto border-b border-line">
         {tabs.map((x) => (
@@ -73,7 +91,8 @@ export function ProjectDocuments({
       {tab === "notes" && (
         <section>
           <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-            {notes.map((n) => (
+            {shownNotes.length === 0 && <li className="px-5 py-4 text-sm text-muted">{tr("Inga träffar")}</li>}
+            {shownNotes.map((n) => (
               <li key={n.id}>
                 <button type="button" onClick={() => openNote(n.id)} className="group flex w-full items-center gap-3 px-5 py-2.5 text-left hover:bg-subtle">
                   <NotebookPen size={18} className="shrink-0 text-muted" />
@@ -90,15 +109,15 @@ export function ProjectDocuments({
           </ul>
         </section>
       )}
-      {tab === "files" && driveFolder && <DriveFiles projectId={projectId} folder={driveFolder} drive={drive} />}
+      {tab === "files" && driveFolder && <DriveFiles projectId={projectId} folder={driveFolder} drive={shownDrive} filtering={Boolean(q)} />}
       {tab === "links" && (
     <section className="space-y-4">
       {error && (
         <Notice tone="error">{error}</Notice>
       )}
       <ul className={`divide-y divide-line rounded-xl border border-line bg-surface ${pending ? "opacity-70" : ""}`}>
-        {documents.length === 0 && <li className="px-5 py-4 text-sm text-muted">{tr("Inga dokument än.")}</li>}
-        {documents.map((d) => {
+        {shownDocs.length === 0 && <li className="px-5 py-4 text-sm text-muted">{q ? tr("Inga träffar") : tr("Inga dokument än.")}</li>}
+        {shownDocs.map((d) => {
           const Icon = ICON[d.kind];
           return (
             <li key={d.id} className="group flex items-center gap-3 px-5 py-2.5">
@@ -171,7 +190,18 @@ const DRIVE_ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation
 const DRIVE_KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google Slides", pdf: "PDF", image: "Bild", folder: "Mapp", other: "Fil" };
 
 /** Allt i projektets Google Drive-mapp – läses in automatiskt med ditt Google-konto. */
-function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: { id: string; name: string | null }; drive: DriveListing | null }) {
+function DriveFiles({
+  projectId,
+  folder,
+  drive,
+  filtering,
+}: {
+  projectId: string;
+  folder: { id: string; name: string | null };
+  drive: DriveListing | null;
+  /** Sökning pågår: tom lista betyder inga träffar, inte tom mapp */
+  filtering?: boolean;
+}) {
   const tz = useTimeZone();
   const tr = useT();
   const locale = useLocale();
@@ -210,7 +240,7 @@ function DriveFiles({ projectId, folder, drive }: { projectId: string; folder: {
       ) : !drive ? (
         <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">{tr("Filerna visas när Supabase och Google är kopplade.")}</p>
       ) : files.length === 0 ? (
-        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">{tr("Mappen är tom.")}</p>
+        <p className="rounded-xl border border-line bg-surface px-5 py-4 text-sm text-muted">{filtering ? tr("Inga träffar") : tr("Mappen är tom.")}</p>
       ) : (
         <div className="space-y-4">
           {[...groups.entries()].map(([path, list]) => (
