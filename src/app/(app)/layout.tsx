@@ -67,10 +67,10 @@ async function SidebarWithProfile() {
       </Providers>
     );
   }
-  const [starred, devAccounts, locale, canBill] = await Promise.all([starredP, getDevAccounts(), getLocale(), isBillingManager(profile)]);
+  const [starred, devAccounts, locale, canBill, hidden] = await Promise.all([starredP, getDevAccounts(), getLocale(), isBillingManager(profile), getHiddenNav(profile.id)]);
   return (
     <Providers sync={false}>
-      <Sidebar starred={starred} profile={profile} canBill={canBill} demo={!isSupabaseConfigured} devAccounts={devAccounts} inboxUnread={inboxUnread} locale={locale} />
+      <Sidebar starred={starred} profile={profile} canBill={canBill} hidden={hidden} demo={!isSupabaseConfigured} devAccounts={devAccounts} inboxUnread={inboxUnread} locale={locale} />
     </Providers>
   );
 }
@@ -110,6 +110,18 @@ async function Providers({ sync = true, children }: { sync?: boolean; children: 
       </TimeZoneProvider>
     </LocaleProvider>
   );
+}
+
+/**
+ * Menyval som admin har dolt för personen. Läses för sig (inte i profilen) så att menyn fungerar
+ * som vanligt även innan databasändringen för menyval är körd.
+ */
+async function getHiddenNav(userId: string): Promise<string[]> {
+  if (!isSupabaseConfigured) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("profiles").select("hidden_nav").eq("id", userId).maybeSingle();
+  if (error) return [];
+  return (data?.hidden_nav as string[] | null) ?? [];
 }
 
 /** Konton för kontoväxlaren: i demoläge de tre demorollerna, annars (bara lokal utveckling) riktiga konton. */

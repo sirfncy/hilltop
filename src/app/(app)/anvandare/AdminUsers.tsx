@@ -4,7 +4,8 @@ import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
 import { Segmented } from "@/components/Segmented";
 import { useState, useTransition } from "react";
-import { Search, Trash2, X } from "lucide-react";
+import { ChevronRight, Search, Trash2, X } from "lucide-react";
+import { UserPanel } from "./UserPanel";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { Avatar } from "@/components/AssigneeMenu";
 import { deleteUser, revokeInvite, setUserActive, setUserRole } from "@/lib/actions/users";
@@ -42,6 +43,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
   const locale = dateLocale(useLocale());
   const { error, pending, run } = useRun();
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"alla" | "anstalld" | "kund">("alla");
   const q = query.trim().toLowerCase();
@@ -100,13 +102,27 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
                 <div className={`${ROW} py-2.5`}>
                   <span className="flex min-w-0 flex-1 items-center gap-3">
                     <AvatarUpload userId={u.id} name={name} src={u.avatar_url} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm">
-                        {name}
-                        {me && <span className="text-muted"> ({tr("du")})</span>}
+                    {/* Klick på personen öppnar panelen: detaljer och vilka menyval personen ser */}
+                    <button
+                      type="button"
+                      onClick={() => setOpenId(u.id)}
+                      aria-label={tr("Öppna {name}", { name })}
+                      className="group/name -my-1 -ml-1.5 flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left hover:bg-subtle"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm">
+                          {name}
+                          {me && <span className="text-muted"> ({tr("du")})</span>}
+                          {u.user_type !== "kund" && u.hidden_nav.length > 0 && (
+                            <span className="ml-2 rounded-full bg-subtle px-1.5 py-0.5 text-[11px] text-muted group-hover/name:bg-surface">
+                              {tr("Anpassad meny")}
+                            </span>
+                          )}
+                        </span>
+                        <span className="block truncate text-xs text-muted">{sub(u)}</span>
                       </span>
-                      <span className="block truncate text-xs text-muted">{sub(u)}</span>
-                    </span>
+                      <ChevronRight size={14} className="ml-auto shrink-0 text-muted opacity-0 transition-opacity group-hover/name:opacity-100" aria-hidden />
+                    </button>
                   </span>
                   <span className={`${COL.seen} text-xs tabular-nums text-muted`}>
                     {u.last_sign_in_at ? lastSeen(u.last_sign_in_at, tz, locale) : tr("Aldrig")}
@@ -175,6 +191,12 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
           </ul>
         </details>
       )}
+
+      {openId &&
+        (() => {
+          const u = users.find((x) => x.id === openId);
+          return u ? <UserPanel key={u.id} user={u} meId={meId} onClose={() => setOpenId(null)} /> : null;
+        })()}
     </div>
   );
 }

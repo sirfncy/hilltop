@@ -5,20 +5,7 @@ import { Plus, X } from "lucide-react";
 import { createProject } from "./actions";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
-
-/** Föreslår en nyckel från namnet, t.ex. "Ny webbplats" → "NW", "Hilltop" → "HIL". */
-function suggestCode(name: string) {
-  const words = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9 ]/g, " ")
-    .split(" ")
-    .filter(Boolean);
-  if (words.length === 0) return "";
-  const code = words.length === 1 ? words[0].slice(0, 3) : words.map((w) => w[0]).join("").slice(0, 4);
-  return /^[A-Z]/.test(code) ? code : "";
-}
+import { suggestCode } from "@/lib/prospects";
 
 export function NewProject() {
   const tr = useT();

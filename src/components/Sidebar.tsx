@@ -23,8 +23,11 @@ export function Sidebar({
   starred: serverStarred = [],
   locale = "sv",
   canBill = false,
+  hidden = NONE,
 }: {
   profile: Profile;
+  /** Menyval som admin har dolt för personen (Användare → personen) */
+  hidden?: readonly string[];
   /** Projektledare för minst en kund – ser Fakturering */
   canBill?: boolean;
   demo: boolean;
@@ -61,7 +64,7 @@ export function Sidebar({
     if (PREFETCH_ON_INTENT.has(href) && !intent.has(href)) setIntent((cur) => new Set(cur).add(href));
   };
 
-  const admin = adminNav.filter((i) => canSee(i, profile.role, canBill));
+  const admin = adminNav.filter((i) => canSee(i, profile.role, canBill, hidden));
   const renderItem = (item: NavItem) => {
     // På ett enskilt projekt är det projektet som är markerat, inte "Projekt"
     const active = item.href === "/projekt" && pathname.startsWith("/projekt/") ? false : pathname === item.href || pathname.startsWith(item.href + "/");
@@ -175,7 +178,7 @@ export function Sidebar({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-3">
-        <ul>{mainNav.filter((i) => canSee(i, profile.role, canBill)).map(renderItem)}</ul>
+        <ul>{mainNav.filter((i) => canSee(i, profile.role, canBill, hidden)).map(renderItem)}</ul>
         {admin.length > 0 && (
           <>
             <hr className="mx-3 my-4 border-t border-ink/20" />
@@ -199,6 +202,7 @@ export function Sidebar({
 }
 
 const ZERO = Promise.resolve(0);
+const NONE: readonly string[] = [];
 
 /**
  * Röd prick vid Inbox när något är oläst. Antalet kommer som ett löfte från servern,

@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   BarChart3,
   UserCog,
+  Handshake,
   type LucideIcon,
 } from "lucide-react";
 import type { AppRole } from "@/lib/types";
@@ -31,6 +32,7 @@ export const mainNav: NavItem[] = [
   { label: "Mitt arbete", href: "/mitt-arbete", icon: UserRound },
   { label: "Veckoplan", href: "/veckoplan", icon: CalendarDays },
   { label: "Kunder", href: "/projekt", icon: Building2 },
+  { label: "Prospekt", href: "/prospekt", icon: Handshake },
   { label: "Allokering", href: "/allokering", icon: Users },
   { label: "Tidrapportering", href: "/tidrapportering", icon: Clock },
   { label: "Fakturering", href: "/fakturering", icon: Receipt, billing: true },
@@ -43,8 +45,16 @@ export const adminNav: NavItem[] = [
   { label: "Användare", href: "/anvandare", icon: UserCog, roles: ["admin"] },
 ];
 
-/** `canBill` = admin, eller projektledare för minst en kund. */
-export function canSee(item: NavItem, role: AppRole, canBill = false) {
+/**
+ * Menyval som admin kan dölja för en person (Användare → klicka på personen). Användare-sidan
+ * själv går inte att dölja, så att ingen admin kan stänga ute sig själv.
+ */
+export const HIDEABLE_NAV: NavItem[] = [...mainNav, ...adminNav.filter((i) => i.href !== "/anvandare")];
+export const NAV_HREFS = HIDEABLE_NAV.map((i) => i.href);
+
+/** `canBill` = admin, eller projektledare för minst en kund. `hidden` = menyval som admin har dolt för personen. */
+export function canSee(item: NavItem, role: AppRole, canBill = false, hidden: readonly string[] = []) {
+  if (hidden.includes(item.href) && NAV_HREFS.includes(item.href)) return false;
   if (item.billing) return role === "admin" || canBill;
   return !item.roles || item.roles.includes(role);
 }

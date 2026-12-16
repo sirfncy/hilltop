@@ -92,28 +92,31 @@ export type AdminUser = {
   invited_at: string | null;
   /** Senaste inloggning (null = har aldrig loggat in) */
   last_sign_in_at: string | null;
+  /** Menyval som admin har dolt för personen */
+  hidden_nav: string[];
 };
 
 /** Alla användare (även inaktiva) – för admin. */
 /** Demoläge: några påhittade konton så att sidan Användare går att se */
 const DEMO_USERS: AdminUser[] = [
-  { id: "demo-admin", full_name: "Admin Andersson", email: "admin@exempel.se", company: null, user_type: "anstalld", role: "admin", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: "2026-12-14T09:04:00Z" },
-  { id: "demo-anna", full_name: "Anna Berg", email: "anna@exempel.se", company: null, user_type: "anstalld", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: "2026-12-10T12:35:00Z" },
-  { id: "demo-kund", full_name: "Karin Kund", email: "karin@kundab.se", company: "Kund AB", user_type: "kund", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: null },
-  { id: "demo-ny", full_name: "Nils Ny", email: "nils@exempel.se", company: null, user_type: "anstalld", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: true, invited_at: "2026-12-12T08:00:00Z", last_sign_in_at: null },
+  { id: "demo-admin", full_name: "Admin Andersson", email: "admin@exempel.se", company: null, user_type: "anstalld", role: "admin", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: "2026-12-14T09:04:00Z", hidden_nav: [] },
+  { id: "demo-anna", full_name: "Anna Berg", email: "anna@exempel.se", company: null, user_type: "anstalld", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: "2026-12-10T12:35:00Z", hidden_nav: ["/fakturering"] },
+  { id: "demo-kund", full_name: "Karin Kund", email: "karin@kundab.se", company: "Kund AB", user_type: "kund", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: false, invited_at: null, last_sign_in_at: null, hidden_nav: [] },
+  { id: "demo-ny", full_name: "Nils Ny", email: "nils@exempel.se", company: null, user_type: "anstalld", role: "medarbetare", work_role: null, active: true, avatar_url: null, invited: true, invited_at: "2026-12-12T08:00:00Z", last_sign_in_at: null, hidden_nav: [] },
 ];
 
 export async function getAllUsers(): Promise<AdminUser[]> {
   if (!isSupabaseConfigured) return DEMO_USERS;
   const supabase = await createClient();
-  const [{ data }, { data: status }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, email, company, user_type, role, work_role, active, avatar_url").is("anonymized_at", null).order("active", { ascending: false }).order("full_name"),
-    supabase.rpc("admin_user_status"),
-  ]);
+  const columns = "id, full_name, email, company, user_type, role, work_role, active, avatar_url";
+  const list = (cols: string) => supabase.from("profiles").select(cols).is("anonymized_at", null).order("active", { ascending: false }).order("full_name");
+  const [first, { data: status }] = await Promise.all([list(`${columns}, hidden_nav`), supabase.rpc("admin_user_status")]);
+  // Innan databasändringen för menyval är körd finns inte hidden_nav – då hämtas resten som förut
+  const { data } = first.error ? await list(columns) : first;
   type Status = { id: string; invited_at: string | null; last_sign_in_at: string | null };
   const byId = new Map(((status ?? []) as Status[]).map((s) => [s.id, s]));
-  return ((data ?? []) as Omit<AdminUser, "invited" | "invited_at" | "last_sign_in_at">[]).map((u) => {
+  return ((data ?? []) as unknown as (Omit<AdminUser, "invited" | "invited_at" | "last_sign_in_at" | "hidden_nav"> & { hidden_nav?: string[] | null })[]).map((u) => {
     const s = byId.get(u.id);
-    return { ...u, invited: Boolean(s?.invited_at && !s.last_sign_in_at), invited_at: s?.invited_at ?? null, last_sign_in_at: s?.last_sign_in_at ?? null };
+    return { ...u, hidden_nav: u.hidden_nav ?? [], invited: Boolean(s?.invited_at && !s.last_sign_in_at), invited_at: s?.invited_at ?? null, last_sign_in_at: s?.last_sign_in_at ?? null };
   });
 }
