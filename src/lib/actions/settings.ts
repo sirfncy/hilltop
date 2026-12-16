@@ -1,6 +1,7 @@
 "use server";
 
 import { getT } from "@/lib/locale";
+import { CLAUDE_FEATURES, type ClaudeFeature } from "@/lib/claudeFeatures";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -44,22 +45,6 @@ export async function saveWeeklyHours(hours: number): Promise<Result> {
     .select("id");
   if (error) return { error: tr("Inställningen kunde inte sparas.") };
   if (!data?.length) return { error: tr("Bara admin kan ändra arbetstiden.") };
-  revalidatePath("/", "layout");
-  return {};
-}
-
-/** Admin: Claude-funktionerna (dagssammanfattning, releasetext, fakturatext) på eller av för hela teamet. */
-export async function saveClaudeEnabled(enabled: boolean): Promise<Result> {
-  const tr = await getT();
-  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
-  const { supabase } = await requireUser();
-  const { data, error } = await supabase
-    .from("app_settings")
-    .update({ claude_enabled: enabled, updated_at: new Date().toISOString() })
-    .eq("id", 1)
-    .select("id");
-  if (error) return { error: tr("Inställningen kunde inte sparas.") };
-  if (!data?.length) return { error: tr("Bara admin kan ändra den här inställningen.") };
   revalidatePath("/", "layout");
   return {};
 }
@@ -126,4 +111,26 @@ export async function getReminderStatus(dateISO: string): Promise<{
   // Ledig eller sjuk den dagen = mindre (eller ingen) tid att registrera
   const awayHours = (away ?? []).reduce((s, a) => s + (a.hours_per_day == null ? required : Number(a.hours_per_day)), 0);
   return { ...settings, required: Math.max(0, required - awayHours), logged };
+}
+
+/** Admin: slår av eller på en Claude-funktion för hela teamet (sidan Funktioner). */
+export async function saveClaudeFeature(feature: ClaudeFeature, enabled: boolean): Promise<Result> {
+  const tr = await getT();
+  if (!CLAUDE_FEATURES.some((f) => f.key === feature) || typeof enabled !== "boolean") return { error: tr("Okänd funktion.") };
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
+  const { supabase } = await requireUser();
+  const { data: row } = await supabase.from("app_settings").select("claude_features").eq("id", 1).maybeSingle();
+  const current = row?.claude_features && typeof row.claude_features === "object" ? (row.claude_features as Record<string, boolean>) : {};
+  const next = { ...current };
+  if (enabled) delete next[feature];
+  else next[feature] = false;
+  const { data, error } = await supabase
+    .from("app_settings")
+    .update({ claude_features: next, updated_at: new Date().toISOString() })
+    .eq("id", 1)
+    .select("id");
+  if (error) return { error: tr("Inställningen kunde inte sparas.") };
+  if (!data?.length) return { error: tr("Bara admin kan ändra den här inställningen.") };
+  revalidatePath("/", "layout");
+  return {};
 }

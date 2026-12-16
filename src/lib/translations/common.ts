@@ -83,8 +83,6 @@ export const common: Record<string, string> = {
   Koppla: "Connect",
   "Koppla om": "Reconnect",
   "Koppla från": "Disconnect",
-  "Kopplar från…": "Disconnecting…",
-  "Inte uppsatt än – nycklar saknas i .env.local": "Not set up yet – keys are missing in .env.local",
   "Godkänn de nya rättigheterna hos Google": "Approve the new permissions with Google",
   "Google är nu kopplat.": "Google is now connected.",
   "Kopplingen avbröts. Inget har sparats.": "The connection was cancelled. Nothing has been saved.",

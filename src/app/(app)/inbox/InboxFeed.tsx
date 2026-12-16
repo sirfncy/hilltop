@@ -106,9 +106,9 @@ function MailProblemNotice({ problem, locale }: { problem: NonNullable<InboxData
       {problem === "no_scope" && (
         <>
           {t(locale, "Hilltop har inte fått läsa din Gmail.")}{" "}
-          <Link href="/installningar?flik=integrationer" className="text-primary hover:underline">
+          <a href="/api/google/connect" className="text-primary hover:underline">
             {t(locale, "Koppla om Google")}
-          </Link>
+          </a>
         </>
       )}
       {problem === "failed" && t(locale, "Gmail svarade inte. Försök igen om en stund.")}

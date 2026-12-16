@@ -12,7 +12,7 @@ import { clockInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 
 /** Ska knappen visas? Styrs av admininställningen för Claude (demoläge: ja, med påhittad text). */
-export const daySummaryEnabled = claudeEnabled;
+export const daySummaryEnabled = () => claudeEnabled("daySummary");
 
 const SYSTEM = `Du hjälper en person på en svensk byrå att tidrapportera i verktyget Hilltop.
 Du får det som hänt i Hilltop och i kalendern under EN dag (för idag: dagen hittills): ärenden personen jobbat med, kommentarer personen skrev, möten och tid som redan är rapporterad. Du får också personens projekt och deras öppna ärenden, var och ett med en kort ref (ärenden ur dagens underlag som inte står i projektlistan har egna refs under <fler_arenden>).
@@ -74,7 +74,7 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
       newTasks: [{ project_id: "demo-web", project_label: "WEB · Kund AB", title: "Workshop: vision till strategi" }],
     };
   }
-  if (!(await daySummaryEnabled())) return { error: "Claude är avstängt för teamet (Inställningar → Integrationer)." };
+  if (!(await daySummaryEnabled())) return { error: "Funktionen är avstängd för teamet." };
   if (!anthropicConfigured()) return { error: "Claude är inte uppsatt än (ANTHROPIC_API_KEY saknas)." };
 
   const supabase = await createClient();

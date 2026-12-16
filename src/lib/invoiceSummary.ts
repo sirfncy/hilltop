@@ -60,7 +60,7 @@ export type SummaryState = { text: string | null; edited: boolean };
  * och ingen människa har ändrat texten. Tyst vid fel – fakturan fungerar ändå, texten är en hjälp.
  */
 export async function ensureInvoiceSummaryFor(invoiceId: string): Promise<SummaryState | null> {
-  if (!isSupabaseConfigured || !(await claudeEnabled())) return null;
+  if (!isSupabaseConfigured || !(await claudeEnabled("invoiceSummary"))) return null;
   const supabase = await createClient();
   const [inv, { data: current, error }] = await Promise.all([
     getInvoice(invoiceId).catch(() => null),

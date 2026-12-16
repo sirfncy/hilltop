@@ -6,7 +6,7 @@
  * frånvaro, och får inte tilldela ärenden – därför går sorteringen via serverns egen nyckel, och bara för
  * just det här ärendet. Claude kan bara välja bland färdiga listor (prioriteter, kundens projekt, anställda
  * som inte är lediga idag), så text i ärendet kan inte styra det någon annanstans.
- * Styrs av admininställningen för Claude (Inställningar → Integrationer).
+ * Admin slår av och på den under Funktioner i sidomenyn.
  */
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
@@ -41,7 +41,7 @@ const fmt = (h: number) => String(Math.round(h * 10) / 10).replace(".", ",");
 /** Sorterar ett nytt supportärende. Gör inget i demoläge, utan servernyckel, när Claude är avstängt eller om något saknas. */
 export async function triageSupportTicket(taskId: string, tz: string): Promise<void> {
   try {
-    if (!isSupabaseConfigured || !serviceConfigured || !(await claudeEnabled())) return;
+    if (!isSupabaseConfigured || !serviceConfigured || !(await claudeEnabled("supportTriage"))) return;
     const db = createServiceClient();
     const { data: ticket } = await db
       .from("tasks")

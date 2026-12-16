@@ -75,7 +75,7 @@ async function Consent({ searchParams }: { searchParams: Promise<Params> }) {
         </p>
       </div>
       <p className="mt-3 text-xs text-muted">{t(locale, "Godkänn bara om du själv startade kopplingen från Claude. Kommer länken från någon annan: tryck Avbryt.")}</p>
-      <p className="mt-2 text-xs text-muted">{t(locale, "Du kan när som helst koppla från under Inställningar → Integrationer.")}</p>
+      <p className="mt-2 text-xs text-muted">{t(locale, "Du kan när som helst koppla från i Claude under Inställningar → Connectors.")}</p>
       <div className="mt-6 flex gap-3">
         <button
           name="decision"

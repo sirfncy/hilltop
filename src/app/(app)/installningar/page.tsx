@@ -2,10 +2,8 @@ import { Suspense } from "react";
 import { SettingsSkeleton } from "@/components/Skeletons";
 import { PageHeader } from "@/components/PageHeader";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getAppSettingsRow, getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
-import { getClaudeConnection } from "@/lib/mcp/tokens";
-import { anthropicConfigured } from "@/lib/ai/claude";
-import { Integrations as IntegrationList } from "./Integrations";
+import { getDailyHours, getEmailPrefs, getNotifyPrefs, getReminderSettings } from "@/lib/settings";
+import { Notice } from "@/components/Notice";
 import { NotifySettings } from "./NotifySettings";
 import { EmailSettings } from "./EmailSettings";
 import { InboxSettings } from "./InboxSettings";
@@ -40,7 +38,6 @@ const TABS = [
   { key: "profil", label: "Min profil" },
   { key: "design", label: "Design" },
   { key: "notiser", label: "Notiser" },
-  { key: "integrationer", label: "Integrationer" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -58,8 +55,9 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
   const [params, locale] = await Promise.all([searchParams, getLocale()]);
   const tabs = TABS;
   const google = typeof params.google === "string" ? params.google : undefined;
-  // Tillbaka från Google: visa Integrationer, annars Min profil
-  const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? (google ? "integrationer" : "profil");
+  // Tillbaka från Google landar på Min profil, med meddelandet överst
+  const tab: TabKey = tabs.find((t) => t.key === params.flik)?.key ?? "profil";
+  const found = google ? MESSAGES[google] : undefined;
 
   return (
     <div>
@@ -71,8 +69,12 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
         tabs={tabs.map((t) => ({ key: t.key, label: tr(locale, t.label), href: t.key === "profil" ? "/installningar" : `/installningar?flik=${t.key}` }))}
       />
 
+      {tab === "profil" && found && (
+        <Notice tone={found.ok ? "success" : "warning"} className="mb-8">
+          {tr(locale, found.text)}
+        </Notice>
+      )}
       {tab === "profil" && <Profile locale={locale} />}
-      {tab === "integrationer" && <Integrations google={google} locale={locale} />}
       {tab === "notiser" && <Notifications locale={locale} />}
       {tab === "design" && <DesignSettings />}
     </div>
@@ -126,21 +128,5 @@ async function Notifications({ locale }: { locale: Locale }) {
         <ReminderSettings enabled={reminder.enabled} time={reminder.time} dailyHours={dailyHours} />
       </div>
     </section>
-  );
-}
-
-async function Integrations({ google, locale }: { google?: string; locale: Locale }) {
-  const found = google ? MESSAGES[google] : undefined;
-  const message = found ? { ...found, text: tr(locale, found.text) } : null;
-  // Admininställningen (för hela teamet) är skild från connectorn (din egen Claude)
-  const [claude, profile, settings] = await Promise.all([getClaudeConnection(), getCurrentProfile(), getAppSettingsRow()]);
-
-  return (
-    <IntegrationList
-      message={message}
-      claude={{ status: claude.status, connected: claude.tokens.length > 0 }}
-      team={profile?.role === "admin" ? { enabled: settings?.claude_enabled !== false, keyMissing: isSupabaseConfigured && !anthropicConfigured() } : null}
-      locale={locale}
-    />
   );
 }

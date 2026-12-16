@@ -25,6 +25,7 @@ const PREFETCH_ON_INTENT = new Set([
   "/support",
   "/statistik",
   "/anvandare",
+  "/funktioner",
 ]);
 
 export function Sidebar({

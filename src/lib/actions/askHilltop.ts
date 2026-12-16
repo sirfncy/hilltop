@@ -25,7 +25,7 @@ export async function askHilltop(question: string, history: AskTurn[] = []): Pro
   const q = question.trim();
   if (!q) return { error: tr("Skriv en fråga.") };
   if (q.length > 1000) return { error: tr("Frågan är för lång.") };
-  if (!(await claudeEnabled())) return { error: tr("Claude är avstängt för teamet (Inställningar → Integrationer).") };
+  if (!(await claudeEnabled("askHilltop"))) return { error: tr("Funktionen är avstängd för teamet.") };
   if (!isSupabaseConfigured) return { answer: DEMO_ANSWER };
 
   const auth = await getAuth();
