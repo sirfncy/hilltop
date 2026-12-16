@@ -349,4 +349,7 @@ export const projects: Record<string, string> = {
   "Pausade": "Paused",
   "Inga pausade kunder.": "No paused customers.",
   "Inga aktiva kunder.": "No active customers.",
+  "Sök kund…": "Search customers…",
+  "Sök kund på namn eller nyckel": "Search customers by name or key",
+  "Hämtar filer…": "Loading files…",
 };

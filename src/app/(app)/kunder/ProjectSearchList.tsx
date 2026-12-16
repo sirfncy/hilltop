@@ -30,8 +30,8 @@ export function ProjectSearchList({ projects, showIcons = true }: { projects: Pr
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           autoFocus
-          placeholder={tr("Sök projekt…")}
-          aria-label={tr("Sök projekt på namn")}
+          placeholder={tr("Sök kund…")}
+          aria-label={tr("Sök kund på namn eller nyckel")}
           className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-primary"
         />
       </label>

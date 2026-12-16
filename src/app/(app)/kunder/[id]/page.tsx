@@ -59,11 +59,10 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
     getSubprojects(id),
   ]);
   if (!project) notFound();
-  const [releases, drive, notes] = await Promise.all([
-    getReleases(id, releaseTasks),
-    getProjectDriveFiles(project.drive_folder_id),
-    getProjectNotes(id),
-  ]);
+  const [releases, notes] = await Promise.all([getReleases(id, releaseTasks), getProjectNotes(id)]);
+  // Drive-mappen kan vara stor och långsam att läsa: den hämtas bara på fliken Dokument, och där
+  // visas fliken direkt medan filerna strömmar in (sidan väntar inte på Google).
+  const drive = requested === "dokument" ? getProjectDriveFiles(project.drive_folder_id) : null;
   // Kunder kan bara tilldela personer som är med i projektet
   const people = me?.user_type === "kund" ? allPeople.filter((p) => members.members.some((m) => m.id === p.id)) : allPeople;
   const isCustomer = me?.user_type === "kund";
@@ -123,7 +122,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
             { key: "avslutade", label: tr("Avslutade"), count: doneCount || null, href: `/kunder/${project.id}?flik=avslutade` },
             { key: "epics", label: tr("Epics"), count: view.epics.length, href: `/kunder/${project.id}?flik=epics` },
             { key: "releaser", label: tr("Releaser"), count: releases.length, href: `/kunder/${project.id}?flik=releaser` },
-            { key: "dokument", label: tr("Dokument"), count: documents.length + notes.length + (drive?.files.length ?? 0) || null, href: `/kunder/${project.id}?flik=dokument` },
+            { key: "dokument", label: tr("Dokument"), count: documents.length + notes.length || null, href: `/kunder/${project.id}?flik=dokument` },
             { key: "anvandare", label: tr("Användare"), count: members.members.length, href: `/kunder/${project.id}?flik=anvandare` },
           ]}
         />

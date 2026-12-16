@@ -2,7 +2,7 @@
 
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
-import { useState, useTransition } from "react";
+import { Suspense, use, useState, useTransition } from "react";
 import { ArrowUpRight, File, FileImage, FileSpreadsheet, FileText, FolderOpen, Link2, NotebookPen, Presentation, Search, Trash2 } from "lucide-react";
 import { addProjectDocument, deleteProjectDocument } from "@/lib/actions/projectExtras";
 import type { DriveListing, ProjectDocument } from "@/lib/data/projectExtras";
@@ -26,7 +26,8 @@ export function ProjectDocuments({
   projectId: string;
   documents: ProjectDocument[];
   /** Filer ur projektets Drive-mapp (null = ingen mapp kopplad) */
-  drive: DriveListing | null;
+  /** Filer ur Drive-mappen – hämtas medan fliken redan visas (null = ingen mapp kopplad) */
+  drive: Promise<DriveListing | null> | null;
   driveFolder: { id: string; name: string | null } | null;
   /** Anteckningar som delats med projektet */
   notes?: Note[];
@@ -44,13 +45,12 @@ export function ProjectDocuments({
   const match = (text: string) => !q || text.toLowerCase().includes(q);
   const shownDocs = documents.filter((d) => match(`${d.title} ${d.url}`));
   const shownNotes = notes.filter((n) => match(n.body));
-  const shownDrive = drive && q ? { ...drive, files: drive.files.filter((f) => match(`${f.name} ${f.path}`)) } : drive;
 
   // Varje sort av dokument får en egen flik, så att inget hamnar långt ner. Tomma sorter visas inte (utom Länkar, där man lägger till).
   const tabs = [
-    ...(driveFolder ? [{ key: "files", label: tr("Filer"), count: shownDrive?.files.length ?? 0 }] : []),
-    ...(notes.length > 0 ? [{ key: "notes", label: tr("Anteckningar"), count: shownNotes.length }] : []),
-    { key: "links", label: tr("Länkar"), count: shownDocs.length },
+    ...(driveFolder ? [{ key: "files", label: tr("Filer"), count: 0, drive: true }] : []),
+    ...(notes.length > 0 ? [{ key: "notes", label: tr("Anteckningar"), count: shownNotes.length, drive: false }] : []),
+    { key: "links", label: tr("Länkar"), count: shownDocs.length, drive: false },
   ];
   const [picked, setPicked] = useState(tabs[0].key);
   const tab = tabs.some((x) => x.key === picked) ? picked : tabs[0].key;
@@ -82,7 +82,13 @@ export function ProjectDocuments({
             }`}
           >
             {x.label}
-            {x.count > 0 && <span className="text-xs text-muted">{x.count}</span>}
+            {x.drive ? (
+              <Suspense fallback={null}>
+                <DriveCount drive={drive} query={q} />
+              </Suspense>
+            ) : (
+              x.count > 0 && <span className="text-xs text-muted">{x.count}</span>
+            )}
           </button>
         ))}
       </div>
@@ -109,7 +115,11 @@ export function ProjectDocuments({
           </ul>
         </section>
       )}
-      {tab === "files" && driveFolder && <DriveFiles projectId={projectId} folder={driveFolder} drive={shownDrive} filtering={Boolean(q)} />}
+      {tab === "files" && driveFolder && (
+        <Suspense fallback={<DriveLoading name={driveFolder.name} />}>
+          <DriveFiles projectId={projectId} folder={driveFolder} drive={drive} query={q} />
+        </Suspense>
+      )}
       {tab === "links" && (
     <section className="space-y-4">
       {error && (
@@ -189,19 +199,57 @@ export function ProjectDocuments({
 const DRIVE_ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, pdf: FileText, image: FileImage, folder: FolderOpen, other: File };
 const DRIVE_KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google Slides", pdf: "PDF", image: "Bild", folder: "Mapp", other: "Fil" };
 
+type DrivePromise = Promise<DriveListing | null> | null;
+
+/** Filerna som matchar sökningen (alla när sökfältet är tomt) */
+function filterDrive(listing: DriveListing | null, q: string) {
+  if (!listing || !q) return listing;
+  return { ...listing, files: listing.files.filter((f) => `${f.name} ${f.path}`.toLowerCase().includes(q)) };
+}
+
+/** Antal filer på fliken – dyker upp när Drive har svarat */
+function DriveCount({ drive, query }: { drive: DrivePromise; query: string }) {
+  const n = filterDrive(drive ? use(drive) : null, query)?.files.length ?? 0;
+  return n > 0 ? <span className="text-xs text-muted">{n}</span> : null;
+}
+
+/** Visas medan Drive-mappen läses */
+function DriveLoading({ name }: { name: string | null }) {
+  const tr = useT();
+  return (
+    <section className="space-y-3" aria-busy="true">
+      <div className="flex items-center gap-2">
+        <FolderOpen size={18} className="text-muted" />
+        <h2 className="font-medium">{name ?? "Google Drive"}</h2>
+        <span className="text-xs text-muted">{tr("Hämtar filer…")}</span>
+      </div>
+      <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+        {[0, 1, 2, 3].map((i) => (
+          <li key={i} className="flex items-center gap-3 px-5 py-3">
+            <span className="size-[18px] shrink-0 animate-pulse rounded bg-subtle" />
+            <span className="h-3.5 animate-pulse rounded bg-subtle" style={{ width: `${55 - i * 8}%` }} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Allt i projektets Google Drive-mapp – läses in automatiskt med ditt Google-konto. */
 function DriveFiles({
   projectId,
   folder,
-  drive,
-  filtering,
+  drive: pending,
+  query,
 }: {
   projectId: string;
   folder: { id: string; name: string | null };
-  drive: DriveListing | null;
-  /** Sökning pågår: tom lista betyder inga träffar, inte tom mapp */
-  filtering?: boolean;
+  drive: DrivePromise;
+  /** Sökning: tom lista betyder då inga träffar, inte tom mapp */
+  query: string;
 }) {
+  const drive = filterDrive(pending ? use(pending) : null, query);
+  const filtering = Boolean(query);
   const tz = useTimeZone();
   const tr = useT();
   const locale = useLocale();
