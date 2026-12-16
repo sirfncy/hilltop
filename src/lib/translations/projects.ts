@@ -132,7 +132,6 @@ export const projects: Record<string, string> = {
   "Inga medlemmar.": "No members.",
   "Inga projekt matchar ”{query}”.": "No projects match “{query}”.",
   "Inga releaser än.": "No releases yet.",
-  "Inga sprintar – allt som inte är klart ligger på brädet.": "No sprints – everything that isn't done stays on the board.",
   "Inga väntande inbjudningar.": "No pending invitations.",
   "Inga ärenden i releasen än.": "No tasks in the release yet.",
   "Inga ärenden matchar filtret.": "No tasks match the filter.",

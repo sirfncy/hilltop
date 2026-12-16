@@ -151,7 +151,7 @@ function SettingsPanel({
             />
           </Field>
 
-          <Field label={tr("Arbetssätt")} hint={current.work_mode === "continuous" ? tr("Inga sprintar – allt som inte är klart ligger på brädet.") : undefined}>
+          <Field label={tr("Arbetssätt")}>
             <Choice
               label={tr("Arbetssätt")}
               value={current.work_mode}
