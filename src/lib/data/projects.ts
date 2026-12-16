@@ -153,7 +153,7 @@ export async function getBoardView(
           .from("tasks")
           .select(
             // "*" så att sidan fungerar även innan nya kolumner (t.ex. list_order) finns
-            `*, sprints(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
+            `*, sprints!tasks_sprint_id_fkey(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
           )
           .in("board_column_id", realIds)
           .is("parent_id", null)

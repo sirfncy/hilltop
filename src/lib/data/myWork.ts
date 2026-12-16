@@ -25,7 +25,7 @@ export async function getMyWork(userId: string | null): Promise<{ cards: MyWorkC
   const supabase = await createClient();
   const base = supabase
     .from("tasks")
-    .select("*, projects(name, code), sprints(status), epics(name), task_reads(user_id, seen_at), profiles!tasks_assignee_id_fkey(full_name)");
+    .select("*, projects(name, code), sprints!tasks_sprint_id_fkey(status), epics(name), task_reads(user_id, seen_at), profiles!tasks_assignee_id_fkey(full_name)");
   const [{ data: tasks, error }, { data: sprints }] = await Promise.all([
     (userId ? base.eq("assignee_id", userId) : base.is("assignee_id", null).is("parent_id", null))
       .neq("status", "done")
