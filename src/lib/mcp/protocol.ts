@@ -56,6 +56,7 @@ const INSTRUCTIONS =
   "add_customer_link för kunder, delete_task/add_subtask/checklist/epic/plan_task/watch_task/link_tasks för ärenden, " +
   "sprint och release, request_absence/manage_absence för frånvaro, create_prospect/prospect_to_customer, " +
   "edit_time och allocate för tid, edit_note, delete_quick_task, book_meeting, manage_user och invoices. " +
+  "Allt annat i appen nås via app_actions (lista), find (id:n) och run_action (kör). " +
   "Fråga inte om bekräftelse i onödan – gör det användaren ber om. Svara på svenska.";
 
 /** Hanterar ett JSON-RPC-meddelande. Returnerar null för notiser (inget svar). */

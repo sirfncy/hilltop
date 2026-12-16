@@ -4,6 +4,7 @@ import { getGoogleAccessToken } from "@/lib/google";
 import { revalidatePath } from "next/cache";
 import { createClient as createUserClient } from "@/lib/supabase/server";
 import { asUser } from "./asUser";
+import { APP_ACTION_TOOLS } from "./appActions";
 import { addProjectDocument, addProjectMember, planNextSprint, removeProjectMember, setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createSubproject, renameProject, updateProjectCode, updateProjectSettings, updateSubproject } from "@/app/(app)/kunder/actions";
 import {
@@ -2792,6 +2793,7 @@ export const TOOLS: Tool[] = [
       });
     },
   },
+  ...APP_ACTION_TOOLS,
 ];
 
 export function findTool(name: string) {
