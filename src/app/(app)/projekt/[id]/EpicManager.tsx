@@ -76,7 +76,6 @@ function EpicRow({
 }) {
   const tr = useT();
   const [name, setName] = useState(epic.name);
-  const [confirming, setConfirming] = useState(false);
 
   const saveName = () => {
     const clean = name.trim();
@@ -112,26 +111,16 @@ function EpicRow({
       </span>
 
       {canEdit &&
-        (confirming ? (
-          <span className="flex shrink-0 items-center gap-1 text-xs">
-            <span className="text-ink-2">{count > 0 ? tr("Ta bort? Ärendena blir utan epic.") : tr("Ta bort?")}</span>
-            <button type="button" onClick={onDelete} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
-              {tr("Ta bort")}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle hover:text-ink">
-              {tr("Avbryt")}
-            </button>
-          </span>
-        ) : (
+        (
           <button
             type="button"
-            onClick={() => setConfirming(true)}
+            onClick={onDelete}
             aria-label={tr("Ta bort epic {name}", { name: epic.name })}
             className="shrink-0 rounded-md p-1.5 text-muted hover:bg-subtle hover:text-alert"
           >
             <Trash2 size={15} />
           </button>
-        ))}
+        )}
     </li>
   );
 }

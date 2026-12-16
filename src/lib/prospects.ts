@@ -28,9 +28,9 @@ export type ActivityKind = "anteckning" | "samtal" | "mejl" | "mote" | "offert";
 export const ACTIVITY_KINDS: { key: ActivityKind; label: string; verb: string; icon: LucideIcon; placeholder: string }[] = [
   { key: "anteckning", label: "Anteckning", verb: "skrev en anteckning", icon: MessageSquareText, placeholder: "Skriv en anteckning…" },
   { key: "samtal", label: "Samtal", verb: "ringde", icon: Phone, placeholder: "Vad pratade ni om?" },
-  { key: "mejl", label: "Mejl", verb: "mejlade", icon: Mail, placeholder: "Vad skickade du? T.ex. presentation av byrån" },
+  { key: "mejl", label: "Mejl", verb: "mejlade", icon: Mail, placeholder: "Vad skickade du?" },
   { key: "mote", label: "Möte", verb: "hade ett möte", icon: CalendarCheck, placeholder: "Vad kom ni fram till?" },
-  { key: "offert", label: "Offert", verb: "skickade en offert", icon: FileText, placeholder: "T.ex. Skickat offert på ny webb, 180 000 kr" },
+  { key: "offert", label: "Offert", verb: "skickade en offert", icon: FileText, placeholder: "Vad gällde offerten?" },
 ];
 export const KIND_OF = Object.fromEntries(ACTIVITY_KINDS.map((k) => [k.key, k])) as Record<ActivityKind, (typeof ACTIVITY_KINDS)[number]>;
 export const isActivityKind = (v: unknown): v is ActivityKind => ACTIVITY_KINDS.some((k) => k.key === v);

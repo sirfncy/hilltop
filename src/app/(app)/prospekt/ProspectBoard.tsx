@@ -337,7 +337,7 @@ export function ProspectBoard({
           people={people}
           today={today}
           openId={openId}
-          empty={filtering ? tr("Inga träffar.") : tr("Inga prospekt än. Lägg till det första med knappen ovan.")}
+          empty={filtering ? tr("Inga träffar.") : tr("Inga prospekt än.")}
           onOpen={setOpenId}
           onStatus={setStatus}
           onOwner={(id, owner_id) => patch(id, { owner_id })}
@@ -568,11 +568,10 @@ function NewProspect({ onCreate }: { onCreate: (name: string) => Promise<string 
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={tr("t.ex. Fjällbo Hotell")}
+              placeholder={tr("Företagets namn")}
               className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
             />
           </label>
-          <p className="mt-2 text-xs text-muted">{tr("Kontakter, värde och nästa steg lägger du till sen.")}</p>
           {error && <p className="mt-2 text-xs text-alert">{error}</p>}
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">

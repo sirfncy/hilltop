@@ -104,7 +104,6 @@ export const billing: Record<string, string> = {
 
   // En faktura
   "Projektledare {name}": "Project manager {name}",
-  "Ta bort utkastet?": "Delete the draft?",
   "Tiden blir fri och dyker upp i underlaget igen.": "The time is released and shows up in the basis again.",
   "Ta bort utkast": "Delete draft",
   "Hämtar in ny tid och räknar om raderna med dagens timpriser.": "Pulls in new time and recalculates the rows with current hourly rates.",

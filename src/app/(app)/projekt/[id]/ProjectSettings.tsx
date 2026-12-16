@@ -387,7 +387,6 @@ function SubprojectCard({
   run: Run;
 }) {
   const tr = useT();
-  const [confirming, setConfirming] = useState(false);
   return (
     <div className="rounded-xl border border-line p-4">
       <div className="flex items-center gap-2">
@@ -411,35 +410,15 @@ function SubprojectCard({
             {tr("Återaktivera")}
           </button>
         )}
-        {confirming ? (
-          <span className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="rounded-md px-2 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
-            >
-              {tr("Avbryt")}
-            </button>
-            <button
-              type="button"
-              autoFocus
-              onClick={() => run(() => deleteSubproject(projectId, sp.id))}
-              className="rounded-md px-2 py-1 text-xs font-medium text-alert hover:bg-subtle"
-            >
-              {tr("Ta bort")}
-            </button>
-          </span>
-        ) : (
-          <button
-            type="button"
-            aria-label={tr("Ta bort {name}", { name: sp.name })}
-            title={tr("Ta bort")}
-            onClick={() => setConfirming(true)}
-            className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-alert"
-          >
-            <Trash2 size={15} />
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label={tr("Ta bort {name}", { name: sp.name })}
+          title={tr("Ta bort")}
+          onClick={() => run(() => deleteSubproject(projectId, sp.id))}
+          className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-alert"
+        >
+          <Trash2 size={15} />
+        </button>
       </div>
       {billable && (
         <div className="mt-3 grid grid-cols-2 gap-3">

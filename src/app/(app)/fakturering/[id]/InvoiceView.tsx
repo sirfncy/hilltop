@@ -80,7 +80,6 @@ export function InvoiceView({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const router = useRouter();
   const draft = inv.status === "utkast";
@@ -171,27 +170,10 @@ export function InvoiceView({
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {draft && (
             <>
-              {confirmDelete ? (
-                <span className="flex items-center gap-1 rounded-md border border-line bg-surface p-1">
-                  <span className="px-2 text-sm text-ink-2">{tr("Ta bort utkastet?")}</span>
-                  <button type="button" onClick={() => setConfirmDelete(false)} className="rounded px-2 py-1 text-sm text-muted hover:bg-subtle hover:text-ink">
-                    {tr("Avbryt")}
-                  </button>
-                  <button
-                    type="button"
-                    autoFocus
-                    onClick={() => act("delete", () => deleteInvoice(inv.id, backHref.replace(/&?steg=granska/, "")))}
-                    className="rounded px-2 py-1 text-sm font-medium text-alert hover:bg-subtle"
-                  >
-                    {tr("Ta bort")}
-                  </button>
-                </span>
-              ) : (
-                <button type="button" onClick={() => setConfirmDelete(true)} className={btn} aria-label={tr("Ta bort utkast")} title={tr("Tiden blir fri och dyker upp i underlaget igen.")}>
-                  <Trash2 size={14} />
-                  <span className="hidden sm:inline">{tr("Ta bort utkast")}</span>
-                </button>
-              )}
+              <button type="button" onClick={() => act("delete", () => deleteInvoice(inv.id, backHref.replace(/&?steg=granska/, "")))} className={btn} aria-label={tr("Ta bort utkast")} title={tr("Tiden blir fri och dyker upp i underlaget igen.")}>
+                <Trash2 size={14} />
+                <span className="hidden sm:inline">{tr("Ta bort utkast")}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => act("refresh", () => refreshInvoice(inv.id))}

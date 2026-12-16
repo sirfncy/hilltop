@@ -347,7 +347,6 @@ function SectionHeader({
 }) {
   const tr = useT();
   const locale = useLocale();
-  const [confirm, setConfirm] = useState(false);
   if (section.kind === "board" || section.kind === "backlog" || section.kind === "closed") {
     return (
       <div className="flex items-baseline gap-2">
@@ -377,20 +376,10 @@ function SectionHeader({
         {hours > 0 && ` · ${tr("{hours} estimerat", { hours: formatHours(hours) })}`}
       </span>
       <span className="ml-auto flex items-center gap-1">
-        {section.kind === "active" ? null : confirm ? (
-          <span className="flex items-center gap-1 text-xs">
-            <span className="text-ink-2">{tr("Ta bort? Ärendena går tillbaka till backloggen.")}</span>
-            <button type="button" onClick={onDelete} className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle">
-              {tr("Ta bort")}
-            </button>
-            <button type="button" onClick={() => setConfirm(false)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle hover:text-ink">
-              {tr("Avbryt")}
-            </button>
-          </span>
-        ) : (
+        {section.kind !== "active" && (
           <button
             type="button"
-            onClick={() => setConfirm(true)}
+            onClick={onDelete}
             aria-label={tr("Ta bort {name}", { name: s.name })}
             title={tr("Ta bort sprinten")}
             className="rounded-md p-1 text-muted hover:bg-subtle hover:text-alert"

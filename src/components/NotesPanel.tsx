@@ -362,7 +362,6 @@ function NoteView({
   const mine = note.author_id === data.meId;
   const [text, setText] = useState(note.body);
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
-  const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
 
   // Senast sparade version – så att varje ändring bara sparas en gång och nya @-taggar bara får en notis
@@ -432,16 +431,7 @@ function NoteView({
           {status === "saving" ? tr("Sparar…") : status === "saved" ? tr("Sparat") : ""}
         </span>
         {mine &&
-          (confirming ? (
-            <span className="flex items-center gap-1.5 text-sm">
-              <button type="button" onClick={remove} disabled={pending} className="rounded-md bg-alert px-2.5 py-1 text-on-alert">
-                {tr("Ta bort")}
-              </button>
-              <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-2 py-1 text-ink-2 hover:bg-subtle">
-                {tr("Behåll")}
-              </button>
-            </span>
-          ) : (
+          (
             <>
               <button
                 type="button"
@@ -453,11 +443,11 @@ function NoteView({
               >
                 {note.shared ? <Globe size={16} /> : <Lock size={16} />}
               </button>
-              <button type="button" onClick={() => setConfirming(true)} aria-label={tr("Ta bort")} title={tr("Ta bort")} className={`${ICON_BTN} hover:text-alert`}>
+              <button type="button" onClick={remove} disabled={pending} aria-label={tr("Ta bort")} title={tr("Ta bort")} className={`${ICON_BTN} hover:text-alert`}>
                 <Trash2 size={16} />
               </button>
             </>
-          ))}
+          )}
         <CloseButton onClose={onClose} />
       </header>
 

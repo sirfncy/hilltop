@@ -112,7 +112,6 @@ export function UserPanel({ user, meId, onClose: onCloseProp }: { user: AdminUse
             <p className="mt-3 rounded-xl bg-subtle px-4 py-3 text-sm text-ink-2">{tr("Kunder har en egen meny med bara sitt projekt. Där finns inget att välja.")}</p>
           ) : (
             <>
-              <p className="mt-1 text-sm text-ink-2">{tr("Välj vad {name} ser i menyn till vänster.", { name: name.split(" ")[0] })}</p>
               <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface">
                 {items.map((item) => {
                   const on = !hidden.includes(item.href);
@@ -141,7 +140,7 @@ export function UserPanel({ user, meId, onClose: onCloseProp }: { user: AdminUse
                 })}
               </ul>
               <p className="mt-2 text-xs text-muted">
-                {pending ? tr("Sparar…") : saved ? tr("Sparat. Ändringen syns nästa gång personen laddar en sida.") : tr("Användare och Inställningar går inte att dölja.")}
+                {pending ? tr("Sparar…") : saved ? tr("Sparat") : ""}
               </p>
             </>
           )}

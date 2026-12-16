@@ -132,7 +132,7 @@ export function ProspectPanel({
               key={`d-${p.id}`}
               value={p.description ?? ""}
               label={tr("Beskrivning")}
-              placeholder={tr("Vad vill de ha hjälp med? Budget, tidsplan, vilka som bestämmer…")}
+              placeholder={tr("Beskrivning…")}
               onSave={(description) => onPatch({ description })}
               className="mt-2 min-h-16 w-full resize-none rounded-lg border border-transparent px-3 py-2 text-sm leading-relaxed text-ink-2 outline-none hover:border-line focus:border-primary"
             />
@@ -333,7 +333,7 @@ function NextStep({ prospect: p, today, onPatch }: { prospect: Prospect; today: 
           singleLine
           value={p.next_step ?? ""}
           label={tr("Nästa steg")}
-          placeholder={tr("Nästa steg – t.ex. Ringa och gå igenom offerten")}
+          placeholder={tr("Nästa steg…")}
           onSave={(next_step) => onPatch({ next_step })}
           className="min-w-0 flex-1 resize-none bg-transparent py-0.5 text-sm font-medium outline-none"
         />
@@ -409,15 +409,6 @@ function Contacts({ prospect: p, onLocal }: { prospect: Prospect; onLocal: (chan
           </button>
         )}
       </div>
-      {list.length === 0 && editing !== "new" && (
-        <button
-          type="button"
-          onClick={() => setEditing("new")}
-          className="mt-2 w-full rounded-lg border border-dashed border-line-strong px-3 py-4 text-sm text-muted hover:border-primary hover:text-ink"
-        >
-          {tr("Vem pratar ni med? Lägg till namn, e-post och telefon.")}
-        </button>
-      )}
       <ul className="mt-2 space-y-2">
         {list.map((c) =>
           editing === c.id ? (
@@ -503,7 +494,7 @@ function ContactForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d
     >
       <div className="grid gap-2 sm:grid-cols-2">
         <input autoFocus value={d.name} onChange={set("name")} placeholder={tr("Namn")} aria-label={tr("Namn")} className={field} />
-        <input value={d.title} onChange={set("title")} placeholder={tr("Roll, t.ex. Marknadschef")} aria-label={tr("Roll")} className={field} />
+        <input value={d.title} onChange={set("title")} placeholder={tr("Roll")} aria-label={tr("Roll")} className={field} />
         <input type="email" value={d.email} onChange={set("email")} placeholder={tr("E-post")} aria-label={tr("E-post")} className={field} />
         <input type="tel" value={d.phone} onChange={set("phone")} placeholder={tr("Telefon")} aria-label={tr("Telefon")} className={field} />
       </div>
@@ -594,7 +585,7 @@ function Composer({ onSave }: { onSave: (kind: ActivityKind, body: string) => Pr
       {error && <p role="alert" className="mt-1 text-xs text-alert">{error}</p>}
       <div className="mt-1 flex items-center justify-between gap-2">
         <span className="text-[11px] text-muted">
-          {STATUS_FOR_KIND[kind] ? tr("Flyttar prospektet till {status}", { status: tr(STATUS_OF[STATUS_FOR_KIND[kind]!].label) }) : tr("⌘ + Enter sparar")}
+          {STATUS_FOR_KIND[kind] ? tr("Flyttar prospektet till {status}", { status: tr(STATUS_OF[STATUS_FOR_KIND[kind]!].label) }) : ""}
         </span>
         <button
           type="submit"
@@ -775,7 +766,6 @@ function Convert({
 }
 
 function ValueInput({ value, onSave }: { value: number | null; onSave: (v: number | null) => Promise<void> }) {
-  const tr = useT();
   const locale = dateLocale(useLocale());
   const show = (v: number | null) => (v == null ? "" : Math.round(v).toLocaleString(locale));
   const [text, setText] = useState(show(value));
@@ -793,7 +783,7 @@ function ValueInput({ value, onSave }: { value: number | null; onSave: (v: numbe
           setText(show(v));
           if (v !== value) onSave(v);
         }}
-        placeholder={tr("t.ex. 150 000")}
+        placeholder="0"
         className="h-9 w-40 rounded-md border border-line bg-surface pl-2.5 pr-9 text-sm tabular-nums outline-none placeholder:text-muted focus:border-primary"
       />
       <span className="pointer-events-none absolute right-2.5 text-xs text-muted">kr</span>
@@ -839,42 +829,26 @@ function CreatedAt({ prospect: p }: { prospect: Prospect }) {
 
 function DeleteProspect({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const tr = useT();
-  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   return (
     <div className="mt-10 border-t border-line pt-4">
-      {confirming ? (
-        <div className="space-y-2 text-sm">
-          <p className="text-xs text-muted">{tr("Prospektet, kontakterna och loggen tas bort. Det går inte att ångra.")}</p>
-          {error && <p className="text-xs text-alert">{error}</p>}
-          <div className="flex gap-2">
-            <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-2.5 py-1 text-muted hover:bg-subtle hover:text-ink">
-              {tr("Avbryt")}
-            </button>
-            <button
-              type="button"
-              autoFocus
-              disabled={pending}
-              onClick={() =>
-                startTransition(async () => {
-                  const res = await deleteProspect(id);
-                  if (res.error) return setError(res.error);
-                  onDeleted();
-                })
-              }
-              className="rounded-md px-2.5 py-1 font-medium text-alert hover:bg-subtle"
-            >
-              {tr("Ta bort prospektet")}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-alert">
-          <Trash2 size={13} aria-hidden />
-          {tr("Ta bort prospekt")}
-        </button>
-      )}
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          startTransition(async () => {
+            const res = await deleteProspect(id);
+            if (res.error) return setError(res.error);
+            onDeleted();
+          })
+        }
+        className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-alert"
+      >
+        <Trash2 size={13} aria-hidden />
+        {tr("Ta bort prospekt")}
+      </button>
+      {error && <p className="mt-2 text-xs text-alert">{error}</p>}
     </div>
   );
 }

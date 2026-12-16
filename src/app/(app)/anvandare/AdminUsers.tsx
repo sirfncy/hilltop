@@ -42,7 +42,6 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
   const tr = useT();
   const locale = dateLocale(useLocale());
   const { error, pending, run } = useRun();
-  const [confirming, setConfirming] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"alla" | "anstalld" | "kund">("alla");
@@ -149,27 +148,16 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
                     {!me && (
                       <button
                         type="button"
-                        onClick={() => setConfirming(confirming === u.id ? null : u.id)}
+                        onClick={() => run(() => deleteUser(u.id))}
                         aria-label={tr("Ta bort {name}", { name })}
                         title={tr("Ta bort")}
-                        className={`grid size-8 place-items-center rounded-md hover:bg-subtle hover:text-alert ${confirming === u.id ? "bg-subtle text-alert" : "text-muted"}`}
+                        className={`grid size-8 place-items-center rounded-md hover:bg-subtle hover:text-alert text-muted`}
                       >
                         <Trash2 size={15} />
                       </button>
                     )}
                   </span>
                 </div>
-                {confirming === u.id && (
-                  <div className="flex flex-wrap items-center gap-3 border-t border-line bg-subtle/50 px-5 py-2.5 text-sm">
-                    <span className="min-w-0 flex-1 text-muted">{tr("Inloggningen raderas. Det personen gjort behålls, anonymiserat.")}</span>
-                    <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2.5 py-1 text-muted hover:bg-subtle hover:text-ink">
-                      {tr("Avbryt")}
-                    </button>
-                    <button type="button" autoFocus onClick={() => (setConfirming(null), run(() => deleteUser(u.id)))} className="rounded-md px-2.5 py-1 font-medium text-alert hover:bg-subtle">
-                      {tr("Ta bort {name}", { name })}
-                    </button>
-                  </div>
-                )}
               </li>
             );
           })}
@@ -211,7 +199,6 @@ export function InvitedList({ users }: { users: AdminUser[] }) {
   const tr = useT();
   const locale = dateLocale(useLocale());
   const { error, pending, run } = useRun();
-  const [confirming, setConfirming] = useState<string | null>(null);
 
   return (
     <div className="space-y-4">
@@ -246,26 +233,15 @@ export function InvitedList({ users }: { users: AdminUser[] }) {
                   <span className={COL.trail}>
                     <button
                       type="button"
-                      onClick={() => setConfirming(confirming === u.id ? null : u.id)}
+                      onClick={() => run(() => revokeInvite(u.id))}
                       aria-label={tr("Dra tillbaka")}
                       title={tr("Dra tillbaka")}
-                      className={`grid size-8 place-items-center rounded-md hover:bg-subtle hover:text-alert ${confirming === u.id ? "bg-subtle text-alert" : "text-muted"}`}
+                      className={`grid size-8 place-items-center rounded-md hover:bg-subtle hover:text-alert text-muted`}
                     >
                       <X size={15} />
                     </button>
                   </span>
                 </div>
-                {confirming === u.id && (
-                  <div className="flex flex-wrap items-center gap-3 border-t border-line bg-subtle/50 px-5 py-2.5 text-sm">
-                    <span className="min-w-0 flex-1 text-muted">{tr("Inbjudan slutar gälla och personen kan inte logga in.")}</span>
-                    <button type="button" onClick={() => setConfirming(null)} className="rounded-md px-2.5 py-1 text-muted hover:bg-subtle hover:text-ink">
-                      {tr("Avbryt")}
-                    </button>
-                    <button type="button" autoFocus onClick={() => (setConfirming(null), run(() => revokeInvite(u.id)))} className="rounded-md px-2.5 py-1 font-medium text-alert hover:bg-subtle">
-                      {tr("Dra tillbaka")}
-                    </button>
-                  </div>
-                )}
               </li>
             );
           })}

@@ -178,7 +178,6 @@ function ReleaseDetails({ release, free, run }: { release: Release; free: Releas
   const tr = useT();
   const locale = useLocale();
   const [notes, setNotes] = useState(release.notes ?? "");
-  const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
   const released = release.status !== "unreleased";
 
@@ -278,30 +277,14 @@ function ReleaseDetails({ release, free, run }: { release: Release; free: Releas
         </button>
 
         <span className="ml-auto">
-          {confirming ? (
-            <span className="flex items-center gap-1 text-xs">
-              <span className="text-ink-2">{release.total > 0 ? tr("Ta bort? Ärendena blir utan release.") : tr("Ta bort?")}</span>
-              <button
-                type="button"
-                onClick={() => run(() => deleteRelease(release.id))}
-                className="rounded-md px-2 py-1 font-medium text-alert hover:bg-subtle"
-              >
-                {tr("Ta bort")}
-              </button>
-              <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-2 py-1 text-muted hover:bg-subtle hover:text-ink">
-                {tr("Avbryt")}
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirming(true)}
-              aria-label={tr("Ta bort release {name}", { name: release.name })}
-              className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-alert"
-            >
-              <Trash2 size={15} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => run(() => deleteRelease(release.id))}
+            aria-label={tr("Ta bort release {name}", { name: release.name })}
+            className="rounded-md p-1.5 text-muted hover:bg-subtle hover:text-alert"
+          >
+            <Trash2 size={15} />
+          </button>
         </span>
       </div>
     </div>
