@@ -57,6 +57,13 @@ export const common: Record<string, string> = {
   "Bilden kunde inte laddas upp.": "The image couldn't be uploaded.",
   "Byt profilbild": "Change profile picture",
   "Byt profilbild för {name}": "Change profile picture for {name}",
+  "Beskär profilbild": "Crop profile picture",
+  "Beskär ikon": "Crop icon",
+  "Utsnitt. Flytta med piltangenterna, zooma med plus och minus.": "Crop area. Move with the arrow keys, zoom with plus and minus.",
+  "Bilden kunde inte läsas.": "The image couldn't be read.",
+  "Zooma in": "Zoom in",
+  "Zooma ut": "Zoom out",
+  Zoom: "Zoom",
   användaren: "the user",
 
   // Inställningar: design

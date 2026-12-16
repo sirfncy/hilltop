@@ -5,8 +5,9 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, Loader2 } from "lucide-react";
 import { setProjectIcon } from "@/app/(app)/projekt/actions";
-
-const MAX_MB = 5;
+import { IMAGE_MAX_SOURCE_MB, uploadAvatarImage } from "@/lib/imageCrop";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { ImageCropDialog } from "./ImageCropDialog";
 const SIZE = { sm: "size-7 text-xs", md: "size-5 text-[10px]", lg: "size-11 text-base" } as const;
 
 /** Rund projektikon: bilden, eller projektets första bokstav om det inte finns någon. */
@@ -23,30 +24,38 @@ export function ProjectIcon({ name, src, size = "sm" }: { name: string; src?: st
   );
 }
 
-/** Projektikonen inne på projektet: klicka för att byta bild. Laddas upp till Storage (avatars/<ditt id>/…). */
+/** Projektikonen inne på projektet: klicka för att byta bild. Man beskär själv; bilden krymps och sparas som liten WebP i Storage (avatars/<ditt id>/…). */
 export function ProjectIconUpload({ projectId, userId, name, src }: { projectId: string; userId: string; name: string; src?: string | null }) {
   const tr = useT();
   const picker = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Demoläge: visa den beskurna bilden lokalt i stället för att spara
+  const [preview, setPreview] = useState<string | null>(null);
   const router = useRouter();
 
-  async function upload(file: File) {
-    if (!file.type.startsWith("image/")) return setError(tr("Välj en bild."));
-    if (file.size > MAX_MB * 1024 * 1024) return setError(tr("Bilden får vara högst {mb} MB.", { mb: MAX_MB }));
-    setBusy(true);
+  function pick(f: File) {
+    if (!f.type.startsWith("image/")) return setError(tr("Välj en bild."));
+    if (f.size > IMAGE_MAX_SOURCE_MB * 1024 * 1024) return setError(tr("Bilden får vara högst {mb} MB.", { mb: IMAGE_MAX_SOURCE_MB }));
     setError(null);
-    // Databasbiblioteket laddas först när något faktiskt laddas upp, så att det inte följer med varje sida
-    const { createClient } = await import("@/lib/supabase/client");
-    const supabase = createClient();
-    const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-    const path = `${userId}/projekt-${projectId}-${crypto.randomUUID()}.${ext}`;
-    const { error: upErr } = await supabase.storage.from("avatars").upload(path, file, { contentType: file.type, upsert: false });
-    if (upErr) {
+    setFile(f);
+  }
+
+  async function save(blob: Blob, ext: string) {
+    if (!isSupabaseConfigured) {
+      if (preview) URL.revokeObjectURL(preview);
+      setPreview(URL.createObjectURL(blob));
+      setFile(null);
+      return;
+    }
+    setBusy(true);
+    setFile(null);
+    const url = await uploadAvatarImage(userId, `projekt-${projectId}-${crypto.randomUUID()}`, blob, ext);
+    if (!url) {
       setBusy(false);
       return setError(tr("Bilden kunde inte laddas upp."));
     }
-    const url = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
     const res = await setProjectIcon(projectId, url);
     setBusy(false);
     if (res.error) return setError(res.error);
@@ -62,12 +71,22 @@ export function ProjectIconUpload({ projectId, userId, name, src }: { projectId:
         title={tr("Byt ikon")}
         className="group relative grid place-items-center overflow-hidden rounded-full"
       >
-        <ProjectIcon name={name} src={src} size="lg" />
+        <ProjectIcon name={name} src={preview ?? src} size="lg" />
         <span className="absolute inset-0 grid place-items-center rounded-full bg-scrim/40 text-on-scrim opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
         </span>
       </button>
-      <input ref={picker} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+      <input
+        ref={picker}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          if (e.target.files?.[0]) pick(e.target.files[0]);
+          e.target.value = "";
+        }}
+      />
+      {file && <ImageCropDialog file={file} title={tr("Beskär ikon")} onCancel={() => setFile(null)} onSave={save} />}
       {error && <span role="alert" className="absolute left-0 top-full mt-1 whitespace-nowrap text-xs text-alert">{error}</span>}
     </span>
   );
