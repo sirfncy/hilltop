@@ -11,6 +11,7 @@ import {
   createSubproject,
   deleteSubproject,
   setProjectDriveFolder,
+  updateProjectCode,
   updateProjectSettings,
   updateSubproject,
 } from "../actions";
@@ -158,6 +159,8 @@ function SettingsPanel({
 
       {tab === "general" ? (
         <>
+          <CodeField key={project.code ?? "none"} projectId={project.id} code={project.code} />
+
           <Field label={tr("Status")} hint={current.status === "pausat" ? tr("Pausade projekt syns bara under Projekt.") : undefined}>
             <Choice
               label={tr("Status")}
@@ -231,6 +234,45 @@ function SettingsPanel({
       )}
     </div>
     </Slideover>
+  );
+}
+
+/** Kundens nyckel (t.ex. WEB). Sparas när fältet lämnas eller med Enter; fel visas direkt under fältet. */
+function CodeField({ projectId, code }: { projectId: string; code: string | null }) {
+  const tr = useT();
+  const [value, setValue] = useState(code ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const save = () => {
+    if (value === (code ?? "")) return setError(null);
+    startTransition(async () => {
+      const res = await updateProjectCode(projectId, value);
+      setError(res.error ?? null);
+    });
+  };
+  return (
+    <Field label={tr("Nyckel")}>
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10))}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            save();
+          }
+          if (e.key === "Escape" && value !== (code ?? "")) {
+            e.stopPropagation();
+            setValue(code ?? "");
+            setError(null);
+          }
+        }}
+        aria-label={tr("Nyckel")}
+        aria-invalid={!!error || undefined}
+        className={`w-32 rounded-lg border bg-surface px-3 py-1.5 text-sm font-medium tracking-wide outline-none focus:border-primary ${error ? "border-alert" : "border-line"} ${pending ? "opacity-70" : ""}`}
+      />
+      {error && <p className="mt-1.5 text-xs text-alert">{error}</p>}
+    </Field>
   );
 }
 

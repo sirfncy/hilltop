@@ -122,6 +122,29 @@ export async function updateProjectSettings(projectId: string, patch: SettingsPa
   return {};
 }
 
+/** Admin: byter kundens nyckel (t.ex. WEB). Ärendenas nummer följer med, eftersom nyckeln räknas fram vid visning. */
+export async function updateProjectCode(projectId: string, input: string): Promise<{ error?: string }> {
+  const tr = await getT();
+  const code = input.trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9]{1,9}$/.test(code)) {
+    return { error: tr("Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.") };
+  }
+  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
+  const admin = await requireAdmin();
+  if (!admin) return { error: tr("Bara admin kan ändra projektets inställningar.") };
+  const { data, error } = await admin.supabase.from("projects").update({ code }).eq("id", projectId).select("id");
+  if (error) {
+    if (error.code === "23505") return { error: tr("Nyckeln {code} används redan av ett annat projekt.", { code }) };
+    console.error("updateProjectCode:", error.message);
+    return { error: tr("Inställningen kunde inte sparas.") };
+  }
+  if (!data?.length) return { error: tr("Projektet hittades inte.") };
+  refreshProject(projectId);
+  revalidatePath("/braden");
+  revalidatePath("/mitt-arbete");
+  return {};
+}
+
 /**
  * Admin: kopplar en Google Drive-mapp till projektet (länk eller id). Tom text tar bort kopplingen.
  * Mappens namn hämtas om ditt Google-konto får läsa Drive.
