@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { safeTz } from "@/lib/timezone";
 import { hashToken, TOKEN_PREFIX } from "./tokens";
 
 /**
@@ -24,6 +26,8 @@ export type McpContext = {
   /** Kunder får läsa men inte rapportera tid eller skapa ärenden (samma som i appen) */
   isCustomer: boolean;
   memberProjectIds: string[];
+  /** Användarens tidszon (från profilen) – för "idag" */
+  timeZone: string;
 };
 
 export type TaskRow = {
@@ -44,15 +48,27 @@ export type TaskRow = {
 export const TASK_COLUMNS =
   "id, title, status, number, estimate_hours, priority, project_id, board_column_id, assignee_id, created_by, due_date, is_support";
 
+/**
+ * Kort minne per server-instans: Claude gör flera anrop i rad (initialize, tools/list, tools/call …),
+ * och utan minnet kostar varje anrop fyra databasfrågor innan verktyget ens börjar. 30 sekunder är
+ * kort nog att en borttagen nyckel, en avstängd användare eller ett nytt projektmedlemskap slår igenom
+ * nästan direkt.
+ */
+const CACHE_MS = 30 * 1000;
+const cache = new Map<string, { ctx: McpContext; at: number }>();
+
 /** Slår upp nyckeln (hash) och bygger användarens behörighet. null = ogiltig nyckel. */
 export async function authenticate(token: string): Promise<McpContext | null> {
   if (!token.startsWith(TOKEN_PREFIX) || token.length < 20 || token.length > 200) return null;
-  const db = createServiceClient();
+  const hash = hashToken(token);
+  const hit = cache.get(hash);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.ctx;
 
+  const db = createServiceClient();
   const { data: row } = await db
     .from("api_tokens")
     .select("id, user_id, last_used_at, created_at")
-    .eq("token_hash", hashToken(token))
+    .eq("token_hash", hash)
     .maybeSingle();
   if (!row) return null;
   // En nyckel går ut först när den legat oanvänd i 180 dagar. Används den förlängs den av sig själv,
@@ -60,25 +76,33 @@ export async function authenticate(token: string): Promise<McpContext | null> {
   const lastSeen = new Date(row.last_used_at ?? row.created_at).getTime();
   if (Date.now() - lastSeen > TOKEN_IDLE_MS) return null;
 
-  const { data: profile } = await db.from("profiles").select("id, role, active, user_type").eq("id", row.user_id).maybeSingle();
+  // Profil och medlemskap samtidigt
+  const [{ data: profile }, { data: members }] = await Promise.all([
+    db.from("profiles").select("id, role, active, user_type, time_zone").eq("id", row.user_id).maybeSingle(),
+    db.from("project_members").select("project_id").eq("user_id", row.user_id),
+  ]);
   if (!profile || profile.active === false) return null;
 
-  // Senast använd – högst var femte minut, så att varje anrop inte blir en skrivning
+  // Senast använd – högst var femte minut, och efter svaret så att Claude inte väntar på skrivningen
   const last = row.last_used_at ? new Date(row.last_used_at).getTime() : 0;
   if (Date.now() - last > 5 * 60 * 1000) {
-    await db.from("api_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", row.id);
+    after(async () => {
+      await db.from("api_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", row.id);
+    });
   }
 
-  const { data: members } = await db.from("project_members").select("project_id").eq("user_id", profile.id);
-
-  return {
+  const ctx: McpContext = {
     db,
     userId: profile.id,
     isAdmin: profile.role === "admin",
     seesAllTasks: profile.role === "admin" || profile.role === "projektledare",
     isCustomer: profile.user_type === "kund",
     memberProjectIds: (members ?? []).map((m) => m.project_id as string),
+    timeZone: safeTz((profile as { time_zone?: string | null }).time_zone),
   };
+  if (cache.size > 500) cache.clear();
+  cache.set(hash, { ctx, at: Date.now() });
+  return ctx;
 }
 
 export function canSeeProject(ctx: McpContext, projectId: string) {

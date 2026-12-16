@@ -39,9 +39,12 @@ export function isRequest(msg: unknown): msg is JsonRpcRequest {
 }
 
 const INSTRUCTIONS =
-  "Hilltop är ett verktyg för projekt, ärenden och tidrapportering. Ärenden har nycklar som HIL-12 " +
-  "(projektets nyckel + nummer). Använd search_tasks eller my_tasks för att hitta rätt ärende innan du " +
-  "rapporterar tid eller ändrar status, och fråga användaren om flera ärenden matchar.";
+  "Hilltop är ett verktyg för projekt (kunder), ärenden och tidrapportering. Ärenden har nycklar som HIL-12 " +
+  "(projektets nyckel + nummer). Tid rapporteras på ett ärende ELLER direkt på ett projekt med en kommentar – " +
+  "ett ärende behövs aldrig för att rapportera tid, så skapa inga ärenden bara för det. Var snabb: anropa " +
+  "report_time, update_task_status och create_task direkt med det användaren skrev (nyckel, del av titeln eller " +
+  "projektnamn) utan att söka först – verktygen slår upp själva och returnerar alternativen om flera matchar. " +
+  "Fråga bara användaren när något verkligen är oklart (t.ex. flera träffar).";
 
 /** Hanterar ett JSON-RPC-meddelande. Returnerar null för notiser (inget svar). */
 export async function handleMessage(ctx: McpContext, msg: JsonRpcRequest): Promise<JsonRpcResponse | null> {

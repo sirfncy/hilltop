@@ -1,5 +1,5 @@
 import { canSeeProject, canSeeTask, visibleTasks, TASK_COLUMNS, type McpContext, type TaskRow } from "./access";
-import { safeTz, todayInTz } from "@/lib/timezone";
+import { todayInTz } from "@/lib/timezone";
 
 /**
  * Verktygen Claude får använda i Hilltop. Varje verktyg kontrollerar själv
@@ -57,9 +57,8 @@ function str(v: unknown): string | undefined {
 }
 
 /** Dagens datum i användarens tidszon (från profilen), YYYY-MM-DD. */
-async function todayFor(ctx: McpContext) {
-  const { data } = await ctx.db.from("profiles").select("time_zone").eq("id", ctx.userId).maybeSingle();
-  return todayInTz(safeTz((data as { time_zone?: string } | null)?.time_zone));
+function todayFor(ctx: McpContext) {
+  return todayInTz(ctx.timeZone);
 }
 
 function isValidDate(s: string) {
@@ -198,9 +197,14 @@ async function resolveTask(ctx: McpContext, input: string, opts: { anyProject?: 
 }
 
 /** Hittar ett projekt användaren får se, från id, nyckel (HIL) eller namn. */
-async function resolveProject(ctx: McpContext, input: string): Promise<Resolved<{ id: string; name: string; code: string | null }>> {
+async function resolveProject(
+  ctx: McpContext,
+  input: string,
+  opts: { anyProject?: boolean } = {},
+): Promise<Resolved<{ id: string; name: string; code: string | null }>> {
   let q = ctx.db.from("projects").select("id, name, code");
-  if (!ctx.isAdmin) {
+  // Tid får rapporteras på vilket projekt som helst (som i appen), annat bara på dina projekt
+  if (!ctx.isAdmin && !opts.anyProject) {
     if (!ctx.memberProjectIds.length) return { error: fail("Du är inte medlem i något projekt.") };
     q = q.in("id", ctx.memberProjectIds);
   }
@@ -224,7 +228,13 @@ async function resolveProject(ctx: McpContext, input: string): Promise<Resolved<
       ),
     };
   }
-  return { error: fail(`Hittar inget projekt ”${input}” som du är medlem i. Använd list_projects för att se dina projekt.`) };
+  return {
+    error: fail(
+      opts.anyProject
+        ? `Hittar inget projekt ”${input}”. Använd list_projects med all: true för att se alla projekt.`
+        : `Hittar inget projekt ”${input}” som du är medlem i. Använd list_projects för att se dina projekt.`,
+    ),
+  };
 }
 
 type Column = { id: string; name: string; position: number; task_status: string | null };
@@ -265,11 +275,17 @@ async function nextSortOrder(ctx: McpContext, columnId: string) {
 export const TOOLS: Tool[] = [
   {
     name: "list_projects",
-    description: "Listar projekten i Hilltop som användaren har tillgång till (id, namn och nyckel, t.ex. HIL).",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    async run(ctx) {
+    description:
+      "Listar projekten (kunderna) i Hilltop: id, namn och nyckel (t.ex. HIL). Standard: projekt du är medlem i. all: true listar alla aktiva projekt, som tid också kan rapporteras på.",
+    inputSchema: {
+      type: "object",
+      properties: { all: { type: "boolean", description: "Alla aktiva projekt, inte bara mina (för tidrapportering)" } },
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
       let q = ctx.db.from("projects").select("id, name, code, status").neq("status", "pausat").order("name");
-      if (!ctx.isAdmin) {
+      const all = args.all === true && !ctx.isCustomer;
+      if (!ctx.isAdmin && !all) {
         if (!ctx.memberProjectIds.length) return ok("Du är inte medlem i något projekt än.");
         q = q.in("id", ctx.memberProjectIds);
       }
@@ -322,47 +338,82 @@ export const TOOLS: Tool[] = [
   {
     name: "report_time",
     description:
-      "Rapporterar tid på ett ärende för den inloggade användaren. Ärendet anges med nyckel (HIL-12), id eller del av titeln. Tid i timmar, i kvartar (t.ex. 1.5). Datum som YYYY-MM-DD, standard är idag.",
+      "Rapporterar tid för den inloggade användaren – på ett ärende ELLER direkt på ett projekt med en kommentar (precis som i appen: ärende eller kommentar räcker, ett ärende behövs inte). " +
+      "Anropa direkt utan att söka först: ärendet anges med nyckel (HIL-12), id eller del av titeln, projektet med namn, nyckel eller id. Matchar flera får du alternativen tillbaka. " +
+      "Tid i timmar, i kvartar (t.ex. 1.5). Datum YYYY-MM-DD, standard idag.",
     inputSchema: {
       type: "object",
       properties: {
-        task: { type: "string", description: "Nyckel (HIL-12), id eller del av titeln" },
+        task: { type: "string", description: "Ärende: nyckel (HIL-12), id eller del av titeln. Valfritt om project och note anges." },
+        project: { type: "string", description: "Projekt/kund: namn, nyckel (HMH) eller id. Behövs när inget ärende anges." },
+        note: { type: "string", description: "Kommentar: vad som gjordes. Krävs om inget ärende anges." },
         hours: { type: "number", description: "Antal timmar, i kvartar (0.25–24)" },
         date: { type: "string", description: "Datum YYYY-MM-DD (standard: idag)" },
-        note: { type: "string", description: "Kort beskrivning av vad som gjordes" },
+        subproject: { type: "string", description: "Delprojekt (namn), om projektet har flera" },
+        work_type: { type: "string", description: "Typ av arbete, t.ex. Design, Frontend, Kundmöte (valfritt)" },
       },
-      required: ["task", "hours"],
+      required: ["hours"],
       additionalProperties: false,
     },
     async run(ctx, args) {
       if (ctx.isCustomer) return fail("Kunder kan inte rapportera tid.");
       const taskInput = str(args.task);
-      if (!taskInput) return fail("Ange vilket ärende tiden gäller.");
+      const projectInput = str(args.project);
+      const note = str(args.note)?.slice(0, 2000) ?? null;
+      if (!taskInput && !projectInput) return fail("Ange ett ärende, eller ett projekt med en kommentar.");
+      if (!taskInput && !note) return fail("Utan ärende behövs en kommentar om vad som gjordes (note).");
       const hours = parseHours(args.hours);
       if (hours === null || hours <= 0 || hours > 24) return fail("Ange tiden som ett antal timmar mellan 0,25 och 24.");
       if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-9) return fail("Tid rapporteras i kvartar, t.ex. 0.25, 0.5, 1.75.");
-      const date = str(args.date) ?? (await todayFor(ctx));
+      const date = str(args.date) ?? todayFor(ctx);
       if (!isValidDate(date)) return fail("Datumet ska vara på formen YYYY-MM-DD.");
 
-      const res = await resolveTask(ctx, taskInput, { anyProject: true });
-      if ("error" in res) return res.error;
-      const task = res.found;
-
-      if (!task.project_id) return fail("Ärendet saknar projekt. Tid måste alltid rapporteras på ett projekt.");
-      const note = str(args.note)?.slice(0, 2000) ?? null;
-      // Som i appen: delprojekt (ett väljs automatiskt, flera = väntar på ditt val) och debiterbart från projektet
-      const [{ data: subs }, { data: project }] = await Promise.all([
-        ctx.db.from("subprojects").select("id").eq("project_id", task.project_id).eq("active", true),
-        ctx.db.from("projects").select("billable").eq("id", task.project_id).maybeSingle(),
+      // Ärende och projekt slås upp samtidigt
+      const [taskRes, projectRes] = await Promise.all([
+        taskInput ? resolveTask(ctx, taskInput, { anyProject: true }) : null,
+        projectInput ? resolveProject(ctx, projectInput, { anyProject: true }) : null,
       ]);
-      const subIds = (subs ?? []).map((sp) => sp.id as string);
-      const needsSub = subIds.length > 1;
+      if (taskRes && "error" in taskRes) return taskRes.error;
+      if (projectRes && "error" in projectRes) return projectRes.error;
+      const task = taskRes?.found ?? null;
+      const projectId = task?.project_id ?? projectRes?.found.id ?? null;
+      if (!projectId) return fail("Ärendet saknar projekt. Ange vilket projekt tiden gäller (project).");
+      if (task && projectRes && task.project_id && task.project_id !== projectRes.found.id) {
+        return fail(`Ärendet hör inte till projektet ${projectRes.found.name}.`);
+      }
+
+      const subInput = str(args.subproject)?.toLowerCase();
+      const typeInput = str(args.work_type)?.toLowerCase();
+      // Som i appen: delprojekt (ett väljs automatiskt, flera = väntar på ditt val) och debiterbart från projektet
+      const [{ data: subs }, { data: project }, { data: types }] = await Promise.all([
+        ctx.db.from("subprojects").select("id, name").eq("project_id", projectId).eq("active", true),
+        ctx.db.from("projects").select("name, code, billable").eq("id", projectId).maybeSingle(),
+        typeInput ? ctx.db.from("work_types").select("id, key, name") : Promise.resolve({ data: [] as { id: string; key: string; name: string }[] }),
+      ]);
+      const subList = (subs ?? []) as { id: string; name: string }[];
+      let subId: string | null = subList.length === 1 ? subList[0].id : null;
+      if (subList.length > 1 && subInput) {
+        const match = subList.filter((sp) => sp.name.toLowerCase() === subInput || sp.name.toLowerCase().includes(subInput));
+        if (match.length !== 1) return fail(`Välj delprojekt: ${subList.map((sp) => sp.name).join(", ")}.`);
+        subId = match[0].id;
+      }
+      const needsSub = subList.length > 1 && !subId;
+      let workTypeId: string | null = null;
+      if (typeInput) {
+        const list = (types ?? []) as { id: string; key: string; name: string }[];
+        const match = list.filter((w) => w.key === typeInput || w.name.toLowerCase() === typeInput || w.name.toLowerCase().includes(typeInput));
+        if (match.length !== 1) return fail(`Hittar ingen arbetstyp ”${args.work_type}”. Finns: ${list.map((w) => w.name).join(", ")}.`);
+        workTypeId = match[0].id;
+      }
+
+      const p = project as { name: string; code: string | null; billable?: boolean } | null;
       const { error } = await ctx.db.from("time_entries").insert({
         user_id: ctx.userId,
-        task_id: task.id,
-        project_id: task.project_id,
-        subproject_id: subIds.length === 1 ? subIds[0] : null,
-        billable: (project as { billable?: boolean } | null)?.billable !== false,
+        task_id: task?.id ?? null,
+        project_id: projectId,
+        subproject_id: subId,
+        work_type_id: workTypeId,
+        billable: p?.billable !== false,
         date,
         hours,
         description: note,
@@ -370,12 +421,16 @@ export const TOOLS: Tool[] = [
       });
       if (error) return fail("Tiden kunde inte sparas.");
 
-      const [info] = await describe(ctx, [task]);
-      const { data: day } = await ctx.db.from("time_entries").select("hours").eq("user_id", ctx.userId).eq("date", date).eq("status", "approved");
-      const dayTotal = (day ?? []).reduce((s, e) => s + Number(e.hours), 0);
+      const [info, { data: day }] = await Promise.all([
+        task ? describe(ctx, [task]).then((d) => d[0]) : null,
+        ctx.db.from("time_entries").select("hours").eq("user_id", ctx.userId).eq("date", date).eq("status", "approved"),
+      ]);
+      const dayTotal = (day ?? []).reduce((sum, e) => sum + Number(e.hours), 0);
       // Titeln visas bara om du får se ärendet – tid får rapporteras på vilket projekt som helst, men det ska inte avslöja andras ärenden
-      const label = canSeeTask(ctx, task) ? `${info.key} ”${task.title}”` : info.key;
-      if (needsSub) return ok(`Sparade ${hours} h på ${label} den ${date}. Projektet har flera delprojekt – välj vilket i Tidrapportering i Hilltop så godkänns tiden.`);
+      const label = task && info ? (canSeeTask(ctx, task) ? `${info.key} ”${task.title}”` : info.key) : `${p?.name ?? "projektet"}${note ? ` (”${note}”)` : ""}`;
+      if (needsSub) {
+        return ok(`Sparade ${hours} h på ${label} den ${date}. Projektet har flera delprojekt (${subList.map((sp) => sp.name).join(", ")}) – välj vilket i Tidrapportering, eller rapportera igen med subproject, så godkänns tiden.`);
+      }
       return ok(`Rapporterade ${hours} h på ${label} den ${date}. Totalt den dagen: ${dayTotal} h.`);
     },
   },
@@ -383,25 +438,28 @@ export const TOOLS: Tool[] = [
   {
     name: "create_task",
     description:
-      "Skapar ett nytt ärende i ett projekt. Ärendet hamnar i första kolumnen på projektets bräde. Ansvarig är som standard användaren själv.",
+      "Skapar ett nytt ärende. Med projekt hamnar det i första kolumnen på projektets bräde; utan projekt blir det ett eget ärende (Att göra). Ansvarig är som standard användaren själv. Tid kräver inget ärende – använd report_time direkt för det.",
     inputSchema: {
       type: "object",
       properties: {
         title: { type: "string", description: "Ärendets titel" },
-        project: { type: "string", description: "Projekt: namn, nyckel (t.ex. HIL) eller id" },
+        project: { type: "string", description: "Projekt: namn, nyckel (t.ex. HIL) eller id. Utelämna för ett eget ärende utan projekt." },
+        due_date: { type: "string", description: "Deadline YYYY-MM-DD (valfritt)" },
         description: { type: "string", description: "Beskrivning (valfri)" },
         assignee: { type: "string", description: "Ansvarig: namn eller e-post. Standard: jag." },
         estimate_hours: { type: "number", description: "Estimat i timmar (valfritt)" },
         priority: { type: "string", enum: ["low", "medium", "high"], description: "Prioritet (standard: medium)" },
       },
-      required: ["title", "project"],
+      required: ["title"],
       additionalProperties: false,
     },
     async run(ctx, args) {
       const title = str(args.title)?.slice(0, 300);
       if (!title) return fail("Ärendet behöver en titel.");
       const projectInput = str(args.project);
-      if (!projectInput) return fail("Ange vilket projekt ärendet hör till.");
+      const due = str(args.due_date) ?? null;
+      if (due && !isValidDate(due)) return fail("Deadline ska vara på formen YYYY-MM-DD.");
+      if (ctx.isCustomer && !projectInput) return fail("Ange vilket projekt ärendet hör till.");
 
       const priority = str(args.priority) ?? "medium";
       if (!["low", "medium", "high"].includes(priority)) return fail("Prioritet ska vara low, medium eller high.");
@@ -410,6 +468,33 @@ export const TOOLS: Tool[] = [
       if (args.estimate_hours !== undefined && args.estimate_hours !== null) {
         estimate = parseHours(args.estimate_hours);
         if (estimate === null || estimate < 0 || estimate > 9999) return fail("Estimatet ska vara ett antal timmar.");
+      }
+
+      if (!projectInput) {
+        // Eget ärende utan projekt – som när man lägger in något i veckoplanen
+        if (str(args.assignee) && !["jag", "mig", "me"].includes(str(args.assignee)!.toLowerCase())) {
+          return fail("Ärenden utan projekt kan bara vara dina egna. Ange ett projekt för att tilldela någon annan.");
+        }
+        const { data, error } = await ctx.db
+          .from("tasks")
+          .insert({
+            title,
+            description: str(args.description)?.slice(0, 10000) ?? null,
+            project_id: null,
+            status: "todo",
+            assignee_id: ctx.userId,
+            created_by: ctx.userId,
+            assigned_by: ctx.userId,
+            estimate_hours: estimate,
+            priority,
+            due_date: due,
+            source: "claude",
+            ai_generated: true,
+          })
+          .select(TASK_COLUMNS)
+          .single();
+        if (error || !data) return fail("Ärendet kunde inte skapas.");
+        return ok(`Skapade ditt ärende ”${title}” (utan projekt).`, (await describe(ctx, [data as TaskRow]))[0]);
       }
 
       const p = await resolveProject(ctx, projectInput);
@@ -462,6 +547,7 @@ export const TOOLS: Tool[] = [
           assigned_by: ctx.userId,
           estimate_hours: estimate,
           priority,
+          due_date: due,
           source: "claude",
           ai_generated: true,
         })
@@ -571,7 +657,7 @@ export const TOOLS: Tool[] = [
       additionalProperties: false,
     },
     async run(ctx, args) {
-      const today = await todayFor(ctx);
+      const today = todayFor(ctx);
       const from = str(args.from) ?? mondayOf(today);
       const to = str(args.to) ?? addDaysISO(mondayOf(today), 6);
       if (!isValidDate(from) || !isValidDate(to)) return fail("Datum ska vara på formen YYYY-MM-DD.");
