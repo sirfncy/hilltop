@@ -532,7 +532,7 @@ function DayColumn({
         <div
           aria-hidden
           title={t(locale, "Tiden har redan passerat")}
-          className="pointer-events-none absolute inset-x-0 top-0 bg-subtle/70"
+          className="pointer-events-none absolute inset-x-0 top-0 bg-[repeating-linear-gradient(135deg,var(--color-line-strong)_0_1px,transparent_1px_7px)] opacity-70"
           style={{ height: (Math.min(first, END_HOUR) - START_HOUR) * HOUR_PX }}
         />
       )}
