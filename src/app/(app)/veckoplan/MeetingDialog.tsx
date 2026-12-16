@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Check, MapPin, Video, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { SearchSelect } from "@/components/SearchSelect";
-import { busyRooms, checkAvailability, listMeetingRooms, sendMeetingInvite, type Availability } from "@/lib/actions/meetings";
+import { busyRooms, cancelMeeting, checkAvailability, listMeetingRooms, loadMeeting, sendMeetingInvite, updateMeeting, type Availability } from "@/lib/actions/meetings";
 import type { MeetingRoom } from "@/lib/google";
 import type { Person } from "@/lib/types";
 import { Notice } from "@/components/Notice";
@@ -19,8 +19,13 @@ const hasPassed = (date: string, start: string, tz: string) => Date.parse(zonedT
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
-/** Skicka en mötesinbjudan via Google Kalender: titel, tid, deltagare, rum eller Google Meet. */
+/**
+ * Skicka en mötesinbjudan via Google Kalender: titel, tid, deltagare, rum eller Google Meet.
+ * Med eventId redigeras ett befintligt möte (flytta, ändra, avboka).
+ */
 export function MeetingDialog({
+  eventId,
+  defaultTitle,
   people,
   defaultDate,
   defaultStart,
@@ -28,6 +33,9 @@ export function MeetingDialog({
   onTimeChange,
   onClose,
 }: {
+  /** Google-händelsen som redigeras – utan den skapas ett nytt möte */
+  eventId?: string;
+  defaultTitle?: string;
   people: Person[];
   defaultDate: string;
   defaultStart?: string | null;
@@ -38,7 +46,13 @@ export function MeetingDialog({
 }) {
   const tr = useT();
   const tz = useTimeZone();
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(defaultTitle ?? "");
+  // Befintligt möte: hämtas från Google när dialogen öppnas
+  const [loaded, setLoaded] = useState(!eventId);
+  const [canEdit, setCanEdit] = useState(true);
+  const [original, setOriginal] = useState<{ start: string; end: string } | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [savedRoom, setSavedRoom] = useState<MeetingRoom | null>(null);
   const [date, setDate] = useState(defaultDate);
   const [start, setStart] = useState(defaultStart ?? "10:00");
   const [end, setEnd] = useState(defaultEnd ?? "11:00");
@@ -64,7 +78,44 @@ export function MeetingDialog({
     setQuery("");
   };
   const personOf = (email: string) => people.find((p) => p.email?.toLowerCase() === email);
-  const room = online ? null : (rooms?.find((r) => r.id === roomId) ?? null);
+  // Mötets bokade rum finns alltid med i listan, även om det inte är ett av husets rum
+  const roomList = rooms && savedRoom && !rooms.some((r) => r.id === savedRoom.id) ? [...rooms, savedRoom] : rooms;
+  const room = online ? null : (roomList?.find((r) => r.id === roomId) ?? null);
+  const editing = Boolean(eventId);
+  const locked = editing && (!loaded || !canEdit);
+
+  useEffect(() => {
+    if (!eventId) return;
+    let alive = true;
+    loadMeeting(eventId).then((m) => {
+      if (!alive) return;
+      if ("error" in m) {
+        setError(m.error);
+        setCanEdit(false);
+        return setLoaded(true);
+      }
+      if (m.title) setTitle(m.title);
+      if (m.date) {
+        setDate(m.date);
+        setStart(m.start);
+        setEnd(m.end);
+        setOriginal(m.original);
+      }
+      setAttendees(m.attendees);
+      setOnline(m.online);
+      setDescription(m.description);
+      if (m.room) {
+        setSavedRoom(m.room);
+        setRoomId(m.room.id);
+      }
+      setCanEdit(m.canEdit);
+      setLink(m.link);
+      setLoaded(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [eventId]);
   const nameOf = (id: string) => (id === room?.id ? room.name : (personOf(id)?.full_name ?? id));
 
   useEffect(() => {
@@ -89,23 +140,23 @@ export function MeetingDialog({
     const timer = setTimeout(() => {
       const list = attendeeKey ? attendeeKey.split(",") : [];
       if (list.length === 0 && !roomToCheck) return setAvailability(null);
-      checkAvailability({ date, start, end, attendees: list, roomId: roomToCheck }).then((a) => alive && setAvailability(a));
+      checkAvailability({ date, start, end, attendees: list, roomId: roomToCheck, ignore: original }).then((a) => alive && setAvailability(a));
     }, 400);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [date, start, end, attendeeKey, roomToCheck]);
+  }, [date, start, end, attendeeKey, roomToCheck, original]);
 
   // Vilka rum är upptagna under mötets tid? Upptagna rum går inte att välja.
   const timeKey = `${date} ${start} ${end}`;
-  const roomIdsKey = online || !rooms ? "" : rooms.map((r) => r.id).join(",");
+  const roomIdsKey = online || !roomList ? "" : roomList.map((r) => r.id).join(",");
   useEffect(() => {
     if (!roomIdsKey) return;
     let alive = true;
     const timer = setTimeout(() => {
       const [d, s, e] = timeKey.split(" ");
-      busyRooms({ date: d, start: s, end: e, roomIds: roomIdsKey.split(",") }).then(
+      busyRooms({ date: d, start: s, end: e, roomIds: roomIdsKey.split(","), ignore: original }).then(
         (ids) => alive && setTaken(ids ? { key: timeKey, ids: new Set(ids) } : null),
       );
     }, 300);
@@ -113,7 +164,7 @@ export function MeetingDialog({
       alive = false;
       clearTimeout(timer);
     };
-  }, [timeKey, roomIdsKey]);
+  }, [timeKey, roomIdsKey, original]);
   const takenNow = taken?.key === timeKey ? taken.ids : null;
   const roomTaken = Boolean(room && (takenNow?.has(room.id) || availability?.busy.some((b) => b.id === room.id)));
 
@@ -129,9 +180,9 @@ export function MeetingDialog({
   return (
     <>
       <div className="fade-in fixed inset-0 z-40 bg-scrim/10" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label={tr("Nytt möte")} className="dialog fixed left-1/2 top-16 z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={editing ? tr("Möte") : tr("Nytt möte")} className="dialog fixed left-1/2 top-16 z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-medium">{tr("Nytt möte")}</h2>
+          <h2 className="font-display text-lg font-medium">{editing ? tr("Möte") : tr("Nytt möte")}</h2>
           <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
             <X size={18} />
           </button>
@@ -141,9 +192,12 @@ export function MeetingDialog({
             className="mt-4 space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (hasPassed(date, start, tz)) return setError(tr("Tiden har redan passerat. Välj en senare tid."));
+              if (locked) return;
+              // Ett möte som redan börjat får ändras så länge det inte flyttas bakåt i tiden
+              const moved = !original || zonedToUtc(date, start, tz) !== new Date(original.start).toISOString();
+              if (moved && hasPassed(date, start, tz)) return setError(tr("Tiden har redan passerat. Välj en senare tid."));
               startTransition(async () => {
-                const res = await sendMeetingInvite({
+                const input = {
                   title,
                   date,
                   start,
@@ -153,13 +207,25 @@ export function MeetingDialog({
                   online,
                   location: "",
                   room,
-                });
+                };
+                const res = eventId ? await updateMeeting(eventId, input) : await sendMeetingInvite(input);
                 if (res.error) return setError(res.error);
                 onClose(); // Rakt tillbaka till veckoplanen, där mötet syns
 
               });
             }}
           >
+            {editing && loaded && !canEdit && !error && (
+              <Notice tone="info">
+                {tr("Bara den som bjöd in kan ändra eller avboka mötet.")}{" "}
+                {link && (
+                  <a href={link} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                    {tr("Öppna i Google Kalender")}
+                  </a>
+                )}
+              </Notice>
+            )}
+            <fieldset disabled={locked} className="space-y-4 disabled:opacity-60">
             <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("Titel")} aria-label={tr("Titel")} className={field} />
 
             <div className="grid grid-cols-[1fr_auto_auto] gap-2">
@@ -257,12 +323,12 @@ export function MeetingDialog({
             </div>
             {!online && (
               <div className="space-y-2">
-                {rooms && rooms.length > 0 && (
+                {roomList && roomList.length > 0 && (
                   <SearchSelect
                     label={tr("Rum")}
                     placeholder={tr("Välj rum…")}
                     emptyLabel={tr("Inget rum")}
-                    options={[...rooms]
+                    options={[...roomList]
                       .sort((a, b) => Number(takenNow?.has(a.id) ?? false) - Number(takenNow?.has(b.id) ?? false))
                       .map((r) => ({
                         value: r.id,
@@ -300,15 +366,37 @@ export function MeetingDialog({
               }}
             />
 
+            </fieldset>
+
             {roomTaken && room && <Notice tone="error">{tr("{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.", { room: room.name })}</Notice>}
             {error && <Notice tone="error">{error}</Notice>}
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
-                {tr("Avbryt")}
-              </button>
-              <button aria-busy={pending} type="submit" disabled={pending || roomTaken} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
-                {pending ? tr("Skickar…") : tr("Skicka inbjudan")}
-              </button>
+            <div className="flex items-center gap-2">
+              {editing && canEdit && loaded && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      const res = await cancelMeeting(eventId!);
+                      if (res.error) return setError(res.error);
+                      onClose();
+                    })
+                  }
+                  className="rounded-md px-3 py-1.5 text-sm text-epic-red-fg hover:bg-subtle disabled:opacity-50"
+                >
+                  {tr("Avboka möte")}
+                </button>
+              )}
+              <div className="ml-auto flex gap-2">
+                <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
+                  {editing && locked ? tr("Stäng") : tr("Avbryt")}
+                </button>
+                {!(editing && loaded && !canEdit) && (
+                  <button aria-busy={pending} type="submit" disabled={pending || roomTaken || locked} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
+                    {editing ? (pending ? tr("Sparar…") : tr("Spara")) : pending ? tr("Skickar…") : tr("Skicka inbjudan")}
+                  </button>
+                )}
+              </div>
             </div>
           </form>
       </div>

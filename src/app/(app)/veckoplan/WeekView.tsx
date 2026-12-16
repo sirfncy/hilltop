@@ -35,7 +35,18 @@ const SOURCE_LABEL: Record<Task["source"], string> = {
 
 type Day = { name: string; iso: string; dayOfMonth: number };
 type ProjectOption = { id: string; name: string; code: string | null };
-type Draft = { date: string; start: string; end: string; todo?: InboxTodo };
+type Draft = {
+  date: string;
+  start: string;
+  end: string;
+  todo?: InboxTodo;
+  /** Befintligt Google-möte som öppnats för redigering */
+  eventId?: string;
+  title?: string;
+};
+
+/** Google-händelsens id ur kalenderkortets id ("gcal-<id>" eller "gcal-<id>@<datum>"). Demo: kortets eget id. */
+const eventIdOf = (t: Task) => (t.id.startsWith("gcal-") ? t.id.slice(5).split("@")[0] : t.id);
 type Pending = { task: Task };
 
 /** Klockslag i användarens tidszon, så att server och webbläsare räknar likadant. */
@@ -199,8 +210,27 @@ export function WeekView({
     if (d && t.scheduled_date && t.scheduled_date !== todayISO) setAsk({ task: t });
     else toggle(t, d);
   };
+  // Möten med tid öppnas för redigering när man klickar på dem (inte på kryssrutan)
+  const openMeeting = (t: Task) => {
+    if (!t.start_at || !t.end_at) return;
+    setMeeting({
+      date: t.scheduled_date ?? todayISO,
+      start: clock(t.start_at, tz).label,
+      end: clock(t.end_at, tz).label,
+      eventId: eventIdOf(t),
+      title: t.title,
+    });
+  };
   const card = (t: Task, timed = false, short = false) => (
-    <TaskCard key={t.id} task={t} done={isDone(t)} timed={timed} short={short} onToggle={(d) => onToggle(t, d)} />
+    <TaskCard
+      key={t.id}
+      task={t}
+      done={isDone(t)}
+      timed={timed}
+      short={short}
+      onToggle={(d) => onToggle(t, d)}
+      onOpen={t.is_event && t.start_at ? () => openMeeting(t) : undefined}
+    />
   );
   const untimed = tasks.filter((t) => t.scheduled_date && !t.start_at);
   const absenceOn = (iso: string) => absences.filter((a) => a.start_date <= iso && a.end_date >= iso);
@@ -239,6 +269,9 @@ export function WeekView({
 
       {meeting && (
         <MeetingDialog
+          key={meeting.eventId ?? "new"}
+          eventId={meeting.eventId}
+          defaultTitle={meeting.title}
           people={people}
           defaultDate={meeting.date}
           defaultStart={meeting.start}
@@ -550,7 +583,22 @@ function DayColumn({
   );
 }
 
-function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: boolean; timed?: boolean; short?: boolean; onToggle: (done: boolean) => void }) {
+function TaskCard({
+  task,
+  done,
+  timed,
+  short,
+  onToggle,
+  onOpen,
+}: {
+  task: Task;
+  done: boolean;
+  timed?: boolean;
+  short?: boolean;
+  onToggle: (done: boolean) => void;
+  /** Möten: klick på kortet (utom kryssrutan) öppnar mötet */
+  onOpen?: () => void;
+}) {
   const tz = useTimeZone();
   const tr = useT();
   const tone = done
@@ -561,8 +609,20 @@ function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: bo
 
   return (
     <div
-      onClick={(e) => e.stopPropagation()}
-      className={`flex cursor-default gap-1.5 overflow-hidden rounded-md border px-1.5 text-xs ${short ? "h-full items-center" : timed ? "h-full items-start py-1" : "items-start py-1.5"} ${tone}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (onOpen && !(e.target as HTMLElement).closest("input")) onOpen();
+      }}
+      onKeyDown={(e) => {
+        if (onOpen && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      role={onOpen ? "button" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      aria-label={onOpen ? tr("Öppna mötet {title}", { title: task.title }) : undefined}
+      className={`flex ${onOpen ? "cursor-pointer outline-none hover:brightness-[0.97] focus-visible:ring-2 focus-visible:ring-primary" : "cursor-default"} gap-1.5 overflow-hidden rounded-md border px-1.5 text-xs ${short ? "h-full items-center" : timed ? "h-full items-start py-1" : "items-start py-1.5"} ${tone}`}
     >
       <input
         type="checkbox"

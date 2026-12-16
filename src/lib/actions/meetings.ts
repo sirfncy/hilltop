@@ -1,13 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createMeeting, getBusy, getMeetingRooms, type BusyResult, type MeetingRoom } from "@/lib/google";
+import { cancelMeetingEvent, createMeeting, getBusy, getMeetingEvent, getMeetingRooms, updateMeetingEvent, type BusyResult, type MeetingRoom } from "@/lib/google";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getAuth } from "@/lib/supabase/server";
 import { getRooms } from "@/lib/data/rooms";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { ROOM_SYNC_MAX_AGE_MS, syncRooms } from "@/lib/rooms";
-import { clockInTz, zonedToUtc } from "@/lib/timezone";
+import { clockInTz, dateInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getT } from "@/lib/locale";
 
@@ -40,9 +40,10 @@ async function localISO(date: string, time: string) {
   return zonedToUtc(date, time, await getTimeZone());
 }
 
-/** Skapar mötet i Google Kalender och skickar inbjudan. Digitalt = Google Meet-länk. */
-export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: string; meet?: string; link?: string }> {
-  const tr = await getT();
+type Tr = Awaited<ReturnType<typeof getT>>;
+
+/** Gemensam kontroll för nya och ändrade möten. Returnerar ett fel eller rensade deltagare. */
+function checkMeeting(input: MeetingInput, tr: Tr): { error: string } | { attendees: string[] } {
   if (!input.title.trim()) return { error: tr("Ge mötet en titel.") };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !/^\d{2}:\d{2}$/.test(input.start) || !/^\d{2}:\d{2}$/.test(input.end)) {
     return { error: tr("Välj dag och tid.") };
@@ -52,15 +53,34 @@ export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: 
   const bad = attendees.find((a) => !EMAIL.test(a));
   if (bad) return { error: tr("”{bad}” är ingen e-postadress.", { bad }) };
   if (attendees.length === 0) return { error: tr("Lägg till minst en deltagare.") };
+  return { attendees };
+}
+
+/** Tid som mötet självt redan tar – räknas inte som krock när man flyttar eller ändrar det. */
+type Ignore = { start: string; end: string } | null | undefined;
+const outside = (ignore: Ignore) => (p: { start: string; end: string }) =>
+  !ignore || Date.parse(p.start) < Date.parse(ignore.start) || Date.parse(p.end) > Date.parse(ignore.end);
+
+/** Är rummet bokat (av något annat än mötet självt)? */
+async function roomBusy(room: MeetingRoom, start: string, end: string, ignore?: Ignore) {
+  const busy = await getBusy([room.id], start, end);
+  return Boolean(busy?.busy.some((b) => b.periods.some(outside(ignore))));
+}
+
+/** Skapar mötet i Google Kalender och skickar inbjudan. Digitalt = Google Meet-länk. */
+export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: string; meet?: string; link?: string }> {
+  const tr = await getT();
+  const checked = checkMeeting(input, tr);
+  if ("error" in checked) return checked;
+  const { attendees } = checked;
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inga möten skickas.") };
 
   const start = await localISO(input.date, input.start);
   const end = await localISO(input.date, input.end);
   if (Date.parse(start) < Date.now() - 15 * 60_000) return { error: tr("Tiden har redan passerat. Välj en senare tid.") };
   // Ett rum får aldrig dubbelbokas: kolla igen precis före bokningen, ifall någon hann före
-  if (!input.online && input.room) {
-    const busy = await getBusy([input.room.id], start, end);
-    if (busy?.busy.length) return { error: tr("{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.", { room: input.room.name }) };
+  if (!input.online && input.room && (await roomBusy(input.room, start, end))) {
+    return { error: tr("{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.", { room: input.room.name }) };
   }
 
   const res = await createMeeting({
@@ -75,6 +95,89 @@ export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: 
   });
   if (!res.error) revalidatePath("/veckoplan");
   return res.error ? { ...res, error: tr(res.error) } : res;
+}
+
+export type MeetingDetails = {
+  title: string;
+  date: string;
+  start: string;
+  end: string;
+  /** Mötets nuvarande tid (UTC) – räknas inte som krock när det flyttas */
+  original: { start: string; end: string };
+  attendees: string[];
+  room: MeetingRoom | null;
+  online: boolean;
+  description: string;
+  canEdit: boolean;
+  link: string | null;
+};
+
+/** Hämtar ett befintligt möte för redigering. Id = Google-händelsens id. */
+export async function loadMeeting(eventId: string): Promise<MeetingDetails | { error: string }> {
+  const tr = await getT();
+  const tz = await getTimeZone();
+  if (!isSupabaseConfigured) {
+    // Demoläge: ett påhittat digitalt möte med Anna, så att dialogen går att prova
+    return { title: "", date: "", start: "", end: "", original: { start: "", end: "" }, attendees: ["anna@example.com"], room: null, online: true, description: "", canEdit: true, link: null };
+  }
+  if (!eventId || eventId.length > 1024) return { error: tr("Mötet finns inte längre.") };
+  const e = await getMeetingEvent(eventId);
+  if (!e) return { error: tr("Mötet finns inte längre.") };
+  return {
+    title: e.title,
+    date: dateInTz(e.start, tz),
+    start: clockInTz(e.start, tz),
+    end: clockInTz(e.end, tz),
+    original: { start: e.start, end: e.end },
+    attendees: e.attendees,
+    room: e.room,
+    online: e.online,
+    description: e.description,
+    canEdit: e.canEdit,
+    link: e.link,
+  };
+}
+
+/** Sparar ändringar i ett möte (t.ex. ny tid) och skickar uppdateringen till alla deltagare. */
+export async function updateMeeting(eventId: string, input: MeetingInput): Promise<{ error?: string }> {
+  const tr = await getT();
+  const checked = checkMeeting(input, tr);
+  if ("error" in checked) return checked;
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inga möten ändras.") };
+  const current = await getMeetingEvent(eventId);
+  if (!current) return { error: tr("Mötet finns inte längre.") };
+  if (!current.canEdit) return { error: tr("Bara den som bjöd in kan ändra mötet.") };
+
+  const start = await localISO(input.date, input.start);
+  const end = await localISO(input.date, input.end);
+  const moved = Date.parse(start) !== Date.parse(current.start);
+  if (moved && Date.parse(start) < Date.now() - 15 * 60_000) return { error: tr("Tiden har redan passerat. Välj en senare tid.") };
+  if (!input.online && input.room && (await roomBusy(input.room, start, end, { start: current.start, end: current.end }))) {
+    return { error: tr("{room} är redan bokat den tiden. Välj ett annat rum eller en annan tid.", { room: input.room.name }) };
+  }
+  const res = await updateMeetingEvent(eventId, {
+    title: input.title.trim(),
+    start,
+    end,
+    attendees: checked.attendees,
+    description: input.description.trim(),
+    location: input.location.trim(),
+    online: input.online,
+    room: input.online ? null : (input.room ?? null),
+  });
+  if (res.error) return { error: tr(res.error) };
+  revalidatePath("/veckoplan");
+  return {};
+}
+
+/** Avbokar mötet – alla deltagare får en avbokning från Google. */
+export async function cancelMeeting(eventId: string): Promise<{ error?: string }> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr("Demoläge – inga möten ändras.") };
+  const res = await cancelMeetingEvent(eventId);
+  if (res.error) return { error: tr(res.error) };
+  revalidatePath("/veckoplan");
+  return {};
 }
 
 /** Rum att välja bland vid "På plats": de admin lagt in, plus rum i din egen Google-kalenderlista. */
@@ -137,6 +240,8 @@ export async function checkAvailability(input: {
   end: string;
   attendees: string[];
   roomId?: string | null;
+  /** Mötet som redigeras – dess egen tid är inte en krock */
+  ignore?: { start: string; end: string } | null;
 }): Promise<Availability | null> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !/^\d{2}:\d{2}$/.test(input.start) || !/^\d{2}:\d{2}$/.test(input.end)) return null;
   if (input.end <= input.start) return null;
@@ -160,6 +265,8 @@ export async function checkAvailability(input: {
   const meetFrom = Date.parse(zonedToUtc(input.date, input.start, tz));
   const meetTo = Date.parse(zonedToUtc(input.date, input.end, tz));
   const overlaps = (p: { start: string; end: string }) => Date.parse(p.start) < meetTo && Date.parse(p.end) > meetFrom;
+  const own = outside(input.ignore);
+  res = { ...res, busy: res.busy.map((b) => ({ ...b, periods: b.periods.filter(own) })) };
   const busy = res.busy
     .map((b) => ({ id: b.id, periods: b.periods.filter(overlaps) }))
     .filter((b) => b.periods.length > 0)
@@ -176,7 +283,13 @@ export async function checkAvailability(input: {
 const DEMO_BUSY_ROOM = "stora@resource.calendar.google.com";
 
 /** Vilka av rummen som redan är bokade under mötets tid. null = går inte att kolla just nu. */
-export async function busyRooms(input: { date: string; start: string; end: string; roomIds: string[] }): Promise<string[] | null> {
+export async function busyRooms(input: {
+  date: string;
+  start: string;
+  end: string;
+  roomIds: string[];
+  ignore?: { start: string; end: string } | null;
+}): Promise<string[] | null> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || !/^\d{2}:\d{2}$/.test(input.start) || !/^\d{2}:\d{2}$/.test(input.end)) return null;
   if (input.end <= input.start) return null;
   const ids = [...new Set(input.roomIds)].slice(0, 50);
@@ -184,5 +297,5 @@ export async function busyRooms(input: { date: string; start: string; end: strin
   if (ids.length === 0) return [];
   const tz = await getTimeZone();
   const res = await getBusy(ids, zonedToUtc(input.date, input.start, tz), zonedToUtc(input.date, input.end, tz));
-  return res ? res.busy.map((b) => b.id) : null;
+  return res ? res.busy.filter((b) => b.periods.some(outside(input.ignore))).map((b) => b.id) : null;
 }

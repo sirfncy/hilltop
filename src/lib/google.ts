@@ -312,6 +312,128 @@ export async function createMeeting(invite: MeetingInvite): Promise<{ link?: str
   return { link: event.htmlLink, meet: event.hangoutLink };
 }
 
+type FullEvent = {
+  id: string;
+  summary?: string;
+  description?: string;
+  location?: string;
+  status?: string;
+  htmlLink?: string;
+  hangoutLink?: string;
+  conferenceData?: unknown;
+  guestsCanModify?: boolean;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+  attendees?: { email?: string; self?: boolean; resource?: boolean; organizer?: boolean; responseStatus?: string; displayName?: string }[];
+  organizer?: { self?: boolean; email?: string };
+};
+
+/** Ett befintligt möte i din kalender, så som mötesdialogen behöver det. */
+export type MeetingEvent = {
+  title: string;
+  start: string; // ISO
+  end: string; // ISO
+  attendees: string[];
+  room: { id: string; name: string } | null;
+  online: boolean;
+  description: string;
+  /** Bara den som bjöd in (eller om gästerna får ändra) kan flytta och avboka */
+  canEdit: boolean;
+  link: string | null;
+};
+
+const eventUrl = (eventId: string) => `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`;
+
+async function fetchEvent(accessToken: string, eventId: string): Promise<FullEvent | null> {
+  const res = await fetch(eventUrl(eventId), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (!res.ok) {
+    console.error("Google getEvent:", res.status);
+    return null;
+  }
+  return (await res.json()) as FullEvent;
+}
+
+/** Hämtar ett möte. null = finns inte, är en heldag eller Google är inte kopplat. */
+export async function getMeetingEvent(eventId: string): Promise<MeetingEvent | null> {
+  const accessToken = await getGoogleAccessToken();
+  if (!accessToken) return null;
+  const e = await fetchEvent(accessToken, eventId);
+  if (!e || e.status === "cancelled" || !e.start?.dateTime || !e.end?.dateTime) return null;
+  const roomRow = e.attendees?.find((a) => a.resource && a.email);
+  return {
+    title: e.summary ?? "",
+    start: e.start.dateTime,
+    end: e.end.dateTime,
+    attendees: (e.attendees ?? []).filter((a) => !a.self && !a.resource && a.email).map((a) => a.email!.toLowerCase()),
+    room: roomRow ? { id: roomRow.email!, name: roomRow.displayName || e.location || roomRow.email! } : null,
+    online: Boolean(e.hangoutLink || e.conferenceData),
+    description: e.description ?? "",
+    canEdit: e.organizer?.self === true || e.guestsCanModify === true,
+    link: e.htmlLink ?? null,
+  };
+}
+
+/**
+ * Ändrar ett möte (tid, titel, deltagare, rum, Meet) och skickar uppdateringen till alla.
+ * Deltagare som redan svarat behåller sina svar.
+ */
+export async function updateMeetingEvent(eventId: string, invite: MeetingInvite): Promise<{ error?: string }> {
+  const accessToken = await getGoogleAccessToken();
+  if (!accessToken) return { error: "Koppla Google under Inställningar först." };
+  const current = await fetchEvent(accessToken, eventId);
+  if (!current) return { error: "Mötet finns inte längre." };
+  const tz = await getTimeZone();
+  const old = new Map((current.attendees ?? []).filter((a) => a.email).map((a) => [a.email!.toLowerCase(), a]));
+  const attendees = [
+    // Du själv (om du står med) ligger kvar
+    ...(current.attendees ?? []).filter((a) => a.self),
+    ...invite.attendees.map((email) => old.get(email) ?? { email }),
+    ...(invite.room && !invite.online ? [old.get(invite.room.id.toLowerCase()) ?? { email: invite.room.id, resource: true }] : []),
+  ];
+  const hadMeet = Boolean(current.hangoutLink || current.conferenceData);
+  const body: Record<string, unknown> = {
+    summary: invite.title,
+    description: invite.description ?? "",
+    location: invite.online ? "" : invite.room?.name || invite.location || "",
+    start: { dateTime: invite.start, timeZone: tz },
+    end: { dateTime: invite.end, timeZone: tz },
+    attendees,
+  };
+  if (invite.online && !hadMeet) {
+    body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
+  }
+  if (!invite.online && hadMeet) body.conferenceData = null;
+  const res = await fetch(`${eventUrl(eventId)}?sendUpdates=all&conferenceDataVersion=1`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (res.status === 403) return { error: "Bara den som bjöd in kan ändra mötet." };
+  if (!res.ok) {
+    console.error("Google updateMeeting:", res.status);
+    return { error: "Mötet kunde inte ändras." };
+  }
+  return {};
+}
+
+/** Avbokar mötet: tas bort ur kalendern och alla deltagare får en avbokning. */
+export async function cancelMeetingEvent(eventId: string): Promise<{ error?: string }> {
+  const accessToken = await getGoogleAccessToken();
+  if (!accessToken) return { error: "Koppla Google under Inställningar först." };
+  const res = await fetch(`${eventUrl(eventId)}?sendUpdates=all`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (res.status === 403) return { error: "Bara den som bjöd in kan avboka mötet." };
+  if (!res.ok && res.status !== 410) {
+    console.error("Google cancelMeeting:", res.status);
+    return { error: "Mötet kunde inte avbokas." };
+  }
+  return {};
+}
+
 /** Mötesrum. id = rummets adress i Google Kalender (…@resource.calendar.google.com). */
 export type MeetingRoom = { id: string; name: string; location?: string | null; capacity?: number | null };
 
