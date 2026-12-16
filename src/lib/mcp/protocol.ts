@@ -44,7 +44,9 @@ const INSTRUCTIONS =
   "ett ärende behövs aldrig för att rapportera tid, så skapa inga ärenden bara för det. Var snabb: anropa " +
   "report_time, update_task_status och create_task direkt med det användaren skrev (nyckel, del av titeln eller " +
   "projektnamn) utan att söka först – verktygen slår upp själva och returnerar alternativen om flera matchar. " +
-  "Fråga bara användaren när något verkligen är oklart (t.ex. flera träffar).";
+  "Fråga bara användaren när något verkligen är oklart (t.ex. flera träffar). Snabbuppgifter är användarens " +
+  "privata att göra-lista i Mitt arbete (utan projekt) och är något annat än ärenden: använd quick_tasks, " +
+  "add_quick_task och complete_quick_task för dem.";
 
 /** Hanterar ett JSON-RPC-meddelande. Returnerar null för notiser (inget svar). */
 export async function handleMessage(ctx: McpContext, msg: JsonRpcRequest): Promise<JsonRpcResponse | null> {

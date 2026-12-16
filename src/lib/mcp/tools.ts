@@ -1,5 +1,5 @@
 import { canSeeProject, canSeeTask, visibleTasks, TASK_COLUMNS, type McpContext, type TaskRow } from "./access";
-import { todayInTz } from "@/lib/timezone";
+import { dayRangeUtc, todayInTz } from "@/lib/timezone";
 
 /**
  * Verktygen Claude får använda i Hilltop. Varje verktyg kontrollerar själv
@@ -59,6 +59,35 @@ function str(v: unknown): string | undefined {
 /** Dagens datum i användarens tidszon (från profilen), YYYY-MM-DD. */
 function todayFor(ctx: McpContext) {
   return todayInTz(ctx.timeZone);
+}
+
+type QuickTask = { id: string; title: string; done: boolean; description: string | null; estimate_hours: number | null };
+
+/**
+ * Mina snabbuppgifter (Mitt arbete): öppna och de som bockats av i dag. Klara från tidigare dagar
+ * rensas vid midnatt, precis som i appen.
+ */
+async function quickTasks(ctx: McpContext): Promise<QuickTask[]> {
+  const startOfToday = dayRangeUtc(todayFor(ctx), ctx.timeZone).from;
+  await ctx.db.from("inbox_todos").delete().eq("user_id", ctx.userId).eq("done", true).lt("done_at", startOfToday);
+  const { data, error } = await ctx.db
+    .from("inbox_todos")
+    .select("id, title, done, description, estimate_hours")
+    .eq("user_id", ctx.userId)
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as QuickTask[];
+}
+
+function quickTaskOut(t: QuickTask) {
+  return {
+    id: t.id,
+    title: t.title,
+    done: t.done,
+    ...(t.description ? { description: t.description } : {}),
+    ...(t.estimate_hours != null ? { estimate_hours: Number(t.estimate_hours) } : {}),
+  };
 }
 
 function isValidDate(s: string) {
@@ -625,22 +654,138 @@ export const TOOLS: Tool[] = [
 
   {
     name: "my_tasks",
-    description: "Visar mina öppna ärenden (tilldelade mig och inte klara).",
+    description:
+      "Visar mina öppna ärenden (tilldelade mig och inte klara) och mina öppna snabbuppgifter (privat att göra-lista i Mitt arbete, utan projekt).",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     async run(ctx) {
-      const { data, error } = await ctx.db
-        .from("tasks")
-        .select(TASK_COLUMNS)
-        .eq("assignee_id", ctx.userId)
-        .eq("is_event", false)
-        .neq("status", "done")
-        .order("due_date", { ascending: true, nullsFirst: false })
-        .order("updated_at", { ascending: false })
-        .limit(50);
+      const [{ data, error }, quick] = await Promise.all([
+        ctx.db
+          .from("tasks")
+          .select(TASK_COLUMNS)
+          .eq("assignee_id", ctx.userId)
+          .eq("is_event", false)
+          .neq("status", "done")
+          .order("due_date", { ascending: true, nullsFirst: false })
+          .order("updated_at", { ascending: false })
+          .limit(50),
+        quickTasks(ctx).catch(() => [] as QuickTask[]),
+      ]);
       if (error) return fail("Ärendena kunde inte hämtas.");
       const rows = (data ?? []) as TaskRow[];
-      if (!rows.length) return ok("Du har inga öppna ärenden.");
-      return ok(`Du har ${rows.length} öppna ärenden.`, await describe(ctx, rows));
+      const openQuick = quick.filter((t) => !t.done);
+      if (!rows.length && !openQuick.length) return ok("Du har inga öppna ärenden och inga snabbuppgifter.");
+      return ok(`Du har ${rows.length} öppna ärenden och ${openQuick.length} öppna snabbuppgifter.`, {
+        tasks: rows.length ? await describe(ctx, rows) : [],
+        quick_tasks: openQuick.map(quickTaskOut),
+      });
+    },
+  },
+
+  {
+    name: "quick_tasks",
+    description:
+      "Visar mina snabbuppgifter: den privata att göra-listan överst i Mitt arbete (saker utan projekt). Öppna och de som bockats av i dag.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    async run(ctx) {
+      let list: QuickTask[];
+      try {
+        list = await quickTasks(ctx);
+      } catch {
+        return fail("Snabbuppgifterna kunde inte hämtas.");
+      }
+      if (!list.length) return ok("Du har inga snabbuppgifter.");
+      const open = list.filter((t) => !t.done);
+      return ok(`Du har ${open.length} öppna snabbuppgifter${list.length > open.length ? ` och ${list.length - open.length} som är klara i dag` : ""}.`, list.map(quickTaskOut));
+    },
+  },
+
+  {
+    name: "add_quick_task",
+    description:
+      "Lägger till en snabbuppgift i min privata att göra-lista i Mitt arbete (utan projekt). Använd när användaren ber om en snabbuppgift eller en påminnelse till sig själv, inte för ärenden i ett projekt.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Vad som ska göras" },
+        description: { type: "string", description: "Mer detaljer (valfritt)" },
+        estimate_hours: { type: "number", description: "Estimat i timmar (valfritt)" },
+      },
+      required: ["title"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const title = str(args.title)?.slice(0, 300);
+      if (!title) return fail("Skriv vad som ska göras.");
+      const estimate = typeof args.estimate_hours === "number" && args.estimate_hours >= 0 && args.estimate_hours <= 1000 ? args.estimate_hours : null;
+      const { data, error } = await ctx.db
+        .from("inbox_todos")
+        .insert({ user_id: ctx.userId, title, description: str(args.description)?.slice(0, 10000) ?? null, estimate_hours: estimate })
+        .select("id, title, done, description, estimate_hours")
+        .single();
+      if (error || !data) return fail("Snabbuppgiften kunde inte sparas.");
+      return ok(`Snabbuppgiften ”${title}” är tillagd i Mitt arbete.`, quickTaskOut(data as QuickTask));
+    },
+  },
+
+  {
+    name: "complete_quick_task",
+    description:
+      "Bockar av (eller återställer) en av mina snabbuppgifter. En avbockad snabbuppgift blir ett tidsförslag i tidrapporten som väntar på godkännande, precis som i appen.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        quick_task: { type: "string", description: "Snabbuppgiftens id eller del av titeln" },
+        done: { type: "boolean", description: "true = klar (standard), false = inte klar" },
+      },
+      required: ["quick_task"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const input = str(args.quick_task);
+      if (!input) return fail("Ange vilken snabbuppgift.");
+      const done = args.done !== false;
+      let list: QuickTask[];
+      try {
+        list = await quickTasks(ctx);
+      } catch {
+        return fail("Snabbuppgifterna kunde inte hämtas.");
+      }
+      const needle = input.toLowerCase();
+      const exact = list.filter((t) => t.id === input || t.title.toLowerCase() === needle);
+      const hits = exact.length ? exact : list.filter((t) => t.title.toLowerCase().includes(needle));
+      if (!hits.length) return fail(`Hittade ingen snabbuppgift som matchar ”${input}”.`, list.filter((t) => !t.done).map(quickTaskOut));
+      if (hits.length > 1) return fail(`Flera snabbuppgifter matchar ”${input}” – vilken menar du?`, hits.map(quickTaskOut));
+      const todo = hits[0];
+      if (todo.done === done) return ok(`”${todo.title}” är redan ${done ? "klar" : "inte klar"}.`);
+
+      const { error } = await ctx.db
+        .from("inbox_todos")
+        .update({ done, done_at: done ? new Date().toISOString() : null })
+        .eq("id", todo.id)
+        .eq("user_id", ctx.userId);
+      if (error) return fail("Snabbuppgiften kunde inte sparas.");
+
+      // Samma regel som i appen: klar = tidsförslag (projekt väljs vid godkännande), tillbaka = förslaget tas bort
+      const sourceKey = `todo:${todo.id}`;
+      if (done) {
+        const est = Number(todo.estimate_hours);
+        await ctx.db.from("time_entries").upsert(
+          {
+            user_id: ctx.userId,
+            source_key: sourceKey,
+            date: todayFor(ctx),
+            hours: est > 0 ? Math.min(24, Math.max(0.25, Math.round(est * 4) / 4)) : 0.5,
+            description: todo.title.slice(0, 500),
+            task_id: null,
+            project_id: null,
+            status: "pending",
+          },
+          { onConflict: "user_id,source_key", ignoreDuplicates: true },
+        );
+      } else {
+        await ctx.db.from("time_entries").delete().eq("user_id", ctx.userId).eq("source_key", sourceKey).eq("status", "pending").eq("locked", false);
+      }
+      return ok(done ? `”${todo.title}” är bockad som klar och ligger som tidsförslag i tidrapporten.` : `”${todo.title}” är inte längre klar.`);
     },
   },
 
