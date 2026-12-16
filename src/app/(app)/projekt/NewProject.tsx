@@ -75,9 +75,6 @@ export function NewProject() {
               placeholder="WEB"
               className="mt-1 w-32 rounded-lg border border-line px-3 py-2 font-medium tracking-wide outline-none focus:border-primary"
             />
-            <span className="mt-1 block text-xs text-muted">
-              {tr("Används i tasknummer, t.ex. {code}-1. Går inte att ändra senare.", { code: code || "WEB" })}
-            </span>
           </label>
 
           {state?.error && (

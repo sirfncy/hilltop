@@ -25,7 +25,6 @@ export const projects: Record<string, string> = {
   "Användaren kunde inte anonymiseras.": "The user couldn't be anonymised.",
   "Användaren kunde inte tas bort.": "The user couldn't be removed.",
   "Användaren är inbjuden, men välkomstmejlet kunde inte skickas.": "The user has been invited, but the welcome email couldn't be sent.",
-  "Används i tasknummer, t.ex. {code}-1. Går inte att ändra senare.": "Used in task numbers, e.g. {code}-1. Can't be changed later.",
   "Arbetsroll": "Work role",
   "Arbetssätt": "Way of working",
   "Arkiverad": "Archived",
