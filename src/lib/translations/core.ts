@@ -323,5 +323,4 @@ export const core: Record<string, string> = {
   "Skriven av Claude": "Written by Claude",
   "Tiden har redan passerat. Välj en senare tid.": "That time has already passed. Pick a later time.",
   "Tiden har redan passerat": "That time has already passed",
-  "Stäng": "Close",
 };
