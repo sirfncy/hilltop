@@ -58,7 +58,6 @@ export function TimeEntryPanel({
   // Kalenderns rubrik (t.ex. "Odd Hill / Bovän") står kvar som kommentar, så att tiden kan ändras utan att skriva något
   const [comment, setComment] = useState(editing?.description ?? "");
   const [workTypeId, setWorkTypeId] = useState(editing?.work_type_id ?? defaultWorkTypeId ?? "");
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const panel = useRef<HTMLElement>(null);
@@ -280,26 +279,15 @@ export function TimeEntryPanel({
 
       <div className="flex items-center gap-2 border-t border-line px-6 py-4">
         {editing && !locked && (
-          confirmDelete ? (
-            <span className="flex items-center gap-2 text-sm">
-              <span className="text-ink-2">{tr("Ta bort tiden?")}</span>
-              <button type="button" onClick={remove} disabled={pending} className="rounded-md bg-alert px-2.5 py-1 font-medium text-on-alert hover:opacity-90 disabled:opacity-100 disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
-                {tr("Ta bort")}
-              </button>
-              <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-md px-2 py-1 text-ink-2 hover:bg-subtle">
-                {tr("Nej")}
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(true)}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-subtle hover:text-alert"
-            >
-              <Trash2 size={15} />
-              {tr("Ta bort")}
-            </button>
-          )
+          <button
+            type="button"
+            onClick={remove}
+            disabled={pending}
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted hover:bg-subtle hover:text-alert disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Trash2 size={15} />
+            {tr("Ta bort")}
+          </button>
         )}
         <span className="flex-1" />
         <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle">
