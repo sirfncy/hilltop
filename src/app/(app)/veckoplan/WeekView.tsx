@@ -48,6 +48,11 @@ function clock(iso: string, tz: string) {
 const pad = (n: number) => String(n).padStart(2, "0");
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const fromMin = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+/** "08:45" → 8,75 */
+const toHours = (time: string) => {
+  const [h, m] = time.split(":").map(Number);
+  return h + m / 60;
+};
 const toTime = (hours: number) => `${pad(Math.floor(hours))}:${pad(Math.round((hours % 1) * 60))}`;
 
 /**
@@ -112,6 +117,8 @@ export function WeekView({
   const [prevEvents, setPrevEvents] = useState(events);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // Den markerade tiden ligger kvar i kalendern medan man väljer vad som ska läggas in
+  const selection = chooser ?? meeting ?? (draft && !draft.todo ? draft : null);
   const [, startTransition] = useTransition();
   // Mobil: en dag i taget – idag om den finns i veckan, annars måndag
   const [mobileDay, setMobileDay] = useState(() => (days.some((d) => d.iso === todayISO) ? todayISO : days[0]?.iso));
@@ -304,7 +311,7 @@ export function WeekView({
               ))}
             </div>
             {days.map((d) => (
-              <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} onPick={(from, to) => setChooser({ date: d.iso, start: toTime(from), end: toTime(to) })}>
+              <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} selected={selection?.date === d.iso ? selection : null} onPick={(from, to) => setChooser({ date: d.iso, start: toTime(from), end: toTime(to) })}>
                 {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
                   const top = (startH - START_HOUR) * HOUR_PX;
                   const height = Math.max((endH - startH) * HOUR_PX, 24);
@@ -399,13 +406,15 @@ const QUARTER = 0.25;
  * En dag i tidsrutnätet. Tryck på tom yta väljer en kvart; håll inne och dra för att göra tiden längre
  * (uppåt eller nedåt, i kvartar). När man släpper får man välja vad som ska läggas in.
  */
-function DayColumn({ children, onPick, today, locale, className = "" }: { children: React.ReactNode; onPick: (from: number, to: number) => void; today?: boolean; locale: Locale; className?: string }) {
+function DayColumn({ children, onPick, selected, today, locale, className = "" }: { children: React.ReactNode; onPick: (from: number, to: number) => void; selected?: { start: string; end: string } | null; today?: boolean; locale: Locale; className?: string }) {
   const [drag, setDrag] = useState<{ anchor: number; from: number; to: number } | null>(null);
   const quarterAt = (e: React.PointerEvent<HTMLDivElement>) => {
     const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
     const q = START_HOUR + Math.floor(y / (HOUR_PX * QUARTER)) * QUARTER;
     return Math.min(Math.max(q, START_HOUR), END_HOUR - QUARTER);
   };
+  // Det man drar just nu, annars tiden man valt (ligger kvar medan dialogen är öppen)
+  const shown = drag ?? (selected ? { from: toHours(selected.start), to: toHours(selected.end) } : null);
   const span = (anchor: number, at: number) => (at >= anchor ? { from: anchor, to: at + QUARTER } : { from: at, to: anchor + QUARTER });
 
   return (
@@ -434,17 +443,17 @@ function DayColumn({ children, onPick, today, locale, className = "" }: { childr
     >
       {Array.from({ length: END_HOUR - START_HOUR }, (_, i) => (
         <div key={i} className="border-b border-line/70" style={{ height: HOUR_PX }}>
-          {[0, 0.5].map((half) => {
-            const at = START_HOUR + i + half;
-            const label = `${String(Math.floor(at)).padStart(2, "0")}:${half ? "30" : "00"}`;
-            // Varje halvtimme är en knapp för tangentbord och skärmläsare. Bara första är ett Tab-stopp per dag;
-            // pil upp/ner flyttar mellan halvtimmarna. Musen hanteras av dagen ovan (tryck och dra).
+          {[0, 0.25, 0.5, 0.75].map((part) => {
+            const at = START_HOUR + i + part;
+            const label = toTime(at);
+            // Varje kvart är en knapp för tangentbord och skärmläsare. Bara första är ett Tab-stopp per dag;
+            // pil upp/ner flyttar mellan kvartarna. Musen hanteras av dagen ovan (tryck och dra).
             return (
               <button
-                key={half}
+                key={part}
                 type="button"
                 data-slot
-                tabIndex={i === 0 && half === 0 ? 0 : -1}
+                tabIndex={i === 0 && part === 0 ? 0 : -1}
                 aria-label={`${t(locale, "Lägg in något kl.")} ${label}`}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -457,19 +466,19 @@ function DayColumn({ children, onPick, today, locale, className = "" }: { childr
                   const next = slots[slots.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
                   next?.focus();
                 }}
-                className={`block h-1/2 w-full cursor-pointer outline-none hover:bg-subtle/60 focus-visible:bg-primary-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${half ? "" : "border-b border-dashed border-line/50"}`}
+                className={`block h-1/4 w-full cursor-pointer outline-none hover:bg-subtle/60 focus-visible:bg-primary-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${part === 0.25 ? "border-b border-dashed border-line/50" : ""}`}
               />
             );
           })}
         </div>
       ))}
-      {drag && (
+      {shown && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-1 z-10 rounded-md border border-primary bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary"
-          style={{ top: (drag.from - START_HOUR) * HOUR_PX + 1, height: (drag.to - drag.from) * HOUR_PX - 2 }}
+          className={`pointer-events-none absolute inset-x-1 z-10 flex rounded-md border border-primary bg-primary-soft px-1.5 text-[10px] font-medium leading-none text-primary ${shown.to - shown.from <= QUARTER ? "items-center" : "items-start pt-1"}`}
+          style={{ top: (shown.from - START_HOUR) * HOUR_PX + 1, height: (shown.to - shown.from) * HOUR_PX - 2 }}
         >
-          {toTime(drag.from)}–{toTime(drag.to)}
+          {toTime(shown.from)}–{toTime(shown.to)}
         </div>
       )}
       {children}
@@ -495,7 +504,7 @@ function TaskCard({ task, done, timed, short, onToggle }: { task: Task; done: bo
         type="checkbox"
         checked={done}
         onChange={(e) => onToggle(e.target.checked)}
-        className={`shrink-0 cursor-pointer accent-primary ${short ? "" : "mt-0.5"}`}
+        className={`size-3.5! shrink-0 cursor-pointer accent-primary ${short ? "" : "mt-px"}`}
         aria-label={tr("{title} klar", { title: task.title })}
       />
       <div className="min-w-0" title={task.title}>
