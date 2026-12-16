@@ -167,15 +167,17 @@ async function invites(token: string, now: Date, tr: Tr): Promise<InboxItem[]> {
 }
 
 /**
- * Google Kalenders svarsmejl ("Accepted: Möte @ …", "Accepterad: …") behöver inte synas i Inbox –
- * svaret syns redan i kalendern.
+ * Kalendermejl (inbjudningar, ändringar, avbokningar och svar) behöver inte synas som mejl i Inbox:
+ * inbjudan kommer redan som kalenderförfrågan, och svaren syns i kalendern. De flesta sorteras bort
+ * redan i Gmail-sökningen (de har en .ics-fil); rubrikerna fångar resten.
  */
-const ACCEPTED_MAIL = /^(accepted|accepterad|accepterat|godkänd|godkänt|updated invitation with note|har accepterat)\b[^:]*:/i;
+const CALENDAR_MAIL =
+  /^(invitation|updated invitation|updated event|canceled event|cancelled event|event canceled|event cancelled|accepted|declined|tentatively accepted|inbjudan|uppdaterad inbjudan|uppdaterad händelse|inställd händelse|händelsen har ställts in|accepterad|accepterat|godkänd|godkänt|har accepterat|avböjd|avböjt|preliminärt accepterad)\b[^:]*:/i;
 
 async function mail(token: string, tr: Tr): Promise<{ items: InboxItem[]; problem: MailProblem | null }> {
   const base = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
   const headers = { Authorization: `Bearer ${token}` };
-  const list = await fetch(`${base}?${new URLSearchParams({ q: "is:unread newer_than:7d", labelIds: "INBOX", maxResults: "15" })}`, { headers, cache: "no-store" });
+  const list = await fetch(`${base}?${new URLSearchParams({ q: "is:unread newer_than:7d -filename:ics", labelIds: "INBOX", maxResults: "15" })}`, { headers, cache: "no-store" });
   if (!list.ok) {
     // 403 kan betyda att Gmail API är avstängt i Google Cloud eller att kopplingen saknar mejlbehörighet
     const body = (await list.json().catch(() => null)) as { error?: { details?: { reason?: string }[]; status?: string } } | null;
@@ -192,7 +194,7 @@ async function mail(token: string, tr: Tr): Promise<{ items: InboxItem[]; proble
   );
   const items = full
     .filter((m): m is NonNullable<typeof m> => m !== null)
-    .filter((m) => !ACCEPTED_MAIL.test(m.payload?.headers?.find((x) => x.name.toLowerCase() === "subject")?.value ?? ""))
+    .filter((m) => !CALENDAR_MAIL.test(m.payload?.headers?.find((x) => x.name.toLowerCase() === "subject")?.value ?? ""))
     .map((m): InboxItem => {
     const h = (name: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === name)?.value ?? "";
     const from = h("from");
