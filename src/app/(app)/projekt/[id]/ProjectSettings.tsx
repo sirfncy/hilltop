@@ -163,7 +163,7 @@ function SettingsPanel({
             />
           </Field>
 
-          <label className="flex cursor-pointer items-center justify-between gap-4">
+          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-line px-3 py-2.5 hover:border-line-strong">
             <span>
               <span className="block text-sm font-medium">{tr("Debiterbar kund")}</span>
             </span>
