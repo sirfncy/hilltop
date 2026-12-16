@@ -15,7 +15,7 @@ export function ProjectIcon({ name, src, size = "sm" }: { name: string; src?: st
   const dims = SIZE[size];
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- bild från Supabase Storage
-    return <img src={src} alt="" className={`shrink-0 rounded-full object-cover ring-1 ring-ink/10 ${dims}`} />;
+    return <img src={src} alt="" className={`shrink-0 rounded-full bg-surface object-cover ring-1 ring-ink/10 ${dims}`} />;
   }
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bg-surface font-medium text-ink-2 ring-1 ring-line ${dims}`}>
@@ -86,7 +86,7 @@ export function ProjectIconUpload({ projectId, userId, name, src }: { projectId:
           e.target.value = "";
         }}
       />
-      {file && <ImageCropDialog file={file} title={tr("Beskär ikon")} onCancel={() => setFile(null)} onSave={save} />}
+      {file && <ImageCropDialog file={file} title={tr("Beskär ikon")} logo onCancel={() => setFile(null)} onSave={save} />}
       {error && <span role="alert" className="absolute left-0 top-full mt-1 whitespace-nowrap text-xs text-alert">{error}</span>}
     </span>
   );

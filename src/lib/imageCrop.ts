@@ -14,28 +14,34 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number) {
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-/** Skalar ner i halveringssteg så att stora foton inte blir hackiga när de krymps mycket. */
-function downscale(img: CanvasImageSource, area: CropArea, out: number) {
+/**
+ * Ritar utsnittet på en kvadrat. Utsnittet får gå utanför bilden (utzoomad logga) – det blir genomskinligt.
+ * Stora foton krymps i halveringssteg först, så att de inte blir hackiga.
+ */
+function downscale(img: HTMLImageElement, area: CropArea, out: number) {
   let src: CanvasImageSource = img;
-  let sx = area.x;
-  let sy = area.y;
-  let size = area.size;
-  while (size / 2 > out) {
-    const next = Math.round(size / 2);
+  let w = img.naturalWidth;
+  let h = img.naturalHeight;
+  let scale = out / area.size;
+  let f = 1; // hur mycket källan redan krympts
+  while (scale / f < 0.5 && w > 2 && h > 2) {
     const step = document.createElement("canvas");
-    step.width = step.height = next;
+    step.width = Math.round(w / 2);
+    step.height = Math.round(h / 2);
     const ctx = step.getContext("2d")!;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(src, sx, sy, size, size, 0, 0, next, next);
+    ctx.drawImage(src, 0, 0, step.width, step.height);
     src = step;
-    sx = sy = 0;
-    size = next;
+    w = step.width;
+    h = step.height;
+    f /= 2;
   }
+  scale /= f;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = out;
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(src, sx, sy, size, size, 0, 0, out, out);
+  ctx.drawImage(src, -area.x * f * scale, -area.y * f * scale, w * scale, h * scale);
   return canvas;
 }
 

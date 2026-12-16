@@ -8,21 +8,26 @@ import { useT } from "./LocaleProvider";
 
 const MAX_ZOOM = 4;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+/** Zoom där hela bilden ryms i cirkeln (lite marginal för hörnen på breda loggor). */
+const logoStart = (img: HTMLImageElement) => (Math.min(img.naturalWidth, img.naturalHeight) / Math.max(img.naturalWidth, img.naturalHeight)) * 0.85;
 
 type View = { zoom: number; x: number; y: number };
 
 /**
  * Runt utsnitt för profilbild/projektikon. Dra (mus/finger) för att flytta, zooma med reglaget, scrollhjulet eller nyp.
  * Tangentbord: pilar flyttar, + och − zoomar, Enter sparar, Escape avbryter.
+ * logo: bilden får zoomas ut så att hela loggan ryms i cirkeln (genomskinlig kant), i stället för att alltid fylla den.
  */
 export function ImageCropDialog({
   file,
   title,
   onCancel,
   onSave,
+  logo = false,
 }: {
   file: File;
   title: string;
+  logo?: boolean;
   onCancel: () => void;
   onSave: (blob: Blob, ext: string) => Promise<void> | void;
 }) {
@@ -41,14 +46,19 @@ export function ImageCropDialog({
     const url = URL.createObjectURL(file);
     const el = new Image();
     let alive = true;
-    el.onload = () => alive && setImg(el);
+    el.onload = () => {
+      if (!alive) return;
+      setImg(el);
+      // Loggor börjar utzoomade så att hela loggan syns i cirkeln
+      if (logo) setView({ zoom: logoStart(el), x: 0, y: 0 });
+    };
     el.onerror = () => alive && setFailed(true);
     el.src = url;
     return () => {
       alive = false;
       URL.revokeObjectURL(url);
     };
-  }, [file]);
+  }, [file, logo]);
 
   useLayoutEffect(() => {
     const el = stageRef.current;
@@ -62,28 +72,29 @@ export function ImageCropDialog({
 
   // Bildens storlek i rutan: zoom 1 = bilden täcker precis cirkeln
   const base = img ? stage / Math.min(img.naturalWidth, img.naturalHeight) : 1;
-  
+  const minZoom = logo && img ? logoStart(img) * 0.6 : 1;
 
   const fit = useCallback(
     (v: View): View => {
       if (!img) return v;
-      const zoom = clamp(v.zoom, 1, MAX_ZOOM);
+      const zoom = clamp(v.zoom, minZoom, MAX_ZOOM);
       const k = (stage / Math.min(img.naturalWidth, img.naturalHeight)) * zoom;
-      const mx = (img.naturalWidth * k - stage) / 2;
-      const my = (img.naturalHeight * k - stage) / 2;
+      // Större bild: får inte lämna tomt i cirkeln. Mindre bild (utzoomad logga): får flyttas inom rutan.
+      const mx = Math.abs(img.naturalWidth * k - stage) / 2;
+      const my = Math.abs(img.naturalHeight * k - stage) / 2;
       return { zoom, x: clamp(v.x, -mx, mx), y: clamp(v.y, -my, my) };
     },
-    [img, stage],
+    [img, stage, minZoom],
   );
 
   /** Zoomar och håller mitten av utsnittet på samma ställe i bilden. */
   const zoomTo = useCallback(
     (zoom: number) =>
       setView((v) => {
-        const z = clamp(zoom, 1, MAX_ZOOM);
+        const z = clamp(zoom, minZoom, MAX_ZOOM);
         return fit({ zoom: z, x: (v.x * z) / v.zoom, y: (v.y * z) / v.zoom });
       }),
-    [fit],
+    [fit, minZoom],
   );
 
   // Scrollhjul/styrplatta (måste vara en "icke-passiv" lyssnare för att sidan inte ska scrolla)
@@ -93,13 +104,13 @@ export function ImageCropDialog({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       setView((v) => {
-        const z = clamp(v.zoom * Math.exp(-e.deltaY * 0.002), 1, MAX_ZOOM);
+        const z = clamp(v.zoom * Math.exp(-e.deltaY * 0.002), minZoom, MAX_ZOOM);
         return fit({ zoom: z, x: (v.x * z) / v.zoom, y: (v.y * z) / v.zoom });
       });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [fit]);
+  }, [fit, minZoom]);
 
   // Håll bilden inom cirkeln även om rutans storlek ändras
   const shown = fit(view);
@@ -150,7 +161,7 @@ export function ImageCropDialog({
       const p = pinch.current;
       // Halva rörelsen per finger flyttar bilden, avståndet mellan fingrarna zoomar
       setView((v) => {
-        const z = clamp((p.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / p.dist, 1, MAX_ZOOM);
+        const z = clamp((p.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / p.dist, minZoom, MAX_ZOOM);
         return fit({ zoom: z, x: ((v.x + (next.x - prev.x) / 2) * z) / v.zoom, y: ((v.y + (next.y - prev.y) / 2) * z) / v.zoom });
       });
     }
@@ -231,7 +242,7 @@ export function ImageCropDialog({
           </button>
           <input
             type="range"
-            min={1}
+            min={minZoom}
             max={MAX_ZOOM}
             step={0.01}
             value={view.zoom}
