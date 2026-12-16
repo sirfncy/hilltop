@@ -84,6 +84,14 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
                 {planning === todo.id ? (
                   <select
                     autoFocus
+                    // Listan öppnas direkt – ett klick mindre (klicket på ikonen räknas som användarens handling)
+                    ref={(el) => {
+                      try {
+                        el?.showPicker();
+                      } catch {
+                        /* äldre webbläsare: listan får fokus och öppnas med ett klick till */
+                      }
+                    }}
                     defaultValue=""
                     onChange={(e) => plan(todo.id, e.target.value)}
                     onBlur={() => setPlanning(null)}
