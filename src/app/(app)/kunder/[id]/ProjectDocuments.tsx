@@ -65,7 +65,7 @@ export function ProjectDocuments({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={tr("Sök dokument…")}
           aria-label={tr("Sök dokument")}
-          className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-primary"
+          className="h-[38px] w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-primary"
         />
       </div>
       {tabs.length > 1 && (

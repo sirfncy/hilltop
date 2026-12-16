@@ -32,7 +32,7 @@ export function ProjectSearchList({ projects, showIcons = true }: { projects: Pr
           autoFocus
           placeholder={tr("Sök kund…")}
           aria-label={tr("Sök kund på namn eller nyckel")}
-          className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-primary"
+          className="h-[38px] w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm outline-none placeholder:text-muted focus:border-primary"
         />
       </label>
       <Segmented

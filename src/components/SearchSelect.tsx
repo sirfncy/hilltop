@@ -113,7 +113,7 @@ export function SearchSelect({
             setQuery("");
           }
         }}
-        className={`w-full truncate border border-line bg-surface pl-9 pr-9 outline-none ${size === "sm" ? "h-8 rounded-md text-sm" : "rounded-lg py-2"} placeholder:text-muted focus:border-primary disabled:text-muted`}
+        className={`w-full truncate border border-line bg-surface pl-9 pr-9 outline-none ${size === "sm" ? "h-8 rounded-md text-sm" : "h-[38px] rounded-lg"} placeholder:text-muted focus:border-primary disabled:text-muted`}
       />
       {value && !disabled && !open && (
         <button

@@ -72,7 +72,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("Sök namn, e-post eller företag")}
             aria-label={tr("Sök användare")}
-            className="w-full rounded-lg border border-line bg-surface py-2 pl-9 pr-3 text-sm outline-none focus:border-primary"
+            className="h-[38px] w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm outline-none focus:border-primary"
           />
         </label>
         <Segmented

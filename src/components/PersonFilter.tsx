@@ -111,7 +111,7 @@ export function TaskSearch({ value, onChange }: { value: string; onChange: (v: s
         onChange={(e) => onChange(e.target.value)}
         placeholder={tr("Sök ärende…")}
         aria-label={tr("Sök ärende på titel eller nyckel")}
-        className="w-52 rounded-md border border-line bg-surface py-1.5 pl-8 pr-2 text-sm outline-none placeholder:text-muted focus:border-primary"
+        className="h-[34px] w-52 rounded-md border border-line bg-surface pl-8 pr-2 text-sm outline-none placeholder:text-muted focus:border-primary"
       />
     </label>
   );

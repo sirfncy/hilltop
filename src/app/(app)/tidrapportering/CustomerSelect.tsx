@@ -118,7 +118,7 @@ export function CustomerSelect({
           if (!open) place(e.currentTarget);
           setOpen(true);
         }}
-        className={`w-full truncate border border-line bg-surface pl-9 pr-3 outline-none placeholder:text-muted focus:border-primary ${size === "sm" ? "h-8 rounded-md text-sm" : "rounded-lg py-2"}`}
+        className={`w-full truncate border border-line bg-surface pl-9 pr-3 outline-none placeholder:text-muted focus:border-primary ${size === "sm" ? "h-8 rounded-md text-sm" : "h-[38px] rounded-lg"}`}
       />
 
       {open &&
