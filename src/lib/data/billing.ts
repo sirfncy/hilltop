@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { projectMoney, subprojectMoney } from "@/lib/data/money";
 import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getAppSettingsRow } from "@/lib/settings";
@@ -170,12 +171,13 @@ function toSummary(r: InvoiceDbRow, meta: Map<string, ProjectMeta>, names: Map<s
 /** Kunder och personer – hämtas en gång per sidvisning och delas av allt som behöver namn och ikoner. */
 const lookups = cache(async () => {
   const supabase = await createClient();
-  const [{ data: projects }, { data: people }] = await Promise.all([
-    supabase.from("projects").select("id, name, code, icon_url, project_manager_id, hourly_rate"),
+  const [{ data: projects }, { data: people }, money] = await Promise.all([
+    supabase.from("projects").select("id, name, code, icon_url, project_manager_id"),
     supabase.from("profiles").select("id, full_name, email, avatar_url"),
+    projectMoney(supabase),
   ]);
   return {
-    meta: new Map(((projects ?? []) as ProjectMeta[]).map((p) => [p.id, { ...p, hourly_rate: numOrNull(p.hourly_rate) }])),
+    meta: new Map(((projects ?? []) as ProjectMeta[]).map((p) => [p.id, { ...p, hourly_rate: money.get(p.id)?.hourly_rate ?? null }])),
     names: new Map((people ?? []).map((p) => [p.id as string, ((p.full_name as string | null) ?? (p.email as string | null)) || null])),
     avatars: new Map((people ?? []).map((p) => [p.id as string, (p.avatar_url as string | null) ?? null])),
   };
@@ -293,8 +295,9 @@ const ENTRY_COLUMNS =
 async function subprojectRates(projectId: string | null): Promise<Map<string, number | null>> {
   if (!projectId) return new Map();
   const supabase = await createClient();
-  const { data } = await supabase.from("subprojects").select("id, hourly_rate").eq("project_id", projectId);
-  return new Map((data ?? []).map((s) => [s.id as string, numOrNull(s.hourly_rate)]));
+  const { data } = await supabase.from("subprojects").select("id").eq("project_id", projectId);
+  const money = await subprojectMoney(supabase, (data ?? []).map((s) => s.id as string));
+  return new Map((data ?? []).map((s) => [s.id as string, money.get(s.id as string)?.hourly_rate ?? null]));
 }
 
 function toEntry(e: EntryDb, projectRate: number | null, subRates: Map<string, number | null>): InvoiceEntry {

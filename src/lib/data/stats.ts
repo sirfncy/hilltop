@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { projectMoney, subprojectMoney } from "@/lib/data/money";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, startOfWeek, toISODate } from "@/lib/week";
 import { sprintRanges, parse, type SprintRow } from "./allocation";
@@ -199,7 +200,10 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
     if (personId) q = q.eq("assignee_id", personId);
     return q.order("id").range(from, to);
   });
-  const subs = supabase.from("subprojects").select("id, project_id, name, hourly_rate, budget").order("name");
+  // Timpris och budget kommer via project_money/subproject_money (kolumnerna går inte att läsa direkt)
+  const subs = Promise.all([supabase.from("subprojects").select("id, project_id, name").order("name"), subprojectMoney(supabase)]).then(([{ data }, money]) => ({
+    data: (data ?? []).map((sp) => ({ ...sp, hourly_rate: money.get(sp.id)?.hourly_rate ?? null, budget: money.get(sp.id)?.budget ?? null })),
+  }));
   // All debiterad tid sedan starten (oavsett period) – för att jämföra mot budget. Bara för projekt som har en budget.
   const allTime = subs.then(({ data }) => {
     const budgeted = (data ?? []).filter((sp) => sp.budget != null).map((sp) => sp.id as string);
@@ -213,7 +217,9 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
     tasks,
     sprintsQ,
     subs,
-    supabase.from("projects").select("id, hourly_rate, billable"),
+    Promise.all([supabase.from("projects").select("id, billable"), projectMoney(supabase)]).then(([{ data }, money]) => ({
+      data: (data ?? []).map((p) => ({ ...p, hourly_rate: money.get(p.id)?.hourly_rate ?? null })),
+    })),
     allTime,
   ]);
   const sprints = (sprintRows ?? []) as SprintRow[];

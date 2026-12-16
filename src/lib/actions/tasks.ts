@@ -3,6 +3,7 @@
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
+import { subprojectMoney } from "@/lib/data/money";
 import { getBoardView } from "@/lib/data/projects";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
@@ -343,7 +344,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
       ? supabase.from("sprints").select("id").eq("project_id", task.project_id).eq("status", "active").maybeSingle()
       : Promise.resolve({ data: null }),
     task.project_id
-      ? supabase.from("subprojects").select(viewerIsCustomer ? "id, project_id, name, active" : "id, project_id, name, active, hourly_rate").eq("project_id", task.project_id).eq("active", true).order("name")
+      ? supabase.from("subprojects").select("id, project_id, name, active").eq("project_id", task.project_id).eq("active", true).order("name")
       : Promise.resolve({ data: [] }),
     supabase.from("task_timers").select("started_at, accumulated_seconds, status").eq("user_id", user.id).eq("task_id", taskId).maybeSingle(),
     // Projektet du senast registrerade tid på hos den här kunden – förväljs nästa gång
@@ -381,6 +382,9 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
 
   const files = (comments ?? []).flatMap((c) => c.comment_attachments as { path: string }[]);
   const urls = new Map<string, string>();
+  // Timpriser hämtas bara för personalen – databasen lämnar aldrig ut dem till kunder
+  const subIds = ((subprojectRows ?? []) as { id: string }[]).map((sp) => sp.id);
+  const subRates = viewerIsCustomer ? new Map() : await subprojectMoney(supabase, subIds);
   if (files.length) {
     const { data: signed } = await supabase.storage
       .from(BUCKET)
@@ -422,7 +426,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     sprint_id: task.sprint_id,
     active_sprint_id: activeSprint?.id ?? null,
     // Kunder får aldrig timpriser (de hämtas inte ens)
-    subprojects: ((subprojectRows ?? []) as { hourly_rate?: number | string | null }[]).map((sp) => ({ ...sp, hourly_rate: sp.hourly_rate == null ? null : Number(sp.hourly_rate) })) as Subproject[],
+    subprojects: ((subprojectRows ?? []) as { id: string }[]).map((sp) => ({ ...sp, hourly_rate: subRates.get(sp.id)?.hourly_rate ?? null })) as Subproject[],
     last_subproject_id: ((subprojectRows ?? []) as unknown as { id: string }[]).some((sp) => sp.id === lastEntry?.subproject_id) ? (lastEntry?.subproject_id ?? null) : null,
     active_timer: timerRow ? { status: timerRow.status as "running" | "paused", started_at: timerRow.started_at, accumulated_seconds: timerRow.accumulated_seconds } : null,
     reads,

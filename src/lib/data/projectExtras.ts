@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { subprojectMoney } from "@/lib/data/money";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getGoogleAccessToken, listDriveFolder, type DriveFile } from "@/lib/google";
 import type { Person, Sprint, Subproject } from "@/lib/types";
@@ -104,15 +105,16 @@ export async function getSubprojects(projectId: string): Promise<Subproject[]> {
   }
   const supabase = await createClient();
   const { data, error } = await supabase.from("subprojects")
-    .select("id, project_id, name, active, hourly_rate, budget")
+    .select("id, project_id, name, active")
     .eq("project_id", projectId)
     .is("deleted_at", null)
     .order("name");
   if (error) console.error("getSubprojects:", error.message);
+  const money = await subprojectMoney(supabase, (data ?? []).map((sp) => sp.id as string));
   return (data ?? []).map((sp) => ({
     ...sp,
-    hourly_rate: sp.hourly_rate == null ? null : Number(sp.hourly_rate),
-    budget: sp.budget == null ? null : Number(sp.budget),
+    hourly_rate: money.get(sp.id)?.hourly_rate ?? null,
+    budget: money.get(sp.id)?.budget ?? null,
   })) as Subproject[];
 }
 

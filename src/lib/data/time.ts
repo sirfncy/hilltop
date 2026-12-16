@@ -1,4 +1,5 @@
 import { createClient, getAuth } from "@/lib/supabase/server";
+import { projectMoney, subprojectMoney } from "@/lib/data/money";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
 import { getRecentMeetings } from "@/lib/google";
@@ -182,15 +183,17 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   // visas det ändå i tidpanelen (posten har ärendets namn med sig).
   const since = new Date(Date.now() - DONE_TASKS_DAYS * 86_400_000).toISOString();
   // "*" så att sidan fungerar även innan kolumnen billable finns
-  const [{ data, error }, { data: subRows }] = await Promise.all([
+  const [{ data, error }, { data: subRows }, projMoney, subMoney] = await Promise.all([
     // Pausade projekt går inte att registrera tid på
     supabase
       .from("projects")
-      .select("*, tasks(id, number, title, status)")
+      .select("id, name, code, billable, tasks(id, number, title, status)")
       .neq("status", "pausat")
       .or(`status.neq.done,completed_at.gte.${since},and(completed_at.is.null,updated_at.gte.${since})`, { referencedTable: "tasks" })
       .order("name"),
-    supabase.from("subprojects").select("id, project_id, name, hourly_rate").eq("active", true).order("name"),
+    supabase.from("subprojects").select("id, project_id, name").eq("active", true).order("name"),
+    projectMoney(supabase),
+    subprojectMoney(supabase),
   ]);
   if (error || !data) {
     console.error("getProjectsWithTasks:", error?.message);
@@ -201,10 +204,10 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
     name: p.name,
     code: p.code,
     billable: (p as { billable?: boolean }).billable !== false,
-    hourly_rate: (p as { hourly_rate?: number | string | null }).hourly_rate == null ? null : Number((p as { hourly_rate?: number | string | null }).hourly_rate),
+    hourly_rate: projMoney.get(p.id)?.hourly_rate ?? null,
     subprojects: (subRows ?? [])
       .filter((sp) => sp.project_id === p.id)
-      .map((sp) => ({ id: sp.id, name: sp.name, hourly_rate: sp.hourly_rate == null ? null : Number(sp.hourly_rate) })),
+      .map((sp) => ({ id: sp.id, name: sp.name, hourly_rate: subMoney.get(sp.id)?.hourly_rate ?? null })),
     tasks: ((p.tasks ?? []) as { id: string; number: number | null; title: string; status: string }[])
       .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
       .map((t) => ({

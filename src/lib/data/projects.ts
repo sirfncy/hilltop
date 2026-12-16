@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { createClient, getAuth } from "@/lib/supabase/server";
+import { projectMoney } from "@/lib/data/money";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { DEMO_PEOPLE } from "./people";
 import { supportInfoFromRow } from "@/lib/support";
@@ -65,11 +66,14 @@ export async function getProject(id: string): Promise<Project | null> {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("projects")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data, error }, money] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, name, code, icon_url, status, billable, owner_id, project_manager_id, work_mode, drive_folder_id, drive_folder_name")
+      .eq("id", id)
+      .maybeSingle(),
+    projectMoney(supabase, [id]),
+  ]);
   if (error || !data) {
     if (error) console.error("getProject:", error.message);
     return null;
@@ -87,8 +91,8 @@ export async function getProject(id: string): Promise<Project | null> {
     work_mode: row.work_mode === "continuous" ? "continuous" : "sprint",
     drive_folder_id: (row.drive_folder_id as string | null) ?? null,
     drive_folder_name: (row.drive_folder_name as string | null) ?? null,
-    hourly_rate: row.hourly_rate == null ? null : Number(row.hourly_rate),
-    budget: row.budget == null ? null : Number(row.budget),
+    hourly_rate: money.get(id)?.hourly_rate ?? null,
+    budget: money.get(id)?.budget ?? null,
   };
 }
 

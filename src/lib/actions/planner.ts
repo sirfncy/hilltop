@@ -357,7 +357,7 @@ function checkTimeInput(input: TimeEntryInput): string | null {
 async function timeRow(supabase: Awaited<ReturnType<typeof createClient>>, input: TimeEntryInput) {
   const tr = await getT();
   const [{ data: project }, task, { data: subs }] = await Promise.all([
-    supabase.from("projects").select("*").eq("id", input.projectId).maybeSingle(),
+    supabase.from("projects").select("billable").eq("id", input.projectId).maybeSingle(),
     input.taskId ? supabase.from("tasks").select("project_id").eq("id", input.taskId).maybeSingle() : null,
     supabase.from("subprojects").select("id").eq("project_id", input.projectId).eq("active", true),
   ]);
