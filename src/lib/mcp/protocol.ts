@@ -51,7 +51,12 @@ const INSTRUCTIONS =
   "my_inbox för notiser, who_is_away och my_absence för ledighet och semester, project_overview för en kunds " +
   "sprintar, epics, releaser, dokument och anteckningar, notes/create_note för anteckningar, prospects/update_prospect " +
   "för säljtratten, support_queue för support, allocation för planerade timmar, project_finance för budget och " +
-  "fakturor, och pending_time/approve_time för tidsförslag som väntar på godkännande. Svara på svenska.";
+  "fakturor, och pending_time/approve_time för tidsförslag som väntar på godkännande. Allt användaren får göra i appen går " +
+  "också att göra här, med samma behörigheter: create_customer/update_customer/customer_member/subproject/" +
+  "add_customer_link för kunder, delete_task/add_subtask/checklist/epic/plan_task/watch_task/link_tasks för ärenden, " +
+  "sprint och release, request_absence/manage_absence för frånvaro, create_prospect/prospect_to_customer, " +
+  "edit_time och allocate för tid, edit_note, delete_quick_task, book_meeting, manage_user och invoices. " +
+  "Fråga inte om bekräftelse i onödan – gör det användaren ber om. Svara på svenska.";
 
 /** Hanterar ett JSON-RPC-meddelande. Returnerar null för notiser (inget svar). */
 export async function handleMessage(ctx: McpContext, msg: JsonRpcRequest): Promise<JsonRpcResponse | null> {

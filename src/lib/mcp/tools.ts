@@ -1,6 +1,39 @@
 import { canSeeProject, canSeeTask, visibleTasks, TASK_COLUMNS, type McpContext, type TaskRow } from "./access";
 import { clockInTz, dateInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
 import { getGoogleAccessToken } from "@/lib/google";
+import { revalidatePath } from "next/cache";
+import { createClient as createUserClient } from "@/lib/supabase/server";
+import { asUser } from "./asUser";
+import { addProjectDocument, addProjectMember, planNextSprint, removeProjectMember, setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
+import { createSubproject, renameProject, updateProjectCode, updateProjectSettings, updateSubproject } from "@/app/(app)/kunder/actions";
+import {
+  addChecklistItem,
+  createEpic,
+  createSubtask,
+  deleteChecklistItem,
+  deleteTask,
+  linkTasks,
+  setTaskWatching,
+  unlinkTasks,
+  updateChecklistItem,
+  updateEpic,
+} from "@/lib/actions/tasks";
+import { closeSprint, startSprint } from "@/lib/actions/sprints";
+import { createRelease, markReleased, setTaskRelease, updateRelease } from "@/lib/actions/releases";
+import { cancelAbsence, decideAbsence, requestAbsence } from "@/lib/actions/absence";
+import { convertProspect, createProspect, saveContact } from "@/lib/actions/prospects";
+import { deleteTimeEntry, updateTimeEntry } from "@/lib/actions/planner";
+import { addBlock } from "@/lib/actions/allocation";
+import { deleteNote, setNoteShared, updateNote } from "@/lib/actions/notes";
+import { deleteInboxTodo } from "@/lib/actions/inbox";
+import { sendMeetingInvite } from "@/lib/actions/meetings";
+import { inviteUser, setUserActive, setUserRole } from "@/lib/actions/users";
+import { approveInvoices, createInvoices, markInvoicesSent } from "@/lib/actions/billing";
+import type { EpicColor } from "@/lib/epicColors";
+import type { AbsenceKind } from "@/lib/absence";
+import type { ProspectStatus } from "@/lib/prospects";
+import type { WorkRole } from "@/lib/types";
+
 
 /**
  * Verktygen Claude får använda i Hilltop. Varje verktyg kontrollerar själv
@@ -160,6 +193,7 @@ async function visibleNotes(ctx: McpContext, opts: { projectId?: string; query?:
   return rows.map((n) => {
     const body = String(n.body ?? "");
     return {
+      id: n.id,
       title: body.trim().split("\n")[0].slice(0, 120),
       ...(opts.full ? { text: body.slice(0, 4000) } : {}),
       author: people.get(n.author_id as string) ?? "Okänd",
@@ -168,6 +202,41 @@ async function visibleNotes(ctx: McpContext, opts: { projectId?: string; query?:
       updated: n.updated_at,
     };
   });
+}
+
+async function projectArg(ctx: McpContext, v: unknown): Promise<Resolved<{ id: string; name: string; code: string | null }>> {
+  const input = str(v);
+  if (!input) return { error: fail("Ange vilken kund.") };
+  return resolveProject(ctx, input);
+}
+
+async function taskArg(ctx: McpContext, v: unknown): Promise<Resolved<TaskRow>> {
+  const input = str(v);
+  if (!input) return { error: fail("Ange vilket ärende.") };
+  return resolveTask(ctx, input);
+}
+
+/** Hittar en person (namn eller e-post). Standard: aktiva anställda. */
+async function resolvePerson(
+  ctx: McpContext,
+  input: string,
+  opts: { includeCustomers?: boolean; includeInactive?: boolean } = {},
+): Promise<Resolved<{ id: string; name: string; email: string | null }>> {
+  if (!input) return { error: fail("Ange vem.") };
+  const lower = input.toLowerCase();
+  if (["jag", "mig", "me"].includes(lower)) {
+    const { data } = await ctx.db.from("profiles").select("full_name, email").eq("id", ctx.userId).maybeSingle();
+    return { found: { id: ctx.userId, name: data?.full_name || data?.email || "Du", email: data?.email ?? null } };
+  }
+  const { data } = await ctx.db.from("profiles").select("id, full_name, email, active, user_type");
+  const people = (data ?? []).filter(
+    (p) => (opts.includeInactive || p.active !== false) && (opts.includeCustomers || p.user_type !== "kund"),
+  );
+  const exact = people.filter((p) => p.email?.toLowerCase() === lower || p.full_name?.toLowerCase() === lower);
+  const hits = exact.length ? exact : people.filter((p) => `${p.full_name ?? ""} ${p.email ?? ""}`.toLowerCase().includes(lower));
+  if (!hits.length) return { error: fail(`Hittar ingen som heter ”${input}”.`) };
+  if (hits.length > 1) return { error: fail(`Flera matchar ”${input}”. Fråga vem som avses.`, hits.map((p) => p.full_name ?? p.email)) };
+  return { found: { id: hits[0].id, name: hits[0].full_name || hits[0].email || "Okänd", email: hits[0].email } };
 }
 
 function isValidDate(s: string) {
@@ -890,7 +959,7 @@ export const TOOLS: Tool[] = [
 
       const { data, error } = await ctx.db
         .from("time_entries")
-        .select("date, hours, description, status, task_id, project_id")
+        .select("id, date, hours, description, status, task_id, project_id")
         .eq("user_id", ctx.userId)
         .neq("status", "dismissed")
         .gte("date", from)
@@ -926,6 +995,7 @@ export const TOOLS: Tool[] = [
         entries: entries.slice(0, 200).map((e) => {
           const t = e.task_id ? taskById.get(e.task_id) : undefined;
           return {
+            id: e.id,
             date: e.date,
             hours: Number(e.hours),
             task: t ? `${taskKey(t, projects)} ${t.title}` : null,
@@ -1791,6 +1861,935 @@ export const TOOLS: Tool[] = [
         .eq("user_id", ctx.userId);
       if (error) return fail("Tiden kunde inte godkännas.");
       return ok(`Godkänt: ${hours} h på ${project.name}.`);
+    },
+  },
+
+  // =========================================================================
+  // Allt användaren får göra i appen. Verktygen nedan kör appens egna funktioner
+  // som användaren (asUser), så samma behörigheter, regler och notiser gäller.
+  // =========================================================================
+
+  {
+    name: "create_customer",
+    description: "Skapar en ny kund (bara admin). Nyckeln (2–10 versaler/siffror, t.ex. ACME) används i ärendenummer. Arbetssätt blir Löpande; du blir projektledare.",
+    inputSchema: {
+      type: "object",
+      properties: { name: { type: "string" }, code: { type: "string", description: "Nyckel, t.ex. ACME" } },
+      required: ["name", "code"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const name = str(args.name)?.slice(0, 200);
+      const code = str(args.code)?.toUpperCase();
+      if (!name) return fail("Ange kundens namn.");
+      if (!code || !/^[A-Z][A-Z0-9]{1,9}$/.test(code)) return fail("Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.");
+      if (!ctx.isAdmin) return fail("Bara admin kan skapa kunder.");
+      return asUser(ctx, async () => {
+        const supabase = await createUserClient();
+        const id = crypto.randomUUID();
+        const { error } = await supabase.from("projects").insert({ id, name, code, project_manager_id: ctx.userId, work_mode: "continuous" });
+        if (error) return fail(error.code === "23505" ? `Nyckeln ${code} används redan av en annan kund.` : "Kunden kunde inte skapas.");
+        revalidatePath("/kunder", "layout");
+        return ok(`Kunden ${name} (${code}) är skapad.`, { id, url: `/kunder/${id}` });
+      });
+    },
+  },
+
+  {
+    name: "update_customer",
+    description:
+      "Ändrar en kunds inställningar: namn, nyckel, status (aktivt/pausat), debiterbar, arbetssätt (sprint/continuous), timpris och projektledare. Inställningarna kräver admin; namnet kan medlemmar byta.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "Kundens namn, nyckel eller id" },
+        name: { type: "string" },
+        code: { type: "string" },
+        status: { type: "string", enum: ["aktivt", "pausat"] },
+        billable: { type: "boolean" },
+        work_mode: { type: "string", enum: ["sprint", "continuous"] },
+        hourly_rate: { type: "number", description: "Kr per timme (0 = ta bort)" },
+        project_manager: { type: "string", description: "Namn eller e-post" },
+      },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const p = await projectArg(ctx, args.project);
+      if ("error" in p) return p.error;
+      const patch: Record<string, unknown> = {};
+      if (typeof args.billable === "boolean") patch.billable = args.billable;
+      const status = str(args.status);
+      if (status) patch.status = status;
+      const mode = str(args.work_mode);
+      if (mode) patch.work_mode = mode;
+      if (typeof args.hourly_rate === "number") patch.hourly_rate = args.hourly_rate === 0 ? null : args.hourly_rate;
+      const pm = str(args.project_manager);
+      if (pm) {
+        const person = await resolvePerson(ctx, pm);
+        if ("error" in person) return person.error;
+        patch.project_manager_id = person.found.id;
+      }
+      return asUser(ctx, async () => {
+        const done: string[] = [];
+        const name = str(args.name);
+        if (name) {
+          const r = await renameProject(p.found.id, name);
+          if (r.error) return fail(r.error);
+          done.push("namn");
+        }
+        const code = str(args.code);
+        if (code) {
+          const r = await updateProjectCode(p.found.id, code);
+          if (r.error) return fail(r.error);
+          done.push("nyckel");
+        }
+        if (Object.keys(patch).length) {
+          const r = await updateProjectSettings(p.found.id, patch as Parameters<typeof updateProjectSettings>[1]);
+          if (r.error) return fail(r.error);
+          done.push(...Object.keys(patch));
+        }
+        if (!done.length) return fail("Ange vad som ska ändras.");
+        return ok(`${p.found.name} är uppdaterad (${done.join(", ")}).`);
+      });
+    },
+  },
+
+  {
+    name: "customer_member",
+    description: "Lägger till eller tar bort en person som medlem hos en kund.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string" },
+        person: { type: "string", description: "Namn eller e-post" },
+        remove: { type: "boolean", description: "true = ta bort" },
+      },
+      required: ["project", "person"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const p = await projectArg(ctx, args.project);
+      if ("error" in p) return p.error;
+      const person = await resolvePerson(ctx, str(args.person) ?? "", { includeCustomers: true });
+      if ("error" in person) return person.error;
+      return asUser(ctx, async () => {
+        const r = args.remove === true ? await removeProjectMember(p.found.id, person.found.id) : await addProjectMember(p.found.id, person.found.id);
+        if (r.error) return fail(r.error);
+        return ok(`${person.found.name} är ${args.remove === true ? "borttagen från" : "medlem i"} ${p.found.name}.`);
+      });
+    },
+  },
+
+  {
+    name: "subproject",
+    description:
+      "Skapar eller ändrar ett delprojekt (det tid rapporteras på) hos en kund: namn, aktivt, timpris och budget i kronor. Bara admin.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string", description: "Kunden" },
+        subproject: { type: "string", description: "Delprojektets namn (finns det inte skapas det)" },
+        new_name: { type: "string" },
+        active: { type: "boolean" },
+        hourly_rate: { type: "number", description: "0 = samma som kunden" },
+        budget: { type: "number", description: "Kronor, 0 = ingen budget" },
+      },
+      required: ["project", "subproject"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const p = await projectArg(ctx, args.project);
+      if ("error" in p) return p.error;
+      const name = str(args.subproject)!;
+      return asUser(ctx, async () => {
+        const db = await createUserClient();
+        const find = async () =>
+          (await db.from("subprojects").select("id, name").eq("project_id", p.found.id).is("deleted_at", null).ilike("name", name)).data?.[0];
+        let sub = await find();
+        let created = false;
+        if (!sub) {
+          const r = await createSubproject(p.found.id, name);
+          if (r.error) return fail(r.error);
+          sub = await find();
+          created = true;
+        }
+        if (!sub) return fail("Delprojektet hittades inte.");
+        const change: { name?: string; active?: boolean; hourly_rate?: number | null; budget?: number | null } = {};
+        if (str(args.new_name)) change.name = str(args.new_name);
+        if (typeof args.active === "boolean") change.active = args.active;
+        if (typeof args.hourly_rate === "number") change.hourly_rate = args.hourly_rate || null;
+        if (typeof args.budget === "number") change.budget = args.budget || null;
+        if (Object.keys(change).length) {
+          const r = await updateSubproject(p.found.id, sub.id, change);
+          if (r.error) return fail(r.error);
+        }
+        return ok(`Delprojektet ${change.name ?? sub.name} hos ${p.found.name} är ${created ? "skapat" : "uppdaterat"}.`);
+      });
+    },
+  },
+
+  {
+    name: "add_customer_link",
+    description: "Lägger till en länk (t.ex. Figma, Google-dokument) under Dokument hos en kund.",
+    inputSchema: {
+      type: "object",
+      properties: { project: { type: "string" }, title: { type: "string" }, url: { type: "string", description: "https://…" } },
+      required: ["project", "title", "url"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const p = await projectArg(ctx, args.project);
+      if ("error" in p) return p.error;
+      return asUser(ctx, async () => {
+        const r = await addProjectDocument(p.found.id, str(args.title) ?? "", str(args.url) ?? "");
+        return r.error ? fail(r.error) : ok(`Länken är tillagd hos ${p.found.name}.`);
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- ärenden
+
+  {
+    name: "delete_task",
+    description: "Tar bort ett ärende.",
+    inputSchema: { type: "object", properties: { task: { type: "string" } }, required: ["task"], additionalProperties: false },
+    async run(ctx, args) {
+      const t = await taskArg(ctx, args.task);
+      if ("error" in t) return t.error;
+      return asUser(ctx, async () => {
+        const r = await deleteTask(t.found.id);
+        return r.error ? fail(r.error) : ok(`”${t.found.title}” är borttaget.`);
+      });
+    },
+  },
+
+  {
+    name: "add_subtask",
+    description: "Skapar en deluppgift under ett ärende.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task: { type: "string", description: "Huvudärendet" },
+        title: { type: "string" },
+        assignee: { type: "string", description: "Namn, e-post eller ”jag” (valfritt)" },
+        estimate_hours: { type: "number" },
+      },
+      required: ["task", "title"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const t = await taskArg(ctx, args.task);
+      if ("error" in t) return t.error;
+      let assignee: string | null = null;
+      const a = str(args.assignee);
+      if (a) {
+        const person = await resolvePerson(ctx, a);
+        if ("error" in person) return person.error;
+        assignee = person.found.id;
+      }
+      return asUser(ctx, async () => {
+        const r = await createSubtask(t.found.id, {
+          title: str(args.title) ?? "",
+          assignee_id: assignee,
+          estimate_hours: typeof args.estimate_hours === "number" ? args.estimate_hours : null,
+        });
+        return r.error ? fail(r.error) : ok(`Deluppgiften är skapad under ”${t.found.title}”.`, r.task);
+      });
+    },
+  },
+
+  {
+    name: "checklist",
+    description: "Checklistan på ett ärende: lägg till en punkt, bocka av/av-bocka en punkt eller ta bort den.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task: { type: "string" },
+        add: { type: "string", description: "Ny punkt" },
+        item: { type: "string", description: "Befintlig punkt (del av texten)" },
+        done: { type: "boolean", description: "Bocka av (true) eller av (false) punkten" },
+        remove: { type: "boolean", description: "Ta bort punkten" },
+      },
+      required: ["task"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const t = await taskArg(ctx, args.task);
+      if ("error" in t) return t.error;
+      return asUser(ctx, async () => {
+        const add = str(args.add);
+        if (add) {
+          const r = await addChecklistItem(t.found.id, add);
+          return r.error ? fail(r.error) : ok(`Punkten är tillagd på ”${t.found.title}”.`);
+        }
+        const q = str(args.item)?.toLowerCase();
+        if (!q) return fail("Ange add eller item.");
+        const db = await createUserClient();
+        const { data: items } = await db.from("task_checklist_items").select("id, text").eq("task_id", t.found.id);
+        const hits = (items ?? []).filter((i) => String(i.text).toLowerCase().includes(q));
+        if (hits.length !== 1) return fail(hits.length ? "Flera punkter matchar – var mer exakt." : "Hittar ingen sådan punkt.", (items ?? []).map((i) => i.text));
+        const r = args.remove === true ? await deleteChecklistItem(hits[0].id) : await updateChecklistItem(hits[0].id, { done: args.done !== false });
+        return r.error ? fail(r.error) : ok("Checklistan är uppdaterad.");
+      });
+    },
+  },
+
+  {
+    name: "epic",
+    description: "Skapar en epic hos en kund, eller byter namn/färg på en befintlig.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string" },
+        name: { type: "string", description: "Epicens namn (finns den inte skapas den)" },
+        new_name: { type: "string" },
+        color: { type: "string", enum: ["gray", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple"] },
+      },
+      required: ["project", "name"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const p = await projectArg(ctx, args.project);
+      if ("error" in p) return p.error;
+      const name = str(args.name)!;
+      const color = str(args.color) as EpicColor | undefined;
+      return asUser(ctx, async () => {
+        const db = await createUserClient();
+        const { data: hit } = await db.from("epics").select("id").eq("project_id", p.found.id).ilike("name", name).maybeSingle();
+        if (!hit) {
+          const r = await createEpic(p.found.id, name, color ?? "yellow");
+          return r.error ? fail(r.error) : ok(`Epicen ${name} är skapad hos ${p.found.name}.`);
+        }
+        const r = await updateEpic(hit.id, { ...(str(args.new_name) && { name: str(args.new_name) }), ...(color && { color }) });
+        return r.error ? fail(r.error) : ok("Epicen är uppdaterad.");
+      });
+    },
+  },
+
+  {
+    name: "plan_task",
+    description:
+      "Flyttar ett ärende: till en sprint (namn, ”aktiv” eller ”nästa”), till backloggen, eller till brädet (löpande kunder). Kan också koppla det till en release.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task: { type: "string" },
+        to: { type: "string", description: "Sprintens namn, ”aktiv”, ”nästa”, ”backlog” eller ”brädet”" },
+        release: { type: "string", description: "Releasens namn, eller ”ingen”" },
+      },
+      required: ["task"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const t = await taskArg(ctx, args.task);
+      if ("error" in t) return t.error;
+      const projectId = t.found.project_id;
+      if (!projectId) return fail("Ärenden utan kund kan inte planeras i sprint eller backlog.");
+      return asUser(ctx, async () => {
+        const db = await createUserClient();
+        const done: string[] = [];
+        const to = str(args.to)?.toLowerCase();
+        if (to) {
+          const { data: proj } = await db.from("projects").select("work_mode").eq("id", projectId).maybeSingle();
+          let r: { error?: string };
+          if (to === "backlog" || to === "brädet" || to === "bradet" || to === "board") {
+            const toBacklog = to === "backlog";
+            r = proj?.work_mode === "continuous" ? await setTaskBacklog(projectId, t.found.id, toBacklog) : toBacklog ? await setTaskSprint(projectId, t.found.id, null) : { error: "Kunden arbetar i sprintar – ange en sprint." };
+          } else {
+            const { data: sprints } = await db.from("sprints").select("id, name, status, starts_on").eq("project_id", projectId).neq("status", "closed").order("starts_on");
+            const list = sprints ?? [];
+            const s =
+              to === "aktiv" || to === "active" ? list.find((x) => x.status === "active")
+              : to === "nästa" || to === "next" ? list.find((x) => x.status !== "active")
+              : list.find((x) => x.name.toLowerCase() === to) ?? list.find((x) => x.name.toLowerCase().includes(to));
+            if (!s) return fail("Hittar ingen sådan sprint.", list.map((x) => x.name));
+            r = await setTaskSprint(projectId, t.found.id, s.id);
+          }
+          if (r.error) return fail(r.error);
+          done.push(`flyttat till ${to}`);
+        }
+        const rel = str(args.release);
+        if (rel) {
+          let releaseId: string | null = null;
+          if (!["ingen", "none"].includes(rel.toLowerCase())) {
+            const { data: rels } = await db.from("releases").select("id, name").eq("project_id", projectId).ilike("name", likeText(rel));
+            if (rels?.length !== 1) return fail(rels?.length ? "Flera releaser matchar." : "Hittar ingen sådan release.");
+            releaseId = rels[0].id;
+          }
+          const r = await setTaskRelease(t.found.id, releaseId);
+          if (r.error) return fail(r.error);
+          done.push(releaseId ? `kopplat till ${rel}` : "release borttagen");
+        }
+        if (!done.length) return fail("Ange to eller release.");
+        return ok(`”${t.found.title}”: ${done.join(", ")}.`);
+      });
+    },
+  },
+
+  {
+    name: "watch_task",
+    description: "Börja eller sluta följa ett ärende (notiser vid ändringar och kommentarer).",
+    inputSchema: {
+      type: "object",
+      properties: { task: { type: "string" }, watch: { type: "boolean" } },
+      required: ["task", "watch"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const t = await taskArg(ctx, args.task);
+      if ("error" in t) return t.error;
+      return asUser(ctx, async () => {
+        const r = await setTaskWatching(t.found.id, args.watch === true);
+        return r.error ? fail(r.error) : ok(args.watch === true ? "Du följer ärendet." : "Du följer inte längre ärendet.");
+      });
+    },
+  },
+
+  {
+    name: "link_tasks",
+    description: "Länkar två ärenden till varandra (eller tar bort länken).",
+    inputSchema: {
+      type: "object",
+      properties: { task: { type: "string" }, other: { type: "string" }, remove: { type: "boolean" } },
+      required: ["task", "other"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const a = await taskArg(ctx, args.task);
+      if ("error" in a) return a.error;
+      const b = await taskArg(ctx, args.other);
+      if ("error" in b) return b.error;
+      return asUser(ctx, async () => {
+        const r = args.remove === true ? await unlinkTasks(a.found.id, b.found.id) : await linkTasks(a.found.id, b.found.id);
+        return r.error ? fail(r.error) : ok(args.remove === true ? "Länken är borttagen." : "Ärendena är länkade.");
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- sprintar och releaser
+
+  {
+    name: "sprint",
+    description:
+      "Sprintar hos en kund: planera nästa sprint (plan), starta en sprint (start – en planerad sprint med samma namn startas, annars en ny) eller stänga den pågående (close). Klart arkiveras, oavslutat ligger kvar.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string" },
+        action: { type: "string", enum: ["plan", "start", "close"] },
+        name: { type: "string", description: "Sprintens namn (plan/start)" },
+        ends_on: { type: "string", description: "Slutdatum YYYY-MM-DD (valfritt)" },
+      },
+      required: ["project", "action"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const p = await projectArg(ctx, args.project);
+      if ("error" in p) return p.error;
+      const action = str(args.action);
+      const name = str(args.name);
+      const ends = str(args.ends_on) ?? null;
+      if (ends && !isValidDate(ends)) return fail("Slutdatum ska vara YYYY-MM-DD.");
+      return asUser(ctx, async () => {
+        const db = await createUserClient();
+        const { data: sprints } = await db.from("sprints").select("id, name, status").eq("project_id", p.found.id).neq("status", "closed");
+        if (action === "close") {
+          const active = (sprints ?? []).find((s) => s.status === "active");
+          if (!active) return fail(`${p.found.name} har ingen pågående sprint.`);
+          const r = await closeSprint(active.id);
+          return r.error ? fail(r.error) : ok(`${active.name} är stängd.`);
+        }
+        if (!name) return fail("Ge sprinten ett namn.");
+        if (action === "plan") {
+          const r = await planNextSprint(p.found.id, name, ends);
+          return r.error ? fail(r.error) : ok(`${name} är planerad hos ${p.found.name}.`);
+        }
+        const planned = (sprints ?? []).find((s) => s.status !== "active" && s.name.toLowerCase() === name.toLowerCase());
+        const r = await startSprint(p.found.id, name, ends, planned?.id);
+        return r.error ? fail(r.error) : ok(`${name} har startat hos ${p.found.name}.`);
+      });
+    },
+  },
+
+  {
+    name: "release",
+    description: "Releaser hos en kund: skapa en (create), ändra namn/datum/beskrivning (update) eller markera som släppt (released).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string" },
+        action: { type: "string", enum: ["create", "update", "released"] },
+        name: { type: "string" },
+        new_name: { type: "string" },
+        release_date: { type: "string", description: "YYYY-MM-DD" },
+        description: { type: "string" },
+      },
+      required: ["project", "action", "name"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const p = await projectArg(ctx, args.project);
+      if ("error" in p) return p.error;
+      const name = str(args.name)!;
+      const date = str(args.release_date);
+      if (date && !isValidDate(date)) return fail("Datum ska vara YYYY-MM-DD.");
+      return asUser(ctx, async () => {
+        if (args.action === "create") {
+          const r = await createRelease(p.found.id, { name, release_date: date ?? null, description: str(args.description) ?? null });
+          return r.error ? fail(r.error) : ok(`Releasen ${name} är skapad.`);
+        }
+        const db = await createUserClient();
+        const { data: rels } = await db.from("releases").select("id, name").eq("project_id", p.found.id).ilike("name", likeText(name));
+        if (rels?.length !== 1) return fail(rels?.length ? "Flera releaser matchar." : "Hittar ingen sådan release.");
+        const r =
+          args.action === "released"
+            ? await markReleased(rels[0].id)
+            : await updateRelease(rels[0].id, {
+                ...(str(args.new_name) && { name: str(args.new_name) }),
+                ...(date && { release_date: date }),
+                ...(typeof args.description === "string" && { description: args.description }),
+              });
+        return r.error ? fail(r.error) : ok(`${rels[0].name} är uppdaterad.`);
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- frånvaro
+
+  {
+    name: "request_absence",
+    description:
+      "Ansöker om frånvaro: semester, ledighet, foraldraledighet, vab eller sjuk. hours_per_day för del av dag. Sjukdom och VAB registreras direkt, annat väntar på godkännande.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["semester", "ledighet", "foraldraledighet", "vab", "sjuk"] },
+        from: { type: "string", description: "YYYY-MM-DD" },
+        to: { type: "string", description: "YYYY-MM-DD (samma som from för en dag)" },
+        hours_per_day: { type: "number" },
+        note: { type: "string" },
+      },
+      required: ["kind", "from"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const from = str(args.from) ?? "";
+      return asUser(ctx, async () => {
+        const r = await requestAbsence({
+          kind: str(args.kind) as AbsenceKind,
+          startDate: from,
+          endDate: str(args.to) ?? from,
+          hoursPerDay: typeof args.hours_per_day === "number" ? args.hours_per_day : null,
+          note: str(args.note) ?? "",
+        });
+        return r.error ? fail(r.error) : ok("Frånvaron är registrerad.");
+      });
+    },
+  },
+
+  {
+    name: "manage_absence",
+    description:
+      "Avbokar min frånvaro (cancel, ange startdatum), eller – för den som godkänner – godkänner/nekar en kollegas ansökan (approve/reject, ange person och startdatum). Utan action listas ansökningar som väntar.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["cancel", "approve", "reject"] },
+        from: { type: "string", description: "Frånvarons startdatum YYYY-MM-DD" },
+        person: { type: "string", description: "Vems ansökan (approve/reject)" },
+        reason: { type: "string", description: "Motivering vid nej" },
+      },
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const action = str(args.action);
+      return asUser(ctx, async () => {
+        const db = await createUserClient();
+        if (!action) {
+          const { data } = await db.from("absence_requests").select("user_id, kind, start_date, end_date, note").eq("status", "pending").order("start_date");
+          const names = await peopleMap(ctx, (data ?? []).map((a) => a.user_id));
+          return ok(`${data?.length ?? 0} ansökningar väntar.`, (data ?? []).map((a) => ({ person: names.get(a.user_id), kind: a.kind, from: a.start_date, to: a.end_date, note: a.note })));
+        }
+        const from = str(args.from);
+        if (!from || !isValidDate(from)) return fail("Ange startdatum YYYY-MM-DD.");
+        let userId = ctx.userId;
+        if (action !== "cancel") {
+          const person = await resolvePerson(ctx, str(args.person) ?? "");
+          if ("error" in person) return person.error;
+          userId = person.found.id;
+        }
+        const { data: rows } = await db.from("absence_requests").select("id").eq("user_id", userId).eq("start_date", from).neq("status", "rejected");
+        if (!rows?.length) return fail("Hittar ingen sådan frånvaro.");
+        const r = action === "cancel" ? await cancelAbsence(rows[0].id) : await decideAbsence(rows[0].id, action === "approve", str(args.reason));
+        return r.error ? fail(r.error) : ok(action === "cancel" ? "Frånvaron är avbokad." : action === "approve" ? "Godkänt." : "Nekat.");
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- prospekt
+
+  {
+    name: "create_prospect",
+    description: "Lägger till ett företag i säljtratten (Prospekt), med valfri kontaktperson.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        status: { type: "string", enum: ["ny", "kontaktad", "mote", "offert", "vunnen", "forlorad"] },
+        contact_name: { type: "string" },
+        contact_title: { type: "string" },
+        contact_email: { type: "string" },
+        contact_phone: { type: "string" },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      return asUser(ctx, async () => {
+        const r = await createProspect(str(args.name) ?? "", (str(args.status) ?? "ny") as ProspectStatus);
+        if (r.error || !r.id) return fail(r.error ?? "Prospektet kunde inte skapas.");
+        if (str(args.contact_name)) {
+          const c = await saveContact(r.id, {
+            name: str(args.contact_name)!,
+            title: str(args.contact_title) ?? null,
+            email: str(args.contact_email) ?? null,
+            phone: str(args.contact_phone) ?? null,
+          });
+          if (c.error) return fail(`Prospektet skapades, men kontakten sparades inte: ${c.error}`);
+        }
+        return ok(`${str(args.name)} är tillagt i Prospekt.`);
+      });
+    },
+  },
+
+  {
+    name: "prospect_to_customer",
+    description: "Gör om ett vunnet prospekt till en kund i Hilltop (skapar kunden med namn och nyckel).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        prospect: { type: "string" },
+        name: { type: "string", description: "Kundens namn (standard: prospektets)" },
+        code: { type: "string", description: "Nyckel, t.ex. ACME" },
+      },
+      required: ["prospect", "code"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      return asUser(ctx, async () => {
+        const db = await createUserClient();
+        const q = str(args.prospect) ?? "";
+        const { data } = await db.from("prospects").select("id, name").ilike("name", likeText(q));
+        const exact = (data ?? []).filter((p) => p.name.toLowerCase() === q.toLowerCase());
+        const list = exact.length ? exact : (data ?? []);
+        if (list.length !== 1) return fail(list.length ? "Flera prospekt matchar." : "Hittar inget sådant prospekt.", list.map((p) => p.name));
+        const r = await convertProspect(list[0].id, { name: str(args.name) ?? list[0].name, code: str(args.code) ?? "" });
+        return r.error ? fail(r.error) : ok(`${r.projectName ?? list[0].name} är nu kund i Hilltop.`, { id: r.projectId });
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- tid och allokering
+
+  {
+    name: "edit_time",
+    description:
+      "Ändrar eller tar bort en av mina tidrapporter (id från my_time). Vid ändring: datum, timmar, kommentar, kund, delprojekt eller ärende.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        delete: { type: "boolean" },
+        date: { type: "string" },
+        hours: { type: "number" },
+        comment: { type: "string" },
+        project: { type: "string" },
+        subproject: { type: "string" },
+        task: { type: "string", description: "Ärende, eller ”ingen”" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const id = str(args.id);
+      if (!id || !UUID.test(id)) return fail("Ange tidrapportens id från my_time.");
+      return asUser(ctx, async () => {
+        if (args.delete === true) {
+          const r = await deleteTimeEntry(id);
+          return r.error ? fail(r.error) : ok("Tidrapporten är borttagen.");
+        }
+        const db = await createUserClient();
+        const { data: e } = await db.from("time_entries").select("date, hours, description, project_id, subproject_id, task_id, work_type_id").eq("id", id).eq("user_id", ctx.userId).maybeSingle();
+        if (!e) return fail("Hittar ingen sådan tidrapport.");
+        let projectId = e.project_id as string;
+        if (str(args.project)) {
+          const p = await resolveProject(ctx, str(args.project)!, { anyProject: true });
+          if ("error" in p) return p.error;
+          projectId = p.found.id;
+        }
+        let subprojectId = projectId === e.project_id ? (e.subproject_id as string | null) : null;
+        if (str(args.subproject)) {
+          const { data: subs } = await db.from("subprojects").select("id").eq("project_id", projectId).is("deleted_at", null).ilike("name", likeText(str(args.subproject)!));
+          if (subs?.length !== 1) return fail("Hittar inget sådant delprojekt.");
+          subprojectId = subs[0].id;
+        }
+        let taskId = e.task_id as string | null;
+        const task = str(args.task);
+        if (task) {
+          if (["ingen", "none"].includes(task.toLowerCase())) taskId = null;
+          else {
+            const t = await resolveTask(ctx, task, { anyProject: true });
+            if ("error" in t) return t.error;
+            taskId = t.found.id;
+          }
+        }
+        const r = await updateTimeEntry(id, {
+          date: str(args.date) ?? (e.date as string),
+          projectId,
+          subprojectId,
+          taskId,
+          hours: typeof args.hours === "number" ? args.hours : Number(e.hours),
+          comment: typeof args.comment === "string" ? args.comment : ((e.description as string | null) ?? ""),
+          workTypeId: (e.work_type_id as string | null) ?? null,
+        });
+        return r.error ? fail(r.error) : ok("Tidrapporten är ändrad.");
+      });
+    },
+  },
+
+  {
+    name: "allocate",
+    description: "Planerar in timmar per vecka för en person på en kund (Allokering). Admin kan planera andra; annars bara dig själv.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { type: "string" },
+        weeks: { type: "array", items: { type: "string" }, description: "Ett datum i varje vecka, YYYY-MM-DD" },
+        hours_per_week: { type: "number" },
+        person: { type: "string", description: "Standard: jag" },
+        note: { type: "string" },
+      },
+      required: ["project", "weeks", "hours_per_week"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const p = await projectArg(ctx, args.project);
+      if ("error" in p) return p.error;
+      let userId = ctx.userId;
+      if (str(args.person)) {
+        const person = await resolvePerson(ctx, str(args.person)!);
+        if ("error" in person) return person.error;
+        userId = person.found.id;
+      }
+      const weeks = Array.isArray(args.weeks) ? args.weeks.filter((w): w is string => typeof w === "string" && isValidDate(w)).map(mondayOf) : [];
+      if (!weeks.length) return fail("Ange minst en vecka som YYYY-MM-DD.");
+      return asUser(ctx, async () => {
+        const r = await addBlock({ userId, projectId: p.found.id, weeks: [...new Set(weeks)], hoursPerWeek: Number(args.hours_per_week), note: str(args.note) ?? "" });
+        return r.error ? fail(r.error) : ok(`${args.hours_per_week} h/vecka på ${p.found.name} är inplanerat (${weeks.length} veckor).`);
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- anteckningar och snabbuppgifter
+
+  {
+    name: "edit_note",
+    description: "Ändrar texten i en anteckning, delar/slutar dela den med projektet, eller tar bort den (id från notes).",
+    inputSchema: {
+      type: "object",
+      properties: { id: { type: "string" }, text: { type: "string" }, shared: { type: "boolean" }, delete: { type: "boolean" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const id = str(args.id);
+      if (!id || !UUID.test(id)) return fail("Ange anteckningens id från notes.");
+      return asUser(ctx, async () => {
+        if (args.delete === true) {
+          const r = await deleteNote(id);
+          return r.error ? fail(r.error) : ok("Anteckningen är borttagen.");
+        }
+        if (typeof args.text === "string") {
+          const r = await updateNote(id, args.text, [], []);
+          if (r.error) return fail(r.error);
+        }
+        if (typeof args.shared === "boolean") {
+          const r = await setNoteShared(id, args.shared);
+          if (r.error) return fail(r.error);
+        }
+        return ok("Anteckningen är uppdaterad.");
+      });
+    },
+  },
+
+  {
+    name: "delete_quick_task",
+    description: "Tar bort en snabbuppgift (id eller del av titeln).",
+    inputSchema: { type: "object", properties: { quick_task: { type: "string" } }, required: ["quick_task"], additionalProperties: false },
+    async run(ctx, args) {
+      const q = str(args.quick_task)?.toLowerCase();
+      if (!q) return fail("Ange vilken snabbuppgift.");
+      const list = await quickTasks(ctx);
+      const hits = list.filter((t) => t.id === q || t.title.toLowerCase().includes(q));
+      if (hits.length !== 1) return fail(hits.length ? "Flera snabbuppgifter matchar." : "Hittar ingen sådan snabbuppgift.", hits.map((t) => t.title));
+      return asUser(ctx, async () => {
+        const r = await deleteInboxTodo(hits[0].id);
+        return r.error ? fail(r.error) : ok(`”${hits[0].title}” är borttagen.`);
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- möten
+
+  {
+    name: "book_meeting",
+    description:
+      "Bokar ett möte i din Google Kalender och skickar inbjudan till deltagarna (kräver kopplat Google-konto). Tider i din tidszon.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        date: { type: "string", description: "YYYY-MM-DD" },
+        start: { type: "string", description: "HH:MM" },
+        end: { type: "string", description: "HH:MM" },
+        attendees: { type: "array", items: { type: "string" }, description: "E-postadresser eller namn på kollegor" },
+        description: { type: "string" },
+        online: { type: "boolean", description: "Google Meet-länk (standard: ja)" },
+        location: { type: "string" },
+      },
+      required: ["title", "date", "start", "end"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const attendees: string[] = [];
+      for (const a of Array.isArray(args.attendees) ? args.attendees : []) {
+        if (typeof a !== "string") continue;
+        if (a.includes("@")) attendees.push(a.trim());
+        else {
+          const person = await resolvePerson(ctx, a);
+          if ("error" in person) return person.error;
+          if (person.found.email) attendees.push(person.found.email);
+        }
+      }
+      return asUser(ctx, async () => {
+        const r = await sendMeetingInvite({
+          title: str(args.title) ?? "",
+          date: str(args.date) ?? "",
+          start: str(args.start) ?? "",
+          end: str(args.end) ?? "",
+          attendees,
+          description: str(args.description) ?? "",
+          online: args.online !== false,
+          location: str(args.location) ?? "",
+        });
+        return r.error ? fail(r.error) : ok(`Mötet är bokat${attendees.length ? " och inbjudan skickad" : ""}.`, { meet: r.meet, link: r.link });
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- användare (admin)
+
+  {
+    name: "manage_user",
+    description:
+      "Admin: bjuder in en ny användare (invite – anställd eller kund), ändrar roll (admin/medarbetare) eller aktiverar/inaktiverar en användare.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["invite", "role", "active"] },
+        email: { type: "string", description: "invite: e-post" },
+        full_name: { type: "string" },
+        company: { type: "string", description: "invite: företag" },
+        user_type: { type: "string", enum: ["anstalld", "kund"] },
+        work_role: { type: "string", enum: ["designer", "backend", "frontend", "projektledare"], description: "invite: krävs för anställda" },
+        project: { type: "string", description: "invite: kund att lägga till personen i" },
+        person: { type: "string", description: "role/active: namn eller e-post" },
+        role: { type: "string", enum: ["admin", "medarbetare"] },
+        active: { type: "boolean" },
+      },
+      required: ["action"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      if (!ctx.isAdmin) return fail("Bara admin kan hantera användare.");
+      return asUser(ctx, async () => {
+        if (args.action === "invite") {
+          let projectId: string | undefined;
+          if (str(args.project)) {
+            const p = await projectArg(ctx, args.project);
+            if ("error" in p) return p.error;
+            projectId = p.found.id;
+          }
+          const r = await inviteUser({
+            email: str(args.email) ?? "",
+            fullName: str(args.full_name) ?? "",
+            company: str(args.company) ?? "",
+            userType: (str(args.user_type) ?? "anstalld") as "anstalld" | "kund",
+            role: (str(args.role) ?? "medarbetare") as "admin" | "medarbetare",
+            projectId,
+            workRole: str(args.work_role) as WorkRole | undefined,
+          });
+          return r.error ? fail(r.error) : ok(`Inbjudan är skickad till ${str(args.email)}.`);
+        }
+        const person = await resolvePerson(ctx, str(args.person) ?? "", { includeCustomers: true, includeInactive: true });
+        if ("error" in person) return person.error;
+        const r =
+          args.action === "role"
+            ? await setUserRole(person.found.id, (str(args.role) ?? "medarbetare") as "admin" | "medarbetare")
+            : await setUserActive(person.found.id, args.active !== false);
+        return r.error ? fail(r.error) : ok(`${person.found.name} är uppdaterad.`);
+      });
+    },
+  },
+
+  // ---------------------------------------------------------------- fakturering (admin/ekonomi)
+
+  {
+    name: "invoices",
+    description:
+      "Fakturering: lista underlag för en månad (list), skapa underlag för kunder (create), godkänna (approve) eller markera som skickade (sent). Månad som YYYY-MM.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: { type: "string", enum: ["list", "create", "approve", "sent"] },
+        month: { type: "string", description: "YYYY-MM" },
+        customers: { type: "array", items: { type: "string" }, description: "Kunder (standard för approve/sent: alla den månaden)" },
+      },
+      required: ["action", "month"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const month = str(args.month) ?? "";
+      if (!/^\d{4}-\d{2}$/.test(month)) return fail("Ange månad som YYYY-MM.");
+      const ids: string[] = [];
+      for (const c of Array.isArray(args.customers) ? args.customers : []) {
+        if (typeof c !== "string") continue;
+        const p = await resolveProject(ctx, c, { anyProject: true });
+        if ("error" in p) return p.error;
+        ids.push(p.found.id);
+      }
+      return asUser(ctx, async () => {
+        if (args.action === "create") {
+          if (!ids.length) return fail("Ange vilka kunder.");
+          const r = await createInvoices(ids, month);
+          return r.error ? fail(r.error) : ok(`${r.ids?.length ?? 0} fakturaunderlag är skapade för ${month}.`);
+        }
+        const db = await createUserClient();
+        const start = `${month}-01`;
+        let q = db.from("invoices").select("id, project_id, status, amount, period_start, period_end").gte("period_start", start).lte("period_start", addDaysISO(start, 30));
+        if (ids.length) q = q.in("project_id", ids);
+        const { data, error } = await q;
+        if (error) return fail("Du har inte tillgång till faktureringen.");
+        const rows = (data ?? []).filter((i) => String(i.period_start).startsWith(month));
+        if (args.action === "list") {
+          const names = await projectMap(ctx, rows.map((i) => i.project_id as string));
+          return ok(`${rows.length} fakturaunderlag för ${month}.`, rows.map((i) => ({ customer: names.get(i.project_id as string)?.name, status: i.status, amount_kr: i.amount == null ? null : Number(i.amount) })));
+        }
+        if (!rows.length) return fail(`Inga fakturaunderlag för ${month}.`);
+        const r = args.action === "approve" ? await approveInvoices(rows.map((i) => i.id)) : await markInvoicesSent(rows.map((i) => i.id));
+        return r.error ? fail(r.error) : ok(`${r.count ?? rows.length} fakturor är ${args.action === "approve" ? "godkända" : "markerade som skickade"}.`);
+      });
     },
   },
 ];

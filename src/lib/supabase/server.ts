@@ -4,9 +4,17 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { isInPrivateScope } from "@/lib/privateCache";
 import { supabaseAnonKey, supabaseUrl } from "./config";
+import { actingClient } from "./actAs";
 
 /** Supabase-klient för serverkomponenter, server actions och route handlers. */
 export async function createClient() {
+  // Claude-kopplingen kör appens actions som användaren (se actAs.ts)
+  const acting = actingClient();
+  if (acting) return acting as unknown as Awaited<ReturnType<typeof cookieClient>>;
+  return cookieClient();
+}
+
+async function cookieClient() {
   // Data från databasen hämtas per besök, aldrig vid bygget eller i en förhämtad sidram. Undantag: sidor med
   // privat cache (src/lib/privateCache.ts), där connection() inte är tillåten – där räcker kakorna.
   if (!isInPrivateScope()) await connection();
