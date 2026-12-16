@@ -56,6 +56,7 @@ export async function sendMeetingInvite(input: MeetingInput): Promise<{ error?: 
 
   const start = await localISO(input.date, input.start);
   const end = await localISO(input.date, input.end);
+  if (Date.parse(start) < Date.now() - 15 * 60_000) return { error: tr("Tiden har redan passerat. Välj en senare tid.") };
   // Ett rum får aldrig dubbelbokas: kolla igen precis före bokningen, ifall någon hann före
   if (!input.online && input.room) {
     const busy = await getBusy([input.room.id], start, end);

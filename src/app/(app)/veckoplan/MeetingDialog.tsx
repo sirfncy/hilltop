@@ -9,8 +9,13 @@ import type { MeetingRoom } from "@/lib/google";
 import type { Person } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { todayInTz, zonedToUtc } from "@/lib/timezone";
 
 type Tr = (text: string, vars?: Record<string, string | number>) => string;
+
+/** Har mötets start redan passerat? Pågående kvart räknas inte som passerad. */
+const hasPassed = (date: string, start: string, tz: string) => Date.parse(zonedToUtc(date, start, tz)) < Date.now() - 15 * 60_000;
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
@@ -32,6 +37,7 @@ export function MeetingDialog({
   onClose: () => void;
 }) {
   const tr = useT();
+  const tz = useTimeZone();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(defaultDate);
   const [start, setStart] = useState(defaultStart ?? "10:00");
@@ -159,6 +165,7 @@ export function MeetingDialog({
             className="mt-4 space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
+              if (hasPassed(date, start, tz)) return setError(tr("Tiden har redan passerat. Välj en senare tid."));
               startTransition(async () => {
                 const res = await sendMeetingInvite({
                   title,
@@ -182,7 +189,7 @@ export function MeetingDialog({
             <div className="grid grid-cols-[1fr_auto_auto] gap-2">
               <label className="text-xs text-ink-2">
                 {tr("Dag")}
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
+                <input type="date" min={todayInTz(tz)} value={date} onChange={(e) => setDate(e.target.value)} className={field} />
               </label>
               <label className="text-xs text-ink-2">
                 {tr("Från")}

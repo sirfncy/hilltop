@@ -15,7 +15,7 @@ import { ABSENCE_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
 import { MeetingDialog } from "./MeetingDialog";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
-import { clockInTz, zonedToUtc } from "@/lib/timezone";
+import { clockInTz, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useT } from "@/components/LocaleProvider";
@@ -48,6 +48,27 @@ function clock(iso: string, tz: string) {
 const pad = (n: number) => String(n).padStart(2, "0");
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const fromMin = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+
+/**
+ * Tidigaste tid (minuter efter midnatt) som går att lägga in något på en dag: hela dagen för
+ * kommande dagar (0), pågående kvart idag, ingenting (Infinity) för dagar som har passerat.
+ * Uppdateras varje halvminut. null innan klockan är läst (första renderingen).
+ */
+function useEarliest() {
+  const tz = useTimeZone();
+  const [now, setNow] = useState<{ date: string; min: number } | null>(null);
+  useEffect(() => {
+    const tick = () => setNow({ date: todayInTz(tz), min: toMin(clockInTz(new Date(), tz)) });
+    tick();
+    const timer = setInterval(tick, 30_000);
+    return () => clearInterval(timer);
+  }, [tz]);
+  return (date: string) => {
+    if (!now || date > now.date) return 0;
+    if (date < now.date) return Infinity;
+    return Math.floor(now.min / 15) * 15;
+  };
+}
 /** "08:45" → 8,75 */
 const toHours = (time: string) => {
   const [h, m] = time.split(":").map(Number);
@@ -123,6 +144,7 @@ export function WeekView({
   const [draft, setDraft] = useState<Draft | null>(null);
   // Den markerade tiden ligger kvar i kalendern medan man väljer vad som ska läggas in
   const selection = chooser ?? meeting ?? (draft && !draft.todo ? draft : null);
+  const earliest = useEarliest();
   const [, startTransition] = useTransition();
   // Mobil: en dag i taget – idag om den finns i veckan, annars måndag
   const [mobileDay, setMobileDay] = useState(() => (days.some((d) => d.iso === todayISO) ? todayISO : days[0]?.iso));
@@ -324,7 +346,7 @@ export function WeekView({
               ))}
             </div>
             {days.map((d) => (
-              <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} selected={selection?.date === d.iso ? selection : null} onPick={(from, to) => setChooser({ date: d.iso, start: toTime(from), end: toTime(to) })}>
+              <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} selected={selection?.date === d.iso ? selection : null} minHour={earliest(d.iso) / 60} onPick={(from, to) => setChooser({ date: d.iso, start: toTime(from), end: toTime(to) })}>
                 {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
                   const top = (startH - START_HOUR) * HOUR_PX;
                   const height = Math.max((endH - startH) * HOUR_PX, 24);
@@ -419,12 +441,30 @@ const QUARTER = 0.25;
  * En dag i tidsrutnätet. Tryck på tom yta väljer en kvart; håll inne och dra för att göra tiden längre
  * (uppåt eller nedåt, i kvartar). När man släpper får man välja vad som ska läggas in.
  */
-function DayColumn({ children, onPick, selected, today, locale, className = "" }: { children: React.ReactNode; onPick: (from: number, to: number) => void; selected?: { start: string; end: string } | null; today?: boolean; locale: Locale; className?: string }) {
+function DayColumn({
+  children,
+  onPick,
+  selected,
+  minHour = 0,
+  today,
+  locale,
+  className = "",
+}: {
+  children: React.ReactNode;
+  onPick: (from: number, to: number) => void;
+  selected?: { start: string; end: string } | null;
+  /** Tid som redan har passerat går inte att välja (Infinity = hela dagen) */
+  minHour?: number;
+  today?: boolean;
+  locale: Locale;
+  className?: string;
+}) {
+  const first = Math.max(START_HOUR, minHour);
   const [drag, setDrag] = useState<{ anchor: number; from: number; to: number } | null>(null);
   const quarterAt = (e: React.PointerEvent<HTMLDivElement>) => {
     const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
     const q = START_HOUR + Math.floor(y / (HOUR_PX * QUARTER)) * QUARTER;
-    return Math.min(Math.max(q, START_HOUR), END_HOUR - QUARTER);
+    return Math.min(Math.max(q, first), END_HOUR - QUARTER);
   };
   // Det man drar just nu, annars tiden man valt (ligger kvar medan dialogen är öppen)
   const shown = drag ?? (selected ? { from: toHours(selected.start), to: toHours(selected.end) } : null);
@@ -436,7 +476,9 @@ function DayColumn({ children, onPick, selected, today, locale, className = "" }
       className={`relative cursor-pointer select-none border-l border-line ${today ? "bg-subtle/50" : ""} ${className}`}
       title={t(locale, "Klicka eller dra för att lägga in något här")}
       onPointerDown={(e) => {
-        if (e.button !== 0 || (e.target as HTMLElement).closest("[data-card]")) return;
+        if (e.button !== 0 || (e.target as HTMLElement).closest("[data-card]") || first >= END_HOUR) return;
+        const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+        if (START_HOUR + y / HOUR_PX < first) return; // passerad tid
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
         const at = quarterAt(e);
@@ -467,6 +509,7 @@ function DayColumn({ children, onPick, selected, today, locale, className = "" }
                 type="button"
                 data-slot
                 tabIndex={i === 0 && part === 0 ? 0 : -1}
+                disabled={at < first}
                 aria-label={`${t(locale, "Lägg in något kl.")} ${label}`}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -479,12 +522,20 @@ function DayColumn({ children, onPick, selected, today, locale, className = "" }
                   const next = slots[slots.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
                   next?.focus();
                 }}
-                className={`block h-1/4 w-full cursor-pointer outline-none hover:bg-subtle/60 focus-visible:bg-primary-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${part === 0.25 ? "border-b border-dashed border-line/50" : ""}`}
+                className={`block h-1/4 w-full cursor-pointer outline-none hover:bg-subtle/60 disabled:cursor-not-allowed disabled:hover:bg-transparent focus-visible:bg-primary-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${part === 0.25 ? "border-b border-dashed border-line/50" : ""}`}
               />
             );
           })}
         </div>
       ))}
+      {first > START_HOUR && (
+        <div
+          aria-hidden
+          title={t(locale, "Tiden har redan passerat")}
+          className="pointer-events-none absolute inset-x-0 top-0 bg-subtle/70"
+          style={{ height: (Math.min(first, END_HOUR) - START_HOUR) * HOUR_PX }}
+        />
+      )}
       {shown && (
         <div
           aria-hidden
@@ -550,6 +601,7 @@ function NewTaskDialog({
   onClose: () => void;
 }) {
   const tz = useTimeZone();
+  const earliest = useEarliest();
   const dialog = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState(draft.date);
   const [start, setStart] = useState(draft.start);
@@ -595,6 +647,7 @@ function NewTaskDialog({
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
+          if (toMin(start) < earliest(date)) return setError(t(locale, "Tiden har redan passerat. Välj en senare tid."));
           if (mode === "existing") {
             if (!picked) return setError(t(locale, "Välj vilket ärende som ska läggas in."));
             const chosen = picked;
@@ -707,8 +760,9 @@ function NewTaskDialog({
                 type="button"
                 role="radio"
                 aria-checked={date === d.iso}
+                disabled={earliest(d.iso) === Infinity}
                 onClick={() => setDate(d.iso)}
-                className={`rounded-lg border py-1.5 text-center ${date === d.iso ? "border-primary bg-primary-soft text-primary" : "border-line text-ink-2 hover:bg-subtle"}`}
+                className={`rounded-lg border py-1.5 text-center disabled:cursor-not-allowed disabled:opacity-40 ${date === d.iso ? "border-primary bg-primary-soft text-primary" : "border-line text-ink-2 hover:bg-subtle"}`}
               >
                 <div className="text-[11px] uppercase tracking-wider">{d.name}</div>
                 <div className="text-sm font-medium">{d.dayOfMonth}</div>

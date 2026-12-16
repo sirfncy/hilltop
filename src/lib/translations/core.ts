@@ -321,4 +321,6 @@ export const core: Record<string, string> = {
   "Det datumet finns inte.": "That date doesn't exist.",
   "Födelsedagen kunde inte sparas.": "The birthday couldn't be saved.",
   "Skriven av Claude": "Written by Claude",
+  "Tiden har redan passerat. Välj en senare tid.": "That time has already passed. Pick a later time.",
+  "Tiden har redan passerat": "That time has already passed",
 };

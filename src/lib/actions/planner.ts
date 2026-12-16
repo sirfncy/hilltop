@@ -188,6 +188,8 @@ function checkSlot(input: { date: string; start_at: string; end_at: string }): s
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return "Välj en dag.";
   if (!input.start_at || !input.end_at) return "Välj start- och sluttid.";
   if (new Date(input.end_at) <= new Date(input.start_at)) return "Sluttiden måste vara efter starttiden.";
+  // Pågående kvart är ok, men inte tid som redan har passerat
+  if (Date.parse(input.start_at) < Date.now() - 15 * 60_000) return "Tiden har redan passerat. Välj en senare tid.";
   return null;
 }
 
