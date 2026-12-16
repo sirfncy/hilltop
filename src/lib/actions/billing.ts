@@ -176,7 +176,7 @@ export async function addInvoiceRow(invoiceId: string, row: RowInput): Promise<R
   if (!clean) return { error: tr("Fyll i text, antal och pris.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const { supabase } = await client();
-  const { error } = await supabase.from("invoice_rows").insert({ invoice_id: invoiceId, kind: "manual", position: 1000 + Date.now() % 100000, ...clean });
+  const { error } = await supabase.from("invoice_rows").insert({ invoice_id: invoiceId, kind: "manual", position: Math.floor(Date.now() / 1000), ...clean });
   refresh(invoiceId);
   return fail(error, "Raden kunde inte sparas.");
 }

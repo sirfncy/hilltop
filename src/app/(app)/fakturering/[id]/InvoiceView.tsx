@@ -11,6 +11,8 @@ import { Notice } from "@/components/Notice";
 import { Spinner } from "@/components/Spinner";
 import { DatePicker } from "@/components/DatePicker";
 import { dateLocale } from "@/lib/i18n";
+import { formatInTz } from "@/lib/timezone";
+import { useTimeZone } from "@/components/TimeZoneProvider";
 import {
   dueDate,
   formatHoursBilling,
@@ -281,7 +283,7 @@ export function InvoiceView({
             <Preview inv={inv} vat={vat} todayISO={todayISO} />
           ) : (
             <>
-              <Rows inv={inv} run={run} draft={draft} vat={vat} previous={previous} />
+              <Rows inv={inv} run={run} pending={pending} draft={draft} vat={vat} previous={previous} />
               <Entries inv={inv} run={run} draft={draft} />
               {draft && inv.held.length > 0 && <Held inv={inv} run={run} />}
             </>
@@ -422,7 +424,7 @@ function Preview({ inv, vat, todayISO }: { inv: InvoiceDetail; vat: number; toda
 
 /* ───────────────────────── Fakturarader ───────────────────────── */
 
-function Rows({ inv, run, draft, vat, previous }: { inv: InvoiceDetail; run: Run; draft: boolean; vat: number; previous: PreviousInvoice | null }) {
+function Rows({ inv, run, pending, draft, vat, previous }: { inv: InvoiceDetail; run: Run; pending: boolean; draft: boolean; vat: number; previous: PreviousInvoice | null }) {
   const tr = useT();
   const locale = useLocale();
   const [editing, setEditing] = useState<string | null>(null);
@@ -464,6 +466,7 @@ function Rows({ inv, run, draft, vat, previous }: { inv: InvoiceDetail; run: Run
                 <tr key={r.id} className="border-b border-line bg-subtle/50">
                   <td colSpan={5} className="px-4 py-3 sm:px-5">
                     <RowForm
+                      busy={pending}
                       initial={r}
                       onCancel={() => setEditing(null)}
                       onSave={(row) => run(() => updateInvoiceRow(inv.id, r.id, row), () => setEditing(null))}
@@ -513,7 +516,7 @@ function Rows({ inv, run, draft, vat, previous }: { inv: InvoiceDetail; run: Run
       {draft && (
         <div className="border-t border-line px-4 py-3 sm:px-5">
           {adding ? (
-            <RowForm onCancel={() => setAdding(false)} onSave={(row) => run(() => addInvoiceRow(inv.id, row), () => setAdding(false))} />
+            <RowForm busy={pending} onCancel={() => setAdding(false)} onSave={(row) => run(() => addInvoiceRow(inv.id, row), () => setAdding(false))} />
           ) : (
             <button type="button" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-sm text-primary hover:underline">
               <Plus size={14} />
@@ -565,7 +568,7 @@ function RowActions({ onEdit, onDelete, name }: { onEdit: () => void; onDelete: 
 }
 
 /** Egen rad: text, antal, enhet och pris. Negativt pris = rabatt. */
-function RowForm({ initial, onSave, onCancel }: { initial?: InvoiceRow; onSave: (row: { description: string; quantity: number; unit: string; unit_price: number }) => void; onCancel: () => void }) {
+function RowForm({ initial, busy, onSave, onCancel }: { initial?: InvoiceRow; busy: boolean; onSave: (row: { description: string; quantity: number; unit: string; unit_price: number }) => void; onCancel: () => void }) {
   const tr = useT();
   const [description, setDescription] = useState(initial?.description ?? "");
   const [quantity, setQuantity] = useState(initial ? String(initial.quantity).replace(".", ",") : "1");
@@ -579,7 +582,7 @@ function RowForm({ initial, onSave, onCancel }: { initial?: InvoiceRow; onSave: 
       className="grid grid-cols-[1fr_5rem_4.5rem] gap-2 sm:grid-cols-[1fr_5rem_4.5rem_7.5rem_auto]"
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) onSave({ description, quantity: n(quantity), unit, unit_price: n(price) });
+        if (valid && !busy) onSave({ description, quantity: n(quantity), unit, unit_price: n(price) });
       }}
     >
       <input autoFocus value={description} onChange={(e) => setDescription(e.target.value)} placeholder={tr("t.ex. Fast pris – underhåll december")} aria-label={tr("Beskrivning")} className={`${field} col-span-3 sm:col-span-1`} />
@@ -596,7 +599,7 @@ function RowForm({ initial, onSave, onCancel }: { initial?: InvoiceRow; onSave: 
         <button type="button" onClick={onCancel} aria-label={tr("Avbryt")} title={tr("Avbryt")} className="grid size-8 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink">
           <X size={15} />
         </button>
-        <button type="submit" disabled={!valid} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
+        <button type="submit" disabled={!valid || busy} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink">
           {tr("Spara")}
         </button>
       </span>
@@ -880,6 +883,12 @@ function Details({ inv, run, draft, todayISO, onSettings }: { inv: InvoiceDetail
 /** Textfält som sparas när man lämnar det. */
 function TextField({ label, value, disabled, multiline = false, onSave }: { label: string; value: string | null; disabled: boolean; multiline?: boolean; onSave: (v: string | null) => void }) {
   const [text, setText] = useState(value ?? "");
+  // Följer med när värdet ändras utifrån (t.ex. "Uppdatera underlag" eller en sparning som inte gick igenom)
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setText(value ?? "");
+  }
   const cls = "w-full rounded-lg border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-primary disabled:bg-subtle disabled:text-ink-2";
   const blur = () => {
     const next = text.trim() || null;
@@ -901,7 +910,8 @@ function History({ inv }: { inv: InvoiceDetail }) {
   const tr = useT();
   const locale = useLocale();
   const loc = dateLocale(locale);
-  const when = (iso: string) => new Date(iso).toLocaleString(loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const tz = useTimeZone();
+  const when = (iso: string) => formatInTz(iso, tz, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, loc);
   const items = [
     { label: tr("Skapad"), at: inv.created_at, by: null as string | null },
     ...(inv.approved_at ? [{ label: tr("Godkänd"), at: inv.approved_at, by: inv.approved_by_name }] : []),

@@ -123,8 +123,9 @@ export async function saveSprintPrep(
 
   let id = sprintId;
   if (id) {
-    const { error } = await supabase.from("sprints").update({ name: name.trim(), ends_on: endsOn }).eq("id", id).eq("status", "planned");
-    if (error) return { error: tr("Sprinten kunde inte sparas.") };
+    // Har någon hunnit starta sprinten (eller hör den till ett annat projekt) rörs inga ärenden
+    const { data: saved, error } = await supabase.from("sprints").update({ name: name.trim(), ends_on: endsOn }).eq("id", id).eq("project_id", projectId).eq("status", "planned").select("id");
+    if (error || !saved?.length) return { error: tr("Sprinten kunde inte sparas.") };
   } else {
     const { data, error } = await supabase
       .from("sprints")

@@ -37,9 +37,12 @@ export async function planNextSprint(projectId: string, name: string, endsOn: st
 export async function updatePlannedSprint(sprintId: string, change: { name?: string; ends_on?: string | null }): Promise<Result> {
   const tr = await getT();
   if (change.name !== undefined && !change.name.trim()) return { error: tr("Sprinten måste ha ett namn.") };
+  if (change.ends_on && !/^\d{4}-\d{2}-\d{2}$/.test(change.ends_on)) return { error: tr("Ogiltigt slutdatum.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
-  const { data, error } = await supabase.from("sprints").update(change).eq("id", sprintId).eq("status", "planned").select("id");
+  // Bara namn och slutdatum får ändras här – inget annat som råkar följa med i anropet (t.ex. status)
+  const patch = { ...(change.name !== undefined && { name: change.name.trim() }), ...(change.ends_on !== undefined && { ends_on: change.ends_on }) };
+  const { data, error } = await supabase.from("sprints").update(patch).eq("id", sprintId).eq("status", "planned").select("id");
   // Inga rader = databasen nekade (t.ex. inte behörig) – säg det i stället för att låtsas att det sparades
   return error || !data?.length ? { error: tr("Sprinten kunde inte sparas.") } : {};
 }

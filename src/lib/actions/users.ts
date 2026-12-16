@@ -211,7 +211,12 @@ export async function setUserActive(userId: string, active: boolean): Promise<Re
   if (error) return { error: /minst en admin/i.test(error.message) ? tr("Det måste alltid finnas minst en admin.") : tr("Ändringen kunde inte sparas.") };
   if (serviceConfigured) {
     const { error: banError } = await createServiceClient().auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" });
-    if (banError) console.error("setUserActive ban:", banError.message);
+    if (banError) {
+      // Utan spärren kan personen fortfarande logga in – säg hellre att det inte gick än att visa hen som borttagen
+      console.error("setUserActive ban:", banError.message);
+      await supabase.from("profiles").update({ active: !active }).eq("id", userId);
+      return { error: tr("Ändringen kunde inte sparas.") };
+    }
   }
   if (!active) await supabase.from("project_members").delete().eq("user_id", userId);
   refresh();

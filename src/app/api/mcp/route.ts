@@ -39,7 +39,8 @@ export async function POST(request: NextRequest) {
 
   const batch = Array.isArray(body);
   const messages = batch ? (body as unknown[]) : [body];
-  if (!messages.length || !messages.every(isRequest)) {
+  // Ett anrop får inte bära hur många uppdrag som helst (varje uppdrag gör flera databasfrågor)
+  if (!messages.length || messages.length > 50 || !messages.every(isRequest)) {
     return json(rpcError(null, ERR.invalidRequest, "Ogiltigt JSON-RPC-anrop"), 400);
   }
   const firstId = messages[0].id ?? null;
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
   }
 
   const ip = clientIp(request);
-  // Gissning av nycklar: högst 20 felaktiga försök per kvart och IP. Vanlig användning: 600 anrop per minut.
+  // Vanlig användning: högst 600 anrop per minut och IP. Gissning av nycklar: högst 20 felaktiga försök per kvart (nedan).
   if (rateLimited(`mcp-all:${ip}`, 600, 60 * 1000)) return json(rpcError(firstId, ERR.unavailable, "För många anrop. Vänta en stund."), 429);
   const ctx = await authenticate(readToken(request)).catch(() => null);
   if (!ctx) {

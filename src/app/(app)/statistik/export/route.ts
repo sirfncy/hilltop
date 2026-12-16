@@ -6,8 +6,9 @@ import { todayDateInTz } from "@/lib/timezone";
 import { getT } from "@/lib/locale";
 
 // Text som börjar med = + - @ kan köras som formel i Excel – ett inledande ' gör den till ren text
+// (rena tal, även negativa som "-1234,5", lämnas orörda så att Excel räknar med dem)
 const esc = (raw: string) => {
-  const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const v = /^[=+\-@\t\r]/.test(raw) && !/^-?\d+(,\d+)?$/.test(raw) ? `'${raw}` : raw;
   return /[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 };
 const num = (h: number) => String(Math.round(h * 100) / 100).replace(".", ",");

@@ -90,7 +90,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     return [...rows.values()];
   }
 
-  const { timeRows, te, taskRows, ke, sprints, subRows, rateRows, allTimeRows } = await queries!;
+  const { timeRows, te, taskRows, ke, ae, sprints, subRows, rateRows, allTimeRows } = await queries!;
   const ranges = sprintRanges(sprints, today);
   // Tid på ett utkast räknas inte som fakturerad än. Fakturor man inte får se (andra projektledares kunder)
   // kommer tillbaka utan status – de har passerat granskningen i nästan alla fall och räknas som fakturerade.
@@ -102,8 +102,10 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
   const subRate = new Map((subRows ?? []).filter((sp) => sp.hourly_rate != null).map((sp) => [sp.id as string, Number(sp.hourly_rate)]));
   const subName = new Map((subRows ?? []).map((sp) => [sp.id as string, sp.name as string]));
   const subBudget = new Map((subRows ?? []).filter((sp) => sp.budget != null).map((sp) => [sp.id as string, Number(sp.budget)]));
-  if (te) console.error("getStats time:", te.message);
-  if (ke) console.error("getStats tasks:", ke.message);
+  // Hellre en felsida än summor som ser rätt ut men är för låga
+  if (te) throw new Error(`getStats time: ${te.message}`);
+  if (ke) throw new Error(`getStats tasks: ${ke.message}`);
+  if (ae) throw new Error(`getStats budget: ${ae.message}`);
 
   // Debiterat hittills per projekt (delprojekt) som har en budget
   const spent = new Map<string, number>();
@@ -206,7 +208,7 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
       supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").eq("billable", true).in("subproject_id", budgeted).order("id").range(from, to),
     );
   });
-  const [{ data: timeRows, error: te }, { data: allTasks, error: ke }, { data: sprintRows }, { data: subRows }, { data: rateRows }, { data: allTimeRows }] = await Promise.all([
+  const [{ data: timeRows, error: te }, { data: allTasks, error: ke }, { data: sprintRows }, { data: subRows }, { data: rateRows }, { data: allTimeRows, error: ae }] = await Promise.all([
     time,
     tasks,
     sprintsQ,
@@ -217,7 +219,7 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
   const sprints = (sprintRows ?? []) as SprintRow[];
   const open = new Set(sprints.map((sp) => sp.id));
   const taskRows = allTasks.filter((t) => t.status === "todo" || (t.sprint_id && open.has(t.sprint_id)));
-  return { timeRows, te, taskRows, ke, sprints, subRows, rateRows, allTimeRows };
+  return { timeRows, te, taskRows, ke, ae, sprints, subRows, rateRows, allTimeRows };
 }
 
 /** Månaden (YYYY-MM) som perioden faktureras i – för länken till Fakturering. */

@@ -75,6 +75,9 @@ export function KanbanBoard({
   const [query, setQuery] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
+  // dragover skickas hela tiden medan man drar – rita bara om när målet faktiskt flyttar sig
+  const moveTarget = (columnKey: DropTarget["columnKey"], index: number) =>
+    setTarget((prev) => (prev && prev.columnKey === columnKey && prev.index === index ? prev : { columnKey, index }));
   const [epicFilter, setEpicFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   // Valda personer. Tom = alla. "none" = ej tilldelade.
@@ -408,7 +411,7 @@ export function KanbanBoard({
                 e.preventDefault();
                 // Över tom yta i kolumnen = lägg sist
                 if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.dropzone) {
-                  setTarget({ columnKey: column.key, index: list.length });
+                  moveTarget(column.key, list.length);
                 }
               }}
               onDrop={(e) => {
@@ -437,7 +440,7 @@ export function KanbanBoard({
                       e.stopPropagation();
                       const rect = e.currentTarget.getBoundingClientRect();
                       const after = e.clientY > rect.top + rect.height / 2;
-                      setTarget({ columnKey: column.key, index: after ? i + 1 : i });
+                      moveTarget(column.key, after ? i + 1 : i);
                     }}
                   >
                     {isTarget && target.index === i && <DropLine />}

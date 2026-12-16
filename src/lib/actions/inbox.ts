@@ -215,7 +215,9 @@ export async function setInboxTodoDone(id: string, done: boolean): Promise<Resul
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
   const { data, error } = await supabase.from("inbox_todos").update({ done }).eq("id", id).select("id");
-  return error || !data?.length ? { error: tr("Kunde inte spara.") } : {};
+  if (error || !data?.length) return { error: tr("Kunde inte spara.") };
+  revalidatePath("/mitt-arbete");
+  return {};
 }
 
 export async function deleteInboxTodo(id: string): Promise<Result> {
@@ -224,7 +226,9 @@ export async function deleteInboxTodo(id: string): Promise<Result> {
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
   const { data, error } = await supabase.from("inbox_todos").delete().eq("id", id).select("id");
-  return error || !data?.length ? { error: tr("Kunde inte ta bort.") } : {};
+  if (error || !data?.length) return { error: tr("Kunde inte ta bort.") };
+  revalidatePath("/mitt-arbete");
+  return {};
 }
 
 /** Planerar en sak: gör den till ett ärende i ett projekt (i projektets inkorg) och tar bort den från listan. */

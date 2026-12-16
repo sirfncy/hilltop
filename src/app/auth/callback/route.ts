@@ -29,7 +29,9 @@ export async function GET(request: NextRequest) {
   const hasEmailLogin = user.identities?.some((i) => i.provider === "email") ?? false;
   if (!user.invited_at && !hasEmailLogin) {
     await supabase.auth.signOut();
-    if (serviceConfigured) await createServiceClient().auth.admin.deleteUser(user.id);
+    // Bara ett konto som skapades av just den här inloggningen städas bort – aldrig ett som funnits sedan tidigare
+    const justCreated = Date.now() - new Date(user.created_at).getTime() < 5 * 60 * 1000;
+    if (serviceConfigured && justCreated) await createServiceClient().auth.admin.deleteUser(user.id);
     return fail("inte_inbjuden");
   }
 

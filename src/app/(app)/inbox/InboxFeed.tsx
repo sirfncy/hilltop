@@ -359,13 +359,15 @@ function Shell({
   const toneClass = unreadProp === undefined && ctx?.seen ? TONE.read : tone;
   // En kort fördröjning, så att kort man bara drar musen förbi inte räknas som sedda
   const seenTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const startSeen = () => {
-    if (!unread || !onSeen) return;
-    seenTimer.current = setTimeout(onSeen, 400);
-  };
   const cancelSeen = () => {
     if (seenTimer.current) clearTimeout(seenTimer.current);
     seenTimer.current = null;
+  };
+  // Gäller både mus och tangentbord (fokus), så att även den som tabbar sig fram får korten lästa
+  const startSeen = () => {
+    if (!unread || !onSeen) return;
+    cancelSeen();
+    seenTimer.current = setTimeout(onSeen, 400);
   };
   useEffect(() => cancelSeen, []);
   return (
@@ -373,6 +375,8 @@ function Shell({
       <div
         onMouseEnter={startSeen}
         onMouseLeave={cancelSeen}
+        onFocus={startSeen}
+        onBlur={cancelSeen}
         className={`group/card relative flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-line bg-surface p-4 ${dismiss ? "pr-11 @md:pr-12" : ""} transition-[transform,box-shadow,border-color] duration-1000 ease-[cubic-bezier(0.25,1,0.5,1)] hover:border-line-strong hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:hover:scale-[1.01] @3xl:flex-row @3xl:items-center @md:gap-4 @md:p-5`}
       >
         {dismiss && <div className="absolute right-2 top-2 z-10 @md:right-2.5 @md:top-2.5">{dismiss}</div>}

@@ -246,7 +246,8 @@ export async function stopTaskTimer(taskId: string, subprojectId?: string | null
   }
   const res = await quickLogTime(taskId, hours, subprojectId);
   if (res.error) return res;
-  await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
+  const { error: clearError } = await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
+  if (clearError) console.error("stopTaskTimer:", clearError.message);
   revalidatePath("/tidrapportering");
   return {};
 }
@@ -614,10 +615,13 @@ export async function moveTaskToColumn(taskId: string, columnId: string): Promis
   const { supabase } = await requireUser();
 
   const [{ data: column }, { data: before }] = await Promise.all([
-    supabase.from("board_columns").select("task_status").eq("id", columnId).maybeSingle(),
-    supabase.from("tasks").select("status").eq("id", taskId).maybeSingle(),
+    supabase.from("board_columns").select("task_status, boards(project_id)").eq("id", columnId).maybeSingle(),
+    supabase.from("tasks").select("status, project_id").eq("id", taskId).maybeSingle(),
   ]);
   if (!column) return { error: tr("Kolumnen finns inte.") };
+  // Kolumnen måste höra till ärendets eget projekt – annars försvinner ärendet från sitt bräde
+  const columnProject = (column.boards as unknown as { project_id: string } | null)?.project_id;
+  if (before && columnProject && before.project_id !== columnProject) return { error: tr("Kolumnen finns inte.") };
 
   const { data: last } = await supabase
     .from("tasks")
@@ -732,7 +736,8 @@ export async function createSubtask(
       parent_id: parentId,
       title,
       status: "todo",
-      assignee_id: input.assignee_id ?? user.id,
+      // Inget val = jag själv. "Ingen tilldelad" (null) ska förbli ingen.
+      assignee_id: input.assignee_id === undefined ? user.id : input.assignee_id,
       estimate_hours: input.estimate_hours,
       created_by: user.id,
     })

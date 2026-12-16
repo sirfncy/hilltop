@@ -24,7 +24,7 @@ import { getRecentHits, searchEverything, type SearchCategory, type SearchHit } 
 import { canSee, adminNav, mainNav } from "@/lib/navigation";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
-import { t, type Locale } from "@/lib/i18n";
+import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { openNote } from "@/lib/dockEvents";
 import type { AppRole } from "@/lib/types";
 
@@ -158,7 +158,7 @@ export function SearchMenu({
       title: h.title,
       detail:
         h.category === "meeting" && h.at
-          ? formatInTz(h.at, tz, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, locale === "en" ? "en-GB" : "sv-SE")
+          ? formatInTz(h.at, tz, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, dateLocale(locale))
           : h.detail && h.category === "todo"
             ? t(locale, h.detail)
             : h.detail,

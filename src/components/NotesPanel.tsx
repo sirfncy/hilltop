@@ -281,7 +281,7 @@ function Composer({
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
               e.preventDefault();
-              save();
+              if (!pending) save();
             }
           }}
           people={data?.people ?? []}
@@ -417,7 +417,8 @@ function NoteView({
         const res = await deleteNote(note.id);
         if (res.error) return onError(res.error);
       }
-      savedRef.current.body = ""; // inget att spara när den är borta
+      // Inget att spara när den är borta: markera det som står i fältet som redan sparat
+      savedRef.current.body = latest.current.text.trim();
       onDelete(note.id);
     });
 

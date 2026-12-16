@@ -338,7 +338,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
             autoFocus={autoFocusHours}
             inputMode="decimal"
             onChange={(e) => setHours(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && save()}
+            onKeyDown={(e) => e.key === "Enter" && !pending && save()}
             placeholder="0"
             aria-label={tr("Timmar")}
             className="w-full min-w-0 bg-transparent text-right text-sm tabular-nums outline-none! focus-visible:shadow-none!"

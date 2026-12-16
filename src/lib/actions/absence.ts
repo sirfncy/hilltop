@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { sendEmailsSoon } from "@/lib/email/notifications";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { AbsenceKind } from "@/lib/absence";
@@ -53,6 +54,7 @@ export async function requestAbsence(input: {
     console.error("requestAbsence:", error.message);
     return { error: tr("Ansökan kunde inte skickas.") };
   }
+  sendEmailsSoon(); // notisen om frånvaron mejlas direkt
   revalidatePath("/tidrapportering");
   return {};
 }
@@ -67,6 +69,7 @@ export async function cancelAbsence(id: string): Promise<Result> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("absence_requests").delete().eq("id", id).select("id");
   if (error || !data?.length) return { error: tr("Den kunde inte tas bort – bara väntande, sjuk- och VAB-anmälningar går att ta bort.") };
+  sendEmailsSoon(); // notisen om frånvaron mejlas direkt
   revalidatePath("/tidrapportering");
   return {};
 }
@@ -90,6 +93,7 @@ export async function decideAbsence(id: string, approve: boolean, reason?: strin
   if (!data?.length) return { error: tr("Bara admin kan besluta om ledighet – eller så är den redan beslutad.") };
   // Din notis om ansökan är nu hanterad
   await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("absence_id", id).eq("user_id", user.id).is("read_at", null);
+  sendEmailsSoon(); // notisen om frånvaron mejlas direkt
   revalidatePath("/tidrapportering");
   revalidatePath("/", "layout"); // uppdaterar Inbox och märket
   return {};

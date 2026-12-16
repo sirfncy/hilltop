@@ -10,9 +10,8 @@ import { formatHours } from "@/lib/format";
 import { getSprintPrep, saveSprintPrep, type PrepData } from "@/lib/actions/sprintPrep";
 import type { BoardCard, Person, Sprint } from "@/lib/types";
 import { useT } from "@/components/LocaleProvider";
-
-const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+import { useTimeZone } from "@/components/TimeZoneProvider";
+import { todayInTz } from "@/lib/timezone";
 
 /**
  * Förbereder nästa sprint i en sidopanel: välj en förplanerad grupp, en epic eller enskilda ärenden
@@ -38,6 +37,7 @@ export function SprintPrepPanel({
   onClose: () => void;
 }) {
   const tr = useT();
+  const tz = useTimeZone();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [data, setData] = useState<PrepData | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -54,8 +54,8 @@ export function SprintPrepPanel({
   useEffect(() => {
     // Förslag på slutdatum (två veckor) sätts i webbläsaren
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!plannedSprint?.ends_on) setEndsOn(iso(new Date(Date.now() + 14 * 24 * 3600 * 1000)));
-  }, [plannedSprint?.ends_on]);
+    if (!plannedSprint?.ends_on) setEndsOn(todayInTz(tz, 14));
+  }, [plannedSprint?.ends_on, tz]);
 
   useEffect(() => {
     let alive = true;

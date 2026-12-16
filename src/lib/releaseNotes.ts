@@ -33,7 +33,7 @@ export async function draftReleaseNotes(name: string, taskIds: string[]): Promis
     .from("tasks")
     .select("number, title, status, description, jira_issue_key, projects(code)")
     .in("id", taskIds.slice(0, 80));
-  const lines = [`<release>${name || "(namnlös)"}</release>`, "<arenden>"];
+  const lines = [`<release>${name.slice(0, 200) || "(namnlös)"}</release>`, "<arenden>"];
   for (const t of data ?? []) {
     const code = (t.projects as unknown as { code: string | null } | null)?.code;
     const key = t.jira_issue_key ?? (code && t.number ? `${code}-${t.number}` : "");

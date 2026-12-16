@@ -19,6 +19,7 @@ import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { SUPPORT_TYPES, addDaysISO, isoWeek, mondayOf, shortDuration } from "@/lib/support";
 import { setSupportWeek, updateSupportSettings } from "@/lib/actions/support";
 import { dateLocale } from "@/lib/i18n";
+import { dateInTz } from "@/lib/timezone";
 import type { SupportDashboard, SupportTicket, SupportWeek } from "@/lib/data/support";
 import type { Person, Priority, StatusColumn, SupportType } from "@/lib/types";
 
@@ -431,7 +432,7 @@ function IncomingChart({ tickets, todayISO }: { tickets: SupportTicket[]; todayI
   const tz = useTimeZone();
   const thisMonday = mondayOf(todayISO);
   const weeks = Array.from({ length: 4 }, (_, i) => addDaysISO(thisMonday, (i - 3) * 7));
-  const dayOf = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: tz });
+  const dayOf = (iso: string) => dateInTz(iso, tz);
   const counts = weeks.map((w) => {
     const end = addDaysISO(w, 7);
     return tickets.filter((t) => {

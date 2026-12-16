@@ -26,14 +26,11 @@ export const getProjects = cache(async (includePaused = false): Promise<ProjectS
       name: p.name,
       code: p.code,
       status: p.status,
-      task_count: p.task_count,
-      open_count: p.open_count,
-      members: DEMO_PEOPLE.map((x) => ({ name: x.full_name, avatar_url: null })),
     }));
   }
 
   const supabase = await createClient();
-  let query = supabase.from("projects").select("id, name, code, status, icon_url, tasks(status), project_members(profiles(full_name, email, avatar_url, active))").order("name", { ascending: true });
+  let query = supabase.from("projects").select("id, name, code, status, icon_url").order("name", { ascending: true });
   if (!includePaused) query = query.neq("status", "pausat");
   const { data, error } = await query;
 
@@ -41,21 +38,8 @@ export const getProjects = cache(async (includePaused = false): Promise<ProjectS
     console.error("getProjects:", error.message);
     return [];
   }
-  return data.map(({ tasks, project_members, ...p }) => {
-    const list = (tasks ?? []) as { status: Task["status"] }[];
-    type M = { profiles: { full_name: string | null; email: string | null; avatar_url: string | null; active: boolean } | null };
-    const members = ((project_members ?? []) as unknown as M[])
-      .map((m) => m.profiles)
-      .filter((x): x is NonNullable<M["profiles"]> => Boolean(x) && x!.active)
-      .map((x) => ({ name: x.full_name ?? x.email, avatar_url: x.avatar_url }))
-      .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "sv"));
-    return {
-      ...(p as Omit<ProjectSummary, "task_count" | "open_count">),
-      members,
-      task_count: list.length,
-      open_count: list.filter((t) => t.status !== "done").length,
-    };
-  });
+  // Bara det listor och menyer visar – inga ärenden eller medlemmar (frågan körs på nästan varje sida)
+  return data as ProjectSummary[];
 });
 
 /** Ett projekt med inställningar. Tasks hämtas med getBoardView(projektId). */
@@ -68,8 +52,6 @@ export async function getProject(id: string): Promise<Project | null> {
           name: p.name,
           code: p.code,
           status: p.status,
-          task_count: p.task_count,
-          open_count: p.open_count,
           billable: p.rate !== null,
           owner_id: null,
           project_manager_id: null,
@@ -85,7 +67,7 @@ export async function getProject(id: string): Promise<Project | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("projects")
-    .select("*, tasks(status)")
+    .select("*")
     .eq("id", id)
     .maybeSingle();
   if (error || !data) {
@@ -93,7 +75,6 @@ export async function getProject(id: string): Promise<Project | null> {
     return null;
   }
   const row = data as Record<string, unknown>;
-  const list = (row.tasks ?? []) as { status: Task["status"] }[];
   return {
     id: row.id as string,
     name: row.name as string,
@@ -108,8 +89,6 @@ export async function getProject(id: string): Promise<Project | null> {
     drive_folder_name: (row.drive_folder_name as string | null) ?? null,
     hourly_rate: row.hourly_rate == null ? null : Number(row.hourly_rate),
     budget: row.budget == null ? null : Number(row.budget),
-    task_count: list.length,
-    open_count: list.filter((t) => t.status !== "done").length,
   };
 }
 

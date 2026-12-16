@@ -275,7 +275,6 @@ const elapsedOf = (t: ActiveTimer, now: number) =>
 
 function TimeButton() {
   const tr = useT();
-  const pathname = usePathname();
   const [timers, setTimers] = useState<ActiveTimer[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const [options, setOptions] = useState<QuickTimeOptions | null>(null);
@@ -292,11 +291,11 @@ function TimeButton() {
       .catch((e) => reloadIfStaleVersion(e));
   }, []);
 
-  // Klockorna hämtas vid start, vid sidbyte, när fönstret får fokus eller fliken visas igen, och när något
+  // Klockorna hämtas vid start, när fönstret får fokus eller fliken visas igen, och när något
   // i appen ändrat dem. Varje minut bara om en klocka går och fliken syns (den kan ha stoppats på en annan enhet).
   useEffect(() => {
     loadTimers();
-  }, [loadTimers, pathname]);
+  }, [loadTimers]);
   const running = timers.some((t) => t.status === "running");
   useEffect(() => {
     const onVisible = () => {

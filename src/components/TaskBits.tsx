@@ -100,12 +100,17 @@ export function useClickOutside(ref: React.RefObject<HTMLElement | null>, active
   useEffect(() => {
     if (!active) return;
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onOutside();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onOutside();
+    // Esc stänger bara menyn – inte sidopanelen den ligger i (fångas före panelens egen lyssnare)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onOutside();
+    };
     document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
+    document.addEventListener("keydown", esc, true);
     return () => {
       document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
+      document.removeEventListener("keydown", esc, true);
     };
   }, [ref, active, onOutside]);
 }
@@ -116,7 +121,11 @@ const nameOf = (p: Person) => p.full_name ?? p.email ?? "";
 
 /** Vilka personer som nämns med @Namn i en text. */
 export function findMentions(text: string, people: Person[]): string[] {
-  return people.filter((p) => nameOf(p) && text.includes(`@${nameOf(p)}`)).map((p) => p.id);
+  // Längsta namnet vinner, så "@Ali Khan" inte också räknas som "@Ali"
+  const parts = splitMentions(text, people);
+  if (!parts) return [];
+  const named = new Set(parts.filter((_, i) => i % 2 === 1).map((tag) => tag.slice(1)));
+  return people.filter((p) => named.has(nameOf(p))).map((p) => p.id);
 }
 
 /** Delar upp text i vanlig text och @Namn (jämna index = text, udda = tagg). */

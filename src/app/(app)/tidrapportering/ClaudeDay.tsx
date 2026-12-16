@@ -9,7 +9,7 @@ import type { DaySummaryResult, SummaryNewTask } from "@/lib/daySummary";
 import type { ProjectWithTasks, TimeSuggestion } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
 import { clockInTz, shiftISODate } from "@/lib/timezone";
-import { t, type Locale } from "@/lib/i18n";
+import { dateLocale, t, type Locale } from "@/lib/i18n";
 import type { PanelStart } from "./TimeEntryPanel";
 import { TimeEntryPanel } from "@/components/LazyPanels";
 
@@ -133,7 +133,7 @@ function ClaudeDayPanel({
     });
   };
 
-  const dayLabel = new Date(`${date}T12:00`).toLocaleDateString(locale === "en" ? "en-GB" : "sv-SE", {
+  const dayLabel = new Date(`${date}T12:00`).toLocaleDateString(dateLocale(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",

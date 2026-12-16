@@ -52,13 +52,18 @@ export function authUrl(origin: string, state: string, extraScopes: string[] = [
 type TokenResponse = { access_token: string; expires_in?: number; refresh_token?: string; id_token?: string; scope?: string; error?: string };
 
 async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...body }),
-    cache: "no-store",
-  });
-  return res.json();
+  // Nätverksfel eller ett svar som inte är JSON ska ge ett vanligt "gick inte", inte en kraschad sida
+  try {
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...body }),
+      cache: "no-store",
+    });
+    return await res.json();
+  } catch {
+    return { access_token: "", error: "unreachable" };
+  }
 }
 
 export const exchangeCode = (code: string, origin: string) =>
