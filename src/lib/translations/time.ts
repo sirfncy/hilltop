@@ -310,10 +310,6 @@ export const time: Record<string, string> = {
   "Något du ska göra, med tid i kalendern": "Something you'll do, with time in the calendar",
   "Bjud in andra via Google Kalender": "Invite others via Google Calendar",
   // Möten
-  "Inbjudan är skickad till {n} person.": "The invitation has been sent to {n} person.",
-  "Inbjudan är skickad till {n} personer.": "The invitation has been sent to {n} people.",
-  "Meet-länk:": "Meet link:",
-  "Öppna i Google Kalender": "Open in Google Calendar",
   Titel: "Title",
   Deltagare: "Attendees",
   "Namn eller e-post": "Name or email",

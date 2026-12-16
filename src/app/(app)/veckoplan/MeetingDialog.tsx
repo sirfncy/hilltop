@@ -52,7 +52,6 @@ export function MeetingDialog({
   /** Rum som är bokade under mötets tid, och för vilken tid listan gäller */
   const [taken, setTaken] = useState<{ key: string; ids: ReadonlySet<string> } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ meet?: string; link?: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const q = query.trim().toLowerCase();
@@ -138,29 +137,6 @@ export function MeetingDialog({
           </button>
         </div>
 
-        {done ? (
-          <div className="mt-4 space-y-3 text-sm">
-            <p>{tr(attendees.length === 1 ? "Inbjudan är skickad till {n} person." : "Inbjudan är skickad till {n} personer.", { n: attendees.length })}</p>
-            {done.meet && (
-              <p>
-                {tr("Meet-länk:")}{" "}
-                <a href={done.meet} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                  {done.meet.replace("https://", "")}
-                </a>
-              </p>
-            )}
-            {done.link && (
-              <a href={done.link} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                {tr("Öppna i Google Kalender")}
-              </a>
-            )}
-            <div className="flex justify-end">
-              <button type="button" onClick={onClose} className="rounded-md bg-primary px-3 py-1.5 font-medium text-on-primary hover:bg-primary-hover">
-                {tr("Klar")}
-              </button>
-            </div>
-          </div>
-        ) : (
           <form
             className="mt-4 space-y-4"
             onSubmit={(e) => {
@@ -179,8 +155,8 @@ export function MeetingDialog({
                   room,
                 });
                 if (res.error) return setError(res.error);
-                setError(null);
-                setDone(res);
+                onClose(); // Rakt tillbaka till veckoplanen, där mötet syns
+
               });
             }}
           >
@@ -335,7 +311,6 @@ export function MeetingDialog({
               </button>
             </div>
           </form>
-        )}
       </div>
     </>
   );
