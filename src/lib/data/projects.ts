@@ -2,6 +2,8 @@ import { cache } from "react";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { projectMoney } from "@/lib/data/money";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { dayRangeUtc, todayInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 import { DEMO_PEOPLE } from "./people";
 import { supportInfoFromRow } from "@/lib/support";
 import { demoSupportCards } from "./supportDemo";
@@ -174,16 +176,18 @@ export async function getBoardView(
   // Förberedd sprint som ligger först – öppnas i Konfigurera sprint (syns inte på brädet förrän den startas)
   const planned = projectId ? sprints.find((sp) => sp.status === "planned" && sp.project_id === projectId) : undefined;
   const plannedSprint: Sprint | null = planned ? { id: planned.id, name: planned.name, starts_on: planned.starts_on, ends_on: planned.ends_on } : null;
-  const dayAgo = Date.now() - 24 * 3600 * 1000;
+  // Löpande bräden rensas från Klart vid midnatt (din tidszon): det som blev klart före i dag syns inte längre
+  const tz = await getTimeZone();
+  const startOfToday = Date.parse(dayRangeUtc(todayInTz(tz), tz).from);
 
-  // Brädet = den startade sprinten. Löpande projekt visar allt utom backloggen, och klart försvinner efter ett dygn.
+  // Brädet = den startade sprinten. Löpande projekt visar allt utom backloggen, och klart försvinner vid midnatt.
   // Ett sprintprojekt utan startad sprint har ett tomt bräde: förberedda sprintar och backloggen syns under Backlog.
   const visibleTasks = (tasks ?? []).filter((t) => {
     if (includeClosedSprints) return true;
     if (continuous.has(t.project_id)) {
       if (t.in_backlog) return false;
       if ((t.sprints as unknown as { status: string } | null)?.status === "closed") return false;
-      return !(t.status === "done" && t.completed_at && Date.parse(t.completed_at) < dayAgo);
+      return !(t.status === "done" && t.completed_at && Date.parse(t.completed_at) < startOfToday);
     }
     if (projectsInSprint.has(t.project_id)) return t.sprint_id != null && activeIds.has(t.sprint_id);
     return false;
