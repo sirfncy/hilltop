@@ -7,6 +7,8 @@ import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { revalidatePath } from "next/cache";
 import { getGoogleAccessToken } from "@/lib/google";
+import { todayInTz } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
 import { claudeEnabled } from "@/lib/ai/claude";
 import { draftTaskFromMail } from "@/lib/mailTask";
 
@@ -286,7 +288,7 @@ export async function addInboxTodo(title: string, extra?: { description?: string
   const supabase = await createClient();
   const { data, error } = await supabase.from("inbox_todos").insert({ title: clean, description: extra?.description?.trim() || null, estimate_hours: extra?.estimate_hours ?? null }).select("id").single();
   if (error || !data) return { error: tr("Kunde inte spara.") };
-  revalidatePath("/mitt-arbete");
+  // Ingen omladdning av sidan: listan i webbläsaren har redan lagt till raden
   return { id: data.id };
 }
 
@@ -296,9 +298,38 @@ export async function setInboxTodoDone(id: string, done: boolean): Promise<Resul
   if (!TODO_ID.test(id)) return { error: tr("Ogiltig post.") };
   if (!isSupabaseConfigured) return {};
   const supabase = await createClient();
-  const { data, error } = await supabase.from("inbox_todos").update({ done }).eq("id", id).select("id");
+  const { data, error } = await supabase
+    .from("inbox_todos")
+    .update({ done, done_at: done ? new Date().toISOString() : null })
+    .eq("id", id)
+    .select("id, user_id, title, estimate_hours");
   if (error || !data?.length) return { error: tr("Kunde inte spara.") };
-  revalidatePath("/mitt-arbete");
+
+  // Klar snabbuppgift = förslag i tidrapporten (väntar på att du väljer projekt och godkänner), som avbockade möten.
+  // Bocken tillbaka tar bort förslaget, så länge det inte redan är godkänt.
+  const todo = data[0] as { id: string; user_id: string; title: string; estimate_hours: number | null };
+  const sourceKey = `todo:${todo.id}`;
+  if (done) {
+    const { error: timeError } = await supabase.from("time_entries").upsert(
+      {
+        user_id: todo.user_id,
+        source_key: sourceKey,
+        date: todayInTz(await getTimeZone()),
+        // Estimatet om det finns (i kvartar, högst en dag), annars en halvtimme – du ändrar när du godkänner
+        hours: Number(todo.estimate_hours) > 0 ? Math.min(24, Math.max(0.25, Math.round(Number(todo.estimate_hours) * 4) / 4)) : 0.5,
+        description: todo.title.slice(0, 500),
+        task_id: null,
+        project_id: null,
+        status: "pending",
+      },
+      { onConflict: "user_id,source_key", ignoreDuplicates: true },
+    );
+    if (timeError) console.error("setInboxTodoDone (tid):", timeError.message);
+  } else {
+    await supabase.from("time_entries").delete().eq("user_id", todo.user_id).eq("source_key", sourceKey).eq("status", "pending").eq("locked", false);
+  }
+  // Ingen omladdning av Mitt arbete: listan i webbläsaren har redan bockat av raden
+  revalidatePath("/tidrapportering");
   return {};
 }
 
@@ -309,7 +340,7 @@ export async function deleteInboxTodo(id: string): Promise<Result> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("inbox_todos").delete().eq("id", id).select("id");
   if (error || !data?.length) return { error: tr("Kunde inte ta bort.") };
-  revalidatePath("/mitt-arbete");
+  // Ingen omladdning av sidan: listan i webbläsaren har redan tagit bort raden
   return {};
 }
 

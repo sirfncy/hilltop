@@ -11,7 +11,7 @@ import { getPeople } from "@/lib/data/people";
 import type { Person, Reaction } from "@/lib/types";
 import { isWorkday } from "@/lib/holidays";
 import { getBirthdaysOn, getTeamAway, type AwayCluster, type Birthday } from "@/lib/data/birthday";
-import { clockInTz, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
+import { clockInTz, dayRangeUtc, shiftISODate, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getCurrentProfile } from "@/lib/auth";
 import { getT } from "@/lib/locale";
@@ -64,6 +64,10 @@ export async function getOff(): Promise<string[]> {
 export async function getTodos(): Promise<InboxTodo[]> {
   if (!isSupabaseConfigured) return [];
   const supabase = await createClient();
+  // Klara snabbuppgifter rensas vid midnatt: allt som bockades av före dagens början (din tidszon) tas bort.
+  // Tiden de gav ligger kvar som förslag i tidrapporten.
+  const startOfToday = dayRangeUtc(todayInTz(await getTimeZone()), await getTimeZone()).from;
+  await supabase.from("inbox_todos").delete().eq("done", true).lt("done_at", startOfToday);
   const { data } = await supabase.from("inbox_todos").select("id, title, done").order("created_at", { ascending: true });
   return (data ?? []) as InboxTodo[];
 }
