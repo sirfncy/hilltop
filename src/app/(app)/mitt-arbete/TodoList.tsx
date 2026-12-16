@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Check, FolderInput, Plus, X } from "lucide-react";
+import { SearchSelect } from "@/components/SearchSelect";
 import { addInboxTodo, deleteInboxTodo, planInboxTodo, setInboxTodoDone } from "@/lib/actions/inbox";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { t, type Locale } from "@/lib/i18n";
@@ -82,27 +83,18 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
                 </button>
                 <span className={`min-w-0 flex-1 text-sm ${todo.done ? "text-muted line-through" : ""}`}>{todo.title}</span>
                 {planning === todo.id ? (
-                  <select
-                    autoFocus
-                    // Listan öppnas direkt – ett klick mindre (klicket på ikonen räknas som användarens handling)
-                    ref={(el) => {
-                      try {
-                        el?.showPicker();
-                      } catch {
-                        /* äldre webbläsare: listan får fokus och öppnas med ett klick till */
-                      }
-                    }}
-                    defaultValue=""
-                    onChange={(e) => plan(todo.id, e.target.value)}
-                    onBlur={() => setPlanning(null)}
-                    aria-label={t(locale, "Välj projekt")}
-                    className="max-w-48 rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink-2"
-                  >
-                    <option value="" disabled>{t(locale, "Välj projekt")}</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
+                  <div className="w-56 shrink-0">
+                    <SearchSelect
+                      autoFocus
+                      size="sm"
+                      label={t(locale, "Välj projekt")}
+                      placeholder={t(locale, "Välj projekt")}
+                      options={projects.map((p) => ({ value: p.id, label: p.name }))}
+                      value=""
+                      onChange={(id) => id && plan(todo.id, id)}
+                      onBlur={() => setPlanning(null)}
+                    />
+                  </div>
                 ) : (
                   <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
                     {!todo.done && projects.length > 0 && (

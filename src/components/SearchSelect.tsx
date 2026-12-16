@@ -20,6 +20,8 @@ export function SearchSelect({
   disabled,
   label,
   size = "md",
+  autoFocus,
+  onBlur,
 }: {
   options: SearchOption[];
   value: string;
@@ -31,6 +33,10 @@ export function SearchSelect({
   label: string;
   /** sm = 32 px hög, för täta rader där den står bredvid små fält och knappar */
   size?: "md" | "sm";
+  /** Får fokus direkt och öppnar listan (t.ex. när den visas efter ett klick på en ikon) */
+  autoFocus?: boolean;
+  /** När fältet tappar fokus (efter att listan stängts) */
+  onBlur?: () => void;
 }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
@@ -72,6 +78,7 @@ export function SearchSelect({
         aria-autocomplete="list"
         aria-activedescendant={open && items[active] ? `${listId}-${active}` : undefined}
         disabled={disabled}
+        autoFocus={autoFocus}
         value={open ? query : selectedText}
         placeholder={open && selected ? selectedText : placeholder}
         onFocus={() => {
@@ -81,6 +88,7 @@ export function SearchSelect({
         onBlur={() => {
           setOpen(false);
           setQuery("");
+          onBlur?.();
         }}
         onChange={(e) => {
           setQuery(e.target.value);
