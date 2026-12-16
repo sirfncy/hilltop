@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cancelMeetingEvent, createMeeting, getBusy, getMeetingEvent, getMeetingRooms, updateMeetingEvent, type BusyResult, type MeetingRoom } from "@/lib/google";
+import { cancelMeetingEvent, createMeeting, getBusy, getGoogleAccessToken, getMeetingEvent, getMeetingRooms, googleConfigured, updateMeetingEvent, type BusyResult, type MeetingRoom } from "@/lib/google";
+import { forgetInboxGoogleCache } from "@/lib/data/inbox";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getAuth } from "@/lib/supabase/server";
 import { getRooms } from "@/lib/data/rooms";
@@ -298,4 +299,45 @@ export async function busyRooms(input: {
   const tz = await getTimeZone();
   const res = await getBusy(ids, zonedToUtc(input.date, input.start, tz), zonedToUtc(input.date, input.end, tz));
   return res ? res.busy.filter((b) => b.periods.some(outside(input.ignore))).map((b) => b.id) : null;
+}
+
+
+export type SoonMeet = { id: string; title: string; start: string; link: string };
+
+/**
+ * Nästa digitala möte som börjar inom 10 minuter (eller just har börjat), för Meet-notisen i Inbox.
+ * Anropas en gång i minuten från webbläsaren. null = inget möte på gång.
+ */
+export async function nextMeet(): Promise<SoonMeet | null> {
+  if (!isSupabaseConfigured || !googleConfigured) return null;
+  const auth = await getAuth();
+  if (!auth.user) return null;
+  const token = await getGoogleAccessToken();
+  if (!token) return null;
+  const now = Date.now();
+  const params = new URLSearchParams({
+    timeMin: new Date(now).toISOString(),
+    timeMax: new Date(now + 10 * 60_000).toISOString(),
+    singleEvents: "true",
+    orderBy: "startTime",
+    maxResults: "10",
+  });
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  type E = { id: string; summary?: string; status?: string; hangoutLink?: string; start?: { dateTime?: string }; attendees?: { self?: boolean; responseStatus?: string }[] };
+  const { items = [] } = (await res.json()) as { items?: E[] };
+  const e = items.find(
+    (x) =>
+      x.status !== "cancelled" &&
+      x.hangoutLink &&
+      x.start?.dateTime &&
+      Date.parse(x.start.dateTime) > now - 5 * 60_000 &&
+      !x.attendees?.some((a) => a.self && a.responseStatus === "declined"),
+  );
+  if (!e) return null;
+  forgetInboxGoogleCache(auth.user.id); // pricken vid Inbox ska lysa direkt
+  return { id: `meet-${e.id}-${e.start!.dateTime}`, title: e.summary || "", start: e.start!.dateTime!, link: e.hangoutLink! };
 }

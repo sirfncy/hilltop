@@ -29,7 +29,12 @@ export type InboxItem =
   | { kind: "reminder"; id: string; at: string; title: string; body: string; href: string }
   | { kind: "birthday"; id: string; at: string; person: Birthday }
   | { kind: "away"; id: string; at: string; cluster: AwayCluster }
-  | { kind: "mail"; id: string; at: string; from: string; subject: string; snippet: string; link: string };
+  | { kind: "mail"; id: string; at: string; from: string; subject: string; snippet: string; link: string }
+  /** Digitalt möte som börjar inom 10 minuter – syns från 10 min före start tills mötet är slut */
+  | { kind: "meet"; id: string; at: string; title: string; start: string; end: string; link: string };
+
+/** Ett Meet-kort ska bara synas från 10 minuter före start tills mötet är slut. Övriga kort alltid. */
+export const isDue = (i: InboxItem, now = Date.now()) => i.kind !== "meet" || (Date.parse(i.at) <= now && Date.parse(i.end) > now);
 
 /** Varför mejlen inte kunde hämtas: Gmail avstängt i Google Cloud, saknad behörighet eller annat fel */
 export type MailProblem = "api_disabled" | "no_scope" | "failed";
@@ -95,12 +100,15 @@ type GEvent = {
   summary?: string;
   status?: string;
   htmlLink?: string;
+  hangoutLink?: string;
   created?: string;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
   attendees?: { self?: boolean; responseStatus?: InviteResponse }[];
   organizer?: { displayName?: string; email?: string; self?: boolean };
 };
+
+const MEET_LEAD_MS = 10 * 60_000;
 
 async function invites(token: string, now: Date, tr: Tr): Promise<InboxItem[]> {
   const params = new URLSearchParams({
@@ -116,7 +124,28 @@ async function invites(token: string, now: Date, tr: Tr): Promise<InboxItem[]> {
   });
   if (!res.ok) return [];
   const { items = [] } = (await res.json()) as { items?: GEvent[] };
-  return items
+  // Digitala möten som snart börjar (eller pågår). Tas med en stund i förväg, eftersom svaret sparas i minnet
+  // en kort stund – isDue avgör när kortet faktiskt syns.
+  const soon = items
+    .filter(
+      (e) =>
+        e.status !== "cancelled" &&
+        e.hangoutLink &&
+        e.start?.dateTime &&
+        e.end?.dateTime &&
+        Date.parse(e.start.dateTime) - now.getTime() <= MEET_LEAD_MS + GOOGLE_CACHE_MS &&
+        !e.attendees?.some((a) => a.self && a.responseStatus === "declined"),
+    )
+    .map((e): InboxItem => ({
+      kind: "meet",
+      id: `meet-${e.id}-${e.start!.dateTime}`,
+      at: new Date(Date.parse(e.start!.dateTime!) - MEET_LEAD_MS).toISOString(),
+      title: e.summary || tr("(Ingen titel)"),
+      start: e.start!.dateTime!,
+      end: e.end!.dateTime!,
+      link: e.hangoutLink!,
+    }));
+  const pending = items
     .filter((e) => e.status !== "cancelled" && e.start?.dateTime && e.attendees?.some((a) => a.self && a.responseStatus === "needsAction"))
     .map((e): InboxItem => ({
       kind: "invite",
@@ -130,7 +159,14 @@ async function invites(token: string, now: Date, tr: Tr): Promise<InboxItem[]> {
       link: e.htmlLink ?? null,
       response: "needsAction",
     }));
+  return [...soon, ...pending];
 }
+
+/**
+ * Google Kalenders svarsmejl ("Accepted: Möte @ …", "Accepterad: …") behöver inte synas i Inbox –
+ * svaret syns redan i kalendern.
+ */
+const ACCEPTED_MAIL = /^(accepted|accepterad|accepterat|godkänd|godkänt|updated invitation with note|har accepterat)\b[^:]*:/i;
 
 async function mail(token: string, tr: Tr): Promise<{ items: InboxItem[]; problem: MailProblem | null }> {
   const base = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
@@ -150,7 +186,10 @@ async function mail(token: string, tr: Tr): Promise<{ items: InboxItem[]; proble
       return r.ok ? ((await r.json()) as { id: string; snippet?: string; internalDate?: string; payload?: { headers?: { name: string; value: string }[] } }) : null;
     }),
   );
-  const items = full.filter((m): m is NonNullable<typeof m> => m !== null).map((m): InboxItem => {
+  const items = full
+    .filter((m): m is NonNullable<typeof m> => m !== null)
+    .filter((m) => !ACCEPTED_MAIL.test(m.payload?.headers?.find((x) => x.name.toLowerCase() === "subject")?.value ?? ""))
+    .map((m): InboxItem => {
     const h = (name: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === name)?.value ?? "";
     const from = h("from");
     return {
@@ -369,7 +408,7 @@ export async function getInboxGoogle(): Promise<InboxGoogle> {
     const all = [...inv, ...mails.items];
     googleCache.set(auth.user.id, { at: Date.now(), items: all }); // pricken i menyn använder samma färska svar
     const hide = new Set(marks.hidden);
-    const items = all.filter((i) => !hide.has(i.id));
+    const items = all.filter((i) => !hide.has(i.id) && isDue(i));
     return { items, seen: marks.seen.filter((id) => items.some((i) => i.id === id)), mailProblem: mails.problem };
   } catch {
     return none;
@@ -396,7 +435,12 @@ async function latestNotificationStates(userId: string): Promise<{ id: string; t
 const googleCache = new Map<string, { at: number; items: InboxItem[] }>();
 const GOOGLE_CACHE_MS = 5 * 60_000;
 
-const SOURCE = { invite: "invites", reminder: "reminders", mail: "mail", birthday: "birthdays", away: "away" } as const;
+const SOURCE = { invite: "invites", meet: "invites", reminder: "reminders", mail: "mail", birthday: "birthdays", away: "away" } as const;
+
+/** Glömmer pricken-minnet för en användare, så att ett Meet-kort som just blivit aktuellt lyser direkt. */
+export function forgetInboxGoogleCache(userId: string) {
+  googleCache.delete(userId);
+}
 
 /**
  * Pricken vid Inbox i menyn: 1 om det finns något du inte sett, annars 0. Visas på varje sida, så den
@@ -422,7 +466,7 @@ export async function getInboxUnread(): Promise<number> {
     if (customer) return 0; // kunder ser bara notiser
 
     const unseen = (items: InboxItem[]) =>
-      items.some((i) => i.kind !== "notification" && !hide.has(i.id) && !seen.has(i.id) && !offSet.has(SOURCE[i.kind]));
+      items.some((i) => i.kind !== "notification" && isDue(i) && !hide.has(i.id) && !seen.has(i.id) && !offSet.has(SOURCE[i.kind]));
 
     // 2. Påminnelse, födelsedagar och ledighet (vår egen databas)
     const tz = await getTimeZone();

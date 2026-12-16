@@ -323,4 +323,7 @@ export const core: Record<string, string> = {
   "Skriven av Claude": "Written by Claude",
   "Tiden har redan passerat. Välj en senare tid.": "That time has already passed. Pick a later time.",
   "Tiden har redan passerat": "That time has already passed",
+  "Öppna Meet": "Open Meet",
+  "Digitalt möte kl. {time}": "Online meeting at {time}",
+  "Börjar snart – klicka för att öppna Meet.": "Starting soon – click to open Meet.",
 };

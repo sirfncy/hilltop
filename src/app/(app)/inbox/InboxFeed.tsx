@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useTra
 import { seenThisSession, setInboxUnread } from "@/lib/inboxUnreadStore";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, X } from "lucide-react";
+import { Loader2, AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, Video, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
@@ -94,7 +94,7 @@ const snippet = (text: string | null | undefined, max = 180) => {
   return clean.length > max ? `${clean.slice(0, max).trimEnd()}…` : clean;
 };
 const sourceOf = (i: InboxItem) =>
-  i.kind === "notification" ? "notifications" : i.kind === "invite" ? "invites" : i.kind === "reminder" ? "reminders" : i.kind === "birthday" ? "birthdays" : i.kind === "away" ? "away" : "mail";
+  i.kind === "notification" ? "notifications" : i.kind === "invite" || i.kind === "meet" ? "invites" : i.kind === "reminder" ? "reminders" : i.kind === "birthday" ? "birthdays" : i.kind === "away" ? "away" : "mail";
 const dayOf = (iso: string, tz: string) => dateInTz(iso, tz);
 const clock = (iso: string, tz: string) => clockInTz(iso, tz);
 
@@ -479,6 +479,29 @@ function RowBody({
       return <NotificationRow n={item.n} at={item.at} locale={locale} onClear={onClear} onSeen={onSeen} />;
     case "invite":
       return <InviteRow item={item} locale={locale} onHide={onHide} />;
+    case "meet":
+      return (
+        <Shell
+          icon={Video}
+          tone={TONE.teal}
+          action={
+            <a href={item.link} target="_blank" rel="noreferrer" onClick={onSeen} className={BTN_PRIMARY}>
+              <Video size={13} />
+              {t(locale, "Öppna Meet")}
+            </a>
+          }
+          dismiss={dismiss}
+        >
+          <p className={TITLE}>
+            <a href={item.link} target="_blank" rel="noreferrer" onClick={onSeen} className={LINK}>
+              {item.title}
+            </a>
+          </p>
+          <p className={BODY}>
+            {t(locale, "Digitalt möte kl. {time}", { time: `${clock(item.start, tz)}–${clock(item.end, tz)}` })}
+          </p>
+        </Shell>
+      );
     case "reminder":
       return (
         <Shell
