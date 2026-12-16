@@ -46,7 +46,12 @@ const INSTRUCTIONS =
   "projektnamn) utan att söka först – verktygen slår upp själva och returnerar alternativen om flera matchar. " +
   "Fråga bara användaren när något verkligen är oklart (t.ex. flera träffar). Snabbuppgifter är användarens " +
   "privata att göra-lista i Mitt arbete (utan projekt) och är något annat än ärenden: använd quick_tasks, " +
-  "add_quick_task och complete_quick_task för dem.";
+  "add_quick_task och complete_quick_task för dem. Kunder och projekt är samma sak i Hilltop (sidan heter Kunder). " +
+  "Välj verktyg efter frågan: get_task/update_task/add_comment för ett ärende, my_schedule för veckoplan och möten, " +
+  "my_inbox för notiser, who_is_away och my_absence för ledighet och semester, project_overview för en kunds " +
+  "sprintar, epics, releaser, dokument och anteckningar, notes/create_note för anteckningar, prospects/update_prospect " +
+  "för säljtratten, support_queue för support, allocation för planerade timmar, project_finance för budget och " +
+  "fakturor, och pending_time/approve_time för tidsförslag som väntar på godkännande. Svara på svenska.";
 
 /** Hanterar ett JSON-RPC-meddelande. Returnerar null för notiser (inget svar). */
 export async function handleMessage(ctx: McpContext, msg: JsonRpcRequest): Promise<JsonRpcResponse | null> {
