@@ -284,7 +284,7 @@ export function TaskRow({
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 sm:flex-nowrap">
         {/* Mobil: nyckeln står ovanför titeln i stället för i en egen kolumn */}
         {t.key && !hideKey && <span className="w-full text-[11px] font-medium text-primary sm:hidden">{t.key}</span>}
-        <span className={`min-w-0 line-clamp-2 sm:truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
+        <span className={`min-w-0 line-clamp-2 text-[15px] sm:truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
         {t.ai_generated && <AiBadge />}
         {t.subtasks.total > 0 && (
           <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted" title={tr("{done} av {total} deluppgifter klara", { done: t.subtasks.done, total: t.subtasks.total })}>

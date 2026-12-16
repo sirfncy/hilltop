@@ -603,7 +603,7 @@ function Card({
           )}
         </div>
       )}
-      <p className={`text-sm leading-snug ${done ? "text-muted line-through" : ""}`}>
+      <p className={`text-[15px] leading-snug ${done ? "text-muted line-through" : ""}`}>
         {card.priority !== "medium" && card.priority !== "low" && (
           <span className="mr-1.5 inline-block align-[-2px]">
             <PriorityIcon priority={card.priority} size={13} />
