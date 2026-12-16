@@ -333,7 +333,6 @@ export const time: Record<string, string> = {
   "Redan bokad under den tiden": "Already booked at that time",
   "Alla kan:": "Everyone can make:",
   "De vi kan se är lediga.": "Everyone we can see is free.",
-  "Alla är lediga.": "Everyone is free.",
   "Kan inte se kalendern för {names} (utanför organisationen).": "Can't see the calendar for {names} (outside the organisation).",
   "Koppla Google under Inställningar först.": "Connect Google under Settings first.",
   "Hilltop får inte skapa möten än. Koppla om Google under Inställningar.": "Hilltop isn't allowed to create meetings yet. Reconnect Google under Settings.",

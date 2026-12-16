@@ -386,10 +386,10 @@ function AvailabilityNote({
             </div>
           )}
         </Notice>
-      ) : unknown.length === checked ? null : (
+      ) : unknown.length === 0 || unknown.length === checked ? null : (
         <p className="flex items-center gap-1.5 text-ink-2">
           <Check size={14} className="text-primary" aria-hidden />
-          {unknown.length > 0 ? tr("De vi kan se är lediga.") : tr("Alla är lediga.")}
+          {tr("De vi kan se är lediga.")}
         </p>
       )}
       {unknown.length > 0 && (
