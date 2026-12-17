@@ -70,7 +70,8 @@ const EXIT_MS = 420;
 const EXIT_TRANSITION =
   "opacity 220ms ease-out, grid-template-rows 320ms cubic-bezier(0.4,0,0.2,1) 100ms, margin 320ms cubic-bezier(0.4,0,0.2,1) 100ms";
 const TITLE = "text-base font-medium text-ink";
-const BODY = "text-sm text-ink-2";
+// Ingressen under rubriken: luft ovanför och lite högre radavstånd
+const BODY = "mt-1.5 text-sm leading-relaxed text-ink-2";
 const LINK = "hover:underline focus-visible:underline";
 
 /** Avsändare med avatar och tid. Får storlek av kortet (större i kolumnen, mindre under texten). */
@@ -697,7 +698,7 @@ function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotificatio
           t(locale, n.title)
         )}
       </p>
-      {ingress && <p className={`mt-0.5 line-clamp-2 ${BODY}`}>{ingress}</p>}
+      {ingress && <p className={`line-clamp-2 ${BODY}`}>{ingress}</p>}
       {error && <p role="alert" className="mt-1 text-sm text-alert">{error}</p>}
     </Shell>
     {dialog === "deny" && <DenyDialog subtitle={`${t(locale, n.title)} · ${n.body ?? ""}`} onSubmit={(reason) => decide(false, reason)} onClose={() => setDialog(null)} />}
