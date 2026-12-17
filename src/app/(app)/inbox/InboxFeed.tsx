@@ -350,6 +350,7 @@ function Shell({
   tone,
   children,
   meta,
+  below,
   action,
   dismiss,
   unread: unreadProp,
@@ -361,6 +362,8 @@ function Shell({
   children: React.ReactNode;
   /** Avsändare och tid: egen kolumn när kortet är brett, annars en liten rad under texten */
   meta?: (size: "sm" | "md") => React.ReactNode;
+  /** Under namnet och tiden (t.ex. reaktioner) */
+  below?: React.ReactNode;
   action?: React.ReactNode;
   /** Kryss uppe i kortets högra hörn */
   dismiss?: React.ReactNode;
@@ -405,9 +408,15 @@ function Shell({
         <div className="min-w-0 flex-1">
           {children}
           {meta && <p className="mt-1.5 text-xs text-muted @3xl:hidden">{meta("sm")}</p>}
+          {below && <div className="mt-2 @3xl:hidden">{below}</div>}
         </div>
         </div>
-        {meta && <p className="hidden shrink-0 whitespace-nowrap text-right text-sm text-muted @3xl:block">{meta("md")}</p>}
+        {(meta || below) && (
+          <div className="hidden shrink-0 flex-col items-end gap-2 @3xl:flex">
+            {meta && <p className="whitespace-nowrap text-right text-sm text-muted">{meta("md")}</p>}
+            {below}
+          </div>
+        )}
         {action && (
           <div className="min-w-0 pl-[52px] @md:pl-16 @3xl:shrink-0 @3xl:pl-0 [&>span]:flex-wrap [&>span]:justify-start @3xl:[&>span]:justify-end">{action}</div>
         )}
@@ -626,6 +635,7 @@ function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotificatio
       unread={!read}
       onSeen={markRead}
       meta={(size) => <Meta name={n.actor_name} avatar={n.actor_avatar} time={clock(at, tz)} size={size} />}
+      below={n.comment ? <Reactions comment={{ id: n.comment.id, reactions }} onChange={setReactions} className="" /> : undefined}
       action={
         pendingRequest ? (
           <span className="flex shrink-0 items-center gap-2">
@@ -650,9 +660,8 @@ function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotificatio
             {t(locale, "Se anledning")}
           </button>
         ) : (
-          (n.comment || showOpen) && (
+          showOpen && (
             <span className="flex shrink-0 items-center gap-2">
-              {n.comment && <Reactions comment={{ id: n.comment.id, reactions }} onChange={setReactions} className="" />}
               {showOpen && (
                 <button type="button" onClick={open} className={BTN}>
                   {t(locale, n.task_id ? "Öppna ärendet" : n.note_id ? "Öppna anteckningen" : "Öppna tidrapportering")}
