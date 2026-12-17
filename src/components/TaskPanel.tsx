@@ -41,6 +41,8 @@ import { useTimeZone } from "./TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
 import { dateLocale, type Locale } from "@/lib/i18n";
 import { useLocale, useT } from "./LocaleProvider";
+import { setTaskRelease } from "@/lib/actions/releases";
+import { CodeSection, ReleaseSelect } from "./TaskCode";
 
 const STATUS_LABEL: Record<BoardCard["status"], string> = {
   inbox: "Inkorg",
@@ -658,6 +660,27 @@ export function TaskPanel({
                 />
               </Field>
 
+              {detail && detail.releases.length > 0 && (
+                <Field label={tr("Release")} htmlFor="task-release">
+                  <ReleaseSelect
+                    id="task-release"
+                    releases={detail.releases}
+                    value={detail.release_id}
+                    onChange={async (release_id) => {
+                      setDetail((d) => (d ? { ...d, release_id } : d));
+                      await setTaskRelease(card.id, release_id);
+                      await reload();
+                    }}
+                  />
+                </Field>
+              )}
+
+              {detail && detail.git.length > 0 && (
+                <Field label={tr("Kod")}>
+                  <CodeSection links={detail.git} />
+                </Field>
+              )}
+
               <Field label={tr("Estimat")} htmlFor="estimate">
                 <HoursField
                   id="estimate"
@@ -961,11 +984,11 @@ function CopyLinkButton({ projectId, taskId, className = "" }: { projectId: stri
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
-      aria-label={tr("Kopiera länk")}
       title={tr("Kopiera länk")}
-      className={`rounded-md p-1 text-muted hover:bg-subtle hover:text-ink ${className}`}
+      className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted hover:bg-subtle hover:text-ink ${className}`}
     >
-      {copied ? <Check size={16} className="text-primary" /> : <Link2 size={16} />}
+      {copied ? <Check size={14} className="text-primary" aria-hidden /> : <Link2 size={14} aria-hidden />}
+      {copied ? tr("Kopierad") : tr("Länk")}
     </button>
   );
 }

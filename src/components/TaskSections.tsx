@@ -394,30 +394,102 @@ function TaskPicker({
 
 // ---------- Deadline ----------
 /**
- * Utan deadline visas bara en diskret "Lägg till"-knapp – aldrig den inbyggda datumwidgeten
- * tom, som annars kan se ut som att ett datum redan är valt. Klick visar fältet för att välja.
+ * Tolkar det du skriver som ett datum. "2026-12-18" som det är; "18" = dag 18 i samma månad;
+ * "18/12", "18.12" eller "18 12" = 18 december samma år; "18/12/2027" med år. Annars null.
  */
+export function parseDeadline(text: string, base: string): string | null {
+  const t = text.trim();
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  const [by, bm] = base.split("-").map(Number);
+  let y: number, m: number, d: number;
+  if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  else {
+    const parts = t.split(/[\/.\s-]+/).filter(Boolean).map(Number);
+    if (!parts.length || parts.length > 3 || parts.some((n) => !Number.isInteger(n))) return null;
+    d = parts[0];
+    m = parts[1] ?? bm;
+    y = parts[2] ?? by;
+    if (y < 100) y += 2000;
+  }
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** Deadline: skriv om siffrorna (eller bara dagen) och lämna fältet – eller välj i kalendern. */
 export function DeadlineInput({ value, onSave }: { value: string | null; onSave: (date: string | null) => void }) {
   const tr = useT();
   const tz = useTimeZone();
   const today = todayInTz(tz);
   const overdue = value != null && value < today;
   const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value ?? "");
+  const [synced, setSynced] = useState(value);
+  const picker = useRef<HTMLInputElement>(null);
+  if (synced !== value) {
+    setSynced(value);
+    setDraft(value ?? "");
+  }
+
+  const commit = () => {
+    setEditing(false);
+    if (!draft.trim()) {
+      if (value) onSave(null);
+      return;
+    }
+    const date = parseDeadline(draft, value ?? today);
+    if (!date) return setDraft(value ?? "");
+    setDraft(date);
+    if (date !== value) onSave(date);
+  };
 
   if (editing || value) {
     return (
-      <span className="inline-flex items-center gap-1">
+      <span className="inline-flex items-center gap-0.5">
         <input
-          type="date"
+          type="text"
+          inputMode="numeric"
           autoFocus={editing && !value}
-          value={value ?? ""}
-          onChange={(e) => onSave(e.target.value || null)}
-          onBlur={() => setEditing(false)}
+          value={draft}
+          placeholder={today}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              setDraft(value ?? "");
+              setEditing(false);
+            }
+          }}
           aria-label={tr("Deadline")}
-          className={`h-9 rounded-md border border-transparent bg-transparent px-1.5 text-sm outline-none hover:border-line focus:border-primary ${
+          className={`h-9 w-[7.5rem] rounded-md border border-transparent bg-transparent px-1.5 text-sm tabular-nums outline-none hover:border-line focus:border-primary ${
             value ? (overdue ? "text-alert" : "") : "text-muted"
           }`}
         />
+        {/* Kalendern: ett dolt datumfält som öppnas med knappen */}
+        <span className="relative">
+          <button
+            type="button"
+            aria-label={tr("Välj datum i kalendern")}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => picker.current?.showPicker?.()}
+            className="grid size-7 place-items-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+          >
+            <CalendarPlus size={14} aria-hidden />
+          </button>
+          <input
+            ref={picker}
+            type="date"
+            tabIndex={-1}
+            aria-hidden
+            value={value ?? ""}
+            onChange={(e) => {
+              setEditing(false);
+              if (e.target.value) onSave(e.target.value);
+            }}
+            className="pointer-events-none absolute inset-0 opacity-0"
+          />
+        </span>
         {value && (
           <button type="button" aria-label={tr("Ta bort deadline")} onClick={() => onSave(null)} className="rounded p-0.5 text-muted hover:text-ink">
             <X size={13} />

@@ -226,6 +226,11 @@ export type TaskRead = { user_id: string; name: string | null; seen_at: string }
 
 export type TaskDetail = {
   id: string;
+  /** Releasen ärendet ingår i, och projektets releaser att välja bland */
+  release_id: string | null;
+  releases: { id: string; name: string; status: "unreleased" | "released" | "archived" }[];
+  /** Brancher, pull requests och commits från GitHub som nämner nyckeln */
+  git: import("@/lib/gitStatus").GitLink[];
   key: string | null;
   title: string;
   description: string | null;

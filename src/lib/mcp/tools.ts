@@ -1,3 +1,5 @@
+import { CODE_STATUS_LABEL, codeStatus, type GitLink } from "@/lib/gitStatus";
+import { appOriginForLinks } from "@/lib/appOrigin";
 import { canSeeProject, canSeeTask, visibleTasks, TASK_COLUMNS, type McpContext, type TaskRow } from "./access";
 import { clockInTz, dateInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
 import { getGoogleAccessToken } from "@/lib/google";
@@ -1028,7 +1030,7 @@ export const TOOLS: Tool[] = [
       const res = await resolveTask(ctx, input);
       if ("error" in res) return res.error;
       const t = res.found;
-      const [{ data: full }, { data: comments }, { data: checklist }, { data: subs }, { data: time }] = await Promise.all([
+      const [{ data: full }, { data: comments }, { data: checklist }, { data: subs }, { data: time }, { data: git }] = await Promise.all([
         ctx.db
           .from("tasks")
           .select("description, created_at, updated_at, completed_at, scheduled_date, start_at, end_at, epics(name), sprints!tasks_sprint_id_fkey(name, status), releases(name), support_type, sla_due_at, in_backlog, figma_url, created_by")
@@ -1038,6 +1040,7 @@ export const TOOLS: Tool[] = [
         ctx.db.from("task_checklist_items").select("text, done").eq("task_id", t.id).order("position"),
         ctx.db.from("tasks").select(TASK_COLUMNS).eq("parent_id", t.id).order("sort_order"),
         ctx.db.from("time_entries").select("hours").eq("task_id", t.id).eq("status", "approved"),
+        ctx.db.from("task_git_links").select("repo, kind, ref, title, url, state, environment").eq("task_id", t.id).order("updated_at", { ascending: false }).limit(20),
       ]);
       const f = (full ?? {}) as Record<string, unknown> & {
         epics?: { name: string } | null;
@@ -1052,6 +1055,12 @@ export const TOOLS: Tool[] = [
         epic: f.epics?.name ?? null,
         sprint: f.sprints ? `${f.sprints.name} (${f.sprints.status === "active" ? "pågår" : f.sprints.status === "closed" ? "avslutad" : "planerad"})` : null,
         release: f.releases?.name ?? null,
+        code: git?.length
+          ? {
+              status: CODE_STATUS_LABEL[codeStatus(git as GitLink[]) ?? "dev"],
+              links: git.map((g) => ({ kind: g.kind, repo: g.repo, ref: g.ref, title: g.title, url: g.url, state: g.state, environment: g.environment })),
+            }
+          : undefined,
         in_backlog: f.in_backlog ?? false,
         planned_date: f.scheduled_date ?? null,
         support: t.is_support ? { type: f.support_type ?? null, sla_due_at: f.sla_due_at ?? null } : undefined,
@@ -2315,12 +2324,13 @@ export const TOOLS: Tool[] = [
 
   {
     name: "release",
-    description: "Releaser hos en kund: skapa en (create), ändra namn/datum/beskrivning (update) eller markera som släppt (released).",
+    description:
+      "Releaser hos en kund: skapa en (create), ändra namn/datum/beskrivning (update), markera som släppt (released) eller hämta en direktlänk till releasen (link – för teamet och kundens inloggade användare). Lägg ärenden i en release med run_action setTaskRelease.",
     inputSchema: {
       type: "object",
       properties: {
         project: { type: "string" },
-        action: { type: "string", enum: ["create", "update", "released"] },
+        action: { type: "string", enum: ["create", "update", "released", "link"] },
         name: { type: "string" },
         new_name: { type: "string" },
         release_date: { type: "string", description: "YYYY-MM-DD" },
@@ -2343,6 +2353,10 @@ export const TOOLS: Tool[] = [
         const db = await createUserClient();
         const { data: rels } = await db.from("releases").select("id, name").eq("project_id", p.found.id).ilike("name", likeText(name));
         if (rels?.length !== 1) return fail(rels?.length ? "Flera releaser matchar." : "Hittar ingen sådan release.");
+        if (args.action === "link") {
+          const url = `${await appOriginForLinks()}/kunder/${p.found.id}?flik=releaser&release=${rels[0].id}`;
+          return ok(`Direktlänk till ${rels[0].name} (kunden ser den när hen är inloggad): ${url}`, { url });
+        }
         const r =
           args.action === "released"
             ? await markReleased(rels[0].id)

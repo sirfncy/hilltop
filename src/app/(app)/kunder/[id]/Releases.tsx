@@ -3,8 +3,9 @@
 import { useLocale, useT } from "@/components/LocaleProvider";
 import type { Locale } from "@/lib/i18n";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
-import { useState, useTransition } from "react";
-import { Check, ChevronRight, Copy, Loader2, Plus, Rocket, Search, Sparkles, Trash2, X } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { Check, ChevronRight, Copy, Link2, Loader2, Plus, Rocket, Search, Sparkles, Trash2, X } from "lucide-react";
+import { CODE_STATUS_LABEL, CODE_STATUS_TONE } from "@/lib/gitStatus";
 import { SearchSelect } from "@/components/SearchSelect";
 import { createRelease, deleteRelease, markReleased, refreshReleaseNotes, setTaskRelease, updateRelease } from "@/lib/actions/releases";
 import type { Release, ReleaseStatus, ReleaseTaskOption } from "@/lib/data/releases";
@@ -59,8 +60,11 @@ export function Releases({
   activeSprintTaskIds = [],
   canManage = true,
   claude = false,
+  openId,
 }: {
   projectId: string;
+  /** Releasen som ska vara utfälld direkt (från en direktlänk) */
+  openId?: string;
   releases: Release[];
   /** Projektets ärenden (utan deluppgifter) – från getReleaseTasks */
   tasks: ReleaseTaskOption[];
@@ -73,7 +77,11 @@ export function Releases({
 }) {
   const tr = useT();
   const [error, setError] = useState<string | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(openId ?? null);
+  // Från en direktlänk: rulla fram till releasen
+  useEffect(() => {
+    if (openId) document.getElementById(`release-${openId}`)?.scrollIntoView({ block: "start" });
+  }, [openId]);
   const [creating, setCreating] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -152,7 +160,7 @@ function ReleaseRow({
   const share = release.total ? release.done / release.total : 0;
 
   return (
-    <li>
+    <li id={`release-${release.id}`} className="scroll-mt-24">
       <button
         type="button"
         onClick={onToggle}
@@ -197,6 +205,7 @@ function ReleaseDetails({ release, free, run, claude }: { release: Release; free
       return res;
     });
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const released = release.status !== "unreleased";
 
   const saveNotes = () => {
@@ -209,6 +218,17 @@ function ReleaseDetails({ release, free, run, claude }: { release: Release; free
       await navigator.clipboard.writeText(releaseMarkdown({ ...release, notes }, locale));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    } catch {
+      run(async () => ({ error: tr("Kunde inte kopiera. Försök igen.") }));
+    }
+  };
+
+  /** Direktlänk till releasen (kunden loggar in och ser den utfälld). */
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/kunder/${release.project_id}?flik=releaser&release=${release.id}`);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
     } catch {
       run(async () => ({ error: tr("Kunde inte kopiera. Försök igen.") }));
     }
@@ -254,6 +274,7 @@ function ReleaseDetails({ release, free, run, claude }: { release: Release; free
               <li key={t.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
                 {t.key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
                 <span className={`min-w-0 flex-1 truncate ${t.status === "done" ? "text-muted line-through" : ""}`}>{t.title}</span>
+                {t.code && <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${CODE_STATUS_TONE[t.code]}`}>{tr(CODE_STATUS_LABEL[t.code])}</span>}
                 <span className="shrink-0 text-xs text-muted">{tr(TASK_STATUS[t.status])}</span>
                 <button
                   type="button"
@@ -305,6 +326,14 @@ function ReleaseDetails({ release, free, run, claude }: { release: Release; free
         >
           {copied ? <Check size={15} className="text-primary" /> : <Copy size={15} />}
           {copied ? tr("Kopierat") : tr("Kopiera release notes")}
+        </button>
+        <button
+          type="button"
+          onClick={copyLink}
+          className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm text-ink-2 hover:bg-subtle hover:text-ink"
+        >
+          {linkCopied ? <Check size={15} className="text-primary" /> : <Link2 size={15} />}
+          {linkCopied ? tr("Länken är kopierad") : tr("Kopiera länk")}
         </button>
 
         <span className="ml-auto">

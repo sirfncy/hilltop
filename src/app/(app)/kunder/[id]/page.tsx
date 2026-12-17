@@ -42,7 +42,7 @@ export default function Page({ params, searchParams }: PageProps<"/kunder/[id]">
 }
 
 async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id]">, "params" | "searchParams">) {
-  const [{ id }, { flik, arende, ny }] = await Promise.all([params, searchParams, connection()]);
+  const [{ id }, { flik, arende, ny, release: openRelease }] = await Promise.all([params, searchParams, connection()]);
   const tr = await getT();
   const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare", "support"] as const;
   const requested = TABS.find((t) => t === flik) ?? "bradet";
@@ -187,6 +187,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
             projectId={project.id}
             releases={releases}
             tasks={releaseTasks}
+            openId={typeof openRelease === "string" ? openRelease : undefined}
             activeSprintTaskIds={view.cards.filter((c) => sprints.active && c.sprint_id === sprints.active.id).map((c) => c.id)}
             canManage={!isCustomer}
             claude={!isCustomer && (await claudeEnabled())}

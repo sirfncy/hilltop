@@ -3,6 +3,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getBoardView } from "./projects";
 import type { Task } from "@/lib/types";
 import { demoReleaseNotes } from "@/lib/releaseNotes";
+import { codeStatus, type CodeStatus } from "@/lib/gitStatus";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ReleaseStatus = "unreleased" | "released" | "archived";
 
@@ -12,6 +14,8 @@ export type ReleaseTask = {
   key: string | null; // "HIL-3" eller Jira-nyckel
   title: string;
   status: Task["status"];
+  /** Var ändringen ligger enligt GitHub (null = inget kopplat) */
+  code?: CodeStatus | null;
 };
 
 export type Release = {
@@ -66,7 +70,7 @@ function sortReleases(a: Release, b: Release) {
 export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOption[]> {
   if (!isSupabaseConfigured) {
     const { cards } = await getBoardView(projectId);
-    return cards.map((c, i) => ({ id: c.id, key: c.key, title: c.title, status: c.status, release_id: demoReleaseOf(projectId, i) }));
+    return cards.map((c, i) => ({ id: c.id, key: c.key, title: c.title, status: c.status, code: DEMO_CODE[i % DEMO_CODE.length], release_id: demoReleaseOf(projectId, i) }));
   }
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -79,13 +83,30 @@ export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOpt
     console.error("getReleaseTasks:", error.message);
     return [];
   }
-  return (data as unknown as TaskRow[]).map((t) => ({
+  const rows = data as unknown as TaskRow[];
+  const code = await codeByTask(supabase, rows.filter((t) => t.release_id).map((t) => t.id));
+  return rows.map((t) => ({
     id: t.id,
     key: keyOf(t),
     title: t.title,
     status: t.status,
+    code: code.get(t.id) ?? null,
     release_id: t.release_id,
   }));
+}
+
+/** Kodläget (GitHub) för ärendena. Kunder får inget (databasen lämnar inte ut det). */
+export async function codeByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<string, CodeStatus>> {
+  const out = new Map<string, CodeStatus>();
+  if (!taskIds.length) return out;
+  const { data } = await db.from("task_git_links").select("task_id, kind, state, environment").in("task_id", taskIds.slice(0, 500));
+  const byTask = new Map<string, { kind: "branch" | "pull_request" | "commit"; state: "open" | "merged" | "closed" | null; environment: "staging" | "production" | null }[]>();
+  for (const l of data ?? []) byTask.set(l.task_id, [...(byTask.get(l.task_id) ?? []), l]);
+  for (const [id, links] of byTask) {
+    const s = codeStatus(links);
+    if (s) out.set(id, s);
+  }
+  return out;
 }
 
 /**
@@ -98,7 +119,7 @@ export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[]
     const defs = DEMO_RELEASES[projectId] ?? [];
     return defs
       .map((d) => {
-        const included = list.filter((t) => t.release_id === d.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status }));
+        const included = list.filter((t) => t.release_id === d.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status, code: t.code }));
         // Demoläge: som om Claude redan skrivit texten utifrån ärendena
         const notes = included.length ? demoReleaseNotes(included.map((t) => t.title)) : null;
         return { ...d, project_id: projectId, notes, notes_auto: Boolean(notes), created_at: "2026-11-01T09:00:00Z", tasks: included, total: included.length, done: included.filter((t) => t.status === "done").length };
@@ -121,7 +142,7 @@ export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[]
 
   return (data as Omit<Release, "tasks" | "done" | "total">[])
     .map((r) => {
-      const included = list.filter((t) => t.release_id === r.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status }));
+      const included = list.filter((t) => t.release_id === r.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status, code: t.code }));
       return {
         ...r,
         notes_auto: Boolean((r as { notes_auto?: boolean }).notes_auto),
@@ -147,3 +168,5 @@ const DEMO_RELEASE_TASKS: Record<string, Record<number, string>> = {
   app: { 1: "app-r1", 3: "app-r1" },
 };
 const demoReleaseOf = (projectId: string, index: number) => DEMO_RELEASE_TASKS[projectId]?.[index] ?? null;
+const DEMO_CODE: (CodeStatus | null)[] = ["production", "staging", "review", null, "dev", "staging", "production", null];
+
