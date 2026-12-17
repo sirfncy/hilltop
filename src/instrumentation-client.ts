@@ -10,7 +10,6 @@ Sentry.init({
   tunnel: "/monitoring",
   // Skicka bara själva felet: inga användaruppgifter, cookies, headers, innehåll i anrop eller sökparametrar
   dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false, genAI: { inputs: false, outputs: false } },
-  tracesSampleRate: 0.1,
 });
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

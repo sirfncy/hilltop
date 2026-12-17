@@ -73,18 +73,21 @@ export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOpt
     return cards.map((c, i) => ({ id: c.id, key: c.key, title: c.title, status: c.status, code: DEMO_CODE[i % DEMO_CODE.length], release_id: demoReleaseOf(projectId, i) }));
   }
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tasks")
-    .select("id, number, title, status, release_id, jira_issue_key, projects(code)")
-    .eq("project_id", projectId)
-    .is("parent_id", null)
-    .order("number", { ascending: true });
+  // Ärendena och deras kodläge (GitHub) hämtas samtidigt
+  const [{ data, error }, code] = await Promise.all([
+    supabase
+      .from("tasks")
+      .select("id, number, title, status, release_id, jira_issue_key, projects(code)")
+      .eq("project_id", projectId)
+      .is("parent_id", null)
+      .order("number", { ascending: true }),
+    codeForProject(supabase, projectId),
+  ]);
   if (error) {
     console.error("getReleaseTasks:", error.message);
     return [];
   }
   const rows = data as unknown as TaskRow[];
-  const code = await codeByTask(supabase, rows.filter((t) => t.release_id).map((t) => t.id));
   return rows.map((t) => ({
     id: t.id,
     key: keyOf(t),
@@ -95,19 +98,25 @@ export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOpt
   }));
 }
 
-/** Kodläget (GitHub) för ärendena. Kunder får inget (databasen lämnar inte ut det). */
-export async function codeByTask(db: SupabaseClient, taskIds: string[]): Promise<Map<string, CodeStatus>> {
+/** Kodläget för alla ärenden hos kunden, i en fråga (utan att först behöva ärendenas id). */
+async function codeForProject(db: SupabaseClient, projectId: string): Promise<Map<string, CodeStatus>> {
+  const { data } = await db.from("task_git_links").select("task_id, kind, state, environment, tasks!inner(project_id)").eq("tasks.project_id", projectId).limit(2000);
+  return toCodeMap((data ?? []) as GitRow[]);
+}
+
+type GitRow = { task_id: string; kind: "branch" | "pull_request" | "commit"; state: "open" | "merged" | "closed" | null; environment: "staging" | "production" | null };
+
+function toCodeMap(rows: GitRow[]) {
   const out = new Map<string, CodeStatus>();
-  if (!taskIds.length) return out;
-  const { data } = await db.from("task_git_links").select("task_id, kind, state, environment").in("task_id", taskIds.slice(0, 500));
-  const byTask = new Map<string, { kind: "branch" | "pull_request" | "commit"; state: "open" | "merged" | "closed" | null; environment: "staging" | "production" | null }[]>();
-  for (const l of data ?? []) byTask.set(l.task_id, [...(byTask.get(l.task_id) ?? []), l]);
+  const byTask = new Map<string, GitRow[]>();
+  for (const l of rows) byTask.set(l.task_id, [...(byTask.get(l.task_id) ?? []), l]);
   for (const [id, links] of byTask) {
     const s = codeStatus(links);
     if (s) out.set(id, s);
   }
   return out;
 }
+
 
 /**
  * Projektets releaser med sina ärenden och hur många som är klara. Demoläge: [].

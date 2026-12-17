@@ -80,4 +80,6 @@ export default withSentryConfig(nextConfig, {
   silent: !process.env.CI,
   telemetry: false,
   widenClientFileUpload: true,
+  // Bara felrapporter: prestandamätning och felsökningstexter tas bort ur koden som laddas
+  bundleSizeOptimizations: { excludeTracing: true, excludeDebugStatements: true },
 });
