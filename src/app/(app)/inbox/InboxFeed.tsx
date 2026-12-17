@@ -408,13 +408,13 @@ function Shell({
         <div className="min-w-0 flex-1">
           {children}
           {meta && <p className="mt-1.5 text-xs text-muted @3xl:hidden">{meta("sm")}</p>}
-          {below && <div className="mt-2 @3xl:hidden">{below}</div>}
+          {below && <div className="mt-2 border-t border-line-strong pt-2 @3xl:hidden">{below}</div>}
         </div>
         </div>
         {(meta || below) && (
-          <div className="hidden shrink-0 flex-col items-end gap-2 @3xl:flex">
+          <div className="hidden shrink-0 flex-col items-stretch gap-2 @3xl:flex">
             {meta && <p className="whitespace-nowrap text-right text-sm text-muted">{meta("md")}</p>}
-            {below}
+            {below && <div className="flex justify-end border-t border-line-strong pt-2">{below}</div>}
           </div>
         )}
         {action && (
