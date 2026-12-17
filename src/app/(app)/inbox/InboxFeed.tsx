@@ -75,7 +75,7 @@ const BODY = "mt-1.5 text-sm leading-relaxed text-ink-2";
 const LINK = "hover:underline focus-visible:underline";
 
 /** Avsändare med avatar och tid. Får storlek av kortet (större i kolumnen, mindre under texten). */
-function Meta({ name, avatar, time, size }: { name?: string | null; avatar?: string | null; time: string; size: "sm" | "md" }) {
+function Meta({ name, avatar, time, size }: { name?: string | null; avatar?: string | null; time?: string; size: "sm" | "md" }) {
   return (
     <span className="inline-flex items-center gap-2">
       {/* Bara avataren – namnet syns vid hovring och läses upp av skärmläsare */}
@@ -85,7 +85,7 @@ function Meta({ name, avatar, time, size }: { name?: string | null; avatar?: str
           <span className="sr-only">{name}</span>
         </span>
       )}
-      <span>{time}</span>
+      {time && <span>{time}</span>}
     </span>
   );
 }
@@ -532,7 +532,7 @@ function RowBody({
       );
     case "birthday":
       return (
-        <Shell icon={Cake} tone={TONE.pink} action={<Avatar name={item.person.name} src={item.person.avatar} size="md" />} dismiss={dismiss}>
+        <Shell icon={Cake} tone={TONE.pink} meta={(size) => <Meta name={item.person.name} avatar={item.person.avatar} size={size} />} dismiss={dismiss}>
           <p className={TITLE}>{item.person.name} {t(locale, "fyller år idag")}</p>
           <p className={BODY}>{t(locale, "Dags att gratulera!")}</p>
         </Shell>
