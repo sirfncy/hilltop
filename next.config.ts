@@ -60,6 +60,8 @@ const nextConfig: NextConfig = {
       // igenom på live, bara i localhost där den cachen inte används.
       { source: "/favicon.ico", headers: [{ key: "Cache-Control", value: "public, max-age=3600, must-revalidate" }] },
       // Bakgrundstexturen ändras aldrig – webbläsaren sparar den i ett år. Byt filnamn (grain-v3 …) om den görs om.
+      // Mac-appen: hämtas alltid färsk, så en ny version slår igenom direkt
+      { source: "/download/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] },
       { source: "/grain-v2.jpg", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     ];
   },

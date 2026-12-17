@@ -23,4 +23,4 @@ export function setDesktopBadge(count: number) {
  * Mac-appens nedladdning (public/download). null = ingen app publicerad än, och då visas ingen länk.
  * Bygg en ny version i desktop/ (npm run build) och kopiera .dmg-filen hit när appen ändras.
  */
-export const MAC_DOWNLOAD: { version: string; href: string } | null = null;
+export const MAC_DOWNLOAD: { version: string; href: string } | null = { version: "0.1.0", href: "/download/Hilltop.dmg" };
