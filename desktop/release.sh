@@ -34,6 +34,9 @@ const out = { version, notes: "", pub_date, platforms: { "darwin-aarch64": p, "d
 require("fs").writeFileSync("../public/download/latest.json", JSON.stringify(out, null, 2) + "\n");
 ' "$VERSION" "$URL" "$SIG" "$NOW"
 
+# Byggkopian av appen tas bort, så att Spotlight bara hittar den installerade i Program
+rm -rf "$BUNDLE/macos/Hilltop.app"
+
 # Nedladdningsknappen på inloggningssidan visar samma version
 sed -i '' -E "s/version: \"[0-9.]+\"/version: \"$VERSION\"/" ../src/lib/desktop.ts
 
