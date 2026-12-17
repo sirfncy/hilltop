@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Hilltop-sidan får bara visa antalet olästa på Dock-ikonen – inget annat.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://hilltop.oddhill.se/*"]
+  },
+  "permissions": ["core:window:allow-set-badge-count"]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "hilltop-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build --target universal-apple-darwin",
+    "icon": "tauri icon icon.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

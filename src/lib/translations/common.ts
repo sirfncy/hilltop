@@ -192,6 +192,7 @@ export const common: Record<string, string> = {
   Lösenord: "Password",
   "Loggar in…": "Signing in…",
   "Logga in": "Sign in",
+  "Ladda ner Hilltop för Mac": "Download Hilltop for Mac",
   "Fel e-post eller lösenord.": "Wrong email or password.",
   "Google-inloggning är inte påslagen än. Logga in med e-post och lösenord så länge.":
     "Google sign-in isn't turned on yet. Sign in with email and password for now.",

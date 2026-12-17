@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { CloudDecoration } from "@/components/CloudDecoration";
 import { DemoLoginNotice, LoginForm } from "./LoginForm";
+import { DesktopDownload } from "./DesktopDownload";
 
 export const metadata = { title: "Logga in · Hilltop" };
 
@@ -25,6 +26,7 @@ export default function LoginPage() {
             <DemoLoginNotice />
           )}
         </div>
+        <DesktopDownload />
       </div>
     </div>
   );

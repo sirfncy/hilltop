@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { reconcileStarOverrides, useStarOverrides } from "@/lib/starStore";
 import { useInboxUnread } from "@/lib/inboxUnreadStore";
+import { setDesktopBadge } from "@/lib/desktop";
 import { ChevronsUpDown, LogOut, Menu, Settings, Star, X } from "lucide-react";
 import { adminNav, canSee, mainNav, type NavItem } from "@/lib/navigation";
 import type { Profile } from "@/lib/types";
@@ -232,6 +233,8 @@ export function InboxDot({ count, locale }: { count: Promise<number>; locale: Lo
 
 function InboxDotInner({ count, locale }: { count: Promise<number>; locale: Locale }) {
   const unread = useInboxUnread(use(count));
+  // I Mac-appen syns antalet också på Dock-ikonen
+  useEffect(() => setDesktopBadge(unread), [unread]);
   if (unread <= 0) return null;
   return (
     <span className="ml-auto size-2 rounded-full bg-alert">

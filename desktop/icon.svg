@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Mac-ikon: rundad ruta med luft runt om, som Apples egna appikoner -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#385b76"/>
+  <g transform="translate(100 100) scale(12.875)">
+    <path d="M10 48 L27 22 L36 35 L42 27 L54 48 Z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+</svg>

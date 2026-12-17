@@ -14,7 +14,8 @@ const csp = [
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabaseOrigin}`.trim(),
-  `connect-src 'self' ${supabaseOrigin} ${supabaseSocket}`.trim(),
+  // ipc: = Mac-appens (Tauri) brygga till sidan, för siffran på Dock-ikonen. Används bara inne i appen.
+  `connect-src 'self' ${supabaseOrigin} ${supabaseSocket} ipc: http://ipc.localhost`.replace(/\s+/g, " ").trim(),
   "font-src 'self' data:",
   "object-src 'none'",
   "base-uri 'self'",
