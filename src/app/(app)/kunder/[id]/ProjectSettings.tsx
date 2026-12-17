@@ -202,6 +202,24 @@ function SettingsPanel({
             />
           </label>
 
+          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-line px-3 py-2.5 hover:border-line-strong">
+            <span>
+              <span className="block text-sm font-medium">{tr("Support")}</span>
+              <span className="block text-xs text-muted">{tr("Kunden och alla dess personer ser Support-fliken och kan skapa ärenden.")}</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={current.support_enabled}
+              onChange={(e) => save({ support_enabled: e.target.checked })}
+              className="peer sr-only"
+            />
+            <span
+              aria-hidden
+              className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-surface after:shadow after:transition-transform peer-checked:bg-primary peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-focus"
+            />
+          </label>
+
           {current.billable && (
             <>
               <Field label={tr("Timpris")}>

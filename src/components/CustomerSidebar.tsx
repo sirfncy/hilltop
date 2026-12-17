@@ -23,6 +23,9 @@ const PROJECT_TABS: { key: string; label: string; icon: LucideIcon }[] = [
   { key: "support", label: "Support", icon: LifeBuoy },
 ];
 
+/** Support-fliken visas bara när supporten är påslagen för kunden */
+const tabsFor = (p: ProjectSummary) => PROJECT_TABS.filter((tab) => tab.key !== "support" || p.support_enabled !== false);
+
 const itemClass = (active: boolean) =>
   `flex items-center gap-3 rounded-md px-3 py-2 transition-colors ${
     active ? "bg-nav-active font-medium text-ink" : "text-ink-2 hover:bg-nav-active/60 hover:text-ink"
@@ -119,7 +122,7 @@ export function CustomerSidebar({
               </Link>
             </li>
             {projects.length === 1
-              ? PROJECT_TABS.map((tab) => {
+              ? tabsFor(projects[0]).map((tab) => {
                   const p = projects[0];
                   const active = tab.key === activeTab;
                   const Icon = tab.icon;
@@ -149,7 +152,7 @@ export function CustomerSidebar({
                       </Link>
                       {open && (
                         <ul className="ml-[22px] mt-1 border-l border-line pl-2">
-                          {PROJECT_TABS.map((tab) => {
+                          {tabsFor(p).map((tab) => {
                             const active = tab.key === activeTab;
                             const Icon = tab.icon;
                             return (

@@ -29,11 +29,12 @@ export const getProjects = cache(async (includePaused = false): Promise<ProjectS
       name: p.name,
       code: p.code,
       status: p.status,
+      support_enabled: true,
     }));
   }
 
   const supabase = await createClient();
-  let query = supabase.from("projects").select("id, name, code, status, icon_url").order("name", { ascending: true });
+  let query = supabase.from("projects").select("id, name, code, status, icon_url, support_enabled").order("name", { ascending: true });
   if (!includePaused) query = query.neq("status", "pausat");
   const { data, error } = await query;
 
@@ -56,6 +57,7 @@ export async function getProject(id: string): Promise<Project | null> {
           code: p.code,
           status: p.status,
           billable: p.rate !== null,
+          support_enabled: true,
           owner_id: null,
           project_manager_id: null,
           work_mode: p.mode,
@@ -71,7 +73,7 @@ export async function getProject(id: string): Promise<Project | null> {
   const [{ data, error }, money] = await Promise.all([
     supabase
       .from("projects")
-      .select("id, name, code, icon_url, status, billable, owner_id, project_manager_id, work_mode, drive_folder_id, drive_folder_name")
+      .select("id, name, code, icon_url, status, billable, support_enabled, owner_id, project_manager_id, work_mode, drive_folder_id, drive_folder_name")
       .eq("id", id)
       .maybeSingle(),
     projectMoney(supabase, [id]),
@@ -88,6 +90,7 @@ export async function getProject(id: string): Promise<Project | null> {
     icon_url: (row.icon_url as string | null) ?? null,
     status: row.status as ProjectSummary["status"],
     billable: row.billable !== false,
+    support_enabled: row.support_enabled !== false,
     owner_id: (row.owner_id as string | null) ?? null,
     project_manager_id: (row.project_manager_id as string | null) ?? null,
     work_mode: row.work_mode === "continuous" ? "continuous" : "sprint",

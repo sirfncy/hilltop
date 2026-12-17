@@ -1431,7 +1431,7 @@ export const TOOLS: Tool[] = [
       const p = res.found;
       const [{ data: proj }, { data: sprints }, { data: epics }, { data: releases }, { data: members }, { data: docs }, { data: tasks }, notes] =
         await Promise.all([
-          ctx.db.from("projects").select("status, work_mode, project_manager_id, billable").eq("id", p.id).maybeSingle(),
+          ctx.db.from("projects").select("status, work_mode, project_manager_id, billable, support_enabled").eq("id", p.id).maybeSingle(),
           ctx.isCustomer && !ctx.memberProjectIds.includes(p.id)
             ? Promise.resolve({ data: [] })
             : ctx.db.from("sprints").select("id, name, status, starts_on, ends_on").eq("project_id", p.id).neq("status", "closed").order("starts_on"),
@@ -1448,6 +1448,7 @@ export const TOOLS: Tool[] = [
         status: proj?.status,
         work_mode: proj?.work_mode === "continuous" ? "löpande (inga sprintar)" : "sprintar",
         billable: proj?.billable !== false,
+        support_enabled: proj?.support_enabled !== false,
         project_manager: proj?.project_manager_id ? (people.get(proj.project_manager_id as string) ?? null) : null,
         open_tasks: open.length,
         open_in_backlog: open.filter((t) => (proj?.work_mode === "continuous" ? t.in_backlog : !t.sprint_id)).length,
@@ -1908,7 +1909,7 @@ export const TOOLS: Tool[] = [
   {
     name: "update_customer",
     description:
-      "Ändrar en kunds inställningar: namn, nyckel, status (aktivt/pausat), debiterbar, arbetssätt (sprint/continuous), timpris och projektledare. Inställningarna kräver admin; namnet kan medlemmar byta.",
+      "Ändrar en kunds inställningar: namn, nyckel, status (aktivt/pausat), debiterbar, support (kunden har Support-fliken och kan skapa ärenden), arbetssätt (sprint/continuous), timpris och projektledare. Inställningarna kräver admin; namnet kan medlemmar byta.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1917,6 +1918,7 @@ export const TOOLS: Tool[] = [
         code: { type: "string" },
         status: { type: "string", enum: ["aktivt", "pausat"] },
         billable: { type: "boolean" },
+        support_enabled: { type: "boolean", description: "Kunden och dess personer har Support-fliken och kan skapa supportärenden" },
         work_mode: { type: "string", enum: ["sprint", "continuous"] },
         hourly_rate: { type: "number", description: "Kr per timme (0 = ta bort)" },
         project_manager: { type: "string", description: "Namn eller e-post" },
@@ -1929,6 +1931,7 @@ export const TOOLS: Tool[] = [
       if ("error" in p) return p.error;
       const patch: Record<string, unknown> = {};
       if (typeof args.billable === "boolean") patch.billable = args.billable;
+      if (typeof args.support_enabled === "boolean") patch.support_enabled = args.support_enabled;
       const status = str(args.status);
       if (status) patch.status = status;
       const mode = str(args.work_mode);

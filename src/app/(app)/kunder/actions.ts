@@ -101,7 +101,7 @@ function refreshProject(projectId: string) {
   revalidatePath("/allokering");
 }
 
-type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "status" | "project_manager_id" | "work_mode" | "hourly_rate">>;
+type SettingsPatch = Partial<Pick<ProjectSettings, "billable" | "support_enabled" | "status" | "project_manager_id" | "work_mode" | "hourly_rate">>;
 
 /** Admin: debiterbart, aktivt/pausat, projektledare, sprintar/löpande och timpris. Budget sätts per projekt (delprojekt), inte på kunden. */
 export async function updateProjectSettings(projectId: string, patch: SettingsPatch): Promise<{ error?: string }> {

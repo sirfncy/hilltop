@@ -70,6 +70,8 @@ export const projects: Record<string, string> = {
   "Claude skriver…": "Claude is writing…",
   "Claude är inte kopplat.": "Claude isn't connected.",
   "Debiterbar kund": "Billable client",
+  "Support": "Support",
+  "Kunden och alla dess personer ser Support-fliken och kan skapa ärenden.": "The client and all its people see the Support tab and can create tickets.",
   "Delad av {name}": "Shared by {name}",
   "Delad med alla": "Shared with everyone",
   "Delad med projektet": "Shared with the project",

@@ -61,6 +61,7 @@ export const support: Record<string, string> = {
   "Välj vad ärendet gäller.": "Choose what the ticket is about.",
   "Välj vilken kund ärendet gäller.": "Choose which customer the ticket is for.",
   "Bara kunder kan skicka supportärenden.": "Only customers can send support tickets.",
+  "Supporten är inte påslagen för den här kunden.": "Support is not turned on for this client.",
   "Rubriken får vara högst 200 tecken.": "The subject can be at most 200 characters.",
   "Beskriv vad som har hänt.": "Describe what happened.",
   "Beskrivningen är för lång.": "The description is too long.",

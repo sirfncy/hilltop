@@ -55,7 +55,7 @@ const ACTIONS: Record<string, Action> = {
   updateProjectSettings: a(
     "Kunder",
     "Ändrar kundens inställningar (admin)",
-    [ID("projectId"), "patch: { billable?, status?: 'aktivt'|'pausat', project_manager_id?, work_mode?: 'sprint'|'continuous', hourly_rate? }"],
+    [ID("projectId"), "patch: { billable?, support_enabled?, status?: 'aktivt'|'pausat', project_manager_id?, work_mode?: 'sprint'|'continuous', hourly_rate? }"],
     kunder.updateProjectSettings,
   ),
   updateProjectCode: a("Kunder", "Byter kundens nyckel, 2–3 tecken, t.ex. ACM (admin)", [ID("projectId"), "code"], kunder.updateProjectCode),

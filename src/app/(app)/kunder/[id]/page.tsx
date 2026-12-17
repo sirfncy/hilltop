@@ -67,7 +67,8 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
   const people = me?.user_type === "kund" ? allPeople.filter((p) => members.members.some((m) => m.id === p.id)) : allPeople;
   const isCustomer = me?.user_type === "kund";
   // Supportfliken finns bara för kunder – teamet har Support i huvudmenyn
-  const tab = requested === "support" && !isCustomer ? "bradet" : requested;
+  // … och bara när supporten är påslagen för kunden
+  const tab = requested === "support" && (!isCustomer || !project.support_enabled) ? "bradet" : requested;
   // Kundens supportsida (anställda har Support i huvudmenyn)
   const support = tab === "support" && isCustomer ? await getCustomerSupport(id) : null;
   const starred = isCustomer ? false : await isProjectStarred(id);

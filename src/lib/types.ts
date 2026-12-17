@@ -40,11 +40,15 @@ export type ProjectSummary = {
   icon_url?: string | null;
   /** false = tid på projektet faktureras aldrig */
   billable?: boolean;
+  /** false = kundens personer har ingen Support-flik och kan inte skapa supportärenden */
+  support_enabled?: boolean;
 };
 
 /** Ett projekt med inställningarna i kugghjulet (bara admin ändrar dem). */
 export type ProjectSettings = {
   billable: boolean;
+  /** Kunden (och alla dess personer) har Support-fliken och kan skapa supportärenden */
+  support_enabled: boolean;
   status: ProjectSummary["status"];
   owner_id: string | null;
   project_manager_id: string | null;

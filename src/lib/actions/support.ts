@@ -59,6 +59,8 @@ export async function createSupportTicket(input: NewSupportTicket): Promise<Resu
   const { supabase, user } = await requireUser();
   const { data: me } = await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle();
   if (me?.user_type !== "kund") return { error: tr("Bara kunder kan skicka supportärenden.") };
+  const { data: proj } = await supabase.from("projects").select("support_enabled").eq("id", input.projectId).maybeSingle();
+  if (proj?.support_enabled === false) return { error: tr("Supporten är inte påslagen för den här kunden.") };
   const id = crypto.randomUUID();
   const { error } = await supabase.from("tasks").insert({
     id,
