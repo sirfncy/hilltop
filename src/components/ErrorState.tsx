@@ -6,6 +6,7 @@ import { RotateCcw } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { useClientLocale } from "@/lib/clientLocale";
 import { reloadIfStaleVersion } from "@/lib/staleVersion";
+import * as Sentry from "@sentry/nextjs";
 
 /** Vänligt felmeddelande med "Försök igen" – används av felsidorna. */
 export function ErrorState({ error, retry }: { error: unknown; retry: () => void }) {
@@ -13,6 +14,7 @@ export function ErrorState({ error, retry }: { error: unknown; retry: () => void
   useEffect(() => {
     if (reloadIfStaleVersion(error)) return; // appen har publicerats om – hämta den nya versionen
     console.error(error);
+    Sentry.captureException(error);
   }, [error]);
   const digest = error instanceof Error && "digest" in error ? String((error as Error & { digest?: string }).digest ?? "") : "";
 
