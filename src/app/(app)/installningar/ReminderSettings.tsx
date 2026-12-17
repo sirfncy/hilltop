@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Bell } from "lucide-react";
 import { saveReminder } from "@/lib/actions/settings";
 import { useT } from "@/components/LocaleProvider";
+import { isDesktopApp } from "@/lib/desktop";
 
 /** Din påminnelse om att registrera tid i slutet av dagen. */
 export function ReminderSettings({ enabled, time, dailyHours }: { enabled: boolean; time: string; dailyHours: number }) {
@@ -16,7 +17,8 @@ export function ReminderSettings({ enabled, time, dailyHours }: { enabled: boole
 
   useEffect(() => {
     // Läs webbläsarens notis-tillstånd efter att sidan har laddats
-    const p = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+    // I Mac-appen visas påminnelsen alltid som en Mac-notis
+    const p = isDesktopApp() ? "granted" : typeof Notification === "undefined" ? "unsupported" : Notification.permission;
     queueMicrotask(() => setPermission(p));
   }, []);
 

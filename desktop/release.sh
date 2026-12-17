@@ -2,7 +2,8 @@
 # Bygger Mac-appen och lägger ut den som uppdatering.
 # 1. Höj "version" i src-tauri/tauri.conf.json (t.ex. 0.3.0 → 0.4.0)
 # 2. Kör: ./release.sh
-# 3. Commit + push – appar som redan är installerade hittar då den nya versionen själva.
+# 3. Windows (valfritt): ./release-windows.sh – bygger på GitHub och lägger till Windows i latest.json
+# 4. Commit + push – appar som redan är installerade hittar då den nya versionen själva.
 #
 # Signeringsnyckeln ligger i ~/.tauri/hilltop-updater.key (aldrig i git). Utan den kan inga
 # uppdateringar publiceras – spara en kopia på ett säkert ställe (t.ex. 1Password).

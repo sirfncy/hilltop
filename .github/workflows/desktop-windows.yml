@@ -1,0 +1,36 @@
+# Bygger Hilltop för Windows (installationsfil + signerad uppdatering).
+# Startas av desktop/release-windows.sh (eller för hand under Actions → "Hilltop för Windows").
+# Kräver hemligheten TAURI_SIGNING_PRIVATE_KEY (samma nyckel som Mac-uppdateringarna, ~/.tauri/hilltop-updater.key).
+name: Hilltop för Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Installera
+        working-directory: desktop
+        run: npm ci
+      - name: Bygg
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npx tauri build --bundles nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hilltop-windows
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+          if-no-files-found: error

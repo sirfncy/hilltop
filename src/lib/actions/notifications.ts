@@ -6,6 +6,7 @@ import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { ensureDeadlineNotifications } from "@/lib/deadlines";
 import type { Reaction } from "@/lib/types";
+import { getOff } from "@/lib/data/inbox";
 
 export type NotificationType =
   | "assigned"
@@ -123,4 +124,36 @@ export async function deleteNotifications(ids: string[]): Promise<{ error?: stri
   }
   revalidatePath("/", "layout");
   return {};
+}
+
+type NewNotifications = { items: { id: string; title: string; body: string | null }[]; cursor: string };
+
+/**
+ * Olästa notiser som kommit efter `since` – för skrivbordsappens notiser (DesktopBridge).
+ * Bara de som syns i Inbox (avstängda typer i Inbox-inställningarna räknas inte).
+ * `cursor` skickas med nästa gång. Den bygger på databasens tider, så en dator vars klocka går fel
+ * varken missar eller upprepar notiser. Utan `since` (första gången) räknas bara det som kommer härefter.
+ */
+export async function getNewNotifications(since: string | null): Promise<NewNotifications> {
+  const now = new Date().toISOString();
+  if (!isSupabaseConfigured || !since || Number.isNaN(Date.parse(since))) return { items: [], cursor: now };
+  const supabase = await createClient();
+  const auth = await getAuth();
+  if (!auth.user) return { items: [], cursor: since };
+  const [{ data }, off] = await Promise.all([
+    supabase
+      .from("notifications")
+      .select("id, type, title, body, created_at")
+      .eq("user_id", auth.user.id)
+      .is("read_at", null)
+      .gt("created_at", new Date(since).toISOString())
+      .order("created_at", { ascending: true })
+      .limit(10),
+    getOff(),
+  ]);
+  const rows = (data ?? []) as { id: string; type: string; title: string; body: string | null; created_at: string }[];
+  const cursor = rows.at(-1)?.created_at ?? since;
+  if (off.includes("notifications")) return { items: [], cursor };
+  const items = rows.filter((n) => !off.includes(`n:${n.type}`)).map(({ id, title, body }) => ({ id, title, body }));
+  return { items, cursor };
 }

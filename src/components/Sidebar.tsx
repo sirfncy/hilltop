@@ -12,6 +12,7 @@ import type { Profile } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
 import { MeetReminder } from "./MeetReminder";
+import { DesktopBridge } from "./DesktopBridge";
 import { TimeReminder } from "./TimeReminder";
 
 /** Sidor vars innehåll ligger i privat cache och därför kan förhämtas (se src/lib/privateCache.ts). */
@@ -212,6 +213,7 @@ export function Sidebar({
     </aside>
       {!demo && <TimeReminder />}
       {!demo && <MeetReminder />}
+      {!demo && <DesktopBridge />}
     </>
   );
 }

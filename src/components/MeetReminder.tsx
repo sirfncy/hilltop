@@ -6,6 +6,7 @@ import { nextMeet } from "@/lib/actions/meetings";
 import { setInboxUnread } from "@/lib/inboxUnreadStore";
 import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import { useT } from "./LocaleProvider";
+import { systemNotify } from "@/lib/desktop";
 
 const key = (id: string) => `hilltop-meet-${id}`;
 
@@ -34,13 +35,11 @@ export function MeetReminder() {
         }
         setInboxUnread(1);
         router.refresh();
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          const n = new Notification(meet.title || tr("Möte"), { body: tr("Börjar snart – klicka för att öppna Meet."), tag: meet.id });
-          n.onclick = () => {
-            window.open(meet.link, "_blank", "noopener");
-            n.close();
-          };
-        }
+        // I appen öppnar klicket Inbox (där Meet-knappen finns), i webbläsaren Meet direkt
+        systemNotify(meet.title || tr("Möte"), tr("Börjar snart – klicka för att öppna Meet."), {
+          path: "/inbox",
+          onClick: () => window.open(meet.link, "_blank", "noopener"),
+        });
       } catch (e) {
         reloadIfStaleVersion(e);
       } finally {

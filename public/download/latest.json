@@ -1,19 +1,19 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "notes": "",
-  "pub_date": "2026-12-17T19:25:56Z",
+  "pub_date": "2026-12-17T20:02:52Z",
   "platforms": {
     "darwin-aarch64": {
-      "url": "https://hilltop.oddhill.se/download/Hilltop.app.tar.gz?v=0.3.0",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWnRGNFo4Z3g0bzFGQ2RFbkhUUlJ3ZCtwVzZ6dEI1UkF6Y1RlLzlLdVJPaWpzNEJkS3pTWUNKYXdQZ1BOYXowdnJSd0JuWTBOblg1YWc0WmY3aGRIZmJHeFhSQ28yQ0FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM1NTU2CWZpbGU6SGlsbHRvcC5hcHAudGFyLmd6CXZlcnNpb246MC4zLjAKaUpuN2tuOERqRTJac25Wamw2blk0ZUNralV6S1RNUUxmYjFvUnYrYld2UVlDVkxHZlhPZU9qaloyd1VoMTNJYU1vSnRTNWhQb0FCUGxITzVadVN5QkE9PQo="
+      "url": "https://hilltop.oddhill.se/download/Hilltop.app.tar.gz?v=0.4.0",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWnRGNFo4Z3g0b3k0dSt6dkRqTnlDaXpvL2s1SkV1VFBQNnE2N1BPUFJERGpMNi9oVEg4akV6dUkwZHM4eDNKdGM5bDQwRXNWNHZPRVVndUFURVJWUzR2enVxd1M3c2dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM3NzcyCWZpbGU6SGlsbHRvcC5hcHAudGFyLmd6CXZlcnNpb246MC40LjAKUTRtOUwxalQ3WUEvTzk3U1NCUG5RNndIVzE3dFpDTkZ4bU10YXhnRXowYVRtQkN6RnBid21lOXVjV0hldUlHR05qNUZiaEZVc05sRTNOZGszOGpDQXc9PQo="
     },
     "darwin-x86_64": {
-      "url": "https://hilltop.oddhill.se/download/Hilltop.app.tar.gz?v=0.3.0",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWnRGNFo4Z3g0bzFGQ2RFbkhUUlJ3ZCtwVzZ6dEI1UkF6Y1RlLzlLdVJPaWpzNEJkS3pTWUNKYXdQZ1BOYXowdnJSd0JuWTBOblg1YWc0WmY3aGRIZmJHeFhSQ28yQ0FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM1NTU2CWZpbGU6SGlsbHRvcC5hcHAudGFyLmd6CXZlcnNpb246MC4zLjAKaUpuN2tuOERqRTJac25Wamw2blk0ZUNralV6S1RNUUxmYjFvUnYrYld2UVlDVkxHZlhPZU9qaloyd1VoMTNJYU1vSnRTNWhQb0FCUGxITzVadVN5QkE9PQo="
+      "url": "https://hilltop.oddhill.se/download/Hilltop.app.tar.gz?v=0.4.0",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWnRGNFo4Z3g0b3k0dSt6dkRqTnlDaXpvL2s1SkV1VFBQNnE2N1BPUFJERGpMNi9oVEg4akV6dUkwZHM4eDNKdGM5bDQwRXNWNHZPRVVndUFURVJWUzR2enVxd1M3c2dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM3NzcyCWZpbGU6SGlsbHRvcC5hcHAudGFyLmd6CXZlcnNpb246MC40LjAKUTRtOUwxalQ3WUEvTzk3U1NCUG5RNndIVzE3dFpDTkZ4bU10YXhnRXowYVRtQkN6RnBid21lOXVjV0hldUlHR05qNUZiaEZVc05sRTNOZGszOGpDQXc9PQo="
     },
     "darwin-universal": {
-      "url": "https://hilltop.oddhill.se/download/Hilltop.app.tar.gz?v=0.3.0",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWnRGNFo4Z3g0bzFGQ2RFbkhUUlJ3ZCtwVzZ6dEI1UkF6Y1RlLzlLdVJPaWpzNEJkS3pTWUNKYXdQZ1BOYXowdnJSd0JuWTBOblg1YWc0WmY3aGRIZmJHeFhSQ28yQ0FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM1NTU2CWZpbGU6SGlsbHRvcC5hcHAudGFyLmd6CXZlcnNpb246MC4zLjAKaUpuN2tuOERqRTJac25Wamw2blk0ZUNralV6S1RNUUxmYjFvUnYrYld2UVlDVkxHZlhPZU9qaloyd1VoMTNJYU1vSnRTNWhQb0FCUGxITzVadVN5QkE9PQo="
+      "url": "https://hilltop.oddhill.se/download/Hilltop.app.tar.gz?v=0.4.0",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWnRGNFo4Z3g0b3k0dSt6dkRqTnlDaXpvL2s1SkV1VFBQNnE2N1BPUFJERGpMNi9oVEg4akV6dUkwZHM4eDNKdGM5bDQwRXNWNHZPRVVndUFURVJWUzR2enVxd1M3c2dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTM3NzcyCWZpbGU6SGlsbHRvcC5hcHAudGFyLmd6CXZlcnNpb246MC40LjAKUTRtOUwxalQ3WUEvTzk3U1NCUG5RNndIVzE3dFpDTkZ4bU10YXhnRXowYVRtQkN6RnBid21lOXVjV0hldUlHR05qNUZiaEZVc05sRTNOZGszOGpDQXc9PQo="
     }
   }
 }

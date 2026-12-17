@@ -1,10 +1,12 @@
 /**
  * Hilltop som Mac-app (Tauri, mappen desktop/). Appen visar samma sida som webbläsaren,
  * men ger sidan en liten brygga (window.__TAURI__) med det appen tillåter – i dag bara
- * siffran på Dock-ikonen och "Starta om" när en ny app-version är installerad. Utanför appen gör funktionerna ingenting.
+ * siffran på Dock-ikonen, notiser, dagens timmar i menyraden och "Starta om" när en ny
+ * app-version är installerad (se desktop/src-tauri/src/lib.rs). Utanför appen gör funktionerna ingenting.
  */
 type TauriBridge = {
   window?: { getCurrentWindow?: () => { setBadgeCount: (count?: number) => Promise<void> } };
+  core?: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
 };
 
 const bridge = (): TauriBridge | null =>
@@ -17,6 +19,38 @@ export const isDesktopApp = () => bridge() !== null;
 export function setDesktopBadge(count: number) {
   const win = bridge()?.window?.getCurrentWindow?.();
   win?.setBadgeCount(count > 0 ? count : undefined).catch(() => {});
+}
+
+const invoke = (cmd: string, args: Record<string, unknown>) => {
+  bridge()?.core?.invoke(cmd, args).catch(() => {});
+};
+
+/** Riktig notis i appen (Notiscenter). Klick öppnar `path` i Hilltop. */
+export function desktopNotify(title: string, body: string, path = "/inbox") {
+  invoke("notify", { title, body, path });
+}
+
+/** Dagens timmar i menyraden: `label` bredvid ikonen ("6,5 h"), `detail` i menyn ("Idag: 6,5 av 8 h"). */
+export function setDesktopToday(label: string, detail: string) {
+  invoke("set_today", { label, detail });
+}
+
+/** Kan en systemnotis visas? I appen alltid; i webbläsaren om man har tillåtit det. */
+export const canNotify = () =>
+  isDesktopApp() || (typeof Notification !== "undefined" && Notification.permission === "granted");
+
+/**
+ * Systemnotis: i appen en Mac-notis (klick öppnar `path`), i webbläsaren en webbnotis (klick kör `onClick`).
+ */
+export function systemNotify(title: string, body: string, { path, onClick }: { path: string; onClick?: () => void }) {
+  if (isDesktopApp()) return desktopNotify(title, body, path);
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const n = new Notification(title, { body });
+  n.onclick = () => {
+    window.focus();
+    onClick?.();
+    n.close();
+  };
 }
 
 /** Versionen som appen har installerat och som väntar på omstart (appen sätter den; null = ingen). */
@@ -33,4 +67,7 @@ export function restartDesktopApp() {
  * Mac-appens nedladdning (public/download). null = ingen app publicerad än, och då visas ingen länk.
  * Bygg en ny version i desktop/ (npm run build) och kopiera .dmg-filen hit när appen ändras.
  */
-export const MAC_DOWNLOAD: { version: string; href: string } | null = { version: "0.3.0", href: "/download/Hilltop.dmg" };
+/** Windows-appens nedladdning – sätts av desktop/release-windows.sh. null = ingen publicerad än. */
+export const WINDOWS_DOWNLOAD: { version: string; href: string } | null = null;
+
+export const MAC_DOWNLOAD: { version: string; href: string } | null = { version: "0.4.0", href: "/download/Hilltop.dmg" };

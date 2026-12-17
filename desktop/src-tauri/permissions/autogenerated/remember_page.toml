@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remember-page"
+description = "Enables the remember_page command without any pre-configured scope."
+commands.allow = ["remember_page"]
+
+[[permission]]
+identifier = "deny-remember-page"
+description = "Denies the remember_page command without any pre-configured scope."
+commands.deny = ["remember_page"]

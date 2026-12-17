@@ -8,6 +8,7 @@ import type { Profile, ProjectSummary } from "@/lib/types";
 import { t, type Locale } from "@/lib/i18n";
 import { InboxDot, ProfileMenu } from "./Sidebar";
 import { DevAccountSwitcher } from "./DevAccountSwitcher";
+import { DesktopBridge } from "./DesktopBridge";
 
 const ZERO = Promise.resolve(0);
 
@@ -186,6 +187,7 @@ export function CustomerSidebar({
           )}
         </div>
       </aside>
+      {!demo && <DesktopBridge customer />}
     </>
   );
 }

@@ -8,6 +8,7 @@ import { isWorkday } from "@/lib/holidays";
 import { clockInTz, todayInTz } from "@/lib/timezone";
 import { useTimeZone } from "./TimeZoneProvider";
 import { useT } from "./LocaleProvider";
+import { canNotify, systemNotify } from "@/lib/desktop";
 
 const storageKey = (date: string) => `hilltop-tidpaminnelse-${date}`;
 
@@ -42,7 +43,7 @@ export function TimeReminder() {
 
     const check = async () => {
       if (busy) return;
-      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+      if (!canNotify()) return;
       const today = todayInTz(tz);
       if (!isWorkday(today)) return; // helg eller röd dag
       if (settings && !settings.enabled) return;
@@ -57,14 +58,11 @@ export function TimeReminder() {
         if (!status.enabled || clockInTz(new Date(), tz) < status.time) return;
         markShown(key);
         if (status.logged >= status.required) return;
-        const n = new Notification(tr("Dags att registrera tid"), {
-          body: tr("Du har registrerat {logged} av {required} timmar idag.", { logged: fmt(status.logged), required: fmt(status.required) }),
-          tag: key,
-        });
-        n.onclick = () => {
-          window.focus();
-          router.push("/tidrapportering");
-        };
+        systemNotify(
+          tr("Dags att registrera tid"),
+          tr("Du har registrerat {logged} av {required} timmar idag.", { logged: fmt(status.logged), required: fmt(status.required) }),
+          { path: "/tidrapportering", onClick: () => router.push("/tidrapportering") },
+        );
       } catch (e) {
         // Fliken är från en äldre version: ladda om. Annars utloggad eller nätverksfel – försök igen nästa minut.
         reloadIfStaleVersion(e);
