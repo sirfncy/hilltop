@@ -107,9 +107,9 @@ export function WeekBoard({
             <button
               type="button"
               onClick={() => setPanel({ date: d.iso })}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-primary hover:bg-subtle"
+              className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-hover"
             >
-              <Plus size={14} />
+              <Plus size={15} strokeWidth={2.25} aria-hidden />
               {tr("Lägg till tid")}
             </button>
           </div>
