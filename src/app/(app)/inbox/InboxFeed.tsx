@@ -407,8 +407,8 @@ function Shell({
         </span>
         <div className="min-w-0 flex-1">
           {children}
-          {meta && <p className="mt-1.5 text-xs text-muted @3xl:hidden">{meta("sm")}</p>}
-          {below && <div className="mt-2 border-t border-line-strong pt-2 @3xl:hidden">{below}</div>}
+          {meta && <p className="mt-3 border-t border-line-strong pt-3 text-xs text-muted @3xl:hidden">{meta("sm")}</p>}
+          {below && <div className="mt-3 border-t border-line-strong pt-3 @3xl:hidden">{below}</div>}
         </div>
         </div>
         {(meta || below) && (
