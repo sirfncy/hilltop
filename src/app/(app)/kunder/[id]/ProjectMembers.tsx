@@ -54,7 +54,7 @@ export function ProjectMembers({ projectId, members, others, meId, canManage = t
 
       {canManage && others.length > 0 ? (
         <form
-          className="flex items-center gap-2"
+          className="flex items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (!pick) return;
@@ -75,7 +75,7 @@ export function ProjectMembers({ projectId, members, others, meId, canManage = t
           <button
             type="submit"
             disabled={!pick || pending}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+            className="inline-flex h-[38px] shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
           >
             <UserPlus size={15} />
             {tr("Bjud in")}
