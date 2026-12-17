@@ -11,6 +11,7 @@ import { sendCustomerWelcomeEmail, sendEmployeeWelcomeEmail } from "@/lib/email/
 import type { NotificationType } from "@/lib/actions/notifications";
 import type { WorkRole } from "@/lib/types";
 import { WORK_ROLES } from "@/lib/workTypes";
+import { NAV_HREFS } from "@/lib/navigation";
 
 type Result = { error?: string };
 const DEMO = { error: "Demoläge – inget sparas." };
@@ -110,6 +111,8 @@ export async function inviteUser(input: {
   projectId?: string;
   /** Krävs för anställda – styr vilken arbetstyp som är förvald vid tidrapportering */
   workRole?: WorkRole;
+  /** Anställda: menyval som personen inte ska se (kan ändras senare under Användare) */
+  hiddenNav?: string[];
 }): Promise<Result> {
   const tr = await getT();
   const clean = input.email.trim().toLowerCase();
@@ -153,7 +156,14 @@ export async function inviteUser(input: {
     const role = isCustomer ? "medarbetare" : input.role === "admin" ? "admin" : "medarbetare";
     const { error: profileError } = await admin
       .from("profiles")
-      .update({ full_name: fullName, company, role, user_type: input.userType === "kund" ? "kund" : "anstalld", work_role: isCustomer ? null : input.workRole })
+      .update({
+        full_name: fullName,
+        company,
+        role,
+        user_type: input.userType === "kund" ? "kund" : "anstalld",
+        work_role: isCustomer ? null : input.workRole,
+        hidden_nav: isCustomer ? [] : [...new Set(input.hiddenNav ?? [])].filter((h) => NAV_HREFS.includes(h)),
+      })
       .eq("id", invited.user.id);
     if (profileError) {
       console.error("inviteUser profile:", profileError.message);

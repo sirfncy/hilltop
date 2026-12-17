@@ -332,7 +332,7 @@ const ACTIONS: Record<string, Action> = {
   inviteUser: a(
     "Användare",
     "Bjuder in en användare (admin)",
-    ["input: { email, fullName, company, userType?: anstalld|kund, role?: admin|medarbetare, projectId?, workRole?: designer|backend|frontend|projektledare }"],
+    ["input: { email, fullName, company, userType?: anstalld|kund, role?: admin|medarbetare, projectId?, workRole?: designer|backend|frontend|projektledare, hiddenNav?: string[] (menyval som ska döljas, t.ex. /fakturering) }"],
     users.inviteUser,
   ),
   revokeInvite: a("Användare", "Drar tillbaka en inbjudan", [ID("userId")], users.revokeInvite),

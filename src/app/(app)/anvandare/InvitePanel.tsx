@@ -7,7 +7,8 @@ import { UserPlus, X } from "lucide-react";
 import { inviteUser } from "@/lib/actions/users";
 import { Notice } from "@/components/Notice";
 import { WORK_ROLE_LABEL, WORK_ROLES } from "@/lib/workTypes";
-import type { WorkRole } from "@/lib/types";
+import type { AppRole, WorkRole } from "@/lib/types";
+import { HIDEABLE_NAV } from "@/lib/navigation";
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
@@ -40,6 +41,9 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
   const [role, setRole] = useState<"medarbetare" | "admin">("medarbetare");
   const [workRole, setWorkRole] = useState<WorkRole>("backend");
   const [projectId, setProjectId] = useState("");
+  // Menyval som den nya personen inte ska se (allt syns från början)
+  const [hiddenNav, setHiddenNav] = useState<string[]>([]);
+  const navItems = HIDEABLE_NAV.filter((i) => !i.roles || i.roles.includes(role as AppRole));
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -67,6 +71,7 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
             role,
             projectId: userType === "kund" ? projectId : undefined,
             workRole: userType === "anstalld" ? workRole : undefined,
+            hiddenNav: userType === "anstalld" ? hiddenNav.filter((h) => navItems.some((i) => i.href === h)) : undefined,
           });
           if (res.error) return setError(res.error);
           setError(null);
@@ -78,6 +83,7 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
           setRole("medarbetare");
           setWorkRole("backend");
           setProjectId("");
+          setHiddenNav([]);
         });
       }}
     >
@@ -168,6 +174,39 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
               ))}
             </select>
           </label>
+        )}
+        {userType === "anstalld" && (
+          <fieldset>
+            <legend className="text-xs text-ink-2">{tr("Vad ska personen se?")}</legend>
+            <ul className="mt-1 divide-y divide-line rounded-lg border border-line">
+              {navItems.map((item) => {
+                const on = !hiddenNav.includes(item.href);
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
+                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2">
+                      <Icon size={16} strokeWidth={1.8} className={on ? "text-ink-2" : "text-muted/60"} aria-hidden />
+                      <span className={`min-w-0 flex-1 text-sm ${on ? "" : "text-muted"}`}>
+                        {tr(item.label)}
+                        {item.billing && role !== "admin" && <span className="block text-xs text-muted">{tr("Bara för admin och projektledare")}</span>}
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={on}
+                        aria-label={tr("Visa {page}", { page: tr(item.label) })}
+                        onClick={() => setHiddenNav((h) => (on ? [...h, item.href] : h.filter((x) => x !== item.href)))}
+                        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-primary" : "bg-line-strong"}`}
+                      >
+                        <span className={`absolute top-0.5 size-4 rounded-full bg-surface shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+                      </button>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-1.5 text-xs text-muted">{tr("Kan ändras senare under Användare.")}</p>
+          </fieldset>
         )}
         {!canInvite && <p className="text-xs text-muted">{tr("Inbjudningar kräver SUPABASE_SECRET_KEY i .env.local.")}</p>}
         {error && (

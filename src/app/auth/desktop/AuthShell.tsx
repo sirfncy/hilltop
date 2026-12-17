@@ -1,0 +1,15 @@
+import { CloudDecoration } from "@/components/CloudDecoration";
+
+/** Samma bakgrund och kort som inloggningssidan. */
+export function AuthShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative grid h-full place-items-center overflow-hidden bg-login-bg p-6">
+      <CloudDecoration className="pointer-events-none absolute bottom-0 right-[-8%] z-0 w-[120vw] text-login-wave" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] bg-[url(/grain-v2.jpg)] opacity-50 mix-blend-overlay" />
+      <div className="relative z-10 w-full max-w-[400px]">
+        <h1 className="mb-8 text-center font-display text-5xl font-bold tracking-tight text-login-title">Hilltop</h1>
+        <div className="rounded-2xl bg-surface p-8 text-center shadow-float sm:p-10">{children}</div>
+      </div>
+    </div>
+  );
+}

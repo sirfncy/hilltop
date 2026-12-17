@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { isDesktopApp } from "@/lib/desktop";
 import { useSearchParams } from "next/navigation";
 import { signIn, signInWithGoogle } from "./actions";
 import Link from "next/link";
@@ -22,6 +23,12 @@ export function LoginForm() {
   const [googleState, googleAction, googlePending] = useActionState(signInWithGoogle, null);
   const urlError = ERRORS[params.get("fel") ?? ""];
   const next = params.get("next") ?? "";
+  // I Mac-appen stoppar Google inloggning i fönstret – där sker den i den vanliga webbläsaren
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- appen syns bara i klienten
+    setDesktop(isDesktopApp());
+  }, []);
 
   const input =
     "w-full rounded-lg border border-line bg-surface px-3 py-2.5 outline-none transition-colors placeholder:text-disabled-ink focus:border-primary";
@@ -31,7 +38,16 @@ export function LoginForm() {
   const error = googleState?.error ?? (urlError ? tr(urlError) : undefined);
   return (
     <div>
-      <form action={googleAction}>
+      <form
+        action={googleAction}
+        onSubmit={(e) => {
+          if (!desktop) return;
+          e.preventDefault();
+          // En riktig sidladdning: start är en server-route som sätter en cookie
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.href = "/auth/desktop/start";
+        }}
+      >
         <input type="hidden" name="next" value={next} />
         <button
           disabled={googlePending}

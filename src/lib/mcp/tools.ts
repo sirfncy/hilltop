@@ -2722,6 +2722,7 @@ export const TOOLS: Tool[] = [
         user_type: { type: "string", enum: ["anstalld", "kund"] },
         work_role: { type: "string", enum: ["designer", "backend", "frontend", "projektledare"], description: "invite: krävs för anställda" },
         project: { type: "string", description: "invite: kund att lägga till personen i" },
+        hidden_nav: { type: "array", items: { type: "string" }, description: "invite (anställd): menyval som personen inte ska se, t.ex. /fakturering, /allokering" },
         person: { type: "string", description: "role/active: namn eller e-post" },
         role: { type: "string", enum: ["admin", "medarbetare"] },
         active: { type: "boolean" },
@@ -2747,6 +2748,7 @@ export const TOOLS: Tool[] = [
             role: (str(args.role) ?? "medarbetare") as "admin" | "medarbetare",
             projectId,
             workRole: str(args.work_role) as WorkRole | undefined,
+            hiddenNav: Array.isArray(args.hidden_nav) ? (args.hidden_nav as unknown[]).filter((h): h is string => typeof h === "string") : undefined,
           });
           return r.error ? fail(r.error) : ok(`Inbjudan är skickad till ${str(args.email)}.`);
         }
