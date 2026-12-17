@@ -219,9 +219,9 @@ function WeekStats({
               {" "}
               {tr("av {n}", { n: fmtHours(target) })}
             </span>
-            {diff > 0 && <span className="text-sm font-normal text-primary"> ({tr("{n} över", { n: signed(diff) })})</span>}
           </dd>
           {diff < 0 && <dd className="text-xs text-muted">{tr("({n} kvar)", { n: fmtHours(-diff) })}</dd>}
+          {diff > 0 && <dd className="text-xs text-muted">({tr("{n} över", { n: signed(diff) })})</dd>}
         </div>
         <div className={tile}>
           <dt className="text-xs text-muted">{tr("Debiterbart")}</dt>
