@@ -640,11 +640,11 @@ function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotificatio
       action={
         pendingRequest ? (
           <span className="flex shrink-0 items-center gap-2">
-            <button type="button" disabled={deciding} onClick={() => setDialog("deny")} className={BTN}>
-              <X size={14} /> {t(locale, "Neka")}
-            </button>
             <button type="button" disabled={deciding} onClick={() => decide(true)} className={BTN_PRIMARY}>
               <Check size={14} /> {t(locale, "Godkänn")}
+            </button>
+            <button type="button" disabled={deciding} onClick={() => setDialog("deny")} className={BTN}>
+              <X size={14} /> {t(locale, "Neka")}
             </button>
           </span>
         ) : decidedAs ? (
