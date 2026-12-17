@@ -685,7 +685,7 @@ function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotificatio
       }
     >
       {/* Rubriken och ärendet: luft mellan raderna när ärendet hamnar på en egen rad */}
-      <p className={`${TITLE} ${taskTitle ? "flex flex-wrap items-center gap-x-1.5 gap-y-2.5" : ""}`}>
+      <p className={`${TITLE} ${taskTitle ? "flex flex-wrap items-center gap-x-1.5 gap-y-1.5" : ""}`}>
         {taskTitle ? (
           <>
             <span>{t(locale, n.title)}:</span>
