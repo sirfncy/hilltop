@@ -8,6 +8,7 @@ import { ensureDeadlineNotifications } from "@/lib/deadlines";
 import { getGoogleAccessToken, googleConfigured } from "@/lib/google";
 import { getProjects } from "@/lib/data/projects";
 import { getPeople } from "@/lib/data/people";
+import { getDemoPersona } from "@/lib/dev/demoPersona";
 import type { Person, Reaction } from "@/lib/types";
 import { isWorkday } from "@/lib/holidays";
 import { getBirthdaysOn, getTeamAway, type AwayCluster, type Birthday } from "@/lib/data/birthday";
@@ -229,7 +230,7 @@ async function away(todayISO: string, tz: string): Promise<InboxItem[]> {
   }));
 }
 
-function demo(now: Date, todayISO: string, tr: Tr): InboxData {
+function demo(now: Date, todayISO: string, tr: Tr, meName: string): InboxData {
   const day = (n: number) => shiftISODate(todayISO, n);
   const ago = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const inHours = (h: number) => new Date(now.getTime() + h * 3_600_000).toISOString();
@@ -254,11 +255,12 @@ function demo(now: Date, todayISO: string, tr: Tr): InboxData {
     off: [],
     seen: [],
     projects: [{ id: "webb", name: "Kund AB", code: "WEB" }],
-    people: [],
+    // Namnen som kan taggas – så att @Namn markeras i kommentarerna
+    people: [meName, "Anna Lind", "Sara Nord", "Omar Khan", "Maja Ek"].map((name, i) => ({ id: `demo-p${i}`, full_name: name, email: null })),
     me: null,
     items: [
       n("1", "assigned", "Nytt ärende till dig", "Uppdatera startsidan efter workshopen", 1, false, "Anna Lind", task("t42", "Uppdatera startsidan efter workshopen", "Efter workshopen i förra veckan vill vi lyfta fram de tre viktigaste flödena överst och korta ner hjälptexterna. Se anteckningarna i Figma för förslag på ordning.")),
-      n("2", "mention", "Du nämndes i en kommentar", "Kontraster", 5, true, "Anna Lind", { ...task("t37", "Kontraster i menyn", ""), comment: { id: "c2", body: "@du kan du titta på kontrasterna i sidomenyn? Några av grå texterna når inte AA.", reactions: [r("👍", 1, false, ["Anna Lind"])] } }),
+      n("2", "mention", "Du nämndes i en kommentar", "Kontraster", 5, true, "Anna Lind", { ...task("t37", "Kontraster i menyn", ""), comment: { id: "c2", body: `@${meName} kan du titta på kontrasterna i sidomenyn? Några av grå texterna når inte AA.`, reactions: [r("👍", 1, false, ["Anna Lind"])] } }),
       n("3", "comment", "Ny kommentar", "Checkout-flödet", 0.5, false, "Sara Nord", { ...task("t51", "Checkout-flödet", ""), comment: { id: "c3", body: "Jag har lagt in nya texter på bekräftelsesidan, ser det bra ut? Jag har också bytt knappen till ”Slutför köp”.", reactions: [r("❤️", 2, true, ["Du", "Omar Khan"]), r("🎉", 1, false, ["Maja Ek"])] } }),
       n("4", "comment", "Ny kommentar", "Onboarding", 2.5, false, "Omar Khan", { ...task("t52", "Onboarding för nya kunder", ""), comment: { id: "c4", body: "Klart från min sida, kan någon granska innan vi skickar till kunden?", reactions: [] } }),
       n("5", "deadline", "Deadline idag", "Fixa kontrast i menyn", 4, false, "", task("t31", "Fixa kontrast i menyn", "Höj kontrasten på inaktiva menyval och hjälptexter så att de uppfyller AA.")),
@@ -346,7 +348,7 @@ async function getInboxUncached(): Promise<InboxData> {
   const tz = await getTimeZone();
   const todayISO = todayInTz(tz);
   const tr = await getT();
-  if (!isSupabaseConfigured) return demo(now, todayISO, tr);
+  if (!isSupabaseConfigured) return demo(now, todayISO, tr, (await getDemoPersona()).full_name ?? "Admin Andersson");
 
   // Bara det som finns i vår egen databas – mejl och inbjudningar från Google fylls på efteråt (getInboxGoogle),
   // så att Inbox inte behöver vänta på Google innan något syns

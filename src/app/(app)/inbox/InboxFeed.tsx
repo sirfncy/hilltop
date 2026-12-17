@@ -89,6 +89,33 @@ function Meta({ name, avatar, time, size }: { name?: string | null; avatar?: str
     </span>
   );
 }
+/** Namnen som kan taggas (@Namn) – markeras i kommentarerna, som i ärendet */
+const MentionNames = createContext<string[]>([]);
+
+/** Text där @Namn visas markerat, likadant som när man taggar någon i en kommentar */
+function WithMentions({ text }: { text: string }) {
+  const names = useContext(MentionNames);
+  const parts = useMemo(() => {
+    if (!names.length || !text.includes("@")) return null;
+    const escaped = [...names].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    return text.split(new RegExp(`(@(?:${escaped.join("|")}))`, "g"));
+  }, [names, text]);
+  if (!parts || parts.length < 2) return <>{text}</>;
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="mention-chip">
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 /** Första raderna av en längre text som ingress */
 const snippet = (text: string | null | undefined, max = 180) => {
   const clean = (text ?? "").replace(/\s+/g, " ").trim();
@@ -249,7 +276,9 @@ export function InboxFeed({ data, locale, claude = false }: { data: InboxData; l
   };
   const clearable = visible.filter((i) => i.kind === "notification");
 
+  const mentionNames = useMemo(() => data.people.map((p) => p.full_name ?? "").filter(Boolean), [data.people]);
   return (
+    <MentionNames.Provider value={mentionNames}>
     <div className="page flex h-full min-h-full flex-col">
       <PageHeader
         title={t(locale, "Inbox")}
@@ -324,6 +353,7 @@ export function InboxFeed({ data, locale, claude = false }: { data: InboxData; l
         />
       )}
     </div>
+    </MentionNames.Provider>
   );
 }
 
@@ -699,7 +729,11 @@ function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotificatio
           t(locale, n.title)
         )}
       </p>
-      {ingress && <p className={`line-clamp-2 ${BODY}`}>{ingress}</p>}
+      {ingress && (
+        <p className={`line-clamp-2 ${BODY}`}>
+          <WithMentions text={ingress} />
+        </p>
+      )}
       {error && <p role="alert" className="mt-1 text-sm text-alert">{error}</p>}
     </Shell>
     {dialog === "deny" && <DenyDialog subtitle={`${t(locale, n.title)} · ${n.body ?? ""}`} onSubmit={(reason) => decide(false, reason)} onClose={() => setDialog(null)} />}
