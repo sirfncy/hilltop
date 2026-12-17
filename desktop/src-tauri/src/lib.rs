@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::webview::PageLoadEvent;
+use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_updater::UpdaterExt;
 
@@ -20,20 +21,30 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(PendingUpdate::default())
-        .invoke_handler(tauri::generate_handler![pending_update, restart_app])
         .setup(|app| {
             let home: Url = HOME.parse().expect("ogiltig adress");
+            let restart_handle = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(home))
                 .title("Hilltop")
                 .inner_size(1320.0, 860.0)
                 .min_inner_size(820.0, 560.0)
                 .center()
-                .on_navigation(|url| {
-                    let to_browser = url.host_str() == Some("hilltop.oddhill.se") && url.path() == "/auth/desktop/browser";
+                .on_navigation(move |url| {
+                    let ours = url.host_str() == Some("hilltop.oddhill.se");
+                    // "Starta om" i Hilltop (src/components/DesktopUpdate.tsx)
+                    if ours && url.path() == "/__app/restart" {
+                        restart_handle.restart();
+                    }
+                    let to_browser = ours && url.path() == "/auth/desktop/browser";
                     if to_browser {
                         let _ = std::process::Command::new("open").arg(url.as_str()).spawn();
                     }
                     !to_browser
+                })
+                .on_page_load(|webview, payload| {
+                    if payload.event() == PageLoadEvent::Finished {
+                        tell_page_about_update(webview.app_handle(), &webview);
+                    }
                 })
                 .build()?;
 
@@ -64,16 +75,16 @@ pub fn run() {
 #[derive(Default)]
 struct PendingUpdate(Mutex<Option<String>>);
 
-/// Sidan frågar om en ny version väntar (visar då "Starta om" i Hilltop)
-#[tauri::command]
-fn pending_update(state: State<PendingUpdate>) -> Option<String> {
-    state.0.lock().ok().and_then(|v| v.clone())
-}
-
-/// "Starta om" i Hilltop: appen startar om med den nya versionen
-#[tauri::command]
-fn restart_app(app: AppHandle) {
-    app.restart();
+/// Berättar för sidan att en ny version väntar: window.__HILLTOP_UPDATE__ + händelsen
+/// "hilltop-update-ready". Sidan visar då "Starta om", som går till /__app/restart (fångas ovan).
+fn tell_page_about_update<R: tauri::Runtime>(app: &AppHandle<R>, webview: &tauri::WebviewWindow<R>) {
+    let version = app.state::<PendingUpdate>().0.lock().ok().and_then(|v| v.clone());
+    if let Some(version) = version {
+        let version = serde_json::to_string(&version).unwrap_or_default();
+        let _ = webview.eval(&format!(
+            "window.__HILLTOP_UPDATE__ = {version}; window.dispatchEvent(new Event('hilltop-update-ready'));"
+        ));
+    }
 }
 
 /// Letar efter en ny version vid start och sedan var sjätte timme (se download/latest.json på
@@ -103,7 +114,7 @@ async fn install_update(app: &AppHandle) -> tauri_plugin_updater::Result<bool> {
         *pending = Some(update.version.clone());
     }
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.eval("window.dispatchEvent(new Event('hilltop-update-ready'))");
+        tell_page_about_update(app, &window);
     }
     Ok(true)
 }

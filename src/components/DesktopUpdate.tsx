@@ -16,7 +16,7 @@ export function DesktopUpdate() {
 
   useEffect(() => {
     if (!isDesktopApp()) return;
-    const check = () => void pendingDesktopUpdate().then(setVersion);
+    const check = () => setVersion(pendingDesktopUpdate());
     check();
     window.addEventListener("hilltop-update-ready", check);
     return () => window.removeEventListener("hilltop-update-ready", check);

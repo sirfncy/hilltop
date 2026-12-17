@@ -5,7 +5,6 @@
  */
 type TauriBridge = {
   window?: { getCurrentWindow?: () => { setBadgeCount: (count?: number) => Promise<void> } };
-  core?: { invoke: <T>(cmd: string) => Promise<T> };
 };
 
 const bridge = (): TauriBridge | null =>
@@ -20,16 +19,14 @@ export function setDesktopBadge(count: number) {
   win?.setBadgeCount(count > 0 ? count : undefined).catch(() => {});
 }
 
-/** Versionen som appen har installerat och som väntar på omstart (null = ingen, eller inte i appen). */
-export async function pendingDesktopUpdate(): Promise<string | null> {
-  const invoke = bridge()?.core?.invoke;
-  if (!invoke) return null;
-  return invoke<string | null>("pending_update").catch(() => null);
-}
+/** Versionen som appen har installerat och som väntar på omstart (appen sätter den; null = ingen). */
+export const pendingDesktopUpdate = (): string | null =>
+  typeof window !== "undefined" ? ((window as unknown as { __HILLTOP_UPDATE__?: string }).__HILLTOP_UPDATE__ ?? null) : null;
 
-/** Startar om appen med den nya versionen. */
+/** Startar om appen med den nya versionen: appen fångar adressen och startar om. */
 export function restartDesktopApp() {
-  bridge()?.core?.invoke("restart_app").catch(() => {});
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- appen fångar adressen, ingen sida
+  window.location.assign("/__app/restart");
 }
 
 /**
