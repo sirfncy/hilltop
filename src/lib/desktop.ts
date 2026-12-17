@@ -1,10 +1,11 @@
 /**
  * Hilltop som Mac-app (Tauri, mappen desktop/). Appen visar samma sida som webbläsaren,
  * men ger sidan en liten brygga (window.__TAURI__) med det appen tillåter – i dag bara
- * siffran på Dock-ikonen. Utanför appen gör funktionerna ingenting.
+ * siffran på Dock-ikonen och "Starta om" när en ny app-version är installerad. Utanför appen gör funktionerna ingenting.
  */
 type TauriBridge = {
   window?: { getCurrentWindow?: () => { setBadgeCount: (count?: number) => Promise<void> } };
+  core?: { invoke: <T>(cmd: string) => Promise<T> };
 };
 
 const bridge = (): TauriBridge | null =>
@@ -19,8 +20,20 @@ export function setDesktopBadge(count: number) {
   win?.setBadgeCount(count > 0 ? count : undefined).catch(() => {});
 }
 
+/** Versionen som appen har installerat och som väntar på omstart (null = ingen, eller inte i appen). */
+export async function pendingDesktopUpdate(): Promise<string | null> {
+  const invoke = bridge()?.core?.invoke;
+  if (!invoke) return null;
+  return invoke<string | null>("pending_update").catch(() => null);
+}
+
+/** Startar om appen med den nya versionen. */
+export function restartDesktopApp() {
+  bridge()?.core?.invoke("restart_app").catch(() => {});
+}
+
 /**
  * Mac-appens nedladdning (public/download). null = ingen app publicerad än, och då visas ingen länk.
  * Bygg en ny version i desktop/ (npm run build) och kopiera .dmg-filen hit när appen ändras.
  */
-export const MAC_DOWNLOAD: { version: string; href: string } | null = { version: "0.2.0", href: "/download/Hilltop.dmg" };
+export const MAC_DOWNLOAD: { version: string; href: string } | null = { version: "0.3.0", href: "/download/Hilltop.dmg" };

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { DESKTOP_DEEP_LINK, validDesktopState } from "@/lib/desktopLogin";
+import { GOOGLE_SCOPES } from "@/lib/google";
 
 /**
  * Steg 3 (i webbläsaren): inte inloggad → vanliga inloggningen, som kommer tillbaka hit.
@@ -15,8 +16,21 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user?.email) {
+    // Rakt till Googles kontoval – man har ju redan valt Google i appen.
+    // Tillbaka från Google (via /auth/callback) hamnar man här igen, nu inloggad.
     const next = `/auth/desktop/browser?state=${state}`;
-    return NextResponse.redirect(`${origin}/login?next=${encodeURIComponent(next)}`);
+    const { data: oauth } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${origin}/auth/callback`,
+        scopes: GOOGLE_SCOPES.filter((s) => s.startsWith("https://")).join(" "),
+        queryParams: { prompt: "select_account", access_type: "offline" },
+      },
+    });
+    // Går Google inte att starta: vanliga inloggningssidan, som också kommer tillbaka hit
+    const res = NextResponse.redirect(oauth?.url ?? `${origin}/login?next=${encodeURIComponent(next)}`);
+    res.cookies.set("login_next", next, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 600 });
+    return res;
   }
 
   // Engångsnyckel för kontot (skickas inte som mejl – används bara av appen, och bara en gång)

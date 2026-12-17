@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { DesktopUpdate } from "@/components/DesktopUpdate";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CloudDecoration } from "@/components/CloudDecoration";
@@ -44,6 +45,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <Suspense fallback={null}>
         <RailWithProfile />
       </Suspense>
+      <DesktopUpdate />
     </div>
   );
 }

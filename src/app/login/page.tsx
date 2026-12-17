@@ -3,6 +3,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { CloudDecoration } from "@/components/CloudDecoration";
 import { DemoLoginNotice, LoginForm } from "./LoginForm";
 import { DesktopDownload } from "./DesktopDownload";
+import { DesktopUpdate } from "@/components/DesktopUpdate";
 
 export const metadata = { title: "Logga in · Hilltop" };
 
@@ -27,6 +28,7 @@ export default function LoginPage() {
           )}
         </div>
         <DesktopDownload />
+        <DesktopUpdate />
       </div>
     </div>
   );

@@ -1,5 +1,8 @@
-use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_updater::UpdaterExt;
 
 const HOME: &str = "https://hilltop.oddhill.se";
 
@@ -15,6 +18,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(PendingUpdate::default())
+        .invoke_handler(tauri::generate_handler![pending_update, restart_app])
         .setup(|app| {
             let home: Url = HOME.parse().expect("ogiltig adress");
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(home))
@@ -46,8 +52,58 @@ pub fn run() {
                     }
                 }
             });
+
+            watch_for_updates(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("Hilltop kunde inte starta");
+}
+
+/// Versionen som är installerad men väntar på omstart (None = ingen)
+#[derive(Default)]
+struct PendingUpdate(Mutex<Option<String>>);
+
+/// Sidan frågar om en ny version väntar (visar då "Starta om" i Hilltop)
+#[tauri::command]
+fn pending_update(state: State<PendingUpdate>) -> Option<String> {
+    state.0.lock().ok().and_then(|v| v.clone())
+}
+
+/// "Starta om" i Hilltop: appen startar om med den nya versionen
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    app.restart();
+}
+
+/// Letar efter en ny version vid start och sedan var sjätte timme (se download/latest.json på
+/// hilltop.oddhill.se). En ny version laddas ner och installeras i bakgrunden; sedan visar Hilltop
+/// "Starta om". Startar man inte om används den nya versionen nästa gång appen startar.
+fn watch_for_updates(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        loop {
+            match install_update(&app).await {
+                Ok(true) => break,
+                Ok(false) => {}
+                Err(err) => eprintln!("Hilltop-uppdatering: {err}"),
+            }
+            tokio::time::sleep(Duration::from_secs(6 * 60 * 60)).await;
+        }
+    });
+}
+
+/// true när en ny version är installerad (då behöver vi inte leta mer)
+async fn install_update(app: &AppHandle) -> tauri_plugin_updater::Result<bool> {
+    let Some(update) = app.updater()?.check().await? else {
+        return Ok(false);
+    };
+    update.download_and_install(|_, _| {}, || {}).await?;
+    if let Ok(mut pending) = app.state::<PendingUpdate>().0.lock() {
+        *pending = Some(update.version.clone());
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.eval("window.dispatchEvent(new Event('hilltop-update-ready'))");
+    }
+    Ok(true)
 }

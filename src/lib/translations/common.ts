@@ -200,6 +200,8 @@ export const common: Record<string, string> = {
   "Du är inloggad i Hilltop-appen": "You're signed in to the Hilltop app",
   "Du kan stänga den här fliken.": "You can close this tab.",
   "Öppna Hilltop": "Open Hilltop",
+  "Hilltop {version} är installerad": "Hilltop {version} is installed",
+  "Starta om": "Restart",
   "Vad ska personen se?": "What should this person see?",
   "Kan ändras senare under Användare.": "Can be changed later under Users.",
   "Fel e-post eller lösenord.": "Wrong email or password.",
