@@ -82,25 +82,25 @@ export function WeekBoard({
                   onClick={() => setSelectedISO(day.iso)}
                   aria-pressed={isSelected}
                   aria-label={tr("{day} {date}", { day: day.name, date: day.label })}
-                  className={`flex w-full rounded-none flex-col items-center gap-1.5 px-1 py-3 text-center transition-colors sm:py-4 ${isSelected ? "bg-primary-soft" : "hover:bg-subtle/70"}`}
+                  className={`flex w-full rounded-none flex-col items-center gap-2 px-1 py-4 text-center transition-colors sm:py-5 ${isSelected ? "bg-primary-soft" : "hover:bg-subtle/70"}`}
                 >
                   <span className={`text-xs font-medium sm:text-sm ${isSelected ? "text-primary" : day.holiday ? "text-epic-red-fg" : isToday ? "text-ink" : "text-ink-2"}`}>
                     {day.name.slice(0, 3)}
                   </span>
                   <span className="text-[11px] text-muted sm:text-xs">{day.label}</span>
-                  <span className="flex h-1.5 w-full max-w-10 overflow-hidden rounded-full bg-subtle" aria-hidden>
+                  <span className="flex h-1.5 w-full max-w-16 overflow-hidden rounded-full bg-subtle" aria-hidden>
                     <span className="h-full bg-primary" style={{ width: `${Math.min(100, (day.total / dailyHours) * 100)}%` }} />
                     <span className="h-full bg-line-strong" style={{ width: `${Math.min(100, ((day.awayHours + day.eveHours) / dailyHours) * 100)}%` }} />
                   </span>
-                  <span className={`text-sm tabular-nums ${day.total ? "font-medium text-ink" : "text-muted"}`}>{fmtHours(day.total)}</span>
+                  <span className={`mt-0.5 text-base tabular-nums sm:text-lg ${day.total ? "font-semibold text-ink" : "text-muted"}`}>{fmtHours(day.total)}</span>
                 </button>
               </li>
             );
           })}
         </ol>
 
-        <div className="border-t border-line px-4 py-3 sm:px-5">
-          <div className="mb-2 flex items-center justify-between">
+        <div className="border-t border-line px-4 py-5 sm:px-5">
+          <div className="mb-4 flex items-center justify-between">
             <h2 className="font-medium">
               {d.name} <span className="font-normal text-muted">{d.label}</span>
             </h2>
@@ -265,7 +265,6 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
   // Bara nyckeln visas: ärendets (WEB-12) eller, utan ärende, kundens (WEB)
   const key = taskKey ?? (!needsProject ? (projects.find((pr) => pr.id === projectId)?.code ?? null) : null);
   const autoFocusHours = isPending && p!.needs_hours;
-  const needsHoursNote = isPending && p!.needs_hours;
 
   const [hours, setHours] = useState(isPending ? toText(p!.hours) : "");
   const [chosenProjectId, setChosenProjectId] = useState(projectId ?? "");
@@ -364,7 +363,6 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
           <X size={14} />
         </button>
       </div>
-      {needsHoursNote && !error && <p className="mt-1.5 text-xs text-muted">{tr("Ärendet saknade estimat – fyll i hur lång tid det tog.")}</p>}
       {error && <p role="alert" className="mt-1.5 text-xs text-alert">{error}</p>}
     </li>
   );
