@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { DesktopUpdate } from "@/components/DesktopUpdate";
+import { AccountPrefsSync } from "@/components/AccountPrefsSync";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CloudDecoration } from "@/components/CloudDecoration";
@@ -90,6 +91,8 @@ async function RailWithProfile() {
       <KeyboardShortcuts customer={profile.user_type === "kund"} />
       {/* Konfetti när veckans tid är registrerad – kunder rapporterar ingen tid */}
       {profile.user_type !== "kund" && <WeekGoalConfetti />}
+      {/* Utseende och språk följer kontot */}
+      {isSupabaseConfigured && <AccountPrefsSync profile={profile} />}
     </Providers>
   );
 }

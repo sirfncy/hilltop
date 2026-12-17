@@ -1,6 +1,7 @@
 /**
- * Utseende (Inställningar → Design). Sparas i webbläsaren och sätts som
- * attribut på <html> – färgerna ligger i globals.css.
+ * Utseende (Inställningar → Design). Sparas på kontot (följer med till alla enheter, se
+ * AccountPrefsSync) och i webbläsaren, så att rätt färger syns direkt innan sidan ritas.
+ * Sätts som attribut på <html> – färgerna ligger i globals.css.
  *   data-mode   = light | dark | auto   (det man valt)
  *   data-accent = blue | green | yellow
  *   data-theme  = light | dark          (det som faktiskt visas just nu)

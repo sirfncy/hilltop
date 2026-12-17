@@ -3,15 +3,19 @@
 import { useSyncExternalStore } from "react";
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useT } from "@/components/LocaleProvider";
+import { setAppearance } from "@/lib/actions/locale";
 import { ACCENTS, MODES, applyThemePrefs, subscribeTheme, themeSnapshot, serverThemeSnapshot, type ThemePrefs } from "@/lib/theme";
 
 const MODE_ICONS = { light: Sun, dark: Moon, auto: Monitor } as const;
 
-/** Läge och färgtema. Gäller den här webbläsaren. */
+/** Läge och färgtema. Sparas på kontot – samma på alla enheter. */
 export function DesignSettings() {
   // Läser valet från <html> (satt av startskriptet), så att rätt val syns direkt
   const prefs = JSON.parse(useSyncExternalStore(subscribeTheme, themeSnapshot, serverThemeSnapshot)) as ThemePrefs;
-  const save = (next: ThemePrefs) => applyThemePrefs(next);
+  const save = (next: ThemePrefs) => {
+    applyThemePrefs(next);
+    void setAppearance(next);
+  };
   const tr = useT();
 
   const option = (on: boolean) =>

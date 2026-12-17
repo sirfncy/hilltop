@@ -350,7 +350,8 @@ const ACTIONS: Record<string, Action> = {
   saveHalfDayBeforeHoliday: a("Inställningar", "Halvdag före helgdag", ["enabled: boolean"], settings.saveHalfDayBeforeHoliday),
   saveVacationMonth: a("Inställningar", "Månaden semesteråret börjar (admin)", ["month: 1–12"], settings.saveVacationMonth),
   setTimeZone: a("Inställningar", "Min tidszon, t.ex. Europe/Stockholm", ["tz"], timezone.setTimeZone),
-  setLocale: a("Inställningar", "Språk", ["locale: sv|en"], locale.setLocale),
+  setLocale: a("Inställningar", "Språk (följer kontot)", ["locale: sv|en"], locale.setLocale),
+  setAppearance: a("Inställningar", "Utseende (följer kontot)", ["prefs: { mode: light|dark|auto, accent: blue|green|yellow }"], locale.setAppearance),
   setHiddenNav: a("Inställningar", "Dolda menyval", [ID("userId"), "hidden: string[]"], prospects.setHiddenNav),
 
   // ---------------------------------------------------------------- sök

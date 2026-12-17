@@ -14,6 +14,10 @@ export type Profile = {
   /** IANA-tidszon, t.ex. Europe/Stockholm eller Asia/Karachi */
   time_zone?: string | null;
   work_role?: WorkRole | null;
+  /** Utseende och språk följer kontot (null = inte valt än) */
+  theme_mode?: "light" | "dark" | "auto" | null;
+  theme_accent?: "blue" | "green" | "yellow" | null;
+  locale?: "sv" | "en" | null;
 };
 
 export type WorkType = { id: string; key: string; name: string };
