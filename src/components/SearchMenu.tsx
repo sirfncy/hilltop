@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
@@ -74,6 +75,8 @@ export function SearchMenu({
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, undefined, "first", open);
   const list = useRef<HTMLDivElement>(null);
   const latest = useRef(0);
   const router = useRouter();
@@ -231,6 +234,7 @@ export function SearchMenu({
           <>
             <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={close} aria-hidden />
             <div
+              ref={dialogRef}
               role="dialog"
               aria-modal="true"
               aria-label={t(locale, "Sök")}

@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import Link from "next/link";
 import { ArrowUp, Loader2, Sparkles, X } from "lucide-react";
 import { askHilltop } from "@/lib/actions/askHilltop";
@@ -61,6 +62,8 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
   const [, startTransition] = useTransition();
   const input = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, undefined, "first", open);
 
   useEffect(() => {
     if (!open) return;
@@ -98,6 +101,7 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
     <>
       <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={onClose} aria-hidden />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={tr("Fråga Hilltop")}

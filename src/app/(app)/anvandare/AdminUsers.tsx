@@ -120,7 +120,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
                         </span>
                         <span className="block truncate text-xs text-muted">{sub(u)}</span>
                       </span>
-                      <ChevronRight size={14} className="ml-auto shrink-0 text-muted opacity-0 transition-opacity group-hover/name:opacity-100" aria-hidden />
+                      <ChevronRight size={14} className="ml-auto shrink-0 text-muted opacity-0 transition-opacity group-hover/name:opacity-100 group-focus-visible/name:opacity-100" aria-hidden />
                     </button>
                   </span>
                   <span className={`${COL.seen} text-xs tabular-nums text-muted`}>

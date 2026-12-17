@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, Check } from "lucide-react";
 import { switchAccount } from "@/lib/actions/dev";
 import { setDemoPersona } from "@/lib/actions/demoPersona";
 import type { Profile } from "@/lib/types";
 import { Avatar } from "./AssigneeMenu";
+import { useClickOutside } from "./TaskBits";
 import { useT } from "./LocaleProvider";
 
 const ROLE: Record<Profile["role"], string> = {
@@ -36,12 +37,8 @@ export function DevAccountSwitcher({
   const root = useRef<HTMLDivElement>(null);
   const tr = useT();
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
+  // Klick utanför eller Esc stänger; fokus tillbaka till knappen
+  useClickOutside(root, open, () => setOpen(false));
 
   const run = (id: string) =>
     startTransition(async () => {

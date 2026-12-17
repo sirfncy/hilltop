@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { Loader2, ZoomIn, ZoomOut } from "lucide-react";
 import { cropToBlob } from "@/lib/imageCrop";
 import { useT } from "./LocaleProvider";
@@ -40,6 +41,8 @@ export function ImageCropDialog({
   const stageRef = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef);
 
   // Läs in bilden lokalt (inget laddas upp förrän man sparar)
   useEffect(() => {
@@ -195,6 +198,7 @@ export function ImageCropDialog({
     <>
       <div className="fixed inset-0 z-40 bg-scrim/30" onClick={busy ? undefined : onCancel} aria-hidden />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="image-crop-title"

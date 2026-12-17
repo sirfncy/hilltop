@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useRouter } from "next/navigation";
 import { Plus, Sparkles, Users, X } from "lucide-react";
 import { getCreateOptions } from "@/lib/actions/create";
@@ -60,6 +61,8 @@ export function CreateMenu({
   const [pending, startTransition] = useTransition();
   const [placeholder] = useState(() => PLACEHOLDERS[Math.floor(Math.random() * PLACEHOLDERS.length)]);
   const input = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, undefined, "first", open);
   const router = useRouter();
 
   const reset = () => {
@@ -164,7 +167,7 @@ export function CreateMenu({
         createPortal(
         <>
           <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={close} aria-hidden />
-          <div role="dialog" aria-modal="true" aria-label={t(locale, "Skapa")} className="dialog fixed left-1/2 top-20 z-[70] max-h-[calc(100vh-6rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl">
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t(locale, "Skapa")} className="dialog fixed left-1/2 top-20 z-[70] max-h-[calc(100vh-6rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl">
             <form
               onSubmit={(e) => {
                 e.preventDefault();

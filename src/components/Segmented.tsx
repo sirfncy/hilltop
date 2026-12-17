@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { LinkSpinner } from "@/components/Spinner";
+import { useRef } from "react";
+import { onRadioGroupKeyDown, useRadioGroup } from "@/lib/hooks/useRadioGroup";
 
 export type SegmentedOption<T extends string> = {
   value: T;
@@ -37,8 +39,12 @@ export function Segmented<T extends string>({
   fill?: boolean;
   className?: string;
 }) {
+  const group = useRef<HTMLDivElement>(null);
+  useRadioGroup(group);
   return (
     <div
+      ref={group}
+      onKeyDown={onRadioGroupKeyDown}
       role="radiogroup"
       aria-label={label}
       className={`${fill ? "flex w-full" : "inline-flex"} ${size === "md" ? "h-[38px]" : "h-[34px]"} shrink-0 items-stretch gap-0.5 rounded-lg bg-subtle p-0.5 ${className}`}

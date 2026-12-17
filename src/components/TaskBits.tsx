@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { returnFocusTo, useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { Check, ChevronDown, Link as LinkIcon, Sparkles, X } from "lucide-react";
 import { resolveTaskKeys, searchTasks } from "@/lib/actions/tasks";
 import type { Person, Priority, TaskRef } from "@/lib/types";
@@ -117,11 +118,14 @@ export function useClickOutside(ref: React.RefObject<HTMLElement | null>, active
       e.stopPropagation();
       onOutside();
     };
+    const root = ref.current;
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", esc, true);
     return () => {
       document.removeEventListener("mousedown", close);
       document.removeEventListener("keydown", esc, true);
+      // Fokus tillbaka till menyknappen om det låg i menyn som just stängdes
+      returnFocusTo(root);
     };
   }, [ref, active, onOutside]);
 }
@@ -476,6 +480,8 @@ export function MentionText({ text: raw, people, linkTasks = false }: { text: st
 /** Visar en bild stort ovanpå allt. Esc, krysset eller klick utanför stänger (bara bilden, inte panelen). */
 export function Lightbox({ src, name, onClose }: { src: string; name: string; onClose: () => void }) {
   const tr = useT();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef);
   useEffect(() => {
     // Fångas före panelens egen Esc-lyssnare så att bara bilden stängs
     const esc = (e: KeyboardEvent) => {
@@ -488,7 +494,7 @@ export function Lightbox({ src, name, onClose }: { src: string; name: string; on
   }, [onClose]);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-[60] grid place-items-center bg-scrim/70 p-8" onClick={onClose}>
+    <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={name} className="fixed inset-0 z-[60] grid place-items-center bg-scrim/70 p-8" onClick={onClose}>
       <button
         type="button"
         onClick={onClose}

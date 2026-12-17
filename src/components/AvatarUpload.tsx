@@ -62,7 +62,7 @@ export function AvatarUpload({ userId, name, src, size = "md" }: { userId: strin
         <span className={`${dims} [&>*]:!size-full ${initialsText}`}>
           <Avatar name={name ?? "?"} src={preview ?? src} size="md" />
         </span>
-        <span className="absolute inset-0 grid place-items-center bg-scrim/40 text-on-scrim opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="absolute inset-0 grid place-items-center bg-scrim/40 text-on-scrim opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           {busy ? <Loader2 size={size === "xl" ? 20 : 14} className="animate-spin" /> : <Camera size={size === "xl" ? 20 : 14} />}
         </span>
       </button>

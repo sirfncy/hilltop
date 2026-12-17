@@ -1,5 +1,6 @@
 "use client";
 
+import { onRadioGroupKeyDown, useRadioGroup } from "@/lib/hooks/useRadioGroup";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, Building2, Check, CornerDownRight, ExternalLink, Globe, Link2, Mail, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
@@ -522,6 +523,8 @@ function ContactForm({ initial, onSave, onCancel }: { initial: Draft; onSave: (d
 
 /** Logga något du gjort: välj typ (samtal, mejl, möte, offert, anteckning) och skriv vad som hände. */
 function Composer({ onSave }: { onSave: (kind: ActivityKind, body: string) => Promise<string | void> }) {
+  const radios = useRef<HTMLDivElement>(null);
+  useRadioGroup(radios);
   const tr = useT();
   const [kind, setKind] = useState<ActivityKind>("anteckning");
   const [body, setBody] = useState("");
@@ -545,7 +548,7 @@ function Composer({ onSave }: { onSave: (kind: ActivityKind, body: string) => Pr
         submit();
       }}
     >
-      <div role="radiogroup" aria-label={tr("Typ av aktivitet")} className="flex flex-wrap gap-1">
+      <div ref={radios} onKeyDown={onRadioGroupKeyDown} role="radiogroup" aria-label={tr("Typ av aktivitet")} className="flex flex-wrap gap-1">
         {ACTIVITY_KINDS.map((k) => {
           const on = k.key === kind;
           const Icon = k.icon;

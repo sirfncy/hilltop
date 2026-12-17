@@ -1,5 +1,6 @@
 "use client";
 
+import { onRadioGroupKeyDown, useRadioGroup } from "@/lib/hooks/useRadioGroup";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Layers, Plus, Search } from "lucide-react";
 import { DEFAULT_EPIC_COLOR, EPIC_COLORS, EPIC_COLOR_KEYS, epicColor, type EpicColor } from "@/lib/epicColors";
@@ -18,9 +19,11 @@ export function EpicChip({ name, color }: { name: string; color?: string | null 
 
 /** Rad med färgprover att välja bland. */
 export function ColorSwatches({ value, onChange }: { value: string; onChange: (color: EpicColor) => void }) {
+  const radios = useRef<HTMLDivElement>(null);
+  useRadioGroup(radios);
   const tr = useT();
   return (
-    <div role="radiogroup" aria-label={tr("Färg")} className="flex flex-wrap gap-1.5">
+    <div ref={radios} onKeyDown={onRadioGroupKeyDown} role="radiogroup" aria-label={tr("Färg")} className="flex flex-wrap gap-1.5">
       {EPIC_COLOR_KEYS.map((key) => (
         <button
           key={key}

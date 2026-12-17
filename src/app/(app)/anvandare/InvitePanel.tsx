@@ -1,8 +1,9 @@
 "use client";
 
+import { onRadioGroupKeyDown, useRadioGroup } from "@/lib/hooks/useRadioGroup";
 import { useT } from "@/components/LocaleProvider";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
-import { useState, useTransition } from "react";
+import { useState, useTransition, useRef } from "react";
 import { UserPlus, X } from "lucide-react";
 import { inviteUser } from "@/lib/actions/users";
 import { Notice } from "@/components/Notice";
@@ -32,6 +33,10 @@ export function InviteButton({ canInvite, projects }: { canInvite: boolean; proj
 }
 
 function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite: boolean; projects: { id: string; name: string }[]; onClose: () => void }) {
+  const radios = useRef<HTMLDivElement>(null);
+  useRadioGroup(radios);
+  const radios2 = useRef<HTMLDivElement>(null);
+  useRadioGroup(radios2);
   const tr = useT();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [name, setName] = useState("");
@@ -105,7 +110,7 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
         </label>
         <fieldset>
           <legend className="text-xs text-ink-2">{tr("Typ")}</legend>
-          <div role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
+          <div ref={radios} onKeyDown={onRadioGroupKeyDown} role="radiogroup" className="mt-1 grid grid-cols-2 gap-2">
             {(
               [
                 { value: "anstalld", label: tr("Anställd") },
@@ -143,7 +148,7 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
         ) : (
         <fieldset>
           <legend className="text-xs text-ink-2">{tr("Roll")}</legend>
-          <div role="radiogroup" className="mt-1 grid gap-2">
+          <div ref={radios2} onKeyDown={onRadioGroupKeyDown} role="radiogroup" className="mt-1 grid gap-2">
             {(
               [
                 { value: "medarbetare", label: tr("Användare"), desc: tr("registrera tid, se och arbeta med de projekt de är med i – men inte hantera användare, inställningar eller fakturering.") },

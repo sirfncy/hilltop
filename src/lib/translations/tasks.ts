@@ -1,6 +1,7 @@
 /** Engelska översättningar (tasks). Nyckel = svensk text exakt som i koden. Slås ihop i src/lib/i18n.ts. */
 export const tasks: Record<string, string> = {
   "Deluppgift till": "Subtask of",
+  "Åtgärder för ärendet": "Task actions",
   "Sedd av": "Seen by",
   "Ingen annan ännu": "No one else yet",
   "okänd": "unknown",

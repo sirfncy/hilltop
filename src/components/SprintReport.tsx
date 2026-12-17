@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { X } from "lucide-react";
 import { getSprintReport, type SprintReport, type SprintReportTask } from "@/lib/actions/sprints";
 import { formatHours } from "@/lib/format";
@@ -23,6 +24,8 @@ export function SprintReportDialog({ sprintId, onClose }: { sprintId: string; on
   const tr = useT();
   const locale = useLocale();
   const [report, setReport] = useState<SprintReport | null | undefined>(undefined);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef);
 
   useEffect(() => {
     let alive = true;
@@ -52,6 +55,7 @@ export function SprintReportDialog({ sprintId, onClose }: { sprintId: string; on
     <>
       <div className="fixed inset-0 z-40 bg-scrim/20" onClick={onClose} aria-hidden />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="sprint-report-title"

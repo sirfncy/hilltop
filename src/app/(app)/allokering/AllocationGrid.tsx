@@ -411,14 +411,14 @@ function BlockLanes({
                 onPointerCancel={() => setDrag(null)}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => onKey(e, g, edge)}
-                className={`absolute inset-y-0 z-10 flex w-4 cursor-ew-resize touch-none items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-3 ${
+                className={`group/handle absolute inset-y-0 z-10 flex w-4 cursor-ew-resize touch-none items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-3 ${
                   edge === "start" ? "left-0 rounded-l-md" : "right-0 rounded-r-md"
                 }`}
               >
                 <span
                   aria-hidden
                   className={`h-3.5 w-[3px] rounded-full bg-primary/50 transition-opacity [@media(hover:none)]:opacity-100 ${
-                    isDragged ? "opacity-100" : "opacity-0 group-hover/bar:opacity-100"
+                    isDragged ? "opacity-100" : "opacity-0 group-hover/bar:opacity-100 group-focus-visible/handle:opacity-100"
                   }`}
                 />
               </span>

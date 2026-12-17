@@ -35,6 +35,8 @@ export function CustomerSelect({
   const field = inputRef ?? ownInput;
   const list = useRef<HTMLUListElement>(null);
   const [pos, setPos] = useState<React.CSSProperties | null>(null);
+  // Markerat val när man går i listan med piltangenterna
+  const [active, setActive] = useState(-1);
 
   // Listan ritas ovanpå sidan (portal), så att den aldrig klipps av en ruta eller rad.
   // Den läggs under fältet – eller ovanför om det inte får plats – och hålls inom fönstret.
@@ -76,6 +78,38 @@ export function CustomerSelect({
     ? projects
     : projects.filter((p) => `${p.name} ${p.code ?? ""}`.toLowerCase().includes(q) || p.subprojects.some((s) => s.name.toLowerCase().includes(q)));
 
+  // Raderna i listan i den ordning de syns – för piltangenterna
+  const showSubs = (p: ProjectWithTasks) =>
+    p.subprojects.length >= 2 && (expanded === p.id || (!!q && p.subprojects.some((s) => s.name.toLowerCase().includes(q))))
+      ? p.subprojects.filter((s) => !q || s.name.toLowerCase().includes(q) || `${p.name} ${p.code ?? ""}`.toLowerCase().includes(q))
+      : [];
+  const rows = filtered.flatMap((p) => [{ id: p.id, run: () => clickProject(p) }, ...showSubs(p).map((s) => ({ id: `${p.id}:${s.id}`, run: () => pick(p, s.id) }))]);
+  const optionId = (key: string) => `${listId}-${key}`;
+  const activeKey = rows[active]?.id;
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!open) {
+        place(e.currentTarget);
+        setOpen(true);
+      }
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setActive((a) => (rows.length === 0 ? -1 : (a + step + rows.length) % rows.length));
+    } else if (e.key === "Enter" && open && rows[active]) {
+      e.preventDefault();
+      rows[active].run();
+    } else if (e.key === "Escape" && open) {
+      // Stänger bara listan – inte panelen fältet ligger i
+      e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation();
+      setOpen(false);
+      setQuery("");
+      setActive(-1);
+    }
+  }
+
   function pick(p: ProjectWithTasks, subId: string) {
     onChange(p.id, subId);
     setOpen(false);
@@ -100,6 +134,9 @@ export function CustomerSelect({
         aria-label={tr("Kund")}
         aria-expanded={open}
         aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && activeKey ? optionId(activeKey) : undefined}
+        onKeyDown={onKeyDown}
         value={open ? query : selectedText}
         placeholder={open ? selectedText || tr("Välj kund…") : tr("Välj kund…")}
         onFocus={(e) => {
@@ -112,9 +149,11 @@ export function CustomerSelect({
         onBlur={() => {
           setOpen(false);
           setQuery("");
+          setActive(-1);
         }}
         onChange={(e) => {
           setQuery(e.target.value);
+          setActive(-1);
           if (!open) place(e.currentTarget);
           setOpen(true);
         }}
@@ -129,14 +168,18 @@ export function CustomerSelect({
           {filtered.map((p) => {
             const isExpanded = expanded === p.id || (!!q && p.subprojects.some((s) => s.name.toLowerCase().includes(q)));
             return (
-              <li key={p.id}>
+              <li key={p.id} role="presentation">
                 <button
                   type="button"
+                  id={optionId(p.id)}
+                  role="option"
+                  aria-selected={activeKey === p.id}
+                  tabIndex={-1}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     clickProject(p);
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-subtle"
+                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-subtle ${activeKey === p.id ? "bg-subtle" : ""}`}
                 >
                   {p.code && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{p.code}</span>}
                   <span className="min-w-0 flex-1 truncate">{p.name}</span>
@@ -146,18 +189,22 @@ export function CustomerSelect({
                   {p.id === projectId && p.subprojects.length <= 1 && <Check size={14} className="shrink-0 text-primary" />}
                 </button>
                 {isExpanded && p.subprojects.length >= 2 && (
-                  <ul className="ml-4 border-l border-line pl-2">
+                  <ul role="group" className="ml-4 border-l border-line pl-2">
                     {p.subprojects
                       .filter((s) => !q || s.name.toLowerCase().includes(q) || `${p.name} ${p.code ?? ""}`.toLowerCase().includes(q))
                       .map((s) => (
-                        <li key={s.id}>
+                        <li key={s.id} role="presentation">
                           <button
                             type="button"
+                            id={optionId(`${p.id}:${s.id}`)}
+                            role="option"
+                            aria-selected={activeKey === `${p.id}:${s.id}`}
+                            tabIndex={-1}
                             onMouseDown={(e) => {
                               e.preventDefault();
                               pick(p, s.id);
                             }}
-                            className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm hover:bg-subtle"
+                            className={`flex w-full items-center gap-2 px-2 py-1.5 text-left text-sm hover:bg-subtle ${activeKey === `${p.id}:${s.id}` ? "bg-subtle" : ""}`}
                           >
                             <span className="min-w-0 flex-1 truncate">{s.name}</span>
                             {p.id === projectId && s.id === subprojectId && <Check size={14} className="shrink-0 text-primary" />}

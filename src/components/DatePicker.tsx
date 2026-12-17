@@ -1,5 +1,6 @@
 "use client";
 
+import { returnFocusTo } from "@/lib/hooks/useFocusTrap";
 import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { holidayName } from "@/lib/holidays";
@@ -53,11 +54,13 @@ export function DatePicker({
         setOpen(false);
       }
     };
+    const el = root.current;
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey, true);
+      returnFocusTo(el);
     };
   }, [open]);
 

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { onRadioGroupKeyDown, useRadioGroup } from "@/lib/hooks/useRadioGroup";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { Check, MapPin, Video, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -44,6 +46,8 @@ export function MeetingDialog({
   onTimeChange?: (time: { date: string; start: string; end: string }) => void;
   onClose: () => void;
 }) {
+  const radios = useRef<HTMLDivElement>(null);
+  useRadioGroup(radios);
   const tr = useT();
   const tz = useTimeZone();
   const [title, setTitle] = useState(defaultTitle ?? "");
@@ -83,6 +87,8 @@ export function MeetingDialog({
   const room = online ? null : (roomList?.find((r) => r.id === roomId) ?? null);
   const editing = Boolean(eventId);
   const locked = editing && (!loaded || !canEdit);
+  const dialog = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialog, onClose);
 
   useEffect(() => {
     if (!eventId) return;
@@ -180,7 +186,7 @@ export function MeetingDialog({
   return (
     <>
       <div className="fade-in fixed inset-0 z-40 bg-scrim/10" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label={editing ? tr("Möte") : tr("Nytt möte")} className="dialog fixed left-1/2 top-16 z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-label={editing ? tr("Möte") : tr("Nytt möte")} className="dialog fixed left-1/2 top-16 z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-medium">{editing ? tr("Möte") : tr("Nytt möte")}</h2>
           <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
@@ -300,7 +306,7 @@ export function MeetingDialog({
               </div>
             </div>
 
-            <div role="radiogroup" aria-label={tr("Var")} className="grid grid-cols-2 gap-2">
+            <div ref={radios} onKeyDown={onRadioGroupKeyDown} role="radiogroup" aria-label={tr("Var")} className="grid grid-cols-2 gap-2">
               {[
                 { value: true, label: tr("Digitalt"), hint: tr("Google Meet-länk skapas"), Icon: Video },
                 { value: false, label: tr("På plats"), hint: tr("Välj ett rum"), Icon: MapPin },

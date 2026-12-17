@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { OPEN_SEARCH_EVENT } from "./SearchMenu";
@@ -102,6 +103,8 @@ export function KeyboardShortcuts({ customer = false }: { customer?: boolean }) 
 
 function ShortcutHelp({ customer, onClose }: { customer: boolean; onClose: () => void }) {
   const tr = useT();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef);
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", esc);
@@ -147,6 +150,7 @@ function ShortcutHelp({ customer, onClose }: { customer: boolean; onClose: () =>
     <>
       <div className="fixed inset-0 z-40 bg-scrim/20" onClick={onClose} aria-hidden />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="shortcuts-title"

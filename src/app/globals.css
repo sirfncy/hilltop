@@ -281,8 +281,11 @@ body,
   background-blend-mode: soft-light;
 }
 
-/* Knappar, länkar m.m.: tydlig ring när man går med tangentbordet. Textfält har en egen, mjukare markering (nedan). */
-:focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select, [contenteditable]:not([contenteditable="false"]))) {
+/*
+ * Knappar, länkar m.m.: tydlig ring när man går med tangentbordet. Textfält har en egen, mjukare markering (nedan).
+ * Själva dialogrutan/panelen får ingen ring när den tar emot fokus vid öppning – bara det man sedan tabbar till.
+ */
+:focus-visible:not(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"][tabindex="-1"])) {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

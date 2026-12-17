@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { GripVertical, Minus, Plus, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { Notice } from "@/components/Notice";
@@ -63,6 +64,8 @@ export function SprintPickModal({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const canDrag = useSyncExternalStore(subscribeFine, () => window.matchMedia(FINE).matches, () => false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef);
 
   useEffect(() => {
     let alive = true;
@@ -182,6 +185,7 @@ export function SprintPickModal({
     <>
       <div className="fixed inset-0 z-40 bg-scrim/20" onClick={onClose} aria-hidden />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="sprint-pick-title"

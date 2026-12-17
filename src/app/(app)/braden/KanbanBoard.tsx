@@ -747,12 +747,36 @@ function CardMenu({
   const tr = useT();
   const root = useRef<HTMLUListElement>(null);
   useClickOutside(root, true, onClose);
+  // Öppnad med tangentbordet (menytangenten / Shift+F10): menyn hamnar vid kortet i stället för i hörnet
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  const at = x === 0 && y === 0 && opener ? opener.getBoundingClientRect() : null;
+  const left = at ? at.left + 8 : x;
+  const top = at ? at.top + 8 : y;
+  // Fokus på första valet; piltangenterna går mellan valen. När menyn stängs: tillbaka till kortet.
+  useEffect(() => {
+    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    return () => {
+      requestAnimationFrame(() => {
+        const now = document.activeElement;
+        if (opener?.isConnected && (!now || now === document.body)) opener.focus({ preventScroll: true });
+      });
+    };
+  }, [opener]);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+  };
   const item = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle";
   return (
     <ul
       ref={root}
       role="menu"
-      style={{ left: Math.min(x, window.innerWidth - 220), top: Math.min(y, window.innerHeight - 100) }}
+      aria-label={tr("Åtgärder för ärendet")}
+      onKeyDown={onKeyDown}
+      style={{ left: Math.min(left, window.innerWidth - 220), top: Math.min(top, window.innerHeight - 100) }}
       className="fixed z-50 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg"
     >
       <li role="none">

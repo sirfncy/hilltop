@@ -1,5 +1,6 @@
 "use client";
 
+import { onRadioGroupKeyDown, useRadioGroup } from "@/lib/hooks/useRadioGroup";
 import { notifyTimeSaved } from "@/lib/timeSaved";
 import { Segmented } from "@/components/Segmented";
 import { LinkSpinner } from "@/components/Spinner";
@@ -663,6 +664,8 @@ function NewTaskDialog({
   locale: Locale;
   onClose: () => void;
 }) {
+  const radios = useRef<HTMLDivElement>(null);
+  useRadioGroup(radios);
   const tz = useTimeZone();
   const earliest = useEarliest();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -816,7 +819,7 @@ function NewTaskDialog({
 
         <div className="mt-4">
           <span className="block text-xs text-ink-2">{t(locale, "Dag")}</span>
-          <div className="mt-1 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={t(locale, "Dag")}>
+          <div className="mt-1 grid grid-cols-5 gap-1.5" ref={radios} onKeyDown={onRadioGroupKeyDown} role="radiogroup" aria-label={t(locale, "Dag")}>
             {days.map((d) => (
               <button
                 key={d.iso}

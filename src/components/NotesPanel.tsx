@@ -1,5 +1,6 @@
 "use client";
 
+import { onRadioGroupKeyDown, useRadioGroup } from "@/lib/hooks/useRadioGroup";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Building2, Globe, Lock, Search, Trash2, X } from "lucide-react";
 import { MentionText, MentionTextarea, findMentions } from "@/components/TaskBits";
@@ -229,6 +230,8 @@ function Composer({
   focusKey: boolean;
   onSaved: (note: Note) => void;
 }) {
+  const radios = useRef<HTMLDivElement>(null);
+  useRadioGroup(radios);
   const tr = useT();
   const [projectId, setProjectId] = useState("");
   const [shared, setShared] = useState(false);
@@ -304,7 +307,7 @@ function Composer({
               </option>
             ))}
           </select>
-          <div role="radiogroup" aria-label={tr("Vem ska se den?")} className="flex shrink-0 rounded-md bg-subtle p-0.5">
+          <div ref={radios} onKeyDown={onRadioGroupKeyDown} role="radiogroup" aria-label={tr("Vem ska se den?")} className="flex shrink-0 rounded-md bg-subtle p-0.5">
             {[
               { v: false, icon: Lock, label: tr("Bara jag") },
               { v: true, icon: Globe, label: tr("Alla") },
