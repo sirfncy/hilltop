@@ -254,7 +254,7 @@ function CodeField({ projectId, code }: { projectId: string; code: string | null
     <Field label={tr("Nyckel")}>
       <input
         value={value}
-        onChange={(e) => setValue(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10))}
+        onChange={(e) => setValue(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3))}
         onBlur={save}
         onKeyDown={(e) => {
           if (e.key === "Enter") {

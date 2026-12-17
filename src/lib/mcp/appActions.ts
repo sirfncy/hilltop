@@ -58,7 +58,7 @@ const ACTIONS: Record<string, Action> = {
     [ID("projectId"), "patch: { billable?, status?: 'aktivt'|'pausat', project_manager_id?, work_mode?: 'sprint'|'continuous', hourly_rate? }"],
     kunder.updateProjectSettings,
   ),
-  updateProjectCode: a("Kunder", "Byter kundens nyckel, t.ex. ACME (admin)", [ID("projectId"), "code"], kunder.updateProjectCode),
+  updateProjectCode: a("Kunder", "Byter kundens nyckel, 2–3 tecken, t.ex. ACM (admin)", [ID("projectId"), "code"], kunder.updateProjectCode),
   setProjectDriveFolder: a("Kunder", "Kopplar en Google Drive-mapp (länk eller id, tom = koppla bort)", [ID("projectId"), "folder"], kunder.setProjectDriveFolder),
   createSubproject: a("Kunder", "Skapar ett delprojekt (admin)", [ID("projectId"), "name"], kunder.createSubproject),
   updateSubproject: a(

@@ -76,7 +76,7 @@ export function NewProject() {
               value={code}
               onChange={(e) => {
                 setCodeTouched(true);
-                setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10));
+                setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3));
               }}
               placeholder="WEB"
               className="mt-1 w-32 rounded-lg border border-line px-3 py-2 font-medium tracking-wide outline-none focus:border-primary"

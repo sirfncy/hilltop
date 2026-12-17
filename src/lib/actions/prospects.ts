@@ -239,7 +239,7 @@ export async function convertProspect(id: string, input: { name: string; code: s
   const name = input.name.trim().replace(/\s+/g, " ").slice(0, 200);
   const code = input.code.trim().toUpperCase();
   if (!name) return { error: tr("Ge kunden ett namn.") };
-  if (!/^[A-Z][A-Z0-9]{1,9}$/.test(code)) return { error: tr("Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.") };
+  if (!/^[A-Z][A-Z0-9]{1,2}$/.test(code)) return { error: tr("Nyckeln ska vara 2–3 tecken, versaler och siffror, och börja med en bokstav.") };
   if (demo()) return { error: tr("Demoläge – inget sparas.") };
   if (!UUID.test(id)) return { error: tr("Ogiltigt prospekt.") };
   const { supabase, user, profile } = await staff();

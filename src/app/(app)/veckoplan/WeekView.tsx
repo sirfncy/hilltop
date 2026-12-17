@@ -632,7 +632,10 @@ function TaskCard({
         aria-label={tr("{title} klar", { title: task.title })}
       />
       <div className="min-w-0" title={task.title}>
-        <div className={`leading-snug ${short ? "truncate" : ""} ${done ? "line-through" : "font-medium"}`}>{task.title}</div>
+        <div className={`leading-snug ${short ? "truncate" : ""} ${done ? "line-through" : "font-medium"}`}>
+          {task.key && !task.is_event && <span className="mr-1 font-normal text-muted">{task.key}</span>}
+          {task.title}
+        </div>
         {timed && !short && task.start_at && (
           <div className="mt-0.5 text-[11px] text-muted">
             {clock(task.start_at, tz).label}

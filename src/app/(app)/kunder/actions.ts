@@ -25,8 +25,8 @@ export async function createProject(_: FormState, formData: FormData): Promise<F
   const name = String(formData.get("name") ?? "").trim();
   const code = String(formData.get("code") ?? "").trim().toUpperCase();
   if (!name) return { error: tr("Ge projektet ett namn.") };
-  if (!/^[A-Z][A-Z0-9]{1,9}$/.test(code)) {
-    return { error: tr("Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.") };
+  if (!/^[A-Z][A-Z0-9]{1,2}$/.test(code)) {
+    return { error: tr("Nyckeln ska vara 2–3 tecken, versaler och siffror, och börja med en bokstav.") };
   }
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
 
@@ -126,8 +126,8 @@ export async function updateProjectSettings(projectId: string, patch: SettingsPa
 export async function updateProjectCode(projectId: string, input: string): Promise<{ error?: string }> {
   const tr = await getT();
   const code = input.trim().toUpperCase();
-  if (!/^[A-Z][A-Z0-9]{1,9}$/.test(code)) {
-    return { error: tr("Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.") };
+  if (!/^[A-Z][A-Z0-9]{1,2}$/.test(code)) {
+    return { error: tr("Nyckeln ska vara 2–3 tecken, versaler och siffror, och börja med en bokstav.") };
   }
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const admin = await requireAdmin();

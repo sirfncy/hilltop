@@ -11,7 +11,7 @@ export async function getWeekTasks(weekStart: Date): Promise<Task[]> {
   const auth = await getAuth();
   const { data, error } = await supabase
     .from("tasks")
-    .select("id, title, status, source, scheduled_date, start_at, end_at, is_event")
+    .select("id, title, status, source, scheduled_date, start_at, end_at, is_event, number, jira_issue_key, projects(code)")
     .eq("assignee_id", auth.user?.id ?? "")
     .gte("scheduled_date", toISODate(weekStart))
     .lte("scheduled_date", toISODate(addDays(weekStart, 4)))
@@ -21,7 +21,10 @@ export async function getWeekTasks(weekStart: Date): Promise<Task[]> {
     console.error("getWeekTasks:", error.message);
     return [];
   }
-  return data as Task[];
+  return data.map(({ number, jira_issue_key, projects, ...t }) => {
+    const code = (projects as unknown as { code: string | null } | null)?.code ?? null;
+    return { ...t, key: jira_issue_key ?? (code && number ? `${code}-${number}` : null) } as Task;
+  });
 }
 
 /** Exempeldata som visas innan Supabase är kopplat. */

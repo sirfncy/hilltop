@@ -27,6 +27,8 @@ export type Task = {
   start_at: string | null; // ISO
   end_at: string | null; // ISO
   is_event: boolean;
+  /** Ärendets nyckel, t.ex. "HIL-3" (saknas för möten och ärenden utan kund) */
+  key?: string | null;
 };
 
 export type ProjectSummary = {

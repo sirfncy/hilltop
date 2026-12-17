@@ -94,7 +94,7 @@ export function suggestCode(name: string) {
     // Bolagsformer säger inget om kunden
     .filter((w, _, all) => all.length === 1 || !["AB", "HB", "KB", "AS", "OY", "LTD", "INC", "GMBH"].includes(w));
   if (words.length === 0) return "";
-  const code = words.length === 1 ? words[0].slice(0, 3) : words.map((w) => w[0]).join("").slice(0, 4);
+  const code = words.length === 1 ? words[0].slice(0, 3) : words.map((w) => w[0]).join("").slice(0, 3);
   return /^[A-Z]/.test(code) && code.length >= 2 ? code : "";
 }
 

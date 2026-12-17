@@ -265,7 +265,7 @@ export function ProjectTasks({
                   isTarget && dragId ? "border-primary" : "border-line"
                 } ${section.kind === "planned" ? "border-dashed" : ""}`}
               >
-                {shown.length > 0 && <li className="list-none"><TaskColumnsHeader lead hideKey trail={section.kind !== "closed" && moveTargets.some((m) => m.id !== sprintFor(section.key))} /></li>}
+                {shown.length > 0 && <li className="list-none"><TaskColumnsHeader lead trail={section.kind !== "closed" && moveTargets.some((m) => m.id !== sprintFor(section.key))} /></li>}
                 {shown.length === 0 && (
                   <li data-dropzone="true" className="px-5 py-3 text-sm text-muted">
                     {section.cards.length > 0
@@ -292,7 +292,6 @@ export function ProjectTasks({
                     {isTarget && target.index === i && <DropLine />}
                     <TaskRow
                       card={t}
-                      hideKey
                       editing={editing}
                       open={openId === t.id}
                       onOpen={() => setOpenId(t.id)}

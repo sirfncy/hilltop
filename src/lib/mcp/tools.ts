@@ -1872,10 +1872,10 @@ export const TOOLS: Tool[] = [
 
   {
     name: "create_customer",
-    description: "Skapar en ny kund (bara admin). Nyckeln (2–10 versaler/siffror, t.ex. ACME) används i ärendenummer. Arbetssätt blir Löpande; du blir projektledare.",
+    description: "Skapar en ny kund (bara admin). Nyckeln (2–3 versaler/siffror, t.ex. ACM) används i ärendenummer. Arbetssätt blir Löpande; du blir projektledare.",
     inputSchema: {
       type: "object",
-      properties: { name: { type: "string" }, code: { type: "string", description: "Nyckel, t.ex. ACME" } },
+      properties: { name: { type: "string" }, code: { type: "string", description: "Nyckel, 2–3 tecken, t.ex. ACM" } },
       required: ["name", "code"],
       additionalProperties: false,
     },
@@ -1883,7 +1883,7 @@ export const TOOLS: Tool[] = [
       const name = str(args.name)?.slice(0, 200);
       const code = str(args.code)?.toUpperCase();
       if (!name) return fail("Ange kundens namn.");
-      if (!code || !/^[A-Z][A-Z0-9]{1,9}$/.test(code)) return fail("Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.");
+      if (!code || !/^[A-Z][A-Z0-9]{1,2}$/.test(code)) return fail("Nyckeln ska vara 2–3 tecken, versaler och siffror, och börja med en bokstav.");
       if (!ctx.isAdmin) return fail("Bara admin kan skapa kunder.");
       return asUser(ctx, async () => {
         const supabase = await createUserClient();
@@ -2472,7 +2472,7 @@ export const TOOLS: Tool[] = [
       properties: {
         prospect: { type: "string" },
         name: { type: "string", description: "Kundens namn (standard: prospektets)" },
-        code: { type: "string", description: "Nyckel, t.ex. ACME" },
+        code: { type: "string", description: "Nyckel, 2–3 tecken, t.ex. ACM" },
       },
       required: ["prospect", "code"],
       additionalProperties: false,

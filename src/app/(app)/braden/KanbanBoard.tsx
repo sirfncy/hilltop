@@ -612,6 +612,7 @@ function Card({
         {card.title}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+          {card.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
           {card.ai_generated && <AiBadge />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
           {card.estimate_hours != null && (
@@ -714,10 +715,10 @@ function BoardTable({
         <p className="rounded-xl border border-line bg-surface px-5 py-10 text-center text-muted">{tr("Inga ärenden.")}</p>
       ) : (
         <TaskList>
-          <li><TaskColumnsHeader hideKey /></li>
+          <li><TaskColumnsHeader /></li>
           {rows.map((c) => (
             <li key={c.id} className="last:rounded-b-xl">
-              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} hideKey />
+              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} />
             </li>
           ))}
         </TaskList>

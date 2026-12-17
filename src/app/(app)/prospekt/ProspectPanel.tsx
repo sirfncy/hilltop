@@ -743,7 +743,7 @@ function Convert({
         <input
           required
           value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10))}
+          onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3))}
           placeholder="WEB"
           className={`mt-1 w-32 font-medium tracking-wide ${field}`}
         />

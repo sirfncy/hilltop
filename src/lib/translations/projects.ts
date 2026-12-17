@@ -186,7 +186,7 @@ export const projects: Record<string, string> = {
   "Ny kund": "New customer",
   "Ny release": "New release",
   "Nyckel": "Key",
-  "Nyckeln ska vara 2–10 tecken, versaler och siffror, och börja med en bokstav.": "The key must be 2–10 characters, capital letters and digits, and start with a letter.",
+  "Nyckeln ska vara 2–3 tecken, versaler och siffror, och börja med en bokstav.": "The key must be 2–3 characters, capital letters and digits, and start with a letter.",
   "Nyckeln {code} används redan av ett annat projekt.": "The key {code} is already used by another project.",
   "Nytt projekt": "New project",
   "Skapa nytt ärende": "Create new task",
