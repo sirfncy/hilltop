@@ -39,6 +39,50 @@ export function KeyboardShortcuts({ customer = false }: { customer?: boolean }) 
   const [help, setHelp] = useState(false);
   const pendingG = useRef<number>(0);
 
+  // Piltangenter i alla menyer och vallistor (Status, Prioritet, Tilldelad …): pil ner/upp flyttar
+  // mellan valen, Home/End hoppar till första/sista. Menyer som själva hanterar pilarna lämnas ifred.
+  useEffect(() => {
+    const POPUP = '[role="listbox"], [role="menu"]';
+    const onKey = (e: KeyboardEvent) => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      const at = document.activeElement as HTMLElement | null;
+      if (!at) return;
+      let popup = at.closest<HTMLElement>(POPUP);
+      if (!popup && at.getAttribute("aria-expanded") === "true" && at.hasAttribute("aria-haspopup")) {
+        // Menyn ligger oftast bredvid knappen; annars (portal) är det den som senast öppnades
+        popup = at.parentElement?.querySelector<HTMLElement>(POPUP) ?? [...document.querySelectorAll<HTMLElement>(POPUP)].at(-1) ?? null;
+      }
+      if (!popup) return;
+      const items = [...popup.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [role="option"][tabindex], [role^="menuitem"][tabindex]')].filter(visible);
+      if (!items.length) return;
+      const i = items.indexOf(at);
+      const next =
+        e.key === "Home" ? 0
+        : e.key === "End" ? items.length - 1
+        : i === -1 ? (e.key === "ArrowDown" ? 0 : items.length - 1)
+        : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      e.preventDefault();
+      items[next].focus();
+    };
+    // Esc i en öppen meny: när menyn stängs och markeringen annars skulle försvinna (hamna på
+    // sidan) går den tillbaka till knappen som öppnade menyn.
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const trigger = [...document.querySelectorAll<HTMLElement>('[aria-expanded="true"]')].at(-1);
+      if (!trigger) return;
+      setTimeout(() => {
+        if (document.activeElement === document.body && trigger.isConnected && trigger.getAttribute("aria-expanded") !== "true") trigger.focus();
+      }, 0);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onEscape, true);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onEscape, true);
+    };
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTyping(e.target)) return;

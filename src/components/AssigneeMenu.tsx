@@ -187,7 +187,16 @@ export function AssigneeMenu({
       ref={root}
       className="relative"
       onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        // Tangenter i menyn ska inte nå raden/kortet bakom. Esc stänger listan här, eftersom
+        // lyssnaren på document aldrig nås när händelsen stoppas; stängd meny släpper igenom Esc.
+        if (e.key === "Escape") {
+          if (!open) return;
+          setOpen(false);
+          button.current?.focus();
+        }
+        e.stopPropagation();
+      }}
       onDragStart={(e) => {
         e.preventDefault();
         e.stopPropagation();
