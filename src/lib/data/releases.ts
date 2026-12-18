@@ -5,6 +5,7 @@ import type { Task } from "@/lib/types";
 import { demoReleaseNotes } from "@/lib/releaseNotes";
 import { codeStatus, type CodeStatus } from "@/lib/gitStatus";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAll } from "@/lib/supabase/fetchAll";
 
 export type ReleaseStatus = "unreleased" | "released" | "archived";
 
@@ -75,12 +76,16 @@ export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOpt
   const supabase = await createClient();
   // Ärendena och deras kodläge (GitHub) hämtas samtidigt
   const [{ data, error }, code] = await Promise.all([
-    supabase
-      .from("tasks")
-      .select("id, number, title, status, release_id, jira_issue_key, projects(code)")
-      .eq("project_id", projectId)
-      .is("parent_id", null)
-      .order("number", { ascending: true }),
+    fetchAll((from, to) =>
+      supabase
+        .from("tasks")
+        .select("id, number, title, status, release_id, jira_issue_key, projects(code)")
+        .eq("project_id", projectId)
+        .is("parent_id", null)
+        .order("number", { ascending: true })
+        .order("id")
+        .range(from, to),
+    ),
     codeForProject(supabase, projectId),
   ]);
   if (error) {
@@ -100,7 +105,9 @@ export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOpt
 
 /** Kodläget för alla ärenden hos kunden, i en fråga (utan att först behöva ärendenas id). */
 async function codeForProject(db: SupabaseClient, projectId: string): Promise<Map<string, CodeStatus>> {
-  const { data } = await db.from("task_git_links").select("task_id, kind, state, environment, tasks!inner(project_id)").eq("tasks.project_id", projectId).limit(2000);
+  const { data } = await fetchAll((from, to) =>
+    db.from("task_git_links").select("task_id, kind, state, environment, tasks!inner(project_id)").eq("tasks.project_id", projectId).order("id").range(from, to),
+  );
   return toCodeMap((data ?? []) as GitRow[]);
 }
 

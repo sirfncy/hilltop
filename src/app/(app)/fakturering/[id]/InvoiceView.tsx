@@ -100,11 +100,21 @@ export function InvoiceView({
       return { error: res.error ?? r?.error };
     });
 
+  const [failed, setFailed] = useState(0);
+  // "Ta bort utkast" kräver två klick: första klicket frågar, det andra tar bort
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const timer = setTimeout(() => setConfirmDelete(false), 4000);
+    return () => clearTimeout(timer);
+  }, [confirmDelete]);
   const run: Run = (action, after) =>
     startTransition(async () => {
       const res = await action();
       setError(res.error ?? null);
       if (!res.error) after?.();
+      // Sparades det inte ska fälten visa det som faktiskt gäller, inte det nyss inskrivna
+      else setFailed((n) => n + 1);
     });
   const act = (key: string, action: () => Promise<{ error?: string }>, after?: () => void) => {
     setBusy(key);
@@ -176,9 +186,9 @@ export function InvoiceView({
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {draft && (
             <>
-              <button type="button" onClick={() => act("delete", () => deleteInvoice(inv.id, backHref.replace(/&?steg=granska/, "")))} disabled={pending} className={btn} aria-label={tr("Ta bort utkast")} title={tr("Tiden blir fri och dyker upp i underlaget igen.")}>
+              <button type="button" onClick={() => (confirmDelete ? act("delete", () => deleteInvoice(inv.id, backHref.replace(/&?steg=granska/, ""))) : setConfirmDelete(true))} disabled={pending} className={`${btn} ${confirmDelete ? "border-alert text-alert" : ""}`} aria-label={confirmDelete ? tr("Klicka igen för att ta bort") : tr("Ta bort utkast")} title={tr("Tiden blir fri och dyker upp i underlaget igen.")}>
                 <Trash2 size={14} />
-                <span className="hidden sm:inline">{tr("Ta bort utkast")}</span>
+                <span className={confirmDelete ? "" : "hidden sm:inline"}>{confirmDelete ? tr("Klicka igen för att ta bort") : tr("Ta bort utkast")}</span>
               </button>
               <button
                 type="button"
@@ -273,7 +283,7 @@ export function InvoiceView({
             <>
               <Rows inv={inv} run={run} pending={pending} draft={draft} vat={vat} previous={previous} />
               {(inv.summary_text || (claude && draft && inv.summary_edited !== null)) && <Summary inv={inv} run={run} draft={draft} claude={claude} />}
-              <Entries inv={inv} run={run} draft={draft} />
+              <Entries inv={inv} run={run} draft={draft} failed={failed} />
               {draft && inv.held.length > 0 && <Held inv={inv} run={run} />}
             </>
           )}
@@ -687,7 +697,7 @@ function RowForm({ initial, busy, onSave, onCancel }: { initial?: InvoiceRow; bu
 
 /* ───────────────────────── Tidsunderlag ───────────────────────── */
 
-function Entries({ inv, run, draft }: { inv: InvoiceDetail; run: Run; draft: boolean }) {
+function Entries({ inv, run, draft, failed }: { inv: InvoiceDetail; run: Run; draft: boolean; failed: number }) {
   const tr = useT();
   const locale = useLocale();
   const loc = dateLocale(locale);
@@ -757,7 +767,7 @@ function Entries({ inv, run, draft }: { inv: InvoiceDetail; run: Run; draft: boo
                   <td className="hidden whitespace-nowrap px-3 py-2.5 text-right align-top tabular-nums text-ink-2 sm:table-cell">{hours(e.hours)}</td>
                   <td className="py-1.5 pl-3 pr-4 text-right align-top sm:pr-5">
                     {draft ? (
-                      <InvoiceHours key={`${e.id}-${e.invoice_hours ?? "x"}`} entry={e} onSave={(h) => run(() => setInvoiceHours(inv.id, e.id, h))} />
+                      <InvoiceHours key={`${e.id}-${e.invoice_hours ?? "x"}-${failed}`} entry={e} onSave={(h) => run(() => setInvoiceHours(inv.id, e.id, h))} />
                     ) : (
                       <span className={`inline-block pt-1 tabular-nums ${e.invoice_hours != null ? "font-medium" : ""}`}>{hours(e.invoice_hours ?? e.hours)}</span>
                     )}

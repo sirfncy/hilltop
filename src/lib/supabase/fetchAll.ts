@@ -20,3 +20,18 @@ export async function fetchAll<T>(
   }
   return { data: all, error: null };
 }
+
+/**
+ * Kör en `.in(kolumn, ids)`-fråga i omgångar. Hundratals id:n i en och samma fråga ger en för lång
+ * adress och frågan misslyckas (räknare för kommentarer och deluppgifter visade då 0 utan fel).
+ */
+export async function fetchIn<T>(
+  ids: string[],
+  query: (chunk: string[]) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  size = 100,
+): Promise<{ data: T[]; error: { message: string } | null }> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size));
+  const results = await Promise.all(chunks.map((chunk) => query(chunk)));
+  return { data: results.flatMap((r) => r.data ?? []), error: results.find((r) => r.error)?.error ?? null };
+}

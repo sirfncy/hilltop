@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getBoardView } from "./projects";
 import type { BoardCard, Epic } from "@/lib/types";
+import { fetchIn } from "@/lib/supabase/fetchAll";
 
 export type MyWorkCard = BoardCard & {
   project_name: string;
@@ -45,7 +46,7 @@ export async function getMyWork(userId: string | null): Promise<{ cards: MyWorkC
   const [{ data: epicRows }, { data: totals }, { data: subRows }] = await Promise.all([
     projectIds.length ? supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name") : Promise.resolve({ data: [] }),
     ids.length ? supabase.rpc("task_time_totals", { task_ids: ids }) : Promise.resolve({ data: [] }),
-    ids.length ? supabase.from("tasks").select("parent_id, status, estimate_hours").in("parent_id", ids) : Promise.resolve({ data: [] }),
+    fetchIn(ids, (chunk) => supabase.from("tasks").select("parent_id, status, estimate_hours").in("parent_id", chunk)),
   ]);
   const time = new Map(((totals ?? []) as { task_id: string; hours: number | string }[]).map((r) => [r.task_id, Number(r.hours)]));
   const subs = new Map<string, BoardCard["subtasks"]>();

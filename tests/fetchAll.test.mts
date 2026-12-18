@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchAll } from "../src/lib/supabase/fetchAll.ts";
+import { fetchAll, fetchIn } from "../src/lib/supabase/fetchAll.ts";
 
 // Låtsasdatabas med ett tak per anrop, som Supabases max_rows
 function fakeDb(total: number, serverCap: number) {
@@ -29,4 +29,25 @@ test("tappar inga rader när servern har lägre tak än sidstorleken", async () 
 test("tom tabell ger tom lista", async () => {
   const { data } = await fetchAll(fakeDb(0, 1000).query);
   assert.equal(data.length, 0);
+});
+
+test("fetchIn delar upp långa id-listor och slår ihop svaren", async () => {
+  const ids = Array.from({ length: 250 }, (_, i) => `id-${i}`);
+  const sizes: number[] = [];
+  const { data, error } = await fetchIn(ids, async (chunk) => {
+    sizes.push(chunk.length);
+    return { data: chunk.map((id) => ({ id })), error: null };
+  });
+  assert.equal(error, null);
+  assert.deepEqual(sizes, [100, 100, 50]);
+  assert.equal(data.length, 250);
+});
+
+test("fetchIn utan id:n frågar inte alls, och lämnar tillbaka fel från en omgång", async () => {
+  let calls = 0;
+  const empty = await fetchIn([], async () => ({ data: [(calls++, { id: 1 })], error: null }));
+  assert.equal(calls, 0);
+  assert.equal(empty.data.length, 0);
+  const failed = await fetchIn(["a"], async () => ({ data: null, error: { message: "nej" } }));
+  assert.equal(failed.error?.message, "nej");
 });

@@ -197,7 +197,7 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   ]);
   if (error || !data) {
     console.error("getProjectsWithTasks:", error?.message);
-    return [];
+    throw new Error("Kunderna kunde inte hämtas.");
   }
   return data.map((p) => ({
     id: p.id,

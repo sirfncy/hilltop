@@ -4,6 +4,7 @@ import { DEFAULT_SLA_HOURS, supportInfoFromRow } from "@/lib/support";
 import type { BoardCard, Epic, Person, Priority, SupportInfo } from "@/lib/types";
 import { DEMO_PEOPLE } from "./people";
 import { demoSupportCards } from "./supportDemo";
+import { fetchIn } from "@/lib/supabase/fetchAll";
 
 /** Ett supportärende som kort, med kundens namn. */
 export type SupportTicket = BoardCard & { support: SupportInfo; project_name: string; created_at: string };
@@ -51,11 +52,11 @@ async function toTickets(rows: Row[]): Promise<SupportTicket[]> {
   const ids = rows.map((r) => r.id);
   const [{ data: totals }, { data: commentRows }, { data: labelRows }, { data: triageRows }] = await Promise.all([
     supabase.rpc("task_time_totals", { task_ids: ids }),
-    supabase.from("task_comments").select("task_id").in("task_id", ids),
+    fetchIn(ids, (chunk) => supabase.from("task_comments").select("task_id").in("task_id", chunk)),
     // Hela teamet hanterar support – även den som inte är med i kundens projekt ska se kundens namn och nyckel
     supabase.rpc("support_project_labels"),
     // Claudes motivering vid sorteringen (bara anställda får läsa den; saknas tabellen blir det tomt)
-    supabase.from("support_triage").select("task_id, note").in("task_id", ids),
+    fetchIn(ids, (chunk) => supabase.from("support_triage").select("task_id, note").in("task_id", chunk)),
   ]);
   const triage = new Map(((triageRows ?? []) as { task_id: string; note: string }[]).map((r) => [r.task_id, r.note]));
   const labels = new Map(((labelRows ?? []) as { id: string; name: string; code: string | null }[]).map((p) => [p.id, p]));

@@ -366,6 +366,8 @@ function TimeButton() {
     try {
       await refreshOptions();
       setPanelOpen(true);
+    } catch {
+      // Utan nät: panelen öppnas inte – nästa tryck försöker igen
     } finally {
       setLoading(false);
     }

@@ -111,7 +111,10 @@ export function CreateMenu({
   useEffect(() => {
     if (!open || options) return;
     let alive = true;
-    getCreateOptions().then((o) => alive && setOptions(o));
+    getCreateOptions()
+      .then((o) => alive && setOptions(o))
+      // Utan nät: tomma listor – att spara ger då ett tydligt fel i stället för att dialogen hänger sig
+      .catch(() => alive && setOptions({ projects: [], people: [], epics: [] }));
     return () => {
       alive = false;
     };

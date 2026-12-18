@@ -203,6 +203,7 @@ export const common: Record<string, string> = {
   "Öppna Hilltop": "Open Hilltop",
   "Hilltop {version} är installerad": "Hilltop {version} is installed",
   "Starta om": "Restart",
+  "Klicka igen för att ta bort": "Click again to delete",
   "Något gick fel. Försök igen.": "Something went wrong. Try again.",
   "Kundnumret kunde inte föras över till kundens öppna fakturor.": "The customer number couldn't be copied to the customer's open invoices.",
   "Fakturan skapades i Fortnox ({n}) men kunde inte markeras som skickad här. Försök igen om några minuter.": "The invoice was created in Fortnox ({n}) but couldn't be marked as sent here. Try again in a few minutes.",

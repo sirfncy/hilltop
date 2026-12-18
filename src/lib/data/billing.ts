@@ -171,11 +171,15 @@ function toSummary(r: InvoiceDbRow, meta: Map<string, ProjectMeta>, names: Map<s
 /** Kunder och personer – hämtas en gång per sidvisning och delas av allt som behöver namn och ikoner. */
 const lookups = cache(async () => {
   const supabase = await createClient();
-  const [{ data: projects }, { data: people }, money] = await Promise.all([
+  const [{ data: projects, error }, { data: people }, money] = await Promise.all([
     supabase.from("projects").select("id, name, code, icon_url, project_manager_id"),
     supabase.from("profiles").select("id, full_name, email, avatar_url"),
     projectMoney(supabase),
   ]);
+  if (error) {
+    console.error("billing lookups:", error.message);
+    throw new Error("Kunderna kunde inte hämtas.");
+  }
   return {
     meta: new Map(((projects ?? []) as ProjectMeta[]).map((p) => [p.id, { ...p, hourly_rate: money.get(p.id)?.hourly_rate ?? null }])),
     names: new Map((people ?? []).map((p) => [p.id as string, ((p.full_name as string | null) ?? (p.email as string | null)) || null])),

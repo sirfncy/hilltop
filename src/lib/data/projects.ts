@@ -8,6 +8,7 @@ import { DEMO_PEOPLE } from "./people";
 import { supportInfoFromRow } from "@/lib/support";
 import { demoSupportCards } from "./supportDemo";
 import type { BoardCard, BoardColumn, BoardView, Epic, Project, ProjectSummary, ProjectTask, Sprint, Task } from "@/lib/types";
+import { fetchAll, fetchIn } from "@/lib/supabase/fetchAll";
 
 const ASSIGNEE = "profiles!tasks_assignee_id_fkey(full_name)";
 
@@ -39,8 +40,9 @@ export const getProjects = cache(async (includePaused = false): Promise<ProjectS
   const { data, error } = await query;
 
   if (error) {
+    // Hellre felsidan (med "Försök igen") än en tom lista som ser ut som att inga kunder finns
     console.error("getProjects:", error.message);
-    return [];
+    throw new Error("Kunderna kunde inte hämtas.");
   }
   // Bara det listor och menyer visar – inga ärenden eller medlemmar (frågan körs på nästan varje sida)
   return data as ProjectSummary[];
@@ -123,7 +125,7 @@ export async function getBoardView(
   const { data: boards, error } = await query;
   if (error) {
     console.error("getBoardView:", error.message);
-    return { columns: [], cards: [], epics: [], activeSprint: null, sprintCount: 0 };
+    throw new Error("Brädet kunde inte hämtas.");
   }
 
   const columns = new Map<string, BoardColumn & { position: number }>();
@@ -154,15 +156,20 @@ export async function getBoardView(
       ? supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name")
       : Promise.resolve({ data: [] }),
     realIds.length
-      ? supabase
-          .from("tasks")
-          .select(
-            // "*" så att sidan fungerar även innan nya kolumner (t.ex. list_order) finns
-            `*, sprints!tasks_sprint_id_fkey(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
-          )
-          .in("board_column_id", realIds)
-          .is("parent_id", null)
-          .order("sort_order", { ascending: true })
+      ? // Alla sidor: en kund med över 1000 ärenden tappade annars kort från brädet och listorna
+        fetchAll((from, to) =>
+          supabase
+            .from("tasks")
+            .select(
+              // "*" så att sidan fungerar även innan nya kolumner (t.ex. list_order) finns
+              `*, sprints!tasks_sprint_id_fkey(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
+            )
+            .in("board_column_id", realIds)
+            .is("parent_id", null)
+            .order("sort_order", { ascending: true })
+            .order("id")
+            .range(from, to),
+        )
       : Promise.resolve({ data: [], error: null }),
     projectIds.length
       ? supabase.from("sprints").select("id, project_id, name, starts_on, ends_on, status").in("project_id", projectIds).order("starts_on", { ascending: true, nullsFirst: false })
@@ -204,8 +211,8 @@ export async function getBoardView(
     const ids = visibleTasks.map((t) => t.id);
     const [{ data: totals, error: timeError }, { data: subRows }, { data: commentRows }] = await Promise.all([
       supabase.rpc("task_time_totals", { task_ids: ids }),
-      supabase.from("tasks").select("id, parent_id, status, estimate_hours").in("parent_id", ids),
-      supabase.from("task_comments").select("task_id").in("task_id", ids),
+      fetchIn(ids, (chunk) => supabase.from("tasks").select("id, parent_id, status, estimate_hours").in("parent_id", chunk)),
+      fetchIn(ids, (chunk) => supabase.from("task_comments").select("task_id").in("task_id", chunk)),
     ]);
     for (const row of commentRows ?? []) commentsByTask.set(row.task_id, (commentsByTask.get(row.task_id) ?? 0) + 1);
     if (timeError) console.error("task_time_totals:", timeError.message);

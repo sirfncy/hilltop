@@ -18,7 +18,6 @@ import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Priority, Sprint, TaskRef } from "@/lib/types";
 import { SprintControl } from "./SprintControl";
-import { SprintPrepPanel } from "./SprintPrepPanel";
 import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
@@ -84,7 +83,6 @@ export function KanbanBoard({
   const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
   const [view, setView] = useState<"board" | "table">("board");
-  const [prepOpen, setPrepOpen] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; card: BoardCard } | null>(null);
   // Ändringar som andra gör syns direkt (pausas medan du drar ett kort)
   useLiveTasks(projectId ?? null, dragId != null);
@@ -498,17 +496,6 @@ export function KanbanBoard({
         />
       )}
 
-      {prepOpen && (
-        <SprintPrepPanel
-          projectId={projectId}
-          people={people}
-          activeSprint={activeSprint}
-          plannedSprint={plannedSprint}
-          boardCards={cards}
-          sprintCount={sprintCount}
-          onClose={() => setPrepOpen(false)}
-        />
-      )}
 
       {panel && (
         <TaskPanel
@@ -818,7 +805,9 @@ function ImportTask({
   async function show() {
     setOpen(true);
     setQuery("");
-    setList((await getSprintPrep(projectId)).backlog.filter((t) => (sprint ? !t.sprint_id : t.in_backlog)));
+    // Går hämtningen inte igenom visas en tom lista i stället för evigt "Hämtar…"
+    const prep = await getSprintPrep(projectId).catch(() => null);
+    setList((prep?.backlog ?? []).filter((t) => (sprint ? !t.sprint_id : t.in_backlog)));
   }
 
   async function pick(task: PrepTask) {

@@ -37,14 +37,19 @@ export async function GET(request: NextRequest) {
 
   const refreshToken = data.session?.provider_refresh_token;
   if (refreshToken) {
-    const { error: connError } = await supabase.from("google_connections").upsert({
-      user_id: user.id,
-      google_email: user.email ?? null,
-      refresh_token: encryptSecret(refreshToken),
-      scopes: GOOGLE_SCOPES.join(" "),
-      connected_at: new Date().toISOString(),
-    });
-    if (connError) console.error("auth/callback google_connections:", connError.message);
+    // Går kopplingen inte att spara (t.ex. saknad krypteringsnyckel) ska inloggningen ändå gå igenom
+    try {
+      const { error: connError } = await supabase.from("google_connections").upsert({
+        user_id: user.id,
+        google_email: user.email ?? null,
+        refresh_token: encryptSecret(refreshToken),
+        scopes: GOOGLE_SCOPES.join(" "),
+        connected_at: new Date().toISOString(),
+      });
+      if (connError) console.error("auth/callback google_connections:", connError.message);
+    } catch (e) {
+      console.error("auth/callback google_connections:", e instanceof Error ? e.message : e);
+    }
   }
 
   const jar = await cookies();

@@ -94,9 +94,9 @@ export async function updateProspect(id: string, patch: ProspectPatch): Promise<
   }
   if (demo()) return {};
   const { supabase } = await staff();
-  const { error } = await supabase.from("prospects").update(row).eq("id", id);
-  if (error) {
-    console.error("updateProspect:", error.message);
+  const { data: saved, error } = await supabase.from("prospects").update(row).eq("id", id).select("id");
+  if (error || !saved?.length) {
+    if (error) console.error("updateProspect:", error.message);
     return { error: tr("Ändringen kunde inte sparas.") };
   }
   refresh();
@@ -159,8 +159,8 @@ export async function saveContact(prospectId: string, c: Omit<ProspectContact, "
   const { supabase } = await staff();
   if (c.id) {
     if (!UUID.test(c.id)) return { error: tr("Ogiltig kontakt.") };
-    const { error } = await supabase.from("prospect_contacts").update(row).eq("id", c.id).eq("prospect_id", prospectId);
-    if (error) return { error: tr("Kontakten kunde inte sparas.") };
+    const { data: saved, error } = await supabase.from("prospect_contacts").update(row).eq("id", c.id).eq("prospect_id", prospectId).select("id");
+    if (error || !saved?.length) return { error: tr("Kontakten kunde inte sparas.") };
     refresh();
     return { id: c.id };
   }
@@ -178,8 +178,8 @@ export async function deleteContact(prospectId: string, id: string): Promise<Res
   if (demo()) return {};
   if (!UUID.test(id)) return { error: tr("Ogiltig kontakt.") };
   const { supabase } = await staff();
-  const { error } = await supabase.from("prospect_contacts").delete().eq("id", id).eq("prospect_id", prospectId);
-  if (error) return { error: tr("Kontakten kunde inte tas bort.") };
+  const { data: gone, error } = await supabase.from("prospect_contacts").delete().eq("id", id).eq("prospect_id", prospectId).select("id");
+  if (error || !gone?.length) return { error: tr("Kontakten kunde inte tas bort.") };
   refresh();
   return {};
 }

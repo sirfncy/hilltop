@@ -47,8 +47,8 @@ export async function setMyName(fullName: string): Promise<Result> {
   if (!name) return { error: tr("Skriv ditt namn.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const { supabase, user } = await me();
-  const { error } = await supabase.from("profiles").update({ full_name: name }).eq("id", user.id);
-  if (error) return { error: tr("Namnet kunde inte sparas.") };
+  const { data: saved, error } = await supabase.from("profiles").update({ full_name: name }).eq("id", user.id).select("id");
+  if (error || !saved?.length) return { error: tr("Namnet kunde inte sparas.") };
   refresh();
   return {};
 }
@@ -83,8 +83,9 @@ export async function setUserRole(userId: string, role: "admin" | "medarbetare")
   if (userId === user.id && role !== "admin") return { error: tr("Du kan inte ta bort din egen admin-roll.") };
   const { data: target } = await supabase.from("profiles").select("user_type").eq("id", userId).maybeSingle();
   if (target?.user_type === "kund") return { error: tr("En kund kan inte få någon annan roll.") };
-  const { error } = await supabase.from("profiles").update({ role }).eq("id", userId);
+  const { data: saved, error } = await supabase.from("profiles").update({ role }).eq("id", userId).select("id");
   if (error) return { error: /minst en admin/i.test(error.message) ? tr("Det måste alltid finnas minst en admin.") : tr("Rollen kunde inte sparas.") };
+  if (!saved?.length) return { error: tr("Rollen kunde inte sparas.") };
   refresh();
   return {};
 }
@@ -217,8 +218,9 @@ export async function setUserActive(userId: string, active: boolean): Promise<Re
   const { supabase, user, isAdmin } = await me();
   if (!isAdmin) return { error: tr("Bara admin kan ta bort användare.") };
   if (userId === user.id) return { error: tr("Du kan inte ta bort dig själv.") };
-  const { error } = await supabase.from("profiles").update({ active }).eq("id", userId);
+  const { data: saved, error } = await supabase.from("profiles").update({ active }).eq("id", userId).select("id");
   if (error) return { error: /minst en admin/i.test(error.message) ? tr("Det måste alltid finnas minst en admin.") : tr("Ändringen kunde inte sparas.") };
+  if (!saved?.length) return { error: tr("Ändringen kunde inte sparas.") };
   if (serviceConfigured) {
     const { error: banError } = await createServiceClient().auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" });
     if (banError) {
