@@ -538,7 +538,9 @@ async function driveGet<T>(token: string, path: string, params: Record<string, s
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: { message?: string; errors?: { reason?: string }[] } } | null;
     const reason = body?.error?.errors?.[0]?.reason;
-    console.error(`Google Drive ${res.status} (${reason ?? "okänd orsak"}):`, body?.error?.message);
+    // Saknad Drive-behörighet är ett väntat läge (sidan ber om den) – inget fel att larma om
+    if (res.status === 403 && reason === "insufficientPermissions") console.info("Google Drive: behörighet saknas");
+    else console.error(`Google Drive ${res.status} (${reason ?? "okänd orsak"}):`, body?.error?.message);
     return { ok: false, status: res.status, reason };
   }
   return { ok: true, data: (await res.json()) as T };

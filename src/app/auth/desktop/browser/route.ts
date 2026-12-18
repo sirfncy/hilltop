@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
       options: {
         redirectTo: `${origin}/auth/callback`,
         scopes: GOOGLE_SCOPES.filter((s) => s.startsWith("https://")).join(" "),
-        queryParams: { prompt: "select_account", access_type: "offline" },
+        queryParams: { prompt: "select_account", access_type: "offline", include_granted_scopes: "true" },
       },
     });
     // Går Google inte att starta: vanliga inloggningssidan, som också kommer tillbaka hit

@@ -12,6 +12,9 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) return NextResponse.redirect(new URL("/login", request.url));
+  // Kopplingen (kalender, mejl, Drive) är för teamet – kunder ska aldrig bli ombedda att dela sitt Google-konto
+  const { data: me } = await supabase.from("profiles").select("user_type").eq("id", data.user.id).maybeSingle();
+  if (me?.user_type === "kund") return NextResponse.redirect(back);
 
   // ?rum=1: be även om att få läsa organisationens rumskatalog (admin) och hämta rummen direkt efteråt
   const rooms = request.nextUrl.searchParams.get("rum") === "1";

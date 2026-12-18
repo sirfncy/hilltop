@@ -175,14 +175,40 @@ export function Checklist({
   const [text, setText] = useState("");
   const setAdding = onAddingChange;
   const done = items.filter((i) => i.done).length;
+  const [error, setError] = useState<string | null>(null);
+  // Senaste listan: svaren kommer i efterhand, och två snabba tillägg ska inte skriva över varandra
+  const latest = useRef(items);
+  useEffect(() => {
+    latest.current = items;
+  }, [items]);
   if (items.length === 0 && !adding) return null;
+
+  /** Visar ändringen direkt och tar tillbaka den om den inte gick att spara. */
+  const save = async (next: ChecklistItem[], run: () => Promise<{ error?: string }>, undo: (now: ChecklistItem[]) => ChecklistItem[]) => {
+    latest.current = next;
+    onChange(next);
+    const res = await run().catch(() => ({ error: tr("Något gick fel. Försök igen.") }));
+    setError(res.error ?? null);
+    if (res.error) {
+      latest.current = undo(latest.current);
+      onChange(latest.current);
+    }
+  };
 
   const add = async () => {
     const clean = text.trim();
     if (!clean) return setAdding(false);
     setText("");
-    const res = await addChecklistItem(taskId, clean);
-    if (res.item) onChange([...items, res.item]);
+    const res = await addChecklistItem(taskId, clean).catch(() => ({ error: tr("Något gick fel. Försök igen."), item: undefined }));
+    if (res.item) {
+      latest.current = [...latest.current, res.item];
+      onChange(latest.current);
+      setError(null);
+    } else {
+      // Inte sparat: lägg tillbaka texten så att den inte går förlorad
+      setText(clean);
+      setError(res.error ?? tr("Något gick fel. Försök igen."));
+    }
   };
 
   return (
@@ -202,19 +228,25 @@ export function Checklist({
               <DoneBox
                 done={item.done}
                 label={item.text}
-                onToggle={() => {
-                  onChange(items.map((i) => (i.id === item.id ? { ...i, done: !i.done } : i)));
-                  updateChecklistItem(item.id, { done: !item.done });
-                }}
+                onToggle={() =>
+                  save(
+                    latest.current.map((i) => (i.id === item.id ? { ...i, done: !item.done } : i)),
+                    () => updateChecklistItem(item.id, { done: !item.done }),
+                    (now) => now.map((i) => (i.id === item.id ? { ...i, done: item.done } : i)),
+                  )
+                }
               />
               <span className={`min-w-0 flex-1 ${item.done ? "text-muted line-through" : ""}`}>{item.text}</span>
               <button
                 type="button"
                 aria-label={tr("Ta bort {name}", { name: item.text })}
-                onClick={() => {
-                  onChange(items.filter((i) => i.id !== item.id));
-                  deleteChecklistItem(item.id);
-                }}
+                onClick={() =>
+                  save(
+                    latest.current.filter((i) => i.id !== item.id),
+                    () => deleteChecklistItem(item.id),
+                    (now) => (now.some((i) => i.id === item.id) ? now : [...now, item].sort((a, b) => a.position - b.position)),
+                  )
+                }
                 className="rounded p-0.5 text-muted opacity-0 hover:text-alert focus:opacity-100 group-hover:opacity-100"
               >
                 <X size={14} />
@@ -222,6 +254,11 @@ export function Checklist({
             </li>
           ))}
         </ul>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 px-1 text-xs text-alert">
+          {error}
+        </p>
       )}
       {adding ? (
         <input

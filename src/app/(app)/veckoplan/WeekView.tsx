@@ -382,8 +382,11 @@ export function WeekView({
             {days.map((d) => (
               <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} selected={selection?.date === d.iso ? selection : null} minHour={earliest(d.iso) / 60} onPick={(from, to) => setChooser({ date: d.iso, start: toTime(from), end: toTime(to) })}>
                 {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
-                  const top = (startH - START_HOUR) * HOUR_PX;
-                  const height = Math.max((endH - startH) * HOUR_PX, 24);
+                  // Håll blocket inom rutnätet: tidiga möten hamnade annars bakom rubriken och sena nedanför sista timmen
+                  const from = Math.min(Math.max(startH, START_HOUR), END_HOUR - 0.5);
+                  const to = endH < startH ? END_HOUR : Math.min(Math.max(endH, from), END_HOUR);
+                  const top = (from - START_HOUR) * HOUR_PX;
+                  const height = Math.max((to - from) * HOUR_PX, 24);
                   return (
                     <div
                       key={t.id}

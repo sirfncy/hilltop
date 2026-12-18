@@ -109,6 +109,11 @@ export async function setSupportWeek(weekStart: string, userId: string | null): 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart) || new Date(weekStart + "T12:00:00Z").getUTCDay() !== 1) return { error: tr("Välj en vecka.") };
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
+  if (!userId) {
+    // Att tömma en vecka stoppas inte av databasen med ett fel (noll rader ändras bara) – kolla rollen här
+    const { data: me } = await supabase.from("profiles").select("role").eq("id", (await getAuth()).user?.id ?? "").maybeSingle();
+    if (me?.role !== "admin") return { error: tr("Bara admin kan ändra supportschemat.") };
+  }
   const { error } = userId
     ? await supabase.from("support_weeks").upsert({ week_start: weekStart, user_id: userId }, { onConflict: "week_start" })
     : await supabase.from("support_weeks").delete().eq("week_start", weekStart);

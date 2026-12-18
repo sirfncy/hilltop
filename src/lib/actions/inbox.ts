@@ -284,6 +284,8 @@ export async function addInboxTodo(title: string, extra?: { description?: string
   const tr = await getT();
   const clean = title.trim().slice(0, 300);
   if (!clean) return { error: tr("Skriv vad som ska göras.") };
+  const est = extra?.estimate_hours;
+  if (est != null && (!Number.isFinite(est) || est < 0 || est > 1000)) return { error: tr("Estimatet ska vara mellan 0 och 1000 timmar.") };
   if (!isSupabaseConfigured) return { error: tr("Demoläge – inget sparas.") };
   const supabase = await createClient();
   const { data, error } = await supabase.from("inbox_todos").insert({ title: clean, description: extra?.description?.trim() || null, estimate_hours: extra?.estimate_hours ?? null }).select("id").single();

@@ -237,15 +237,15 @@ export function MeetingDialog({
             <div className="grid grid-cols-[1fr_auto_auto] gap-2">
               <label className="text-xs text-ink-2">
                 {tr("Dag")}
-                <input type="date" min={todayInTz(tz)} value={date} onChange={(e) => setDate(e.target.value)} className={field} />
+                <input type="date" required min={todayInTz(tz)} value={date} onChange={(e) => setDate(e.target.value)} className={field} />
               </label>
               <label className="text-xs text-ink-2">
                 {tr("Från")}
-                <input type="time" step={900} value={start} onChange={(e) => moveStart(e.target.value)} className={field} />
+                <input type="time" required step={900} value={start} onChange={(e) => moveStart(e.target.value)} className={field} />
               </label>
               <label className="text-xs text-ink-2">
                 {tr("Till")}
-                <input type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} className={field} />
+                <input type="time" required step={900} value={end} onChange={(e) => setEnd(e.target.value)} className={field} />
               </label>
             </div>
 

@@ -94,7 +94,13 @@ export async function sendInvoicesToFortnox(invoiceIds: string[]): Promise<Resul
       // Skapad tidigare (t.ex. om förra försöket bröts)? Då används den i stället för att skapa en till.
       const existing = await findFortnoxInvoice(inv.id);
       const documentNumber = existing ?? (await createFortnoxInvoice(toFortnoxInvoice(inv, { ...lookups, articleNumber, ourReference: inv.manager_name, today })));
-      await supabase.rpc("invoice_fortnox_result", { p_invoice: id, p_document_number: documentNumber, p_error: null });
+      const { error: saveError } = await supabase.rpc("invoice_fortnox_result", { p_invoice: id, p_document_number: documentNumber, p_error: null });
+      if (saveError) {
+        // Fakturan finns i Fortnox men Hilltop vet inte om det – nästa försök hittar den och skapar ingen dubblett
+        console.error("fortnox result:", id, saveError.message);
+        results.push({ id, name, error: tr("Fakturan skapades i Fortnox ({n}) men kunde inte markeras som skickad här. Försök igen om några minuter.", { n: documentNumber }) });
+        continue;
+      }
       results.push({ id, name, document_number: documentNumber });
     } catch (e) {
       const text = message(e, "Fakturan kunde inte skickas till Fortnox");

@@ -5,6 +5,7 @@ import { ArrowUp } from "lucide-react";
 import { AssigneeMenu } from "./AssigneeMenu";
 import type { Person } from "@/lib/types";
 import { useT } from "./LocaleProvider";
+import { parseHours } from "@/components/HoursField";
 
 export type QuickTask = { title: string; assignee_id: string | null; estimate_hours: number | null };
 
@@ -42,11 +43,14 @@ export function QuickCreate({
     if (saving) return;
     const clean = title.trim();
     if (!clean) return onCancel?.();
-    const hours = estimate.trim() === "" ? null : Number(estimate.replace(",", "."));
+    // Samma skrivsätt som överallt annars: 1,5 · 1:30 · 90m
+    const hours = estimate.trim() === "" ? null : (parseHours(estimate) ?? NaN);
     if (hours !== null && (!Number.isFinite(hours) || hours < 0)) return setError(tr("Estimatet ska vara ett antal timmar."));
     setSaving(true);
-    const err = await onCreate({ title: clean, assignee_id: assignee, estimate_hours: hours });
-    setSaving(false);
+    // Fältet låses bara medan det sparas – även om nätet försvinner mitt i
+    const err = await onCreate({ title: clean, assignee_id: assignee, estimate_hours: hours })
+      .catch(() => tr("Något gick fel. Försök igen."))
+      .finally(() => setSaving(false));
     if (err) return setError(err);
     setError(null);
     setTitle("");

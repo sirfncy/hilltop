@@ -65,6 +65,7 @@ export function TaskPanel({
   onMove,
   onClose: onCloseProp,
   onOpenTask,
+  onDetail,
   onSetSprint,
   meId = null,
   canLogTime = true,
@@ -82,6 +83,8 @@ export function TaskPanel({
   onClose: () => void;
   /** Öppna ett annat ärende i panelen (deluppgift, länkat ärende, huvudärende) */
   onOpenTask?: (ref: TaskRef) => void;
+  /** Anropas när ärendets uppgifter har hämtats */
+  onDetail?: (detail: TaskDetail) => void;
   /** Flytta ärendet till en sprint (aktiv sprint = brädet) */
   onSetSprint?: (sprintId: string | null) => Promise<void>;
   /** Den inloggades id – förvald person på nya deluppgifter */
@@ -175,27 +178,34 @@ export function TaskPanel({
     : 0;
 
   const handleStartTimer = async () => {
-    setTimerBusy(true);
-    const res = await startTaskTimer(card.id);
-    setTimerBusy(false);
-    if (res.error) return setQuickError(res.error);
+    if (!(await timerAction(() => startTaskTimer(card.id)))) return;
     notifyTimersChanged();
     await reload();
   };
 
-  const handlePauseTimer = async () => {
+  /** Kör en klock-åtgärd: knapparna låses under tiden och låses alltid upp igen, även om nätet försvinner. */
+  const timerAction = async (run: () => Promise<{ error?: string }>) => {
     setTimerBusy(true);
-    await pauseTaskTimer(card.id);
-    setTimerBusy(false);
+    try {
+      const res = await run();
+      if (res.error) setQuickError(res.error);
+      return !res.error;
+    } catch {
+      setQuickError(tr("Något gick fel. Försök igen."));
+      return false;
+    } finally {
+      setTimerBusy(false);
+    }
+  };
+
+  const handlePauseTimer = async () => {
+    await timerAction(() => pauseTaskTimer(card.id));
     notifyTimersChanged();
     await reload();
   };
 
   const handleStopTimer = async (subprojectId: string = timerSubproject) => {
-    setTimerBusy(true);
-    const res = await stopTaskTimer(card.id, subprojectId || null);
-    setTimerBusy(false);
-    if (res.error) return setQuickError(res.error);
+    if (!(await timerAction(() => stopTaskTimer(card.id, subprojectId || null)))) return;
     notifyTimeSaved();
     setStoppingTimer(false);
     setTimerSubproject("");
@@ -220,9 +230,7 @@ export function TaskPanel({
 
 
   const handleDiscardTimer = async () => {
-    setTimerBusy(true);
-    await discardTaskTimer(card.id);
-    setTimerBusy(false);
+    await timerAction(() => discardTaskTimer(card.id));
     setStoppingTimer(false);
     notifyTimersChanged();
     await reload();
@@ -257,10 +265,18 @@ export function TaskPanel({
   useEffect(() => {
     currentId.current = card.id;
   }, [card.id]);
+  // Senaste mottagaren av hämtade uppgifter (byts varje rendering – ska inte starta om hämtningen)
+  const onDetailRef = useRef(onDetail);
+  useEffect(() => {
+    onDetailRef.current = onDetail;
+  });
   const reload = async () => {
     const id = card.id;
     const d = await getTaskDetail(id).catch(() => null);
-    if (d && currentId.current === id) setDetail(d);
+    if (d && currentId.current === id) {
+      setDetail(d);
+      onDetailRef.current?.(d);
+    }
   };
 
   useEffect(() => {
@@ -268,7 +284,9 @@ export function TaskPanel({
     // Ett anrop: hämtar ärendet och markerar det som sett
     getTaskDetail(card.id, { markSeen: true })
       .then((d) => {
-        if (alive) setDetail(d);
+        if (!alive) return;
+        setDetail(d);
+        if (d) onDetailRef.current?.(d);
       })
       .catch((e) => console.error("getTaskDetail:", e))
       .finally(() => {
@@ -996,11 +1014,19 @@ function CopyLinkButton({ projectId, taskId, className = "" }: { projectId: stri
 function EditableTitle({ value, onSave }: { value: string; onSave: (v: string) => Promise<void> }) {
   const tr = useT();
   const [text, setText] = useState(value);
+  const [editing, setEditing] = useState(false);
+  // Ändrad av någon annan medan panelen är öppen: visa det nya (annars sparas din gamla kopia över)
+  const [seen, setSeen] = useState(value);
+  if (seen !== value && !editing) {
+    setSeen(value);
+    setText(value);
+  }
   return (
     <textarea
       value={text}
       rows={1}
       aria-label={tr("Titel")}
+      onFocus={() => setEditing(true)}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
@@ -1009,6 +1035,7 @@ function EditableTitle({ value, onSave }: { value: string; onSave: (v: string) =
         }
       }}
       onBlur={() => {
+        setEditing(false);
         const t = text.trim();
         if (!t) return setText(value);
         if (t !== value) onSave(t);
@@ -1122,6 +1149,12 @@ function Description({
   const tr = useT();
   const [text, setText] = useState(value);
   const [editing, setEditing] = useState(false);
+  // Ändrad av någon annan medan panelen är öppen: visa det nya (annars sparas din gamla kopia över)
+  const [seen, setSeen] = useState(value);
+  if (seen !== value && !editing) {
+    setSeen(value);
+    setText(value);
+  }
   const box = "mt-2 w-full rounded-lg border border-line bg-subtle/50 px-3 py-2.5 text-sm leading-relaxed";
 
   if (!editing) {

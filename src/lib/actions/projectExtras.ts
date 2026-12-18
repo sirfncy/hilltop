@@ -100,11 +100,15 @@ export async function setTaskBacklog(projectId: string, taskId: string, inBacklo
 
 /** Lägger till en befintlig användare i projektet. */
 /** Kunder hanterar inte medlemmar, och en kund är låst till sitt projekt (kan varken läggas till i andra eller tas bort). */
-async function memberGuard(supabase: Awaited<ReturnType<typeof createClient>>, targetId: string): Promise<string | null> {
+async function memberGuard(supabase: Awaited<ReturnType<typeof createClient>>, targetId: string, adding = false): Promise<string | null> {
   const auth = await getAuth();
   const { data: rows } = await supabase.from("profiles").select("id, user_type").in("id", [auth.user?.id ?? "", targetId]);
   if (rows?.find((r) => r.id === auth.user?.id)?.user_type === "kund") return "Kunder kan inte ändra projektets medlemmar.";
-  if (rows?.find((r) => r.id === targetId)?.user_type === "kund") return "En kund tillhör ett enda projekt och kan inte flyttas eller läggas till i andra.";
+  if (rows?.find((r) => r.id === targetId)?.user_type === "kund") {
+    // En kund som står utan projekt (t.ex. inaktiverad och aktiverad igen) måste gå att lägga tillbaka
+    const { count } = await supabase.from("project_members").select("user_id", { count: "exact", head: true }).eq("user_id", targetId);
+    if (!adding || (count ?? 0) > 0) return "En kund tillhör ett enda projekt och kan inte flyttas eller läggas till i andra.";
+  }
   return null;
 }
 
@@ -112,7 +116,7 @@ export async function addProjectMember(projectId: string, userId: string): Promi
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
-  const guard = await memberGuard(supabase, userId);
+  const guard = await memberGuard(supabase, userId, true);
   if (guard) return { error: tr(guard) };
   const { error } = await supabase.from("project_members").insert({ project_id: projectId, user_id: userId });
   if (error && error.code !== "23505") return { error: tr("Personen kunde inte läggas till. Bara projektets medlemmar och admin kan bjuda in.") };
@@ -177,6 +181,8 @@ export async function createProjectTask(
   const tr = await getT();
   const title = input.title.trim();
   if (!title) return { error: tr("Skriv en titel.") };
+  const est = input.estimate_hours;
+  if (est != null && (!Number.isFinite(est) || est < 0 || est > 1000)) return { error: tr("Estimatet ska vara mellan 0 och 1000 timmar.") };
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   const supabase = await createClient();
   const auth = await getAuth();

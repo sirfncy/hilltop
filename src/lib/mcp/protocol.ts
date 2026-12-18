@@ -25,6 +25,20 @@ export const ERR = {
   unavailable: -32002,
 } as const;
 
+/**
+ * Verktyg som bara teamet får använda. Många av dem läser med full behörighet och sköter åtkomsten själva –
+ * den här spärren ser till att en kund aldrig når tid, pengar, planering eller andra kunders uppgifter den vägen.
+ */
+const STAFF_ONLY = new Set([
+  "report_time", "my_time", "pending_time", "approve_time", "edit_time",
+  "quick_tasks", "add_quick_task", "complete_quick_task", "delete_quick_task",
+  "invoices", "project_finance", "allocation", "allocate",
+  "who_is_away", "my_absence", "request_absence", "manage_absence",
+  "manage_user", "create_customer", "update_customer", "customer_member", "subproject", "add_customer_link",
+  "prospects", "create_prospect", "update_prospect", "prospect_to_customer",
+  "support_queue", "my_schedule", "book_meeting", "plan_task", "sprint",
+]);
+
 export function rpcError(id: JsonRpcId, code: number, message: string): JsonRpcResponse {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
@@ -102,6 +116,9 @@ export async function handleMessage(ctx: McpContext, msg: JsonRpcRequest): Promi
       if (!tool) return rpcError(id, ERR.invalidParams, `Okänt verktyg: ${String(name)}`);
       if (typeof args !== "object" || args === null || Array.isArray(args)) {
         return rpcError(id, ERR.invalidParams, "arguments ska vara ett objekt");
+      }
+      if (ctx.isCustomer && STAFF_ONLY.has(tool.name)) {
+        return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "Det här finns bara för teamet." }], isError: true } };
       }
       try {
         const res = await tool.run(ctx, args as Record<string, unknown>);

@@ -32,7 +32,7 @@ export async function updateSession(request: NextRequest) {
     // Efter inloggning tillbaka dit man skulle (godkännande-sidan, ärende från ett mejl m.m.)
     const next = request.nextUrl.pathname === "/" ? null : request.nextUrl.pathname + request.nextUrl.search;
     url.search = next ? `?next=${encodeURIComponent(next)}` : "";
-    return NextResponse.redirect(url);
+    return redirectKeepingSession(url, response);
   }
 
   // Kunder får bara se projekt, sin Inbox (bara sådant som rör dem) och sina egna inställningar – alla andra sidor skickas till projektlistan
@@ -50,8 +50,15 @@ export async function updateSession(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = "/kunder";
       url.search = "";
-      return NextResponse.redirect(url);
+      return redirectKeepingSession(url, response);
     }
   }
   return response;
+}
+
+/** Omdirigering som tar med nyss förnyade inloggningskakor – annars kan en förnyad session gå förlorad på vägen. */
+function redirectKeepingSession(url: URL, from: NextResponse) {
+  const redirect = NextResponse.redirect(url);
+  for (const cookie of from.cookies.getAll()) redirect.cookies.set(cookie);
+  return redirect;
 }

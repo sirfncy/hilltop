@@ -12,6 +12,12 @@ type Project = { id: string; name: string; code: string | null };
 /** Snabbuppgifter överst i Mitt arbete: saker utan projekt. De kan senare planeras till ett projekt. */
 export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; projects: Project[]; locale: Locale }) {
   const [todos, setTodos] = useState(initial);
+  // Ny uppgift från Skapa-menyn (eller en annan flik): ta emot serverns lista när den ändras
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    setTodos(initial);
+  }
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [planning, setPlanning] = useState<string | null>(null);
@@ -28,30 +34,33 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     const title = text.trim();
     if (!title) return;
     const tempId = `tmp-${Date.now()}`;
-    const prev = todos;
     setTodos([...todos, { id: tempId, title, done: false }]);
     setText("");
     startTransition(async () => {
       const res = await addInboxTodo(title);
-      if (res.error || !res.id) fail(res.error ?? t(locale, "Kunde inte spara."), () => setTodos(prev));
+      if (res.error || !res.id) fail(res.error ?? t(locale, "Kunde inte spara."), () => setTodos((cur) => cur.filter((x) => x.id !== tempId)));
       else {
         setError(null);
         setTodos((cur) => cur.map((x) => (x.id === tempId ? { ...x, id: res.id! } : x)));
       }
     });
   };
+  // En rad som inte hunnit sparas än har inget riktigt id – vänta tills den har det
+  const unsaved = (id: string) => id.startsWith("tmp-");
   const toggle = (todo: InboxTodo) => {
+    if (unsaved(todo.id)) return;
     const prev = todos;
     setTodos(todos.map((x) => (x.id === todo.id ? { ...x, done: !x.done } : x)));
     startTransition(async () => fail((await setInboxTodoDone(todo.id, !todo.done)).error, () => setTodos(prev)));
   };
   const remove = (id: string) => {
+    if (unsaved(id)) return;
     const prev = todos;
     setTodos(todos.filter((x) => x.id !== id));
     startTransition(async () => fail((await deleteInboxTodo(id)).error, () => setTodos(prev)));
   };
   const plan = (id: string, projectId: string) => {
-    if (!projectId) return;
+    if (!projectId || unsaved(id)) return;
     const prev = todos;
     setPlanning(null);
     setTodos(todos.filter((x) => x.id !== id));

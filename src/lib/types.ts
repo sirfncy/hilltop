@@ -234,6 +234,9 @@ export type TaskRead = { user_id: string; name: string | null; seen_at: string }
 
 export type TaskDetail = {
   id: string;
+  /** Kolumnen på brädet och registrerad tid – fyller i kortet när ärendet öppnas utanför en lista */
+  board_column_id: string | null;
+  time_spent: number;
   /** Releasen ärendet ingår i, och projektets releaser att välja bland */
   release_id: string | null;
   releases: { id: string; name: string; status: "unreleased" | "released" | "archived" }[];

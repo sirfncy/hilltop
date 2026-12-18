@@ -44,7 +44,7 @@ export async function signInWithGoogle(_: unknown, formData?: FormData): Promise
     options: {
       redirectTo: `${origin}/auth/callback`,
       scopes,
-      queryParams: { prompt: "select_account", access_type: "offline" },
+      queryParams: { prompt: "select_account", access_type: "offline", include_granted_scopes: "true" },
     },
   });
   if (error || !data.url) {

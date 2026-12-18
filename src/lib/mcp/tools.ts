@@ -232,8 +232,16 @@ async function resolvePerson(
     return { found: { id: ctx.userId, name: data?.full_name || data?.email || "Du", email: data?.email ?? null } };
   }
   const { data } = await ctx.db.from("profiles").select("id, full_name, email, active, user_type");
+  // Kunder får bara träff på personer i sina egna projekt (som i appen) – annars läcker namn och e-post
+  let visible: Set<string> | null = null;
+  if (ctx.isCustomer) {
+    const { data: members } = ctx.memberProjectIds.length
+      ? await ctx.db.from("project_members").select("user_id").in("project_id", ctx.memberProjectIds)
+      : { data: [] };
+    visible = new Set((members ?? []).map((m) => m.user_id as string));
+  }
   const people = (data ?? []).filter(
-    (p) => (opts.includeInactive || p.active !== false) && (opts.includeCustomers || p.user_type !== "kund"),
+    (p) => (opts.includeInactive || p.active !== false) && (opts.includeCustomers || p.user_type !== "kund") && (!visible || visible.has(p.id)),
   );
   const exact = people.filter((p) => p.email?.toLowerCase() === lower || p.full_name?.toLowerCase() === lower);
   const hits = exact.length ? exact : people.filter((p) => `${p.full_name ?? ""} ${p.email ?? ""}`.toLowerCase().includes(lower));
@@ -385,7 +393,8 @@ async function resolveProject(
 ): Promise<Resolved<{ id: string; name: string; code: string | null }>> {
   let q = ctx.db.from("projects").select("id, name, code");
   // Tid får rapporteras på vilket projekt som helst (som i appen), annat bara på dina projekt
-  if (!ctx.isAdmin && !opts.anyProject) {
+  // Kunder ser aldrig andra projekt än sina egna, oavsett verktyg
+  if (!ctx.isAdmin && (!opts.anyProject || ctx.isCustomer)) {
     if (!ctx.memberProjectIds.length) return { error: fail("Du är inte medlem i något projekt.") };
     q = q.in("id", ctx.memberProjectIds);
   }
@@ -1040,7 +1049,10 @@ export const TOOLS: Tool[] = [
         ctx.db.from("task_checklist_items").select("text, done").eq("task_id", t.id).order("position"),
         ctx.db.from("tasks").select(TASK_COLUMNS).eq("parent_id", t.id).order("sort_order"),
         ctx.db.from("time_entries").select("hours").eq("task_id", t.id).eq("status", "approved"),
-        ctx.db.from("task_git_links").select("repo, kind, ref, title, url, state, environment").eq("task_id", t.id).order("updated_at", { ascending: false }).limit(20),
+        // Kod, grenar och PR:er visas inte för kunder (som i appen)
+        ctx.isCustomer
+          ? Promise.resolve({ data: [] })
+          : ctx.db.from("task_git_links").select("repo, kind, ref, title, url, state, environment").eq("task_id", t.id).order("updated_at", { ascending: false }).limit(20),
       ]);
       const f = (full ?? {}) as Record<string, unknown> & {
         epics?: { name: string } | null;
@@ -1106,6 +1118,10 @@ export const TOOLS: Tool[] = [
       const res = await resolveTask(ctx, input);
       if ("error" in res) return res.error;
       const t = res.found;
+      // Supportärenden: kunden får ändra rubrik och beskrivning, resten (prioritet, ansvarig, deadline …) sköter teamet
+      if (ctx.isCustomer && t.is_support && Object.keys(args).some((k) => !["task", "title", "description"].includes(k) && args[k] !== undefined)) {
+        return fail("På supportärenden kan du ändra rubrik och beskrivning. Resten sköter teamet – skriv en kommentar om något behöver ändras.");
+      }
       const none = (v: string | undefined) => v !== undefined && ["ingen", "inget", "none", "-"].includes(v.toLowerCase());
       const patch: Record<string, unknown> = {};
       const changed: string[] = [];

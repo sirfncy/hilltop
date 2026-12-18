@@ -106,7 +106,8 @@ export async function summarizeMyDay(dateISO: string): Promise<DaySummaryResult>
       .limit(40),
     supabase.from("tasks").select(taskSel).eq("created_by", me).gte("created_at", fromISO).lt("created_at", toISO).limit(20),
     supabase.from("time_entries").select("hours, description, status, projects(name), tasks(title)").eq("user_id", me).eq("date", dateISO),
-    getRecentMeetings(from, to).catch(() => []),
+    // Bara möten som redan är slut – eftermiddagens möten har du inte varit på än
+    getRecentMeetings(from, new Date(Math.min(to.getTime(), Date.now()))).catch(() => []),
     getProjectsWithTasks(),
   ]);
 

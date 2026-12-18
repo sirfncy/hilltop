@@ -202,8 +202,9 @@ export async function deleteInvoiceRow(invoiceId: string, rowId: string): Promis
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
   const { supabase } = await client();
-  const { error } = await supabase.from("invoice_rows").delete().eq("id", rowId).eq("invoice_id", invoiceId);
+  const { data, error } = await supabase.from("invoice_rows").delete().eq("id", rowId).eq("invoice_id", invoiceId).select("id");
   refresh(invoiceId);
+  if (!error && !data?.length) return { error: tr("Raden kunde inte tas bort.") };
   return fail(error, "Raden kunde inte tas bort.");
 }
 
@@ -309,7 +310,8 @@ export async function saveBillingSettings(projectId: string, settings: BillingSe
   const { error } = await supabase.from("project_billing").upsert(row, { onConflict: "project_id" });
   if (error) return fail(error, "Uppgifterna kunde inte sparas.");
   // Kundnumret följer alltid med till kundens öppna fakturor (utkast och godkända) – det behövs för Fortnox
-  await supabase.rpc("invoice_set_customer_number", { p_project: projectId, p_number: row.fortnox_customer_number });
+  const { error: numberError } = await supabase.rpc("invoice_set_customer_number", { p_project: projectId, p_number: row.fortnox_customer_number });
+  if (numberError) return fail(numberError, "Kundnumret kunde inte föras över till kundens öppna fakturor.");
   if (applyTo) {
     const { fortnox_customer_number: _skip, project_id: _p, ...rest } = row;
     void _skip;

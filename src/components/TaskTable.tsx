@@ -92,6 +92,8 @@ const loadColumns = (projectId: string) => {
       return [];
     });
     columnCache.set(projectId, p);
+    // Kort minne: ändras kolumnerna i projektets inställningar ska menyerna följa med utan omladdning
+    setTimeout(() => columnCache.delete(projectId), 60_000);
   }
   return p;
 };

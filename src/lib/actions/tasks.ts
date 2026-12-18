@@ -9,7 +9,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
 import type { ActiveTimer, ChecklistItem, Comment, Epic, Priority, StatusColumn, Subproject, Task, TaskDetail, TaskDocument, TaskEvent, TaskRead, TaskRef } from "@/lib/types";
 import { sendEmailsSoon } from "@/lib/email/notifications";
-import { todayInTz } from "@/lib/timezone";
+import { dateInTz, todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getWorkTypes } from "@/lib/data/time";
 import { getCurrentProfile } from "@/lib/auth";
@@ -62,6 +62,14 @@ const toRef = (t: RefRow): TaskRef => {
 };
 const REF = "id, number, title, status, assignee_id, estimate_hours, projects(code)";
 
+/** Bara fälten som får ändras den här vägen – status, kolumn, sprint m.m. har egna funktioner med egna kontroller. */
+const PATCH_FIELDS = ["title", "description", "assignee_id", "priority", "due_date", "epic_id", "estimate_hours", "figma_url"] as const;
+function onlyPatchFields(patch: TaskPatch): TaskPatch {
+  const clean: Record<string, unknown> = {};
+  for (const key of PATCH_FIELDS) if (patch[key] !== undefined) clean[key] = patch[key];
+  return clean as TaskPatch;
+}
+
 /** Ändrar fält på en task. Vem som får ändra styrs av RLS i databasen. */
 export async function updateTask(taskId: string, patch: TaskPatch): Promise<Result> {
   const tr = await getT();
@@ -91,7 +99,7 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
   }
   const { data, error } = await supabase
     .from("tasks")
-    .update({ ...patch, ...(patch.title !== undefined && { title: patch.title.trim() }) })
+    .update({ ...onlyPatchFields(patch), ...(patch.title !== undefined && { title: patch.title.trim() }) })
     .eq("id", taskId)
     .select("id");
 
@@ -112,7 +120,7 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
  * Snabbregistrerar tid direkt på ärendekortet: idag, på ärendets projekt, med din förvalda
  * arbetstyp. Har projektet delprojekt måste `subprojectId` anges (panelen frågar efter det).
  */
-export async function quickLogTime(taskId: string, hours: number, subprojectId?: string | null): Promise<Result> {
+export async function quickLogTime(taskId: string, hours: number, subprojectId?: string | null, date?: string): Promise<Result> {
   const tr = await getT();
   if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return { error: tr("Tiden ska vara mellan 0 och 24 timmar.") };
   if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-6) return { error: tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …") };
@@ -137,7 +145,7 @@ export async function quickLogTime(taskId: string, hours: number, subprojectId?:
 
   const { error } = await supabase.from("time_entries").insert({
     user_id: user.id,
-    date: todayInTz(await getTimeZone()),
+    date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayInTz(await getTimeZone()),
     project_id: task.project_id,
     subproject_id: subprojectId ?? null,
     task_id: taskId,
@@ -245,7 +253,9 @@ export async function stopTaskTimer(taskId: string, subprojectId?: string | null
     await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
     return { error: tr("Mindre än en minut har gått – ingen tid loggades.") };
   }
-  const res = await quickLogTime(taskId, hours, subprojectId);
+  // Gick klockan över midnatt hamnar tiden på dagen den startades (då det mesta av arbetet gjordes)
+  const startedDay = row.started_at ? dateInTz(new Date(row.started_at), await getTimeZone()) : undefined;
+  const res = await quickLogTime(taskId, hours, subprojectId, startedDay);
   if (res.error) return res;
   const { error: clearError } = await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
   if (clearError) console.error("stopTaskTimer:", clearError.message);
@@ -287,11 +297,13 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
   const { data: task } = await supabase
     .from("tasks")
     .select(
-      "id, number, title, description, status, release_id, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, sprint_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, is_support, support_type, support_url, sla_due_at, first_response_at, started_at, resolved_at, created_by, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email), reporter:profiles!tasks_created_by_fkey(full_name, email, avatar_url, user_type)",
+      "id, number, title, description, status, board_column_id, release_id, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, sprint_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, is_support, support_type, support_url, sla_due_at, first_response_at, started_at, resolved_at, created_by, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email), reporter:profiles!tasks_created_by_fkey(full_name, email, avatar_url, user_type)",
     )
     .eq("id", taskId)
     .maybeSingle();
   if (!task) return null;
+  // Registrerad tid – behövs när ärendet öppnas utanför en lista (deluppgift, länkat ärende)
+  const timeTotal = supabase.rpc("task_time_totals", { task_ids: [taskId] });
   const viewerIsCustomer = (await getCurrentProfile())?.user_type === "kund";
 
   // Kommentarer, läsningar och statuskolumner hämtas samtidigt – och "sedd" sparas
@@ -436,6 +448,8 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
     links,
     documents: (docRows ?? []) as TaskDocument[],
     sprint_id: task.sprint_id,
+    board_column_id: task.board_column_id ?? null,
+    time_spent: Number(((await timeTotal).data as { hours: number | string }[] | null)?.[0]?.hours ?? 0),
     active_sprint_id: activeSprint?.id ?? null,
     // Kunder får aldrig timpriser (de hämtas inte ens)
     subprojects: ((subprojectRows ?? []) as { id: string }[]).map((sp) => ({ ...sp, hourly_rate: subRates.get(sp.id)?.hourly_rate ?? null })) as Subproject[],
@@ -529,7 +543,7 @@ export async function addComment(taskId: string, body: string, files: UploadedFi
   if (files.length) {
     const { error: fileError } = await supabase
       .from("comment_attachments")
-      .insert(files.map((f) => ({ ...f, comment_id: comment.id })));
+      .insert(files.map((f) => ({ path: f.path, name: f.name, size: f.size, mime_type: f.mime_type, comment_id: comment.id })));
     if (fileError) return { error: tr("Kommentaren sparades, men bilagorna kunde inte kopplas.") };
   }
   if (mentionIds.length) await notifyMentions(taskId, mentionIds, "en kommentar");
@@ -836,8 +850,8 @@ export async function unlinkTasks(a: string, b: string): Promise<Result> {
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
   const p = pair(a, b);
-  const { error } = await supabase.from("task_links").delete().eq("task_a", p.task_a).eq("task_b", p.task_b);
-  return error ? { error: tr("Länken kunde inte tas bort.") } : {};
+  const { data, error } = await supabase.from("task_links").delete().eq("task_a", p.task_a).eq("task_b", p.task_b).select("task_a");
+  return error || !data?.length ? { error: tr("Länken kunde inte tas bort.") } : {};
 }
 
 /** Sök ärenden på titel eller nyckel (t.ex. "HIL-12"). Med projectId: bara i det projektet. */
@@ -950,8 +964,8 @@ export async function deleteTaskDocument(id: string): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
-  const { error } = await supabase.from("task_documents").delete().eq("id", id);
-  return error ? { error: tr("Länken kunde inte tas bort.") } : {};
+  const { data, error } = await supabase.from("task_documents").delete().eq("id", id).select("id");
+  return error || !data?.length ? { error: tr("Länken kunde inte tas bort.") } : {};
 }
 
 /** Följ eller sluta följa ett ärende: följare får aviseringar om nya kommentarer och ändringar. */

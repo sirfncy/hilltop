@@ -10,6 +10,7 @@ import { addInboxTodo } from "@/lib/actions/inbox";
 import { createProjectTask } from "@/lib/actions/projectExtras";
 import { t, type Locale } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
+import { parseHours } from "@/components/HoursField";
 
 type Options = {
   projects: { id: string; name: string; code: string | null }[];
@@ -130,7 +131,8 @@ export function CreateMenu({
     const clean = title.trim();
     if (!clean) return setError(t(locale, "Skriv en sammanfattning."));
     if (customer && !projectId) return setError(t(locale, "Du har inget projekt att skapa ärendet i än."));
-    const hours = estimate.trim() === "" ? null : Number(estimate.replace(",", "."));
+    // Samma skrivsätt som överallt annars: 1,5 · 1:30 · 90m
+    const hours = estimate.trim() === "" ? null : (parseHours(estimate) ?? NaN);
     if (hours !== null && (!Number.isFinite(hours) || hours < 0)) return setError(t(locale, "Estimatet ska vara ett antal timmar."));
     setError(null);
     startTransition(async () => {

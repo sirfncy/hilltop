@@ -433,7 +433,7 @@ async function find(ctx: McpContext, kind: Kind, query: string, parent: string |
       return (await r).data;
     }
     case "subproject":
-      return (await db.from("subprojects").select("id, name, active, hourly_rate, budget").eq("project_id", need("project")).is("deleted_at", null)).data;
+      return (await db.from("subprojects").select("id, name, active").eq("project_id", need("project")).is("deleted_at", null)).data;
     case "sprint":
       return (await db.from("sprints").select("id, name, status, starts_on, ends_on").eq("project_id", need("project")).order("starts_on", { ascending: false }).limit(20)).data;
     case "epic":

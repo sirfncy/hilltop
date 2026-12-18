@@ -8,11 +8,12 @@ export function parseHours(text: string) {
   const t = text.trim().toLowerCase().replace(",", ".");
   if (!t) return null;
   const clock = t.match(/^(\d{1,2}):(\d{2})$/);
-  if (clock) return Number(clock[1]) + Number(clock[2]) / 60;
+  if (clock) return Number(clock[2]) < 60 ? Number(clock[1]) + Number(clock[2]) / 60 : null;
   const minutes = t.match(/^(\d+)\s*m(in)?$/);
   if (minutes) return Number(minutes[1]) / 60;
-  const n = Number(t.replace(/\s*h$/, ""));
-  return Number.isFinite(n) ? n : null;
+  // Bara vanliga tal – "1e2" och "0x10" ska inte bli 100 respektive 16 timmar
+  const plain = t.replace(/\s*h$/, "");
+  return /^\d+\.?\d*$|^\.\d+$/.test(plain) ? Number(plain) : null;
 }
 
 export const hoursText = (h: number) => String(h).replace(".", ",");

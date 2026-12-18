@@ -142,12 +142,12 @@ export async function saveSprintPrep(
   if (removed.length) {
     const list = `(${removed.join(",")})`;
     const { error: outError } = await supabase.from("tasks").update({ sprint_id: null }).eq("project_id", projectId).or(`id.in.${list},parent_id.in.${list}`);
-    if (outError) return { error: tr("Ärendena kunde inte uppdateras.") };
+    if (outError) return { error: tr("Ärendena kunde inte uppdateras."), id: id! };
   }
   if (taskIds.length) {
     const list = `(${taskIds.join(",")})`;
     const { error: inError } = await supabase.from("tasks").update({ sprint_id: id }).eq("project_id", projectId).or(`id.in.${list},parent_id.in.${list}`);
-    if (inError) return { error: tr("Ärendena kunde inte läggas i sprinten.") };
+    if (inError) return { error: tr("Ärendena kunde inte läggas i sprinten."), id: id! };
   }
 
   revalidatePath("/braden");

@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Skrivbordsappens byggfiler (Rust/Tauri)
+    "desktop/src-tauri/target/**",
+    "desktop/src-tauri/gen/**",
   ]),
 ]);
 

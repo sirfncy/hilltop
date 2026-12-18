@@ -123,8 +123,10 @@ export function InvoiceView({
   useEffect(() => {
     if (!queue || settingsOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       const el = e.target as HTMLElement | null;
+      // Pilarna hör till valet eller menyn man står i (t.ex. "Rader per"), inte till bläddringen
+      if (el?.closest?.('[role="radiogroup"], [role="dialog"], [role="listbox"], [role="menu"], [role="tablist"]')) return;
       if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
       if (e.key === "ArrowLeft" && prevHref) router.push(prevHref);
       if (e.key === "ArrowRight" && nextHref) router.push(nextHref);
@@ -174,7 +176,7 @@ export function InvoiceView({
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {draft && (
             <>
-              <button type="button" onClick={() => act("delete", () => deleteInvoice(inv.id, backHref.replace(/&?steg=granska/, "")))} className={btn} aria-label={tr("Ta bort utkast")} title={tr("Tiden blir fri och dyker upp i underlaget igen.")}>
+              <button type="button" onClick={() => act("delete", () => deleteInvoice(inv.id, backHref.replace(/&?steg=granska/, "")))} disabled={pending} className={btn} aria-label={tr("Ta bort utkast")} title={tr("Tiden blir fri och dyker upp i underlaget igen.")}>
                 <Trash2 size={14} />
                 <span className="hidden sm:inline">{tr("Ta bort utkast")}</span>
               </button>

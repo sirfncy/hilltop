@@ -131,8 +131,14 @@ export async function saveSprintHours(userId: string, projectId: string, weekSta
   const supabase = await createClient();
   const key = { user_id: userId, project_id: projectId, week_start: weekStart, kind: "sprint" };
   // Partiellt unikt index går inte att upserta mot – ta bort och lägg in på nytt
-  let { error } = await supabase.from("allocations").delete().match(key);
-  if (!error && hours !== null) ({ error } = await supabase.from("allocations").insert({ ...key, hours: round(hours) }));
+  // (uppdatera först, så att en misslyckad sparning inte raderar det som redan stod där)
+  let error: { message: string } | null = null;
+  if (hours === null) ({ error } = await supabase.from("allocations").delete().match(key));
+  else {
+    const { data: changed, error: updateError } = await supabase.from("allocations").update({ hours: round(hours) }).match(key).select("id");
+    error = updateError;
+    if (!error && !changed?.length) ({ error } = await supabase.from("allocations").insert({ ...key, hours: round(hours) }));
+  }
   if (error) {
     console.error("saveSprintHours:", error.message);
     return { error: tr(SAVE_ERROR) };

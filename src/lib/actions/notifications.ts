@@ -136,7 +136,8 @@ type NewNotifications = { items: { id: string; title: string; body: string | nul
  */
 export async function getNewNotifications(since: string | null): Promise<NewNotifications> {
   const now = new Date().toISOString();
-  if (!isSupabaseConfigured || !since || Number.isNaN(Date.parse(since))) return { items: [], cursor: now };
+  // Markören används exakt som databasen gav den: kapas mikrosekunderna matchar samma notis en gång till
+  if (!isSupabaseConfigured || !since || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(since)) return { items: [], cursor: now };
   const supabase = await createClient();
   const auth = await getAuth();
   if (!auth.user) return { items: [], cursor: since };
@@ -146,7 +147,7 @@ export async function getNewNotifications(since: string | null): Promise<NewNoti
       .select("id, type, title, body, created_at")
       .eq("user_id", auth.user.id)
       .is("read_at", null)
-      .gt("created_at", new Date(since).toISOString())
+      .gt("created_at", since)
       .order("created_at", { ascending: true })
       .limit(10),
     getOff(),

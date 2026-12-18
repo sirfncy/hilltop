@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { fetchAll } from "@/lib/supabase/fetchAll";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getDailyHours } from "@/lib/settings";
 import { addDays, isoWeekNumber, startOfWeek, toISODate } from "@/lib/week";
@@ -51,16 +52,18 @@ export const parse = (iso: string) => new Date(`${iso}T12:00`);
 
 /** Start/slut för varje sprint. Planerade börjar dagen efter projektets aktiva sprint (annars nästa måndag). */
 export function sprintRanges(sprints: SprintRow[], today: Date) {
-  const nextMonday = addDays(startOfWeek(today), 7);
+  // Mitt på dagen, som alla andra datum här – annars räknas periodens första dag inte med i jämförelserna
+  const noon = (d: Date) => parse(toISODate(d));
+  const nextMonday = noon(addDays(startOfWeek(today), 7));
   const activeEnd = new Map<string, Date>();
   const ranges = new Map<string, { from: Date; to: Date }>();
   for (const s of sprints.filter((s) => s.status === "active")) {
-    const from = s.starts_on ? parse(s.starts_on) : startOfWeek(today);
+    const from = s.starts_on ? parse(s.starts_on) : noon(startOfWeek(today));
     const to = s.ends_on ? parse(s.ends_on) : addDays(from, SPRINT_DAYS - 1);
     activeEnd.set(s.project_id, to);
     ranges.set(s.id, { from, to });
   }
-  const thisMonday = startOfWeek(today);
+  const thisMonday = noon(startOfWeek(today));
   for (const s of sprints.filter((s) => s.status === "planned")) {
     const end = activeEnd.get(s.project_id);
     // En aktiv sprint som redan borde ha tagit slut pågår ändå – nästa sprint börjar tidigast nästa måndag
@@ -114,33 +117,28 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
   if (!isSupabaseConfigured) return demoView(weeks, projects, defaultCapacity);
 
   const supabase = await createClient();
-  let peopleQuery = supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).order("full_name");
-  let blockQuery = supabase
-    .from("allocations")
-    .select("id, user_id, project_id, week_start, hours, note, kind, task_id, group_id")
-    .gte("week_start", weeks[0].start)
-    .lte("week_start", weeks[weeks.length - 1].start);
-  if (onlyUserId) {
-    peopleQuery = peopleQuery.eq("id", onlyUserId);
-    blockQuery = blockQuery.eq("user_id", onlyUserId);
-  }
-  const [{ data: peopleRows, error: peopleError }, { data: blockRows, error: blockError }, { data: settingRows }, { data: taskRows }] =
+  let peopleQuery = supabase.from("profiles").select("id, full_name, email, avatar_url").eq("active", true).neq("user_type", "kund").order("full_name");
+  const blocks = (from: number, to: number) => {
+    let q = supabase
+      .from("allocations")
+      .select("id, user_id, project_id, week_start, hours, note, kind, task_id, group_id")
+      .gte("week_start", weeks[0].start)
+      .lte("week_start", weeks[weeks.length - 1].start);
+    if (onlyUserId) q = q.eq("user_id", onlyUserId);
+    return q.order("id").range(from, to);
+  };
+  if (onlyUserId) peopleQuery = peopleQuery.eq("id", onlyUserId);
+  const [{ data: peopleRows, error: peopleError }, { data: blockRows, error: blockError }, { data: taskRows }] =
     await Promise.all([
       peopleQuery,
-      blockQuery,
-      // Egen kapacitet om personen satt den (kolumnen finns kanske inte – då används standard)
-      supabase.from("user_settings").select("user_id, daily_hours"),
+      // Alla sidor: många personer × veckor × kunder går över 1000 rader
+      fetchAll(blocks),
       supabase.from("tasks").select("id, project_id, title, number, projects(code)").neq("status", "done").order("number", { ascending: false }).limit(1000),
     ]);
   if (peopleError) console.error("getAllocationView profiles:", peopleError.message);
   if (blockError) console.error("getAllocationView allocations:", blockError.message);
 
-  const ownHours = new Map<string, number>();
-  for (const row of (settingRows ?? []) as { user_id: string; daily_hours: number | string | null }[]) {
-    const h = Number(row.daily_hours);
-    if (row.daily_hours != null && h > 0) ownHours.set(row.user_id, h * 5);
-  }
-  const people: AllocationPerson[] = ((peopleRows ?? []) as Person[]).map((p) => ({ ...p, capacity: ownHours.get(p.id) ?? defaultCapacity }));
+  const people: AllocationPerson[] = ((peopleRows ?? []) as Person[]).map((p) => ({ ...p, capacity: defaultCapacity }));
 
   const cells: AllocationView["cells"] = {};
 

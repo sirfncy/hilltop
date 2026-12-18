@@ -389,12 +389,15 @@ function NoteView({
     const body = text.trim();
     if (!body || body === savedRef.current.body || note.author_id !== data.meId) return;
     const mentions = findMentions(body, data.people);
-    const before = new Set(savedRef.current.mentions);
+    const previous = savedRef.current;
+    const before = new Set(previous.mentions);
     savedRef.current = { body, mentions };
     setStatus("saving");
     if (!data.demo) {
       const res = await updateNote(note.id, body, mentions, mentions.filter((m) => !before.has(m)));
       if (res.error) {
+        // Inte sparat: nästa försök (eller när anteckningen stängs) ska försöka igen
+        if (savedRef.current.body === body) savedRef.current = previous;
         setStatus("idle");
         return onError(res.error);
       }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createEpic, moveTaskToColumn, setSubtaskDone, updateTask, type TaskPatch } from "@/lib/actions/tasks";
 import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import type { EpicColor } from "@/lib/epicColors";
-import type { BoardCard, Epic, Person, StatusColumn, TaskRef } from "@/lib/types";
+import type { BoardCard, Epic, Person, StatusColumn, TaskDetail, TaskRef } from "@/lib/types";
 import { useT } from "@/components/LocaleProvider";
 
 /**
@@ -155,7 +155,7 @@ export function useTaskCards(
     onMove: async (column: StatusColumn) => {
       if (openCard !== stub) return move(openCard.id, column);
       const previous = openCard;
-      setStub({ ...openCard, status: column.task_status ?? openCard.status });
+      setStub({ ...openCard, status: column.task_status ?? openCard.status, board_column_id: column.id || openCard.board_column_id });
       // Riktig kolumn: flytta dit (så "Pågår" blir pågår). Annars bara klar/inte klar.
       const res = column.id
         ? await moveTaskToColumn(openCard.id, column.id)
@@ -166,6 +166,15 @@ export function useTaskCards(
       }
     },
     onOpenTask: (ref: TaskRef) => openTask(ref),
+    // Deluppgifter och länkade ärenden öppnas från en kort rad – fyll på med det riktiga när ärendet har hämtats
+    onDetail: (d: TaskDetail) => {
+      if (openCard !== stub) return;
+      setStub((s) =>
+        s && s.id === d.id
+          ? { ...s, priority: d.priority, due_date: d.due_date, epic_id: d.epic_id, estimate_hours: d.estimate_hours, time_spent: d.time_spent, sprint_id: d.sprint_id, board_column_id: d.board_column_id ?? "" }
+          : s,
+      );
+    },
     onSetSprint: async (sprintId: string | null) => {
       if (openCard !== stub) return setSprint(openCard.id, sprintId);
       const res = await setTaskSprint(openCard.project_id, openCard.id, sprintId);
