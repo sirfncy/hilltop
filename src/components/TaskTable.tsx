@@ -263,6 +263,9 @@ export function TaskRow({
       data-task-nav
       aria-label={`${t.key ?? ""} ${t.title}. ${tr("Öppna")}`}
       data-selected={selected || undefined}
+      onMouseDown={(e) => {
+        if (onSelect && e.shiftKey) e.preventDefault(); // annars markerar webbläsaren texten mellan raderna
+      }}
       onClick={(e) => {
         if (onSelect && (e.metaKey || e.ctrlKey || e.shiftKey)) {
           e.preventDefault();

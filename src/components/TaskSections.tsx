@@ -28,6 +28,8 @@ const heading = "text-xs font-medium uppercase tracking-wider text-muted";
 
 /** Rund bock – klar / inte klar. */
 function DoneBox({ done, label, onToggle }: { done: boolean; label: string; onToggle: () => void }) {
+  // Bocken ritas bara när man bockar av här – inte på allt som redan var klart när panelen öppnades
+  const [wasDone] = useState(done);
   return (
     <button
       type="button"
@@ -39,7 +41,7 @@ function DoneBox({ done, label, onToggle }: { done: boolean; label: string; onTo
         done ? "border-leaf-700 bg-leaf-700 text-on-primary" : "border-line-strong hover:border-leaf-700"
       }`}
     >
-      {done && <Check size={12} strokeWidth={3} className="check-draw" />}
+      {done && <Check size={12} strokeWidth={3} className={wasDone ? undefined : "check-draw"} />}
     </button>
   );
 }

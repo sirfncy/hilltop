@@ -32,6 +32,7 @@ export function PanelGrow() {
     };
     // Panelen läggs sist i body (portal): håll utkik efter att en ny dyker upp
     const observer = new MutationObserver((records) => {
+      if (!from) return;
       for (const r of records) {
         for (const node of r.addedNodes) {
           if (!(node instanceof HTMLElement)) continue;

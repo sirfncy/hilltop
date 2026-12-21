@@ -9,8 +9,11 @@ export function EmptyState({
   children,
   action,
   center = false,
+  plain = false,
   className = "",
 }: {
+  /** Utan egen ram och bakgrund, när det redan ligger i en ruta (t.ex. en tabell) */
+  plain?: boolean;
   children: React.ReactNode;
   action?: { label: string; href?: string; onClick?: () => void };
   center?: boolean;
@@ -20,7 +23,7 @@ export function EmptyState({
     "inline-flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-subtle";
   return (
     <div
-      className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface px-5 py-3 text-sm text-muted ${center ? "flex-col justify-center py-8 text-center" : "justify-between"} ${className}`}
+      className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-sm text-muted ${plain ? "" : "rounded-xl border border-line bg-surface"} ${center ? "flex-col justify-center py-8 text-center" : "justify-between"} ${className}`}
     >
       <span>{children}</span>
       {action &&

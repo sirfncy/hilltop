@@ -71,7 +71,8 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
       const h = quickHours(tokens[i - 1] + tokens[i]);
       if (h != null) return void ((out.hours = h), tokens.splice(i - 1, 2));
     }
-    const h = quickHours(tokens[i]);
+    // Sist i raden måste tiden se ut som tid ("2h", "1,5", "1:30") – annars blir "bugg 42" 42 timmar
+    const h = quickHours(tokens[i], at === "start" || /[.,]/.test(tokens[i]));
     if (h != null) {
       out.hours = h;
       tokens.splice(i, 1);
@@ -91,6 +92,16 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
       if (hit && (!project || project.id === hit.p.id)) {
         project = hit.p;
         out.taskId = hit.t.id;
+        tokens.shift();
+        continue;
+      }
+    }
+
+    // Arbetstyp som stämmer exakt går före kundens initialer ("pm" = projektledning, inte "Projekt Måne")
+    if (!out.workTypeId) {
+      const exact = workTypes.filter((w) => norm(w.key) === norm(head) || norm(w.name) === norm(head));
+      if (exact.length === 1 && !pick(projects, head, (p) => [p.code, p.name])) {
+        out.workTypeId = exact[0].id;
         tokens.shift();
         continue;
       }
@@ -149,7 +160,7 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
 /** Räcker det som tolkats för att spara direkt? */
 export function quickTimeComplete(q: QuickTime, projects: QuickProject[]) {
   const project = projects.find((p) => p.id === q.projectId);
-  if (!project || q.hours == null || q.hours <= 0) return false;
+  if (!project || q.hours == null || q.hours <= 0 || q.hours > 24) return false;
   if (!Number.isInteger(Math.round(q.hours * 4 * 1000) / 1000)) return false;
   if (project.subprojects.length > 0 && !q.subprojectId) return false;
   return Boolean(q.taskId || q.comment.trim());

@@ -56,6 +56,22 @@ test("ord i kommentaren tolkas inte som kund", () => {
   assert.equal(q.comment, "pratade med odd hill");
 });
 
+test("ett tal sist i kommentaren blir inte tid", () => {
+  const q = parse("hmh fixade bugg 42");
+  assert.equal(q.hours, null);
+  assert.equal(q.comment, "fixade bugg 42");
+  assert.equal(parse("hmh möte 1,5").hours, 1.5);
+  assert.equal(quickTimeComplete(parse("30h hmh möte"), projects), false);
+});
+
+test("arbetstyp går före kundens initialer", () => {
+  const withPm = [...projects, { id: "p9", name: "Projekt Måne", code: "MOON", subprojects: [], tasks: [] }];
+  const q = parseQuickTime("1h hmh pm avstämning", withPm, workTypes);
+  assert.equal(q.projectId, "p1");
+  assert.equal(q.workTypeId, "w3");
+  assert.equal(parseQuickTime("1h pm hmh avstämning", withPm, workTypes).projectId, "p1");
+});
+
 test("saknas något är raden inte klar", () => {
   assert.equal(quickTimeComplete(parse("hmh design skisser"), projects), false);
   assert.equal(quickTimeComplete(parse("1h skisser"), projects), false);

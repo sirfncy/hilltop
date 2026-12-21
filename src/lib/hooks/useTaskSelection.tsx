@@ -36,7 +36,9 @@ export function useTaskSelection({
   const clear = useCallback(() => setSelected(new Set()), []);
   // Kolumnerna per projekt (markeringen kan spänna över flera kunder i Mitt arbete)
   const [columns, setColumns] = useState<Record<string, StatusColumn[]> | null>(null);
-  const picked = cards.filter((c) => selected.has(c.id));
+  // Bara rader som syns: det som filtrerats bort ska inte ändras i smyg
+  const shown = new Set(visibleIds);
+  const picked = cards.filter((c) => selected.has(c.id) && shown.has(c.id));
   const projectIds = [...new Set(picked.map((c) => c.project_id))];
 
   const select = (id: string, range: boolean) => {
@@ -94,6 +96,7 @@ export function useTaskSelection({
           label={tr("Status")}
           icon={<CircleDot size={14} aria-hidden />}
           items={statusNames?.map((name) => ({ id: name, label: tr(name) })) ?? null}
+          empty={tr("Ärendena har inga gemensamma statusar.")}
           onOpen={() => {
             const missing = projectIds.filter((p) => !columns?.[p]);
             if (missing.length) void Promise.all(missing.map((p) => loadColumns(p).then((c) => [p, c] as const))).then((got) => setColumns((prev) => ({ ...prev, ...Object.fromEntries(got) })));

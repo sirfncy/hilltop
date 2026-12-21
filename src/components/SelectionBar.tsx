@@ -49,7 +49,10 @@ export function SelectionMenu<T extends string | null>({
   items,
   onOpen,
   onPick,
+  empty,
 }: {
+  /** Visas när listan är tom */
+  empty?: string;
   label: string;
   icon: React.ReactNode;
   /** null = hämtas fortfarande */
@@ -80,6 +83,7 @@ export function SelectionMenu<T extends string | null>({
       {open && (
         <ul role="menu" className="absolute bottom-full left-0 mb-2 max-h-72 w-60 overflow-y-auto rounded-lg border border-line bg-surface p-1 text-ink shadow-lg">
           {items == null && <li className="px-2 py-1.5 text-sm text-muted">{tr("Hämtar …")}</li>}
+          {items?.length === 0 && empty && <li className="px-2 py-1.5 text-sm text-muted">{empty}</li>}
           {items?.map((it) => (
             <li key={it.id ?? "none"} role="none">
               <button

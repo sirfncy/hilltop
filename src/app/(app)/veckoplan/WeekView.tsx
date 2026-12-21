@@ -153,7 +153,7 @@ export function WeekView({
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   // Sluttider man dragit till här (ISO), tills sidans data kommit tillbaka från servern
   const [ends, setEnds] = useState<Record<string, string>>({});
-  const [resizing, setResizing] = useState<{ id: string; date: string; startH: number; endH: number } | null>(null);
+  const [resizing, setResizing] = useState<{ id: string; date: string; startH: number; endH: number; moved: boolean } | null>(null);
   const [prevOwn, setPrevOwn] = useState(ownTasks);
   const [prevEvents, setPrevEvents] = useState(events);
   const [error, setError] = useState<string | null>(null);
@@ -198,7 +198,7 @@ export function WeekView({
   }
   /** Tiden som ska visas: det man drar just nu, annars det man nyss sparat, annars serverns. */
   const withEnd = (task: Task): Task => {
-    if (resizing?.id === task.id) return { ...task, end_at: zonedToUtc(resizing.date, toTime(resizing.endH), tz) };
+    if (resizing?.id === task.id && resizing.moved) return { ...task, end_at: zonedToUtc(resizing.date, toTime(resizing.endH), tz) };
     return ends[task.id] ? { ...task, end_at: ends[task.id] } : task;
   };
 
@@ -437,7 +437,7 @@ export function WeekView({
                             e.preventDefault();
                             e.stopPropagation();
                             e.currentTarget.setPointerCapture(e.pointerId);
-                            setResizing({ id: t.id, date: d.iso, startH, endH: Math.min(endH, END_HOUR) });
+                            setResizing({ id: t.id, date: d.iso, startH, endH: Math.min(endH, END_HOUR), moved: false });
                           }}
                           onPointerMove={(e) => {
                             if (resizing?.id !== t.id) return;
@@ -446,10 +446,12 @@ export function WeekView({
                             const y = e.clientY - day.getBoundingClientRect().top;
                             const at = START_HOUR + Math.round(y / (HOUR_PX * 0.25)) * 0.25;
                             const next = Math.min(Math.max(at, resizing.startH + 0.25), END_HOUR);
-                            if (next !== resizing.endH) setResizing({ ...resizing, endH: next });
+                            if (next !== resizing.endH) setResizing({ ...resizing, endH: next, moved: true });
                           }}
                           onPointerUp={() => {
                             if (resizing?.id !== t.id) return;
+                            // Bara ett klick: rör inget (ett ärende som slutar efter 18 skulle annars kortas)
+                            if (!resizing.moved) return setResizing(null);
                             const endISO = zonedToUtc(resizing.date, toTime(resizing.endH), tz);
                             setResizing(null);
                             // t har redan den dragna tiden – jämför med den som gällde innan

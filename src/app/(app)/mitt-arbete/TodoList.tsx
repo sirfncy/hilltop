@@ -23,6 +23,8 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
   const [error, setError] = useState<string | null>(null);
   const [planning, setPlanning] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  // Den som nyss bockats av: bara där ritas bocken (inte på alla klara när sidan laddas)
+  const [fresh, setFresh] = useState<string | null>(null);
 
   const fail = (msg: string | undefined, restore: () => void) => {
     if (msg) {
@@ -53,6 +55,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     const prev = todos;
     const set = (done: boolean) => setTodos((cur) => cur.map((x) => (x.id === todo.id ? { ...x, done } : x)));
     set(!todo.done);
+    if (!todo.done) setFresh(todo.id);
     startTransition(async () => fail((await setInboxTodoDone(todo.id, !todo.done)).error, () => setTodos(prev)));
     if (!todo.done) {
       showUndo(t(locale, "Markerad som klar"), () => {
@@ -63,14 +66,14 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
   };
   const remove = (id: string) => {
     if (unsaved(id)) return;
-    const prev = todos;
+    const at = todos.findIndex((x) => x.id === id);
+    const removed = todos[at];
+    if (!removed) return;
     setTodos(todos.filter((x) => x.id !== id));
+    // Bara den här uppgiften läggs tillbaka – annat som hunnit ändras under tiden ligger kvar
+    const putBack = () => setTodos((cur) => (cur.some((x) => x.id === id) ? cur : [...cur.slice(0, at), removed, ...cur.slice(at)]));
     // Tas bort på riktigt först när ångra-raden försvunnit
-    showUndo(
-      t(locale, "Uppgiften togs bort"),
-      () => setTodos(prev),
-      () => startTransition(async () => fail((await deleteInboxTodo(id)).error, () => setTodos(prev))),
-    );
+    showUndo(t(locale, "Uppgiften togs bort"), putBack, () => startTransition(async () => fail((await deleteInboxTodo(id)).error, putBack)));
   };
   const plan = (id: string, projectId: string) => {
     if (!projectId || unsaved(id)) return;
@@ -101,7 +104,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
                   onClick={() => toggle(todo)}
                   className={`flex size-5 shrink-0 items-center justify-center rounded border ${todo.done ? "border-primary bg-primary text-on-primary" : "border-line-strong hover:border-primary"}`}
                 >
-                  {todo.done && <Check size={13} strokeWidth={3} className="check-draw" />}
+                  {todo.done && <Check size={13} strokeWidth={3} className={fresh === todo.id ? "check-draw" : undefined} />}
                 </button>
                 <span className={`min-w-0 flex-1 text-sm ${todo.done ? "text-muted line-through" : ""}`}>{todo.title}</span>
                 {planning === todo.id ? (

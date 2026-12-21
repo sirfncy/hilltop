@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { CornerDownLeft, Zap } from "lucide-react";
 import type { ProjectWithTasks } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
@@ -32,6 +32,7 @@ export function QuickTimeField({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const input = useRef<HTMLInputElement>(null);
   const q = useMemo(() => parseQuickTime(text, projects, workTypes), [text, projects, workTypes]);
   const complete = quickTimeComplete(q, projects);
   const project = projects.find((p) => p.id === q.projectId);
@@ -68,6 +69,7 @@ export function QuickTimeField({
       notifyTimeSaved(date);
       setText("");
       setError(null);
+      input.current?.focus(); // redo för nästa rad
     });
   };
 
@@ -97,10 +99,12 @@ export function QuickTimeField({
               submit();
             } else if (e.key === "Escape") setText("");
           }}
-          disabled={pending}
+          ref={input}
+          readOnly={pending}
+          aria-busy={pending}
           placeholder={tr("Snabbt: 1,5h kund arbetstyp vad du gjorde")}
           autoComplete="off"
-          className="h-[38px] w-full rounded-md border border-line bg-surface pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted focus:border-primary"
+          className="h-[38px] w-full rounded-md border border-line bg-surface pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted read-only:opacity-60 focus:border-primary"
         />
       </label>
       {text.trim() && (

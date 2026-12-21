@@ -163,7 +163,7 @@ async function renderStats(params: Params) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={showBilling ? 5 : 4} className="px-3 py-4 sm:px-5">
-                  <EmptyState center className="border-0" action={{ label: t(locale, "Gå till Kunder"), href: "/kunder" }}>
+                  <EmptyState center plain action={{ label: t(locale, "Gå till Kunder"), href: "/kunder" }}>
                     {t(locale, "Inga projekt än.")}
                   </EmptyState>
                 </td>

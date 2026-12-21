@@ -104,15 +104,16 @@ export function CreateMenu({
       e.preventDefault();
       setOpen(true);
     };
-    // Tomma lägen kan be om dialogen (openCreate i lib/dockEvents)
-    const onAsk = () => setOpen(true);
     document.addEventListener("keydown", onKey);
-    window.addEventListener(OPEN_CREATE, onAsk);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener(OPEN_CREATE, onAsk);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [shortcut]);
+
+  // Tomma lägen kan be om dialogen (openCreate i lib/dockEvents)
+  useEffect(() => {
+    const onAsk = () => setOpen(true);
+    window.addEventListener(OPEN_CREATE, onAsk);
+    return () => window.removeEventListener(OPEN_CREATE, onAsk);
+  }, []);
 
   // Projekt, personer och epics hämtas först när dialogen öppnas
   useEffect(() => {

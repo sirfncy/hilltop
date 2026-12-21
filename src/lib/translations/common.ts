@@ -196,6 +196,7 @@ export const common: Record<string, string> = {
   "Ladda ner Hilltop för Windows": "Download Hilltop for Windows",
   "Finns även för": "Also available for",
   "Ångra": "Undo",
+  "Ärendena har inga gemensamma statusar.": "The tasks have no statuses in common.",
   "Ansök om frånvaro": "Request time off",
   "Gå till Kunder": "Go to Customers",
   "Gå till Mitt arbete": "Go to My work",
