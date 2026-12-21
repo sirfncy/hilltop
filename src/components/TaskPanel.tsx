@@ -735,7 +735,7 @@ export function TaskPanel({
                 {canLogTime &&
                   (timer ? (
                     // Klockan: en egen ruta med läge, tid och tydliga knappar
-                    <div className="mt-3 rounded-lg border border-line bg-subtle/60 p-3">
+                    <div className="mt-3 w-full rounded-lg border border-line bg-subtle/60 p-3">
                       <div className="flex items-center gap-2">
                         <span aria-hidden className={`size-2 shrink-0 rounded-full ${timer.status === "running" ? "bg-leaf-700 motion-safe:animate-pulse" : "bg-line-strong"}`} />
                         <span className="text-xs text-ink-2">{timer.status === "running" ? tr("Klockan går") : tr("Klockan är pausad")}</span>
@@ -768,10 +768,11 @@ export function TaskPanel({
                               type="button"
                               onClick={handleStopOrAskSubproject}
                               disabled={timerBusy || elapsedSeconds < 60}
+                              title={elapsedSeconds < 60 ? tr("Tiden kan sparas när en minut har gått.") : tr("Sparas som närmaste kvart, minst 15 min.")}
                               className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
                             >
                               <Check size={15} aria-hidden />
-                              {tr("Spara tid")}
+                              {tr("Spara")}
                             </button>
                             <button
                               type="button"
@@ -793,15 +794,12 @@ export function TaskPanel({
                               <Trash2 size={15} aria-hidden />
                             </button>
                           </div>
-                          <p className="mt-2 text-xs text-muted">
-                            {elapsedSeconds < 60 ? tr("Tiden kan sparas när en minut har gått.") : tr("Sparas som närmaste kvart, minst 15 min.")}
-                          </p>
                         </>
                       )}
                     </div>
                   ) : quickEntry ? (
                     <form
-                      className="mt-3 space-y-2 rounded-lg border border-line bg-subtle/60 p-3"
+                      className="mt-3 w-full space-y-2 rounded-lg border border-line bg-subtle/60 p-3"
                       onSubmit={(e) => {
                         e.preventDefault();
                         saveQuickTime();
@@ -838,13 +836,13 @@ export function TaskPanel({
                           disabled={quickSaving}
                           className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
                         >
-                          {quickSaving ? tr("Sparar…") : tr("Spara tid")}
+                          {quickSaving ? tr("Sparar…") : tr("Spara")}
                         </button>
                       </div>
                     </form>
                   ) : (
                     // Två tydliga val: fyll i tiden själv, eller låt klockan räkna
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="mt-3 flex w-full flex-wrap gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
