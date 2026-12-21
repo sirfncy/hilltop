@@ -211,7 +211,7 @@ function ShortcutHelp({ customer, onClose }: { customer: boolean; onClose: () =>
         <div className="grid gap-x-10 gap-y-6 px-6 py-5 sm:grid-cols-2">
           {groups.map((g) => (
             <section key={g.title}>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{g.title}</h3>
+              <h3 className="mb-2 text-sm font-medium text-ink">{g.title}</h3>
               <dl className="space-y-1.5 text-sm">
                 {g.rows.map(([keys, label]) => (
                   <div key={keys.join("+") + label} className="flex items-center gap-3">

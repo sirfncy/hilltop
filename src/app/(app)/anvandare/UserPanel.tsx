@@ -94,7 +94,7 @@ export function UserPanel({ user, meId, onClose: onCloseProp }: { user: AdminUse
 
         <section className="mt-8">
           <div className="flex items-baseline gap-2">
-            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Sidomeny")}</h3>
+            <h3 className="text-sm font-medium text-ink">{tr("Sidomeny")}</h3>
             {!customer && hidden.length > 0 && (
               <button type="button" onClick={() => save([])} className="ml-auto rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink">
                 {tr("Visa alla")}

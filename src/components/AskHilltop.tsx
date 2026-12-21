@@ -169,7 +169,7 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
         {turns.length === 0 && !asking && (
           // Innan första frågan: några förslag att klicka på, så att rutan inte bara är ett tomt fält
           <div className="px-8 pb-6 pt-5">
-            <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">{tr("Prova att fråga")}</p>
+            <p className="text-xs font-medium text-muted">{tr("Prova att fråga")}</p>
             <ul className="-mx-3 mt-2">
               {SUGGESTIONS.map((q) => (
                 <li key={q}>

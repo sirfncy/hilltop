@@ -11,7 +11,7 @@ export function LanguageSettings({ locale }: { locale: Locale }) {
   const [, start] = useTransition();
   return (
     <section>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{t(value, "Språk")}</h2>
+      <h2 className="text-sm font-medium text-ink">{t(value, "Språk")}</h2>
       <Segmented
         label={t(value, "Språk")}
         className="mt-4"

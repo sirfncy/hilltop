@@ -348,7 +348,7 @@ export function WeekView({
               onClick={() => setMobileDay(d.iso)}
               className={`flex flex-col items-center rounded-lg py-1.5 transition-colors ${selected ? "bg-primary-soft text-primary" : "text-ink-2 hover:bg-subtle"}`}
             >
-              <span className="text-[11px] uppercase tracking-wider">{d.name.slice(0, 3)}</span>
+              <span className="text-xs first-letter:uppercase">{d.name.slice(0, 3)}</span>
               <span className={`text-base ${selected || isToday ? "font-semibold" : "font-medium"} ${isToday && !selected ? "text-primary" : ""}`}>{d.dayOfMonth}</span>
             </button>
           );
@@ -368,7 +368,7 @@ export function WeekView({
                   key={d.iso}
                   className={`sticky top-0 z-10 border-b border-l border-line px-3 py-2 ${isToday ? "bg-subtle" : "bg-surface"} ${onlyOnMobile(d.iso)}`}
                 >
-                  <div className="text-[11px] uppercase tracking-wider text-muted">{d.name}</div>
+                  <div className="text-xs first-letter:uppercase text-muted">{d.name}</div>
                   <div className={`text-base ${isToday ? "font-semibold text-primary" : "font-medium"}`}>{d.dayOfMonth}</div>
                   <AwayNote names={awayOn(d.iso)} locale={locale} />
                 </div>
@@ -897,7 +897,7 @@ function NewTaskDialog({
                 onClick={() => setDate(d.iso)}
                 className={`rounded-lg border py-1.5 text-center disabled:cursor-not-allowed disabled:opacity-40 ${date === d.iso ? "border-primary bg-primary-soft text-primary" : "border-line text-ink-2 hover:bg-subtle"}`}
               >
-                <div className="text-[11px] uppercase tracking-wider">{d.name}</div>
+                <div className="text-xs first-letter:uppercase">{d.name}</div>
                 <div className="text-sm font-medium">{d.dayOfMonth}</div>
               </button>
             ))}

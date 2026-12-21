@@ -111,19 +111,19 @@ async function Notifications({ locale }: { locale: Locale }) {
   ]);
   return (
     <section>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Notiser i Hilltop")}</h2>
+      <h2 className="text-sm font-medium text-ink">{tr(locale, "Notiser i Hilltop")}</h2>
       <div className="mb-10 mt-3">
         <NotifySettings prefs={prefs} locale={locale} isAdmin={profile?.role === "admin"} />
       </div>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Visa i Inbox")}</h2>
+      <h2 className="text-sm font-medium text-ink">{tr(locale, "Visa i Inbox")}</h2>
       <div className="mb-10 mt-3">
         <InboxSettings off={inboxOff} locale={locale} />
       </div>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Mejl")}</h2>
+      <h2 className="text-sm font-medium text-ink">{tr(locale, "Mejl")}</h2>
       <div className="mb-10 mt-3">
         <EmailSettings enabled={emailPrefs.enabled} types={emailPrefs.types} locale={locale} />
       </div>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{tr(locale, "Påminnelser")}</h2>
+      <h2 className="text-sm font-medium text-ink">{tr(locale, "Påminnelser")}</h2>
       <div className="mt-3">
         <ReminderSettings enabled={reminder.enabled} time={reminder.time} dailyHours={dailyHours} />
       </div>

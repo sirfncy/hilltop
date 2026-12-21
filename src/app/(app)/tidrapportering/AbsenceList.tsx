@@ -119,7 +119,7 @@ export function AbsenceList({
 
         {yearItems.length > 0 && (
           <section aria-label={tr("Ansökningar, frånvaro {year}", { year })} className="lg:col-start-1 lg:row-start-2">
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{tr("Ansökningar")}</h3>
+            <h3 className="mb-2 text-sm font-medium text-ink">{tr("Ansökningar")}</h3>
             <Requests items={yearItems} todayISO={todayISO} />
           </section>
         )}
@@ -145,7 +145,7 @@ export function AbsenceList({
 
         {vacationItems.length > 0 && (
           <section aria-label={tr("Ansökningar, semester")} className="lg:col-start-2 lg:row-start-2">
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{tr("Ansökningar")}</h3>
+            <h3 className="mb-2 text-sm font-medium text-ink">{tr("Ansökningar")}</h3>
             <Requests items={vacationItems} todayISO={todayISO} />
           </section>
         )}
@@ -173,9 +173,9 @@ function Icon({ kind }: { kind: AbsenceKind }) {
 function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
+      <h2 className="flex items-center gap-2 text-sm font-medium text-ink">
         {title}
-        {count ? <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium normal-case tracking-normal text-on-primary">{count}</span> : null}
+        {count ? <span className="rounded-full bg-primary px-1.5 text-[11px] font-medium text-on-primary">{count}</span> : null}
       </h2>
       <ul className="mt-3 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">{children}</ul>
     </section>

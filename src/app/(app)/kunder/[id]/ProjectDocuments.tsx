@@ -293,7 +293,7 @@ function DriveFiles({
         <div className="space-y-4">
           {[...groups.entries()].map(([path, list]) => (
             <div key={path || "root"}>
-              {path && <p className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-muted">{path}</p>}
+              {path && <p className="mb-1.5 px-1 text-xs font-medium text-muted">{path}</p>}
               <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
                 {list.map((f) => {
                   const Icon = DRIVE_ICON[f.kind];

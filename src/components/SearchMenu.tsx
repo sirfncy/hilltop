@@ -277,7 +277,7 @@ export function SearchMenu({
 
                 {sections.map((s) => (
                   <div key={s.key} className="mb-1" role="group" aria-label={t(locale, s.label)}>
-                    <p className="px-4 pb-1.5 pt-4 text-xs font-medium uppercase tracking-[0.12em] text-muted">{t(locale, s.label)}</p>
+                    <p className="px-4 pb-1.5 pt-4 text-xs font-medium text-muted">{t(locale, s.label)}</p>
                     {s.rows.map((r) => {
                       const index = flat.indexOf(r);
                       const isActive = index === current;

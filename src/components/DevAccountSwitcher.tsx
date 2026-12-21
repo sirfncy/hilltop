@@ -64,9 +64,9 @@ export function DevAccountSwitcher({
 
       {open && (
         <div className="absolute bottom-full left-0 z-30 mb-2 w-64 rounded-lg border border-line bg-surface p-1 shadow-lg">
-          <p className="flex items-center justify-between px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-muted">
+          <p className="flex items-center justify-between px-2 pb-1 pt-1.5 text-xs font-medium text-muted">
             {demo ? tr("Byt roll") : tr("Byt konto")}
-            <span className="rounded bg-sun-100 px-1 py-px text-[10px] normal-case tracking-normal text-sun-900">{demo ? tr("Demo") : tr("Utveckling")}</span>
+            <span className="rounded bg-sun-100 px-1 py-px text-[10px] text-sun-900">{demo ? tr("Demo") : tr("Utveckling")}</span>
           </p>
           <ul>
             {accounts.map((a) => (

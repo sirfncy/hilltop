@@ -463,7 +463,7 @@ function NewReleasePanel({
               return (
                 <div key={g.key}>
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted">{g.label}</span>
+                    <span className="text-xs font-medium text-muted">{g.label}</span>
                     <button
                       type="button"
                       onClick={() =>

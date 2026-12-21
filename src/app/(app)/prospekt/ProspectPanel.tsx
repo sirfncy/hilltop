@@ -130,7 +130,7 @@ export function ProspectPanel({
           <Contacts prospect={p} onLocal={onLocal} />
 
           <section className="mt-8">
-            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Beskrivning")}</h3>
+            <h3 className="text-sm font-medium text-ink">{tr("Beskrivning")}</h3>
             <AutoText
               key={`d-${p.id}`}
               value={p.description ?? ""}
@@ -142,7 +142,7 @@ export function ProspectPanel({
           </section>
 
           <section className="mt-8">
-            <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Aktivitet")}</h3>
+            <h3 className="text-sm font-medium text-ink">{tr("Aktivitet")}</h3>
             <Composer
               onSave={async (kind, body) => {
                 const res = await addActivity(p.id, kind, body);
@@ -398,7 +398,7 @@ function Contacts({ prospect: p, onLocal }: { prospect: Prospect; onLocal: (chan
   return (
     <section className="mt-8">
       <div className="flex items-center gap-2">
-        <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
+        <h3 className="text-sm font-medium text-ink">
           {tr("Kontakter")} {list.length > 0 && <span>· {list.length}</span>}
         </h3>
         {editing !== "new" && (

@@ -77,7 +77,7 @@ export function ProfileSettings({
 
   return (
     <section>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Profilbild")}</h2>
+      <h2 className="text-sm font-medium text-ink">{t(locale, "Profilbild")}</h2>
       <div className="mb-10 mt-4 flex items-center gap-5">
         {demo ? (
           <span className="grid size-24 place-items-center rounded-full ring-1 ring-ink/10 [&>*]:!size-full [&>*]:!text-2xl">
@@ -91,7 +91,7 @@ export function ProfileSettings({
         </p>
       </div>
 
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Namn")}</h2>
+      <h2 className="text-sm font-medium text-ink">{t(locale, "Namn")}</h2>
       <form onSubmit={save} className="mt-4 flex flex-wrap items-start gap-3">
         <label className="sr-only" htmlFor="profile-name">
           {t(locale, "Namn")}
@@ -122,7 +122,7 @@ export function ProfileSettings({
         <Notice tone="error" className="mt-2">{error}</Notice>
       )}
 
-      <h2 className="mt-10 text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Min födelsedag")}</h2>
+      <h2 className="mt-10 text-sm font-medium text-ink">{t(locale, "Min födelsedag")}</h2>
       <form onSubmit={saveBirthday} className="mt-4 flex flex-wrap items-center gap-3">
         <select
           value={day}
@@ -166,7 +166,7 @@ export function ProfileSettings({
 
       {workRole !== null && (
         <>
-          <h2 className="mt-10 text-xs font-medium uppercase tracking-wider text-muted">{t(locale, "Arbetsroll")}</h2>
+          <h2 className="mt-10 text-sm font-medium text-ink">{t(locale, "Arbetsroll")}</h2>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <select
               value={role}
