@@ -397,7 +397,8 @@ export function TimeEntryPanel({
 
   const content = (
     <>
-    {weekBox}
+    {/* Medan en post ändras visas bara den: veckan och de andra posterna kommer tillbaka när du sparar eller avbryter */}
+    {!editing && weekBox}
     <header className="flex flex-wrap items-center gap-y-2.5 border-b border-line px-6 py-3">
       <div>
         <h2 id="time-entry-title" className="font-display text-lg font-medium">
