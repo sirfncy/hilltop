@@ -4,7 +4,7 @@ import { notifyTimeSaved } from "@/lib/timeSaved";
 import { notifyTimersChanged } from "@/lib/dockEvents";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDownUp, Bell, BellRing, Check, ChevronDown, CornerLeftUp, FileText, Link2, KanbanSquare, Pause, Paperclip, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
+import { ArrowDownUp, Bell, BellRing, Check, ChevronDown, CornerLeftUp, FileText, Link2, KanbanSquare, MessageCircle, Pause, Paperclip, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
 import {
   addComment,
   discardTaskTimer,
@@ -377,7 +377,7 @@ export function TaskPanel({
               <section className="mt-6">
                 <h3 className="text-sm font-medium text-ink">{tr("Beskrivning")}</h3>
                 {loading ? (
-                  <Skeleton className="mt-2 h-16 w-full rounded-lg bg-subtle" />
+                  <Skeleton className="mt-2 h-32 w-full rounded-lg bg-subtle" />
                 ) : (
                   <Description
                     key={detail?.id ?? "none"}
@@ -463,7 +463,16 @@ export function TaskPanel({
                       : tr("Kommentarer finns när Supabase är kopplat.")}
                   </p>
                 ) : detail.comments.length === 0 ? (
-                  <p className="mt-3 rounded-xl border border-dashed border-line px-4 py-9 text-center text-sm text-muted">{tr("Inga kommentarer än.")}</p>
+                  <div className="mt-3 flex flex-col items-center gap-3 rounded-xl border border-dashed border-line px-4 py-10 text-center">
+                    {/* Samma svävande ikon med ring som de andra tomma lägena (Inbox, Support) */}
+                    <span className="relative grid size-11 place-items-center" aria-hidden>
+                      <span className="absolute inset-0 rounded-xl bg-primary-200 motion-safe:animate-[ring-out_3.2s_ease-out_infinite]" />
+                      <span className="relative grid size-11 place-items-center rounded-xl bg-surface text-primary shadow-sm ring-1 ring-line-strong motion-safe:animate-[float-soft_4s_ease-in-out_infinite]">
+                        <MessageCircle size={18} />
+                      </span>
+                    </span>
+                    <p className="text-sm text-muted">{tr("Inga kommentarer än.")}</p>
+                  </div>
                 ) : (
                   <ol className="mt-3 space-y-3">
                     {activityOf(detail, "comments", newestFirst).map((item) =>
@@ -532,6 +541,21 @@ export function TaskPanel({
                   </ol>
                 )}
               </section>
+
+              {loading && !customerView && (
+                // Historiken medan ärendet hämtas: rubriken och ett par rader med samma mått som de riktiga
+                <section className="mt-8" aria-hidden>
+                  <h3 className="text-sm font-medium text-ink">{tr("Historik")}</h3>
+                  <ol className="mt-3 space-y-2">
+                    {["w-48", "w-64", "w-56"].map((w) => (
+                      <li key={w} className="flex items-center gap-3">
+                        <Skeleton className="size-6 shrink-0 rounded-full" />
+                        <Skeleton className={`h-3 max-w-full ${w}`} />
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
 
               {detail && !customerView && (
                 // Historiken har en egen rubrik och ligger alltid under kommentarerna. Den börjar med att ärendet skapades.
@@ -887,6 +911,15 @@ export function TaskPanel({
               </Field>
 
               {/* Vem som skapade ärendet – går inte att ändra. Supportärenden visar det redan som "Rapporterad av". */}
+              {loading && !supportInfo && (
+                <Field label={tr("Rapportör")}>
+                  <span className="inline-flex items-center gap-2" aria-hidden>
+                    <Skeleton className="size-5 shrink-0 rounded-full" />
+                    <Skeleton className="h-3.5 w-28" />
+                  </span>
+                </Field>
+              )}
+
               {detail?.created_by_name && !supportInfo?.reporter_name && (
                 <Field label={tr("Rapportör")}>
                   <span className="inline-flex items-center gap-2 text-sm">

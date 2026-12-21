@@ -798,7 +798,7 @@ export function SettingsSkeleton() {
       </nav>
       <div className="space-y-10">
         <section>
-          <Skeleton className="h-3 w-20" />
+          <Skeleton className="my-[3px] h-3.5 w-20" />
           <div className="mb-10 mt-4 flex items-center gap-5">
             <Skeleton className="size-24 shrink-0 rounded-full" />
             <div className="space-y-2.5">
@@ -806,16 +806,16 @@ export function SettingsSkeleton() {
               <Skeleton className="h-8 w-32" />
             </div>
           </div>
-          <Skeleton className="h-3 w-24" />
+          <Skeleton className="my-[3px] h-3.5 w-16" />
           <div className="mt-4 flex gap-3">
             <div className="h-[41px] w-72 max-w-full rounded-lg border border-line bg-surface" />
             <Skeleton className="h-[41px] w-20 rounded-lg" />
           </div>
-          <Skeleton className="mt-10 h-3 w-16" />
+          <Skeleton className="mb-[3px] mt-[43px] h-3.5 w-28" />
           <div className="mt-4 h-[41px] w-56 rounded-lg border border-line bg-surface" />
         </section>
         <section>
-          <Skeleton className="h-3 w-14" />
+          <Skeleton className="my-[3px] h-3.5 w-14" />
           <Skeleton className="mt-4 h-[38px] w-[158px] rounded-lg" />
         </section>
       </div>
