@@ -242,20 +242,6 @@ export function TimeEntryPanel({
         </div>
 
         <label className="block">
-          <span className="block text-xs text-ink-2">{tr("Arbetstyp")}</span>
-          <select
-            value={workTypeId}
-            onChange={(e) => setWorkTypeId(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary"
-          >
-            <option value="">{tr("Ingen särskild")}</option>
-            {workTypes.map((w) => (
-              <option key={w.id} value={w.id}>{tr(w.name)}</option>
-            ))}
-          </select>
-        </label>
-
-        <label className="block">
           <span className="block text-xs text-ink-2">
             {tr("Kommentar")} <span className="text-muted">{tr("(krävs om ärende saknas)")}</span>
           </span>
@@ -270,6 +256,20 @@ export function TimeEntryPanel({
             placeholder={tr("Vad gjorde du?")}
             className="mt-1 w-full resize-none rounded-lg border border-line px-3 py-2 outline-none focus:border-primary"
           />
+        </label>
+
+        <label className="block">
+          <span className="block text-xs text-ink-2">{tr("Arbetstyp")}</span>
+          <select
+            value={workTypeId}
+            onChange={(e) => setWorkTypeId(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary"
+          >
+            <option value="">{tr("Ingen särskild")}</option>
+            {workTypes.map((w) => (
+              <option key={w.id} value={w.id}>{tr(w.name)}</option>
+            ))}
+          </select>
         </label>
 
         {error && (

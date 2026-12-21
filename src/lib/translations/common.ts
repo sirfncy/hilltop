@@ -194,6 +194,8 @@ export const common: Record<string, string> = {
   "Logga in": "Sign in",
   "Ladda ner Hilltop för Mac": "Download Hilltop for Mac",
   "Ladda ner Hilltop för Windows": "Download Hilltop for Windows",
+  "Finns även för": "Also available for",
+  "Hilltop-appen finns för": "The Hilltop app is available for",
   "Fortsätt i webbläsaren": "Continue in your browser",
   "Logga in i fönstret som öppnades. Sedan kommer du tillbaka hit, inloggad.": "Sign in in the window that opened. You'll then come back here, signed in.",
   "Öppna igen": "Open again",

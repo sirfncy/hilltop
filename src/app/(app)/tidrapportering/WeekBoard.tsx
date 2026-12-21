@@ -82,13 +82,13 @@ export function WeekBoard({
                   onClick={() => setSelectedISO(day.iso)}
                   aria-pressed={isSelected}
                   aria-label={tr("{day} {date}", { day: day.name, date: day.label })}
-                  className={`flex w-full rounded-none flex-col items-center gap-2 px-1 py-4 text-center transition-colors sm:py-5 ${isSelected ? "bg-primary-soft" : "hover:bg-subtle/70"}`}
+                  className={`flex w-full rounded-none flex-col items-center gap-2 px-1 py-4 text-center transition-colors sm:py-5 ${isSelected ? "bg-[color-mix(in_srgb,var(--color-primary)_16%,var(--color-surface))] shadow-[inset_0_-3px_0_var(--color-primary)]" : "hover:bg-subtle/70"}`}
                 >
-                  <span className={`text-xs font-medium sm:text-sm ${isSelected ? "text-primary" : day.holiday ? "text-epic-red-fg" : isToday ? "text-ink" : "text-ink-2"}`}>
+                  <span className={`text-xs sm:text-sm ${isSelected ? "font-semibold text-primary" : "font-medium"} ${isSelected ? "" : day.holiday ? "text-epic-red-fg" : isToday ? "text-ink" : "text-ink-2"}`}>
                     {day.name.slice(0, 3)}
                   </span>
-                  <span className="text-[11px] text-muted sm:text-xs">{day.label}</span>
-                  <span className="flex h-1.5 w-full max-w-16 overflow-hidden rounded-full bg-subtle" aria-hidden>
+                  <span className={`text-[11px] sm:text-xs ${isSelected ? "text-ink-2" : "text-muted"}`}>{day.label}</span>
+                  <span className={`flex h-1.5 w-full max-w-16 overflow-hidden rounded-full ${isSelected ? "bg-surface" : "bg-subtle"}`} aria-hidden>
                     <span className="h-full bg-primary" style={{ width: `${Math.min(100, (day.total / dailyHours) * 100)}%` }} />
                     <span className="h-full bg-line-strong" style={{ width: `${Math.min(100, ((day.awayHours + day.eveHours) / dailyHours) * 100)}%` }} />
                   </span>
@@ -176,7 +176,7 @@ export function WeekBoard({
                   </span>
                   {e.work_type_name && <span className="shrink-0 rounded bg-subtle px-1.5 py-px text-[11px] text-muted">{tr(e.work_type_name)}</span>}
                   {e.locked && <Lock size={12} className="shrink-0 text-muted" aria-label={tr("Låst")} />}
-                  <span className="w-14 shrink-0 text-right tabular-nums text-muted">{fmtHours(e.hours)}</span>
+                  <span className="w-16 shrink-0 text-right text-[15px] font-semibold tabular-nums text-ink">{fmtHours(e.hours)}</span>
                 </button>
               </li>
             ))}
