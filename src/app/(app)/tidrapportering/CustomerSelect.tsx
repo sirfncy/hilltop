@@ -39,19 +39,13 @@ export function CustomerSelect({
   const [active, setActive] = useState(-1);
 
   // Listan ritas ovanpå sidan (portal), så att den aldrig klipps av en ruta eller rad.
-  // Den läggs under fältet – eller ovanför om det inte får plats – och hålls inom fönstret.
+  // Den läggs alltid under fältet och blir lägre (och rullar själv) när platsen är liten.
   function place(el: HTMLElement) {
     const r = el.getBoundingClientRect();
     const width = Math.max(r.width, Math.min(260, window.innerWidth - 16));
     const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
     const below = window.innerHeight - r.bottom - 12;
-    const above = r.top - 12;
-    const up = below < 200 && above > below;
-    setPos(
-      up
-        ? { left, width, bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(256, above) }
-        : { left, width, top: r.bottom + 4, maxHeight: Math.min(256, below) },
-    );
+    setPos({ left, width, top: r.bottom + 4, maxHeight: Math.max(96, Math.min(256, below)) });
   }
 
   // Rullar sidan följer inte listan med – stäng den hellre (men inte när man rullar i själva listan)

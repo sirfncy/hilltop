@@ -53,26 +53,21 @@ export function SearchSelect({
   const items: SearchOption[] = emptyLabel && !q ? [{ value: "", label: emptyLabel }, ...matches] : matches;
 
   // Listan får aldrig sticka ut utanför ytan den ligger i (t.ex. det lilla fönstret i Mac-appen) – då rullar
-  // ytan i stället för listan. Höjden anpassas efter platsen under fältet; finns nästan ingen plats öppnas den uppåt.
-  const [place, setPlace] = useState<{ up: boolean; max: number } | null>(null);
+  // ytan i stället för listan. Den öppnas alltid nedåt och höjden anpassas efter platsen under fältet.
+  const [maxHeight, setMaxHeight] = useState(256);
   useLayoutEffect(() => {
     if (!open) return;
     const measure = () => {
       const field = input.current?.getBoundingClientRect();
       if (!field) return;
-      let top = 0;
       let bottom = window.innerHeight;
       for (let el = input.current?.parentElement; el; el = el.parentElement) {
         const overflow = getComputedStyle(el).overflowY;
         if (overflow === "visible") continue;
         const box = el.getBoundingClientRect();
-        top = Math.max(top, box.top);
         bottom = Math.min(bottom, box.bottom);
       }
-      const below = bottom - field.bottom - 12;
-      const above = field.top - top - 12;
-      const up = below < 120 && above > below;
-      setPlace({ up, max: Math.max(96, Math.min(256, up ? above : below)) });
+      setMaxHeight(Math.max(96, Math.min(256, bottom - field.bottom - 12)));
     };
     measure();
     window.addEventListener("resize", measure);
@@ -158,8 +153,8 @@ export function SearchSelect({
           ref={list}
           id={listId}
           role="listbox"
-          style={{ maxHeight: place?.max ?? 256 }}
-          className={`absolute inset-x-0 z-10 overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface py-1 shadow-lg ${place?.up ? "bottom-full mb-1" : "top-full mt-1"}`}
+          style={{ maxHeight }}
+          className="absolute inset-x-0 top-full z-10 mt-1 overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface py-1 shadow-lg"
         >
           {items.length === 0 && <li className="px-3 py-2 text-sm text-muted">{tr("Inga träffar")}</li>}
           {items.map((o, i) => (
