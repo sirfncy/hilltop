@@ -109,12 +109,19 @@ export function AiBadge({ withLabel = false }: { withLabel?: boolean }) {
 }
 
 export function useClickOutside(ref: React.RefObject<HTMLElement | null>, active: boolean, onOutside: () => void) {
+  // Senaste funktionen i en ref: de flesta skickar en ny varje gång, och lyssnarna ska inte kopplas om för det
+  const latest = useRef(onOutside);
+  useEffect(() => {
+    latest.current = onOutside;
+  });
   useEffect(() => {
     if (!active) return;
+    const onOutside = () => latest.current();
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onOutside();
     // Esc stänger bara menyn – inte sidopanelen den ligger i (fångas före panelens egen lyssnare)
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       e.stopPropagation();
       onOutside();
     };
@@ -127,7 +134,7 @@ export function useClickOutside(ref: React.RefObject<HTMLElement | null>, active
       // Fokus tillbaka till menyknappen om det låg i menyn som just stängdes
       returnFocusTo(root);
     };
-  }, [ref, active, onOutside]);
+  }, [ref, active]);
 }
 
 // ---------- @-omnämnanden ----------

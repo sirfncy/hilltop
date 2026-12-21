@@ -68,6 +68,11 @@ export async function setTaskSprint(projectId: string, taskId: string, sprintId:
   if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
   if (!UUID.test(taskId)) return { error: tr("Ogiltigt ärende.") };
   const supabase = await createClient();
+  if (sprintId) {
+    // Sprinten måste höra till samma kund, annars försvinner ärendet från sitt eget bräde
+    const { data: sprint } = await supabase.from("sprints").select("id").eq("id", sprintId).eq("project_id", projectId).maybeSingle();
+    if (!sprint) return { error: tr("Ärendet kunde inte flyttas.") };
+  }
   const { data, error } = await supabase
     .from("tasks")
     .update({ sprint_id: sprintId })

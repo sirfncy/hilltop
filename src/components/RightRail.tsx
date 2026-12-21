@@ -472,6 +472,7 @@ function TimeButton() {
         options &&
         createPortal(
           <TimeEntryPanel
+            key={options.todayISO /* fliken stod öppen över natten: börja om på rätt dag när datumet hämtats */}
             projects={options.projects}
             workTypes={options.workTypes}
             defaultWorkTypeId={options.defaultWorkTypeId}

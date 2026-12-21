@@ -220,9 +220,3 @@ function refToCard(ref: TaskRef, projectId: string, people: Person[]): BoardCard
     subtasks: { total: 0, done: 0, hours: 0 },
   };
 }
-
-/** Sortering: kort med epic först (epicens namn A–Ö), sedan utan epic. */
-export function byEpic(a: BoardCard, b: BoardCard) {
-  if (!a.epic_name !== !b.epic_name) return a.epic_name ? -1 : 1;
-  return (a.epic_name ?? "").localeCompare(b.epic_name ?? "", "sv");
-}

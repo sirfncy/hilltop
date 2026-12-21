@@ -186,13 +186,13 @@ export function ProjectTasks({
     move,
     meId,
     onOpen: setOpenId,
-    menuExtra: (targets, done) =>
-      targets.every((c) => c.status !== "done")
+    menuExtra: (card) =>
+      card.status !== "done"
         ? [
             {
               label: tr("Flytta"),
               icon: <ArrowRightLeft size={14} aria-hidden />,
-              sub: moveTargets.map((m) => ({ label: m.label, onPick: () => void moveMany(targets, m.id).then(done) })),
+              sub: moveTargets.map((m) => ({ label: m.label, onPick: () => void moveMany([card], m.id) })),
             },
           ]
         : [],

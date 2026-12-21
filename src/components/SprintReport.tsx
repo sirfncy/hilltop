@@ -25,7 +25,7 @@ export function SprintReportDialog({ sprintId, onClose }: { sprintId: string; on
   const locale = useLocale();
   const [report, setReport] = useState<SprintReport | null | undefined>(undefined);
   const dialogRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(dialogRef);
+  useFocusTrap(dialogRef, onClose);
 
   useEffect(() => {
     let alive = true;
@@ -36,12 +36,6 @@ export function SprintReportDialog({ sprintId, onClose }: { sprintId: string; on
       alive = false;
     };
   }, [sprintId]);
-
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
 
   const done = report?.tasks.filter((t) => t.done) ?? [];
   const moved = report?.tasks.filter((t) => !t.done) ?? [];

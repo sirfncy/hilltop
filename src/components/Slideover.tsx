@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 
@@ -59,14 +59,9 @@ function SlideoverPanel({
   const own = useRef<HTMLElement>(null);
   const panel = panelRef ?? own;
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
-
-  // Fokus stannar i panelen och går tillbaka till det som öppnade den när panelen stängs
-  useFocusTrap(panel, undefined, "container");
+  // Fokus stannar i panelen och går tillbaka till det som öppnade den när panelen stängs.
+  // Esc stänger bara det översta lagret (t.ex. sökningen ovanpå panelen), inte allt på en gång.
+  useFocusTrap(panel, onClose, "container");
 
   return (
     <>

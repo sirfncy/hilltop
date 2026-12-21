@@ -57,7 +57,8 @@ export function useFocusTrap(
 
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== id || !ref.current) return;
-      if (e.key === "Escape" && escape.current) {
+      // defaultPrevented: ett fält eller en meny i dialogen har redan tagit hand om Esc (t.ex. stängt namnlistan)
+      if (e.key === "Escape" && escape.current && !e.defaultPrevented) {
         escape.current();
         return;
       }

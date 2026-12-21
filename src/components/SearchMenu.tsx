@@ -76,7 +76,6 @@ export function SearchMenu({
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(dialogRef, undefined, "first", open);
   const list = useRef<HTMLDivElement>(null);
   const latest = useRef(0);
   const router = useRouter();
@@ -110,12 +109,8 @@ export function SearchMenu({
     };
   }, [shortcut]);
 
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [open]);
+  // Esc stänger sökningen – men bara när den ligger överst
+  useFocusTrap(dialogRef, close, "first", open);
 
   // Senast öppnade ärenden – visas innan man hunnit skriva något.
   useEffect(() => {

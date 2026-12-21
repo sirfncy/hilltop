@@ -64,7 +64,6 @@ export function CreateMenu({
   const [placeholder] = useState(() => PLACEHOLDERS[Math.floor(Math.random() * PLACEHOLDERS.length)]);
   const input = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(dialogRef, undefined, "first", open);
   const router = useRouter();
 
   const reset = () => {
@@ -83,16 +82,8 @@ export function CreateMenu({
     setSaved(null);
   };
 
-  const closeRef = useRef(close);
-  useEffect(() => {
-    closeRef.current = close;
-  });
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [open]);
+  // Esc stänger rutan – men bara när den ligger överst
+  useFocusTrap(dialogRef, close, "first", open);
 
   useEffect(() => {
     if (!shortcut) return;

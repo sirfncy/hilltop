@@ -26,12 +26,6 @@ export type InvoiceStatus = "utkast" | "klar" | "skickad" | "betald";
 /** Hur tiden summeras till rader på fakturan. Rader med olika timpris hålls alltid isär. */
 export type BillingGrouping = "project" | "work_type" | "person";
 
-export const GROUPING_LABEL: Record<BillingGrouping, string> = {
-  project: "En rad per projekt",
-  work_type: "Per projekt och arbetstyp",
-  person: "Per projekt och person",
-};
-
 /** Stegen i faktureringen, i ordning. Nyckeln står i adressen (?steg=). */
 export const BILLING_STEPS = ["underlag", "granska", "godkanda", "skickade"] as const;
 export type BillingStep = (typeof BILLING_STEPS)[number];

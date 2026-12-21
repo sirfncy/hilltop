@@ -225,7 +225,7 @@ export function KanbanBoard({
     move,
     meId,
     onOpen: setOpenId,
-    menuExtra: (targets, done) => backlogAction(targets).map((a) => ({ ...a, onPick: () => (a.onPick?.(), done()) })),
+    menuExtra: (card) => backlogAction([card]),
     extra: (picked, done) =>
       backlogAction(picked).map((a) => (
         <button
@@ -410,7 +410,7 @@ export function KanbanBoard({
           openId={panel?.card.id ?? null}
           onOpen={(id) => setOpenId(id)}
           meId={meId}
-          menuExtra={backlogAction}
+          menuExtra={(card) => backlogAction([card])}
           footer={
             todoColumn && !noSprint && (
               <div className="mt-2 flex flex-wrap items-start gap-1 [&>*]:mx-0 [&>*]:mb-0">
@@ -726,7 +726,7 @@ function BoardTable({
   openId: string | null;
   onOpen: (id: string) => void;
   meId: string | null;
-  menuExtra: (targets: BoardCard[]) => TaskMenuAction[];
+  menuExtra: (card: BoardCard) => TaskMenuAction[];
 }) {
   const tr = useT();
   const order = new Map(columns.map((c, i) => [c.key, i]));
@@ -743,7 +743,7 @@ function BoardTable({
     move: editing.move,
     meId,
     onOpen,
-    menuExtra: (targets, done) => menuExtra(targets).map((a) => ({ ...a, onPick: () => (a.onPick?.(), done()) })),
+    menuExtra,
   });
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-2">

@@ -35,10 +35,16 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
     () => false,
   );
   const root = useRef<HTMLDivElement>(null);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  // Bara det senaste svaret gäller, så att ett äldre som kommer fram sent inte skriver över ett nyare
+  const latest = useRef(0);
   const refresh = useCallback(() => {
+    const mine = ++latest.current;
     getQuickTimeOptions()
-      .then(setOptions)
+      .then((next) => {
+        if (mine === latest.current) setOptions(next);
+      })
       // Utan nät står de gamla siffrorna kvar. Har Hilltop uppdaterats sedan fönstret laddades laddas det om.
       .catch((e) => reloadIfStaleVersion(e));
   }, []);
@@ -61,12 +67,17 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
+    let last = 0;
     const fit = () => {
       const form = el.querySelector("form");
       const hidden = form ? form.scrollHeight - form.clientHeight : 0;
       // En öppen väljare under en tagg (Kund, Tid …) ska också få plats i fönstret
       const menu = document.querySelector("[data-chip-menu]")?.getBoundingClientRect().bottom ?? 0;
-      quickWindow("resize", Math.ceil(Math.max(el.getBoundingClientRect().height + hidden, menu + 12)));
+      const height = Math.ceil(Math.max(el.getBoundingClientRect().height + hidden, menu + 12));
+      // Varje tangenttryck ändrar sidan lite: säg bara till appen när höjden faktiskt är en annan
+      if (height === last) return;
+      last = height;
+      quickWindow("resize", height);
     };
     const observer = new ResizeObserver(fit);
     observer.observe(el);
@@ -101,7 +112,8 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
     if (!editing) setDraft(null); // den nya raden är sparad
     changed();
     setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setSaved(false), 2500);
   }, [changed, editing]);
   const onDay = useCallback(
     (iso: string) => {
@@ -127,7 +139,7 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
       <div className="relative flex max-h-[calc(100vh-1.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float">
       {mounted && (
       <TimeEntryPanel
-        key={round}
+        key={`${round}-${options.todayISO}`}
         projects={options.projects}
         workTypes={options.workTypes}
         defaultWorkTypeId={options.defaultWorkTypeId}

@@ -92,7 +92,8 @@ function serialize(root: HTMLElement): string {
     if (current) flush();
     if (node.tagName === "UL" || node.tagName === "OL") {
       [...node.children].forEach((li, i) => {
-        current = node.tagName === "UL" ? "- " : `${i + 1}. `;
+        // Listan behåller sitt första nummer (t.ex. "3. …"), så att en sparad text inte numreras om
+        current = node.tagName === "UL" ? "- " : `${(node as HTMLOListElement).start + i}. `;
         li.childNodes.forEach((c) => walk(c));
         flush();
       });
@@ -135,7 +136,7 @@ function toHtml(text: string): string {
       return items;
     };
     if (/^- /.test(rows[i])) out.push(`<ul>${take(/^- /).map((r) => `<li>${inlineHtml(r)}</li>`).join("")}</ul>`);
-    else if (/^\d+\. /.test(rows[i])) out.push(`<ol>${take(/^\d+\. /).map((r) => `<li>${inlineHtml(r)}</li>`).join("")}</ol>`);
+    else if (/^\d+\. /.test(rows[i])) out.push(`<ol start="${parseInt(rows[i], 10)}">${take(/^\d+\. /).map((r) => `<li>${inlineHtml(r)}</li>`).join("")}</ol>`);
     else if (/^> /.test(rows[i])) out.push(`<blockquote>${take(/^> /).map((r) => `<div>${inlineHtml(r) || "<br>"}</div>`).join("")}</blockquote>`);
     else out.push(`<div>${inlineHtml(rows[i++]) || "<br>"}</div>`);
   }
@@ -441,12 +442,14 @@ export function CommentEditor({
                 return;
               }
               if (e.key === "Escape") {
+                e.preventDefault(); // panelen runt om ska inte stängas av samma tryck
                 e.stopPropagation();
                 setQuery(null);
                 return;
               }
             }
             if (e.key === "Escape" && desc) {
+              e.preventDefault();
               e.stopPropagation();
               e.currentTarget.blur();
               return;

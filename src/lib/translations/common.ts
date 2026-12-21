@@ -83,7 +83,6 @@ export const common: Record<string, string> = {
   Koppla: "Connect",
   "Koppla om": "Reconnect",
   "Koppla från": "Disconnect",
-  "Godkänn de nya rättigheterna hos Google": "Approve the new permissions with Google",
   "Google är nu kopplat.": "Google is now connected.",
   "Kopplingen avbröts. Inget har sparats.": "The connection was cancelled. Nothing has been saved.",
   "Hilltop fick inte läsa kalendern. Försök igen och kryssa i rutan för kalendern hos Google.":
@@ -94,7 +93,6 @@ export const common: Record<string, string> = {
   "Google gav inte tillgång till rummen. Det krävs ett konto som är admin i Google Workspace och att Admin SDK API är påslaget i Google Cloud.":
     "Google didn't give access to the rooms. You need an account that is an admin in Google Workspace, and the Admin SDK API must be turned on in Google Cloud.",
   "Rummen kunde inte hämtas från Google. Försök igen.": "The rooms couldn't be fetched from Google. Try again.",
-  "Demoläge – inget att koppla från.": "Demo mode – nothing to disconnect.",
   "Kopplingen kunde inte tas bort.": "The connection couldn't be removed.",
   "Ge nyckeln ett namn, t.ex. ”Claude på jobbdatorn”.": "Give the key a name, e.g. “Claude on my work computer”.",
   "Demoläge – inga nycklar kan skapas.": "Demo mode – no keys can be created.",
@@ -138,18 +136,14 @@ export const common: Record<string, string> = {
   Kanske: "Maybe",
   "Tacka nej": "Decline",
   "Visa i kalendern": "Show in calendar",
-  "Tid saknas för förra arbetsdagen": "Time missing for the previous workday",
   "Dags att registrera tid": "Time to log your hours",
-  "Du har registrerat {logged} av {required} timmar.": "You've logged {logged} of {required} hours.",
   "Du har registrerat {logged} av {required} timmar idag.": "You've logged {logged} of {required} hours today.",
   "(Ingen titel)": "(No title)",
   "(Inget ämne)": "(No subject)",
   // Notisrubriker som sparas på svenska i databasen
   "Nytt ärende till dig": "New task for you",
   "Du nämndes i en anteckning": "You were mentioned in a note",
-  "Du nämndes i ett ärende": "You were mentioned in a task",
   "Du nämndes i en kommentar": "You were mentioned in a comment",
-  "Du nämndes i en beskrivning": "You were mentioned in a description",
   "Ärendet uppdaterades": "The task was updated",
   "Tid väntar på godkännande": "Time awaiting approval",
   // Inställningar → Notiser/Mejl
@@ -172,14 +166,6 @@ export const common: Record<string, string> = {
   "Ingen behörighet": "Not allowed",
 
   // Fakturering och Support (kommer snart)
-  "Underlag för fakturering per kund och projekt.": "Invoicing basis per client and project.",
-  "Fakturerbar tid per period": "Billable time per period",
-  "Status: utkast, skickad, betald": "Status: draft, sent, paid",
-  "Skapa faktura i Severa": "Create invoice in Severa",
-  "Supportärenden från kunder.": "Support tasks from clients.",
-  "Ärenden kopplade till Jira Service Management": "Tasks linked to Jira Service Management",
-  "Prioritet och SLA": "Priority and SLA",
-  "Koppla tid till ärendet": "Link time to the task",
 
   // Inloggning
   "Kontot är inte inbjudet till Hilltop. Be en admin om en inbjudan.": "The account isn't invited to Hilltop. Ask an admin for an invitation.",
@@ -208,7 +194,6 @@ export const common: Record<string, string> = {
   "Till backlog": "To backlog",
   "Tilldela mig": "Assign to me",
   "Dra för att ändra tiden": "Drag to change the time",
-  "Skriv tid med vanliga ord": "Type time in plain words",
   "Hilltop-appen finns för": "The Hilltop app is available for",
   "Fortsätt i webbläsaren": "Continue in your browser",
   "Logga in i fönstret som öppnades. Sedan kommer du tillbaka hit, inloggad.": "Sign in in the window that opened. You'll then come back here, signed in.",
@@ -256,7 +241,6 @@ export const common: Record<string, string> = {
   "Upprepa lösenordet": "Repeat the password",
   "Lösenorden är inte likadana än.": "The passwords don't match yet.",
   "Spara lösenord": "Save password",
-  "Minst 12 tecken": "At least 12 characters",
   "En liten bokstav": "A lowercase letter",
   "En stor bokstav": "An uppercase letter",
   "En siffra": "A number",

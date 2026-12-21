@@ -65,7 +65,7 @@ export function SprintPickModal({
   const [pending, startTransition] = useTransition();
   const canDrag = useSyncExternalStore(subscribeFine, () => window.matchMedia(FINE).matches, () => false);
   const dialogRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(dialogRef);
+  useFocusTrap(dialogRef, onClose);
 
   useEffect(() => {
     let alive = true;
@@ -75,17 +75,14 @@ export function SprintPickModal({
       setPlanned(d.planned);
       setColumns(d.columns);
       setPlaced(Object.fromEntries(d.backlog.map((x) => [x.id, x.sprint_id])));
+    }).catch(() => {
+      // Hämtningen gick inte (nätet, ny version): visa en tom lista i stället för att hänga på "Hämtar …"
+      if (alive) setTasks([]);
     });
     return () => {
       alive = false;
     };
   }, [projectId]);
-
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
 
   const sprintTasks = useMemo(() => (tasks ?? []).filter((x) => placed[x.id] === selected), [tasks, placed, selected]);
   const backlogTasks = useMemo(() => (tasks ?? []).filter((x) => !placed[x.id] && matchesSearch(x, query)), [tasks, placed, query]);

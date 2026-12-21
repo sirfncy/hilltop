@@ -19,7 +19,6 @@ export const prospects: Record<string, string> = {
   "Inga än": "None yet",
   "Demoläge – ändringar finns kvar tills du laddar om sidan.": "Demo mode – changes stay until you reload the page.",
   "Enter sparar · Esc avbryter": "Enter saves · Esc cancels",
-  "t.ex. Fjällbo Hotell": "e.g. Fjällbo Hotel",
   "Senaste aktivitet": "Last activity",
   "Ingen än": "None yet",
   Värde: "Value",

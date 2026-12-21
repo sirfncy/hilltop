@@ -233,9 +233,6 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
 /** Månaden (YYYY-MM) som perioden faktureras i – för länken till Fakturering. */
 export const billingMonthOf = (period: StatsPeriod) => period.to.slice(0, 7);
 
-/** Rader som har något att visa, störst först. */
-export const visibleRows = (rows: StatsRow[]) => rows.filter((r) => r.planned > 0 || r.worked > 0).sort((a, b) => b.worked + b.planned - (a.worked + a.planned));
-
 /** Läser vy, datum och person ur adressen (delas av sidan och CSV-exporten). */
 export function parseStatsParams(sp: { vy?: string | string[]; d?: string | string[]; person?: string | string[]; fl?: string | string[] }, today: Date) {
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);

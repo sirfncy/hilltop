@@ -25,10 +25,12 @@ export function SelectionBar({
   const tr = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return onClear();
+      // En öppen panel, dialog eller ett fält äger tangenterna: då rörs inte markeringen
       const el = e.target as HTMLElement | null;
       const typing = el?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? "");
-      if (onSelectAll && !typing && e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey)) {
+      if (e.defaultPrevented || typing || document.querySelector('[role="dialog"]')) return;
+      if (e.key === "Escape") return onClear();
+      if (onSelectAll && e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         onSelectAll();
       }

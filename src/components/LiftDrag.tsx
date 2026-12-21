@@ -231,6 +231,8 @@ function install() {
 
   const onMove = (e: PointerEvent) => {
     if (drag) {
+      // Knappen släpptes utan att vi fick veta det (över en systemruta eller utanför fönstret): avbryt
+      if (!(e.buttons & 1)) return finish(false);
       drag.x = e.clientX;
       drag.y = e.clientY;
       drag.dirty = true;

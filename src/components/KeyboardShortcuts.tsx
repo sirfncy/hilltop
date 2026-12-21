@@ -148,12 +148,7 @@ export function KeyboardShortcuts({ customer = false }: { customer?: boolean }) 
 function ShortcutHelp({ customer, onClose }: { customer: boolean; onClose: () => void }) {
   const tr = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(dialogRef);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useFocusTrap(dialogRef, onClose);
 
   const groups: { title: string; rows: [keys: string[], label: string][] }[] = [
     {

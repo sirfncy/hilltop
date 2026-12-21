@@ -47,24 +47,6 @@ export async function createProject(_: FormState, formData: FormData): Promise<F
   redirect(`/kunder/${data.id}?ny=1`); // inställningarna öppnas direkt första gången
 }
 
-/** Skapar en task i ett projekt. Nummer (t.ex. HIL-4) och kolumn sätts av databasen. */
-export async function createTask(projectId: string, _: FormState, formData: FormData): Promise<FormState> {
-  const tr = await getT();
-  const title = String(formData.get("title") ?? "").trim();
-  if (!title) return { error: tr("Skriv en titel.") };
-  if (!isSupabaseConfigured) return { error: tr(DEMO_ERROR) };
-
-  const { supabase, user } = await requireUser();
-  const { error } = await supabase
-    .from("tasks")
-    .insert({ title, project_id: projectId, assignee_id: user.id, status: "inbox" });
-
-  if (error) return { error: tr("Tasken kunde inte sparas.") };
-  revalidatePath(`/kunder/${projectId}`);
-  revalidatePath("/braden");
-  return {};
-}
-
 /** Byter namn på ett projekt (projektets medlemmar och admin – styrs av RLS). Brädet byter namn automatiskt. */
 export async function renameProject(projectId: string, name: string): Promise<{ error?: string }> {
   const tr = await getT();
@@ -207,6 +189,7 @@ export async function updateSubproject(
     .update({ ...change, ...(change.name !== undefined && { name: change.name.trim() }) })
     .eq("id", id)
     .eq("project_id", projectId)
+    .is("deleted_at", null) // ett borttaget projekt ska inte gå att slå på igen
     .select("id");
   if (error) return { error: error.code === "23505" ? tr("Det finns redan ett projekt med det namnet.") : tr("Projektet kunde inte sparas.") };
   if (!saved?.length) return { error: tr("Projektet kunde inte sparas.") };

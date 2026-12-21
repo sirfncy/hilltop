@@ -171,17 +171,20 @@ export function TaskPanel({
     : 0;
 
   const handleStartTimer = async () => {
-    if (!(await timerAction(() => startTaskTimer(card.id)))) return;
-    notifyTimersChanged();
-    await reload();
+    await timerAction(() => startTaskTimer(card.id));
   };
 
-  /** Kör en klock-åtgärd: knapparna låses under tiden och låses alltid upp igen, även om nätet försvinner. */
+  /**
+   * Kör en klock-åtgärd: knapparna låses tills ärendet är hämtat på nytt (annars går det att trycka på
+   * den gamla klockans knappar) och låses alltid upp igen, även om nätet försvinner.
+   */
   const timerAction = async (run: () => Promise<{ error?: string }>) => {
     setTimerBusy(true);
     try {
       const res = await run();
       if (res.error) setQuickError(res.error);
+      notifyTimersChanged();
+      await reload();
       return !res.error;
     } catch {
       setQuickError(tr("Något gick fel. Försök igen."));
@@ -193,8 +196,6 @@ export function TaskPanel({
 
   const handlePauseTimer = async () => {
     await timerAction(() => pauseTaskTimer(card.id));
-    notifyTimersChanged();
-    await reload();
   };
 
   const handleStopTimer = async (subprojectId: string = timerSubproject) => {
@@ -203,8 +204,6 @@ export function TaskPanel({
     setStoppingTimer(false);
     setTimerSubproject("");
     setQuickError(null);
-    notifyTimersChanged();
-    await reload();
   };
 
   const handleStopOrAskSubproject = () => {
@@ -225,8 +224,6 @@ export function TaskPanel({
   const handleDiscardTimer = async () => {
     await timerAction(() => discardTaskTimer(card.id));
     setStoppingTimer(false);
-    notifyTimersChanged();
-    await reload();
   };
 
   useEffect(() => {
@@ -243,8 +240,10 @@ export function TaskPanel({
     if ((detail?.subprojects.length ?? 0) > 1 && !quickSubproject) return setQuickError(tr("Välj vilket projekt tiden gäller."));
     setQuickError(null);
     setQuickSaving(true);
-    const res = await quickLogTime(card.id, hours, quickSubproject || null);
-    setQuickSaving(false);
+    // Låses alltid upp igen, även om nätet försvinner mitt i sparningen
+    const res = await quickLogTime(card.id, hours, quickSubproject || null)
+      .catch(() => ({ error: tr("Något gick fel. Försök igen.") }))
+      .finally(() => setQuickSaving(false));
     if (res.error) return setQuickError(res.error);
     notifyTimeSaved();
     setLogged((l) => ({ base: card.time_spent, hours: (l.base === card.time_spent ? l.hours : 0) + hours }));
@@ -1137,6 +1136,7 @@ function StatusMenu({
       className="relative"
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
+          e.preventDefault();
           e.stopPropagation();
           setOpen(false);
         }
@@ -1274,7 +1274,9 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
     setFiles((prev) => [...prev, ...picked.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024)]);
   };
 
-  const submit = () =>
+  const submit = () => {
+    // Cmd/Ctrl+Enter går förbi knappen: samma spärr här, så att en kommentar aldrig skickas två gånger
+    if (pending || (!body.trim() && files.length === 0)) return;
     startTransition(async () => {
       setError(null);
       // 1. Ladda upp filerna direkt till Supabase Storage
@@ -1305,6 +1307,7 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
       setFiles([]);
       await onSaved();
     });
+  };
 
   return (
     <form

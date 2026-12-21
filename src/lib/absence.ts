@@ -22,14 +22,6 @@ export const ABSENCE_STYLE: Record<AbsenceKind, string> = {
   sjuk: "bg-epic-red-bg text-epic-red-fg",
 };
 
-export const ABSENCE_DOT: Record<AbsenceKind, string> = {
-  semester: "bg-epic-yellow-dot",
-  ledighet: "bg-epic-blue-dot",
-  foraldraledighet: "bg-epic-purple-dot",
-  vab: "bg-epic-orange-dot",
-  sjuk: "bg-epic-red-dot",
-};
-
 /** Semester i nuvarande period: totalt, använt (väntande + godkänt) och kvar – i dagar. */
 export type VacationBalance = { total: number; used: number; remaining: number; periodStart: string; periodEnd: string };
 

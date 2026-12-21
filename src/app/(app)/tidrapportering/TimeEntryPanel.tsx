@@ -22,12 +22,11 @@ import { holidayName } from "@/lib/holidays";
 /** Snabbt = skriv allt på en rad, Manuellt = de vanliga fälten. Det senaste valet sparas i webbläsaren. */
 type Mode = "quick" | "manual";
 const MODE_KEY = "hilltop:time-entry-mode";
-const MODE_EVENT = "hilltop:time-entry-mode";
 const subscribeMode = (onChange: () => void) => {
-  window.addEventListener(MODE_EVENT, onChange);
+  window.addEventListener(MODE_KEY, onChange);
   window.addEventListener("storage", onChange);
   return () => {
-    window.removeEventListener(MODE_EVENT, onChange);
+    window.removeEventListener(MODE_KEY, onChange);
     window.removeEventListener("storage", onChange);
   };
 };
@@ -44,7 +43,7 @@ const saveMode = (mode: Mode) => {
   } catch {
     // Privat läge utan lagring: valet gäller bara tills sidan laddas om
   }
-  window.dispatchEvent(new Event(MODE_EVENT));
+  window.dispatchEvent(new Event(MODE_KEY));
 };
 
 type Field = "time" | "project" | "subproject" | "task" | "workType" | "comment";
@@ -57,11 +56,13 @@ function fromQuick(text: string, base: Values, projects: ProjectWithTasks[], wor
   const q = text.trim() ? parseQuickTime(text, projects, workTypes) : null;
   const projectId = fixedProject ?? q?.projectId ?? base.projectId;
   const sameAsBase = projectId === base.projectId;
+  // Texten kan peka ut ett ärende hos en annan kund än den som är vald för hand – ta då inte med det
+  const typed = q && q.projectId === projectId ? q : null;
   const only = projects.find((p) => p.id === projectId)?.subprojects;
   return {
     projectId,
-    taskId: q?.taskId ?? (sameAsBase ? base.taskId : ""),
-    subprojectId: q?.subprojectId ?? (sameAsBase ? base.subprojectId : only?.length === 1 ? only[0].id : ""),
+    taskId: typed?.taskId ?? (sameAsBase ? base.taskId : ""),
+    subprojectId: typed?.subprojectId ?? (sameAsBase ? base.subprojectId : only?.length === 1 ? only[0].id : ""),
     time: q?.hours != null ? hoursText(q.hours) : base.time,
     comment: q?.comment || base.comment,
     workTypeId: q?.workTypeId ?? base.workTypeId,
@@ -75,11 +76,6 @@ export type PanelStart = {
   /** Förvalt projekt/ärende, t.ex. från ett förslag */
   projectId?: string;
   taskId?: string;
-  /** Redan tolkat från snabbfältet (QuickTimeField) */
-  subprojectId?: string;
-  hours?: number;
-  comment?: string;
-  workTypeId?: string;
 };
 
 /** Veckan i rutan: en rad per dag med det som redan är registrerat */
@@ -98,7 +94,7 @@ export function TimeEntryPanel({
   workTypes,
   defaultWorkTypeId,
   start,
-  onClose: onCloseProp,
+  onClose,
   onSaved,
   box,
 }: {
@@ -108,7 +104,6 @@ export function TimeEntryPanel({
     todayISO: string;
     /** En dag valdes i veckan */
     onDay?: (iso: string) => void;
-    /** En registrerad post trycktes: öppna den för ändring */
     /** En post öppnas för ändring. `draft` = det som var ifyllt för den nya raden just då. */
     onEdit?: (entry: TimeEntry, draft: QuickDraft) => void;
     /** Posten som ändras togs bort */
@@ -127,7 +122,6 @@ export function TimeEntryPanel({
 }) {
   const tr = useT();
   const locale = useLocale();
-  const onClose = onCloseProp;
   const editing = start.entry;
   const [date, setDate] = useState(start.date);
   const singleProject = projects.length === 1 ? projects[0] : null;
@@ -136,10 +130,10 @@ export function TimeEntryPanel({
   const [base] = useState<Values>(() => ({
     projectId: editing?.project_id ?? start.projectId ?? singleProject?.id ?? "",
     taskId: editing?.task_id ?? start.taskId ?? "",
-    subprojectId: editing?.subproject_id ?? start.subprojectId ?? (singleProject?.subprojects.length === 1 ? singleProject.subprojects[0].id : ""),
-    time: editing ? hoursText(editing.hours) : start.hours != null ? hoursText(start.hours) : "",
-    comment: editing?.description ?? start.comment ?? "",
-    workTypeId: editing?.work_type_id ?? start.workTypeId ?? defaultWorkTypeId ?? "",
+    subprojectId: editing?.subproject_id ?? (singleProject?.subprojects.length === 1 ? singleProject.subprojects[0].id : ""),
+    time: editing ? hoursText(editing.hours) : "",
+    comment: editing?.description ?? "",
+    workTypeId: editing?.work_type_id ?? defaultWorkTypeId ?? "",
   }));
   // Tillbaka från en ändrad post i fönstret vid menyraden: det du hade skrivit i snabbfältet står kvar och är tolkat
   const [first] = useState(() => (!editing && box?.draft) || { quick: "", values: base, pinned: [] as Field[] });
@@ -251,10 +245,8 @@ export function TimeEntryPanel({
       if (!editing) return;
       const res = await deleteTimeEntry(editing.id);
       if (res.error) return setError(res.error);
-      if (box) {
-        notifyTimeSaved(date);
-        return box.onRemoved?.();
-      }
+      notifyTimeSaved(date); // menyraden och veckomålet ska veta om att tid försvann
+      if (box) return box.onRemoved?.();
       onClose();
     });
 
@@ -467,7 +459,6 @@ export function TimeEntryPanel({
               <span className="relative block min-w-0 flex-1">
                 <Zap size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" aria-hidden />
                 <input
-                  id="quick-time"
                   aria-label={tr("Snabbregistrera tid")}
                   ref={quickInput}
                   value={quick}
@@ -767,7 +758,7 @@ export function TimeEntryPanel({
         className="flex min-h-0 flex-1 flex-col bg-surface text-left"
         onKeyDown={(e) => {
           // En öppen väljare under en tagg stänger sig själv på Esc – då ska inte fönstret också stängas
-          if (e.key === "Escape" && !menu && !modeMenu) onCloseProp();
+          if (e.key === "Escape" && !menu && !modeMenu) onClose();
         }}
       >
         {content}

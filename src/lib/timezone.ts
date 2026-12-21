@@ -13,12 +13,6 @@
 
 export const DEFAULT_TZ = "Europe/Stockholm";
 
-/** Tidszoner vi visar i inställningarna. Andra giltiga IANA-zoner fungerar också. */
-export const TEAM_TIME_ZONES = [
-  { id: "Europe/Stockholm", label: "Sverige (Stockholm)" },
-  { id: "Asia/Karachi", label: "Pakistan (Karachi)" },
-] as const;
-
 export function isValidTimeZone(tz: unknown): tz is string {
   if (typeof tz !== "string" || !tz || tz.length > 64) return false;
   try {

@@ -273,6 +273,7 @@ export function Checklist({
               add();
             }
             if (e.key === "Escape") {
+              e.preventDefault();
               e.stopPropagation();
               setAdding(false);
             }

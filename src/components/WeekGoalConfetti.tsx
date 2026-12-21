@@ -31,8 +31,12 @@ function setCelebrated(key: string, on: boolean) {
 export function WeekGoalConfetti({ scope = "" }: { /** Eget minne för "redan firat", t.ex. skrivbordsappens lilla fönster: där ska konfettin synas även om huvudfönstret (som kan vara gömt) redan har firat */ scope?: string }) {
   useEffect(() => {
     let busy = false;
+    let again: Event | null = null; // sparades något medan en koll pågick körs den en gång till efteråt
     const onSaved = async (e: Event) => {
-      if (busy) return;
+      if (busy) {
+        again = e;
+        return;
+      }
       busy = true;
       try {
         const status = await getWeekGoalStatus((e as CustomEvent<{ date?: string }>).detail?.date);
@@ -48,6 +52,11 @@ export function WeekGoalConfetti({ scope = "" }: { /** Eget minne för "redan fi
         reloadIfStaleVersion(err);
       } finally {
         busy = false;
+        if (again) {
+          const next = again;
+          again = null;
+          void onSaved(next);
+        }
       }
     };
     window.addEventListener(TIME_SAVED_EVENT, onSaved);
@@ -87,7 +96,7 @@ type Piece = {
 };
 
 /** Ritar konfetti som regnar ner över hela fönstret i några sekunder och tar sedan bort sig själv. */
-export function rainConfetti() {
+function rainConfetti() {
   if (typeof window === "undefined") return;
 
   const root = getComputedStyle(document.documentElement);

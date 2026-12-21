@@ -88,23 +88,6 @@ export function ListSkeleton({ rows = 6, header = true }: { rows?: number; heade
   );
 }
 
-/** Sidor som ännu inte är byggda (Support): riktig rubrik och rutan med text. */
-export function PlaceholderSkeleton({ title }: { title: string }) {
-  return (
-    <Status>
-      <Head title={title} />
-      <div className="max-w-xl rounded-xl border border-line bg-surface p-8">
-        <Skeleton className="h-4 w-3/4" />
-        <div className="mt-5 space-y-2.5 pl-5">
-          <Skeleton className="h-3.5 w-2/3" />
-          <Skeleton className="h-3.5 w-1/2" />
-          <Skeleton className="h-3.5 w-3/5" />
-        </div>
-      </div>
-    </Status>
-  );
-}
-
 /* ───────────────────────── Fakturering ───────────────────────── */
 
 /** Fakturering: rubrik med månadsbläddring, fyra stegkort (≈106 px) och en tabell */
