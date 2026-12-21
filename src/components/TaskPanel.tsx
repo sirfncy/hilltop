@@ -763,12 +763,12 @@ export function TaskPanel({
                         </div>
                       ) : (
                         <>
-                          <div className="mt-3 flex items-center gap-1.5">
+                          <div className="mt-3 flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
                               onClick={handleStopOrAskSubproject}
                               disabled={timerBusy || elapsedSeconds < 60}
-                              className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
                             >
                               <Check size={15} aria-hidden />
                               {tr("Spara tid")}
@@ -777,7 +777,7 @@ export function TaskPanel({
                               type="button"
                               onClick={timer.status === "running" ? handlePauseTimer : () => handleStartTimer()}
                               disabled={timerBusy}
-                              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm text-ink-2 hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+                              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 text-sm text-ink-2 hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               {timer.status === "running" ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
                               {timer.status === "running" ? tr("Pausa") : tr("Fortsätt")}
@@ -844,7 +844,7 @@ export function TaskPanel({
                     </form>
                   ) : (
                     // Två tydliga val: fyll i tiden själv, eller låt klockan räkna
-                    <div className="mt-3 grid grid-cols-2 gap-1.5">
+                    <div className="mt-3 flex flex-wrap gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -886,7 +886,7 @@ export function TaskPanel({
 
 /** De två knapparna under "Tid registrerad": lägg till tid och starta klocka. */
 const TIME_BUTTON =
-  "inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-md border border-line px-2 text-sm text-ink-2 transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line px-2.5 text-sm text-ink-2 transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Ett fält i högerspalten: luftig etikett ovanför värdet i stället för ett tätt tabellrutnät. */
 /** Supportdelen av ett ärende: typ, svarstid och vem som rapporterade. */
