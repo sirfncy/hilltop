@@ -181,10 +181,13 @@ export function TimeEntryPanel({
   const locked = Boolean(editing?.locked);
   const weekday = new Date(`${date}T12:00`).toLocaleDateString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long" });
 
+  const fields = useRef<HTMLFieldSetElement>(null);
   useEffect(() => {
     // Snabbt: börja i snabbfältet. Manuellt: är kunden redan vald börjar du på tiden.
     if (!expanded) quickInput.current?.focus();
     else if (projectId) hoursInput.current?.focus();
+    // Fönstret vid menyraden har ingen dialog som sätter fokus: börja i första fältet
+    else if (box) fields.current?.querySelector<HTMLElement>("input, textarea, select")?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- när dialogen öppnas och när man byter läge
   }, [expanded]);
 
@@ -288,8 +291,42 @@ export function TimeEntryPanel({
   };
   const weekTotal = box?.week.reduce((sum, d) => sum + d.hours, 0) ?? 0;
 
+  // Fönstret vid menyraden: veckans översikt ligger överst, formuläret under
+  const weekBox = box && (
+    <div className="border-b border-line px-6 py-4">
+          <div className="rounded-lg border border-line bg-subtle/40 p-2">
+            <ol className="grid grid-cols-7 gap-1">
+              {box.week.map((d) => {
+                const day = new Date(`${d.iso}T12:00`);
+                const selected = d.iso === date;
+                return (
+                  <li key={d.iso}>
+                    <button
+                      type="button"
+                      onClick={() => setDate(d.iso)}
+                      aria-pressed={selected}
+                      className={`flex w-full flex-col items-center gap-0.5 rounded-md px-1 py-1.5 transition-colors ${selected ? "bg-primary text-on-primary" : "hover:bg-subtle"}`}
+                    >
+                      <span className={`text-[11px] first-letter:uppercase ${selected ? "" : d.iso === box.todayISO ? "font-semibold text-primary" : "text-muted"}`}>
+                        {day.toLocaleDateString(dateLocale(locale), { weekday: "short" }).replace(".", "")}
+                      </span>
+                      <span className={`text-sm tabular-nums ${selected ? "font-semibold" : d.hours ? "font-medium text-ink" : "text-muted"}`}>{d.hours ? fmtHours(d.hours).replace(" h", "") : "–"}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="mt-2 flex items-center justify-between border-t border-line px-1.5 pt-2 text-xs text-ink-2">
+              <span>{tr("Totalt den här veckan")}</span>
+              <span className="text-sm font-semibold tabular-nums text-ink">{fmtHours(weekTotal)}</span>
+            </p>
+          </div>
+        </div>
+  );
+
   const content = (
     <>
+    {weekBox}
     <header className="flex flex-wrap items-center gap-y-2.5 border-b border-line px-6 py-3">
       <div>
         <h2 id="time-entry-title" className="font-display text-lg font-medium">
@@ -324,7 +361,7 @@ export function TimeEntryPanel({
         save();
       }}
     >
-      <fieldset disabled={locked} className="flex-1 space-y-5 px-6 py-5">
+      <fieldset ref={fields} disabled={locked} className="flex-1 space-y-5 px-6 py-5">
         {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden ligger på en godkänd faktura och är låst. Prata med kundens projektledare om något behöver ändras.")}</p>}
 
         {!expanded && (
@@ -475,38 +512,6 @@ export function TimeEntryPanel({
           <Notice tone="error">{error}</Notice>
         )}
       </fieldset>
-
-      {box && (
-        <div className="px-6 pb-5">
-          <div className="rounded-lg border border-line bg-subtle/40 p-2">
-            <ol className="grid grid-cols-7 gap-1">
-              {box.week.map((d) => {
-                const day = new Date(`${d.iso}T12:00`);
-                const selected = d.iso === date;
-                return (
-                  <li key={d.iso}>
-                    <button
-                      type="button"
-                      onClick={() => setDate(d.iso)}
-                      aria-pressed={selected}
-                      className={`flex w-full flex-col items-center gap-0.5 rounded-md px-1 py-1.5 transition-colors ${selected ? "bg-primary text-on-primary" : "hover:bg-subtle"}`}
-                    >
-                      <span className={`text-[11px] first-letter:uppercase ${selected ? "" : d.iso === box.todayISO ? "font-semibold text-primary" : "text-muted"}`}>
-                        {day.toLocaleDateString(dateLocale(locale), { weekday: "short" }).replace(".", "")}
-                      </span>
-                      <span className={`text-sm tabular-nums ${selected ? "font-semibold" : d.hours ? "font-medium text-ink" : "text-muted"}`}>{d.hours ? fmtHours(d.hours).replace(" h", "") : "–"}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            <p className="mt-2 flex items-center justify-between border-t border-line px-1.5 pt-2 text-xs text-ink-2">
-              <span>{tr("Totalt den här veckan")}</span>
-              <span className="text-sm font-semibold tabular-nums text-ink">{fmtHours(weekTotal)}</span>
-            </p>
-          </div>
-        </div>
-      )}
 
       <div className="flex items-center gap-2 border-t border-line px-6 py-4">
         {editing && !locked && (
