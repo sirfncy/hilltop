@@ -2,7 +2,7 @@
 
 import { notifyTimeSaved } from "@/lib/timeSaved";
 import { useCallback, useState, useTransition } from "react";
-import { CalendarCheck, CalendarClock, CheckCircle2, Lock, MessageSquare, Plus, X } from "lucide-react";
+import { CalendarClock, CheckCircle2, Lock, MessageSquare, Plus, X } from "lucide-react";
 import type { PendingTime as Pending, ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
@@ -163,10 +163,6 @@ export function WeekBoard({
                   className="flex w-full items-center gap-3 rounded-md px-2.5 py-3 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink"
                   aria-label={tr("Ändra {hours} {title}", { hours: fmtHours(e.hours), title: e.task_title ?? e.project_name ?? e.description ?? "" })}
                 >
-                  {/* Ikonens plats hålls även utan ikon, så nycklarna linjerar */}
-                  <span className="grid w-[13px] shrink-0 place-items-center">
-                    {e.auto && <CalendarCheck size={13} className="text-muted" aria-label={tr("Från Veckoplan")} />}
-                  </span>
                   {(e.task_key ?? e.project_code) && (
                     <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{e.task_key ?? e.project_code}</span>
                   )}
