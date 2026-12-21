@@ -3,6 +3,7 @@
  * Tid kan stå först eller sist. Därefter läses kund (kod eller namn), delprojekt, ärendenyckel och
  * arbetstyp i valfri ordning från början av raden – resten blir kommentaren. Är resten början på orden
  * i precis ett öppet ärendes titel hos kunden ("prova" → "Prova göra ankarlänkar") länkas ärendet i stället.
+ * Länkas ett ärende – via nyckeln eller titeln – blir kommentaren alltid tom.
  */
 export type QuickProject = {
   id: string;
@@ -154,7 +155,8 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
     out.projectId = project.id;
     if (!out.subprojectId && project.subprojects.length === 1) out.subprojectId = project.subprojects[0].id;
   }
-  out.comment = tokens.join(" ");
+  // Ett länkat ärende (via nyckeln, t.ex. HMH-12) säger redan vad tiden gäller: då blir kommentaren tom
+  out.comment = out.taskId ? "" : tokens.join(" ");
 
   // Resten känns igen som ett ärende hos kunden: varje ord är början på ett ord i titeln, och bara
   // ett öppet ärende stämmer. Då länkas ärendet och texten behövs inte som kommentar.

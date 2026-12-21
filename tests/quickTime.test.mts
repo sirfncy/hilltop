@@ -41,6 +41,8 @@ test("ärendenyckel ger kund och ärende", () => {
   assert.equal(q.projectId, "p1");
   assert.equal(q.taskId, "t1");
   assert.equal(quickTimeComplete(q, projects), true);
+  // Text efter nyckeln blir inte kommentar: ärendet säger vad tiden gäller
+  assert.deepEqual([parse("1h hmh-12 fixade filmerna").taskId, parse("1h hmh-12 fixade filmerna").comment], ["t1", ""]);
 });
 
 test("ensamt delprojekt väljs, flera kräver val", () => {
