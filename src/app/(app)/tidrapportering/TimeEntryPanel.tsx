@@ -3,7 +3,11 @@
 import { notifyTimeSaved } from "@/lib/timeSaved";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { MessageSquare, Plus, Trash2, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ChevronDown, MessageSquare, Plus, Trash2, X, Zap } from "lucide-react";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
+import { parseQuickTime } from "@/lib/quickTime";
+import { fmtHours } from "@/lib/format";
 import { SearchSelect } from "@/components/SearchSelect";
 import { CustomerSelect } from "./CustomerSelect";
 import { HoursField, hoursText, isQuarter, parseHours } from "@/components/HoursField";
@@ -28,7 +32,16 @@ export type PanelStart = {
   workTypeId?: string;
 };
 
-/** Sidopanel för att lägga till eller ändra tid. */
+/** Veckan i rutan: en rad per dag med det som redan är registrerat */
+export type QuickWeekDay = { iso: string; hours: number };
+
+/**
+ * Lägg till eller ändra tid. Överst finns snabbfältet: skriv allt på en rad ("1,5h hmh design kontroll av filmer")
+ * så fylls fälten under i medan du skriver. Enter sparar.
+ *
+ * Visas som sidopanel, eller – med `box` – som en ruta mitt på skärmen (skrivbordsappens kortkommando):
+ * där syns snabbfältet och veckan först, och de vanliga fälten fälls ut med en knapp.
+ */
 export function TimeEntryPanel({
   projects,
   suggestions,
@@ -37,7 +50,10 @@ export function TimeEntryPanel({
   start,
   onClose: onCloseProp,
   onSaved,
+  box,
 }: {
+  /** Finns = visa som ruta mitt på skärmen med veckan, i stället för sidopanel */
+  box?: { week: QuickWeekDay[]; todayISO: string };
   projects: ProjectWithTasks[];
   suggestions: TimeSuggestion[];
   workTypes: WorkType[];
@@ -52,7 +68,7 @@ export function TimeEntryPanel({
   const locale = useLocale();
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const editing = start.entry;
-  const [date] = useState(start.date);
+  const [date, setDate] = useState(start.date);
   const singleProject = projects.length === 1 ? projects[0] : null;
   const [projectId, setProjectId] = useState(editing?.project_id ?? start.projectId ?? singleProject?.id ?? "");
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
@@ -67,6 +83,36 @@ export function TimeEntryPanel({
   const [pending, startTransition] = useTransition();
   const panel = useRef<HTMLElement>(null);
   const hoursInput = useRef<HTMLInputElement>(null);
+  const quickInput = useRef<HTMLInputElement>(null);
+  const [quick, setQuick] = useState("");
+  // I rutan är de vanliga fälten hopfällda tills man ber om dem (eller något saknas när man sparar)
+  const [expanded, setExpanded] = useState(!box);
+  // Det som gällde när panelen öppnades: dit går fälten tillbaka när snabbfältet töms
+  const [base] = useState({ projectId, taskId, subprojectId, time, comment, workTypeId });
+
+  /** Snabbfältet fyller i fälten under medan man skriver. */
+  const typeQuick = (text: string) => {
+    setQuick(text);
+    setError(null);
+    if (!text.trim()) {
+      setProjectId(base.projectId);
+      setTaskId(base.taskId);
+      setSubprojectId(base.subprojectId);
+      setTime(base.time);
+      setComment(base.comment);
+      setWorkTypeId(base.workTypeId);
+      return;
+    }
+    const q = parseQuickTime(text, projects, workTypes);
+    const nextProject = q.projectId ?? base.projectId;
+    const only = projects.find((p) => p.id === nextProject)?.subprojects;
+    setProjectId(nextProject);
+    setTaskId(q.taskId ?? (nextProject === base.projectId ? base.taskId : ""));
+    setSubprojectId(q.subprojectId ?? (nextProject === base.projectId ? base.subprojectId : only?.length === 1 ? only[0].id : ""));
+    setTime(q.hours != null ? hoursText(q.hours) : base.time);
+    setComment(q.comment || base.comment);
+    setWorkTypeId(q.workTypeId ?? base.workTypeId);
+  };
 
   const project = projects.find((p) => p.id === projectId);
   // En sparad post kan gälla ett gammalt, klart ärende som inte längre finns i listan – visa det ändå
@@ -83,8 +129,9 @@ export function TimeEntryPanel({
   const weekday = new Date(`${date}T12:00`).toLocaleDateString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long" });
 
   useEffect(() => {
-    // Är kunden redan vald (enda projektet, eller från ett förslag) börjar du direkt på tiden
-    if (projectId) hoursInput.current?.focus();
+    // Ny tid: börja i snabbfältet. Ändrar du en post börjar du på tiden.
+    if (!editing) quickInput.current?.focus();
+    else if (projectId) hoursInput.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -98,11 +145,15 @@ export function TimeEntryPanel({
   };
 
   const save = () => {
-    if (!projectId) return setError(tr("Välj ett projekt."));
-    if (subprojects.length && !subprojectId) return setError(tr("Välj vilket projekt tiden gäller."));
-    if (hours == null) return setError(tr("Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30."));
-    if (!quarterOk) return setError(tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …"));
-    if (!taskId && !comment.trim()) return setError(tr("Fyll i antingen ärende eller kommentar."));
+    const fail = (message: string) => {
+      setExpanded(true); // visa fälten, så att man ser vad som saknas
+      setError(message);
+    };
+    if (!projectId) return fail(tr("Välj ett projekt."));
+    if (subprojects.length && !subprojectId) return fail(tr("Välj vilket projekt tiden gäller."));
+    if (hours == null) return fail(tr("Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30."));
+    if (!quarterOk) return fail(tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …"));
+    if (!taskId && !comment.trim()) return fail(tr("Fyll i antingen ärende eller kommentar."));
     const input = { date, projectId, taskId: taskId || null, subprojectId: subprojectId || null, hours, comment, workTypeId: workTypeId || null };
     startTransition(async () => {
       const res = editing ? await updateTimeEntry(editing.id, input) : await createTimeEntry(input);
@@ -121,8 +172,18 @@ export function TimeEntryPanel({
       onClose();
     });
 
-  return (
-    <Slideover onClose={onClose} closing={closing} labelledBy="time-entry-title" width={420} panelRef={panel}>
+  const workType = workTypes.find((w) => w.id === workTypeId);
+  const task = tasks.find((t) => t.id === taskId);
+  const chip = (label: string, value: string | null | undefined) => (
+    <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs ${value ? "border-primary-200 bg-primary-soft/50 text-ink" : "border-dashed border-line-strong text-muted"}`}>
+      <span className="text-muted">{label}</span>
+      {value && <span className="max-w-48 truncate font-medium">{value}</span>}
+    </span>
+  );
+  const weekTotal = box?.week.reduce((sum, d) => sum + d.hours, 0) ?? 0;
+
+  const content = (
+    <>
     <header className="flex items-center border-b border-line px-6 py-3">
       <div>
         <h2 id="time-entry-title" className="font-display text-lg font-medium">
@@ -144,6 +205,85 @@ export function TimeEntryPanel({
     >
       <fieldset disabled={locked} className="flex-1 space-y-5 px-6 py-5">
         {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden ligger på en godkänd faktura och är låst. Prata med kundens projektledare om något behöver ändras.")}</p>}
+
+        {!editing && (
+          <div>
+            <label htmlFor="quick-time" className="flex items-baseline justify-between gap-3 text-xs text-ink-2">
+              {tr("Skriv allt på en rad")}
+              <span className="truncate text-muted">{tr("t.ex. 1,5h kund design vad du gjorde")}</span>
+            </label>
+            <span className="relative mt-1 block">
+              <Zap size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" aria-hidden />
+              <input
+                id="quick-time"
+                ref={quickInput}
+                value={quick}
+                onChange={(e) => typeQuick(e.target.value)}
+                autoComplete="off"
+                className="h-[42px] w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 outline-none transition-colors focus:border-primary"
+              />
+            </span>
+            {!expanded && quick.trim() && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-live="polite">
+                {chip(tr("Tid"), hours != null ? fmtHours(hours) : null)}
+                {chip(tr("Kund"), project?.name)}
+                {subprojects.length > 1 && chip(tr("Projekt"), subprojects.find((sp) => sp.id === subprojectId)?.name)}
+                {task && chip(tr("Ärende"), task.key ?? task.title)}
+                {workType && chip(tr("Arbetstyp"), tr(workType.name))}
+                {chip(tr("Kommentar"), comment.trim() || null)}
+              </div>
+            )}
+            {expanded ? (
+              <div className="mt-5 flex items-center gap-3 text-xs text-muted" role="separator">
+                <span className="h-px flex-1 bg-line" />
+                {tr("eller fyll i fälten")}
+                <span className="h-px flex-1 bg-line" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setExpanded(true)}
+                className="mt-3 inline-flex h-[34px] items-center gap-1.5 rounded-md border border-line px-3 text-sm text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
+              >
+                <ChevronDown size={15} aria-hidden />
+                {tr("Fyll i fälten i stället")}
+              </button>
+            )}
+          </div>
+        )}
+
+        {box && (
+          <div className="rounded-lg border border-line bg-subtle/40 p-2">
+            <ol className="grid grid-cols-7 gap-1">
+              {box.week.map((d) => {
+                const day = new Date(`${d.iso}T12:00`);
+                const selected = d.iso === date;
+                return (
+                  <li key={d.iso}>
+                    <button
+                      type="button"
+                      onClick={() => setDate(d.iso)}
+                      aria-pressed={selected}
+                      className={`flex w-full flex-col items-center gap-0.5 rounded-md px-1 py-1.5 transition-colors ${selected ? "bg-primary text-on-primary" : "hover:bg-subtle"}`}
+                    >
+                      <span className={`text-[11px] first-letter:uppercase ${selected ? "" : d.iso === box.todayISO ? "font-semibold text-primary" : "text-muted"}`}>
+                        {day.toLocaleDateString(dateLocale(locale), { weekday: "short" }).replace(".", "")}
+                      </span>
+                      <span className={`text-sm tabular-nums ${selected ? "font-semibold" : d.hours ? "font-medium text-ink" : "text-muted"}`}>{d.hours ? fmtHours(d.hours).replace(" h", "") : "–"}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="mt-2 flex items-center justify-between border-t border-line px-1.5 pt-2 text-xs text-ink-2">
+              <span>{tr("Totalt den här veckan")}</span>
+              <span className="text-sm font-semibold tabular-nums text-ink">{fmtHours(weekTotal)}</span>
+            </p>
+          </div>
+        )}
+
+        {expanded && (
+        <>
 
         {daySuggestions.length > 0 && (
           <div>
@@ -277,6 +417,9 @@ export function TimeEntryPanel({
           </select>
         </label>
 
+        </>
+        )}
+
         {error && (
           <Notice tone="error">{error}</Notice>
         )}
@@ -311,6 +454,35 @@ export function TimeEntryPanel({
         )}
       </div>
     </form>
+    </>
+  );
+
+  if (box) return <BoxShell onClose={onClose}>{content}</BoxShell>;
+  return (
+    <Slideover onClose={onClose} closing={closing} labelledBy="time-entry-title" width={420} panelRef={panel}>
+      {content}
     </Slideover>
+  );
+}
+
+/** Rutan mitt på skärmen (i stället för sidopanelen): mörkläggning, Esc och fokus som stannar i rutan. */
+function BoxShell({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref, onClose, "container");
+  return createPortal(
+    <>
+      <div className="fade-in fixed inset-0 z-[60] bg-scrim/20" onClick={onClose} aria-hidden />
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="time-entry-title"
+        className="dialog fixed left-1/2 top-[12vh] z-[61] flex max-h-[80vh] w-[calc(100vw-2rem)] max-w-[460px] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left shadow-float outline-none"
+      >
+        {children}
+      </div>
+    </>,
+    document.body,
   );
 }

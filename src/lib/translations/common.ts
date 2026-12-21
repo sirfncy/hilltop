@@ -283,4 +283,9 @@ export const common: Record<string, string> = {
   "Okänd kund": "Unknown customer",
   "{a} av {b} h": "{a} of {b} h",
   "Kunder kan inte skapa eller ändra sprintar.": "Customers can't create or change sprints.",
+  "Skriv allt på en rad": "Write it all on one line",
+  "t.ex. 1,5h kund design vad du gjorde": "e.g. 1.5h customer design what you did",
+  "eller fyll i fälten": "or fill in the fields",
+  "Fyll i fälten i stället": "Fill in the fields instead",
+  "Totalt den här veckan": "Total this week",
 };
