@@ -60,11 +60,11 @@ export function TaskChip({
   );
   const cls = `group/chip ${CHIP} text-left`;
   return href ? (
-    <Link href={href} onClick={onClick} className={cls}>
+    <Link href={href} onClick={onClick} className={cls} data-task-peek={taskKey ?? undefined}>
       {body}
     </Link>
   ) : (
-    <button type="button" onClick={onClick} className={cls}>
+    <button type="button" onClick={onClick} className={cls} data-task-peek={taskKey ?? undefined}>
       {body}
     </button>
   );

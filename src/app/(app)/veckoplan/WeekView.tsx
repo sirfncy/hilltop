@@ -9,7 +9,8 @@ import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Video, X } from "lucide-react";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { PageHeader } from "@/components/PageHeader";
-import { createPlannedTask, getPlannable, loadWeekEvents, scheduleExisting, setPlannerDone, type PlannableItem } from "@/lib/actions/planner";
+import { createPlannedTask, getPlannable, loadWeekEvents, resizePlannedTask, scheduleExisting, setPlannerDone, type PlannableItem } from "@/lib/actions/planner";
+import { showUndo } from "@/lib/undo";
 import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import type { Person, Task } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
@@ -150,6 +151,9 @@ export function WeekView({
   const [ask, setAsk] = useState<Pending | null>(null);
   // Bockar som ändrats här men inte hunnit komma tillbaka från servern
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
+  // Sluttider man dragit till här (ISO), tills sidans data kommit tillbaka från servern
+  const [ends, setEnds] = useState<Record<string, string>>({});
+  const [resizing, setResizing] = useState<{ id: string; date: string; startH: number; endH: number } | null>(null);
   const [prevOwn, setPrevOwn] = useState(ownTasks);
   const [prevEvents, setPrevEvents] = useState(events);
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +172,7 @@ export function WeekView({
   const isEvent = (id: string) => id.startsWith("gcal-");
   if (ownTasks !== prevOwn) {
     setPrevOwn(ownTasks);
+    setEnds({});
     setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([id]) => isEvent(id))));
   }
   if (events !== prevEvents) {
@@ -176,6 +181,26 @@ export function WeekView({
   }
 
   const isDone = (t: Task) => overrides[t.id] ?? t.status === "done";
+
+  /** Sparar en ny sluttid på ett eget inplanerat ärende. Går det fel hoppar kortet tillbaka. */
+  function saveEnd(id: string, endISO: string, from: string | null, undoable = true) {
+    if (endISO === from) return;
+    setEnds((e) => ({ ...e, [id]: endISO }));
+    setError(null);
+    startTransition(async () => {
+      const res = await resizePlannedTask(id, endISO);
+      if (res.error) {
+        setEnds((e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== id)));
+        return setError(res.error);
+      }
+      if (undoable && from) showUndo(tr("Tiden ändrad"), () => saveEnd(id, from, endISO, false));
+    });
+  }
+  /** Tiden som ska visas: det man drar just nu, annars det man nyss sparat, annars serverns. */
+  const withEnd = (task: Task): Task => {
+    if (resizing?.id === task.id) return { ...task, end_at: zonedToUtc(resizing.date, toTime(resizing.endH), tz) };
+    return ends[task.id] ? { ...task, end_at: ends[task.id] } : task;
+  };
 
   function toggle(t: Task, done: boolean, registerDate?: string) {
     setOverrides((o) => ({ ...o, [t.id]: done }));
@@ -381,7 +406,7 @@ export function WeekView({
             </div>
             {days.map((d) => (
               <DayColumn key={d.iso} className={onlyOnMobile(d.iso)} locale={locale} today={d.iso === todayISO} selected={selection?.date === d.iso ? selection : null} minHour={earliest(d.iso) / 60} onPick={(from, to) => setChooser({ date: d.iso, start: toTime(from), end: toTime(to) })}>
-                {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at), tz).map(({ task: t, startH, endH, col, cols }) => {
+                {layoutDay(tasks.filter((t) => t.scheduled_date === d.iso && t.start_at).map(withEnd), tz).map(({ task: t, startH, endH, col, cols }) => {
                   // Håll blocket inom rutnätet: tidiga möten hamnade annars bakom rubriken och sena nedanför sista timmen
                   const from = Math.min(Math.max(startH, START_HOUR), END_HOUR - 0.5);
                   const to = endH < startH ? END_HOUR : Math.min(Math.max(endH, from), END_HOUR);
@@ -401,6 +426,45 @@ export function WeekView({
                       onClick={(e) => e.stopPropagation()}
                     >
                       {card(t, true, endH - startH < 0.75)}
+                      {/* Egna ärenden: dra i nederkanten för att göra tiden längre eller kortare (i kvartar) */}
+                      {!t.is_event && !isEvent(t.id) && startH >= START_HOUR && (
+                        <div
+                          title={tr("Dra för att ändra tiden")}
+                          className="group/resize absolute inset-x-0.5 -bottom-1 z-10 flex h-2.5 cursor-ns-resize touch-none items-center justify-center"
+                          onClick={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => {
+                            if (e.button !== 0) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            setResizing({ id: t.id, date: d.iso, startH, endH: Math.min(endH, END_HOUR) });
+                          }}
+                          onPointerMove={(e) => {
+                            if (resizing?.id !== t.id) return;
+                            const day = e.currentTarget.closest("[data-day]");
+                            if (!day) return;
+                            const y = e.clientY - day.getBoundingClientRect().top;
+                            const at = START_HOUR + Math.round(y / (HOUR_PX * 0.25)) * 0.25;
+                            const next = Math.min(Math.max(at, resizing.startH + 0.25), END_HOUR);
+                            if (next !== resizing.endH) setResizing({ ...resizing, endH: next });
+                          }}
+                          onPointerUp={() => {
+                            if (resizing?.id !== t.id) return;
+                            const endISO = zonedToUtc(resizing.date, toTime(resizing.endH), tz);
+                            setResizing(null);
+                            // t har redan den dragna tiden – jämför med den som gällde innan
+                            saveEnd(t.id, endISO, ends[t.id] ?? tasks.find((x) => x.id === t.id)?.end_at ?? null);
+                          }}
+                          onPointerCancel={() => setResizing(null)}
+                        >
+                          <span className={`h-[3px] w-6 rounded-full bg-primary transition-opacity ${resizing?.id === t.id ? "opacity-100" : "opacity-0 group-hover/resize:opacity-70"}`} aria-hidden />
+                        </div>
+                      )}
+                      {resizing?.id === t.id && (
+                        <span className="pointer-events-none absolute -bottom-5 right-1 z-20 rounded bg-ink px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-surface" aria-hidden>
+                          {toTime(startH)}–{toTime(resizing.endH)}
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -637,7 +701,7 @@ function TaskCard({
       />
       <div className="min-w-0" title={task.title}>
         <div className={`leading-snug ${short ? "truncate" : ""} ${done ? "line-through" : "font-medium"}`}>
-          {task.key && !task.is_event && <span className="mr-1 font-normal text-muted">{task.key}</span>}
+          {task.key && !task.is_event && <span data-task-peek={task.key} className="mr-1 font-normal text-muted">{task.key}</span>}
           {task.title}
         </div>
         {timed && !short && task.start_at && (

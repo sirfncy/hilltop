@@ -12,6 +12,7 @@ import { TimeEntryPanel } from "@/components/LazyPanels";
 import { fmtHours } from "@/lib/format";
 import { approveTime, createTimeEntry, dismissTime } from "@/lib/actions/planner";
 import { CustomerSelect } from "./CustomerSelect";
+import { QuickTimeField } from "./QuickTimeField";
 import { isQuarter, parseHours } from "@/components/HoursField";
 import { useT } from "@/components/LocaleProvider";
 
@@ -113,6 +114,8 @@ export function WeekBoard({
               {tr("Lägg till tid")}
             </button>
           </div>
+
+          <QuickTimeField key={d.iso} date={d.iso} projects={projects} workTypes={workTypes} defaultWorkTypeId={defaultWorkTypeId} onOpenPanel={setPanel} />
 
           {(dayPending.length > 0 || daySuggestions.length > 0) && (
             <div className="mb-3 rounded-lg border border-primary-200 bg-primary-soft/40 p-2.5">

@@ -159,6 +159,7 @@ const ACTIONS: Record<string, Action> = {
     ["input: { kind: 'todo'|'task', id, date, start_at, end_at }"],
     planner.scheduleExisting,
   ),
+  resizePlannedTask: a("Veckoplan", "Ändrar sluttiden på ett inplanerat ärende", [ID("taskId"), "endAt: ISO-tid"], planner.resizePlannedTask),
   setPlannerDone: a(
     "Veckoplan",
     "Bockar av något i veckoplanen (skapar tidsförslag)",

@@ -4,6 +4,7 @@ import { PRIVATE_PAGE, inPrivateScope } from "@/lib/privateCache";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
+import { EmptyState } from "@/components/EmptyState";
 import { StatsSkeleton } from "@/components/Skeletons";
 import { getCurrentProfile } from "@/lib/auth";
 import { billingMonthOf, getStats, parseStatsParams } from "@/lib/data/stats";
@@ -161,7 +162,11 @@ async function renderStats(params: Params) {
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={showBilling ? 5 : 4} className="px-3 py-8 sm:px-5 text-center text-muted">{t(locale, "Inga projekt än.")}</td>
+                <td colSpan={showBilling ? 5 : 4} className="px-3 py-4 sm:px-5">
+                  <EmptyState center className="border-0" action={{ label: t(locale, "Gå till Kunder"), href: "/kunder" }}>
+                    {t(locale, "Inga projekt än.")}
+                  </EmptyState>
+                </td>
               </tr>
             )}
           </tbody>

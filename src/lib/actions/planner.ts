@@ -333,6 +333,27 @@ export async function scheduleExisting(input: {
   return {};
 }
 
+/** Ändrar bara sluttiden på ett inplanerat ärende – när man drar i kortets nederkant i veckoplanen. */
+export async function resizePlannedTask(id: string, endAt: string): Promise<Result> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO) };
+  if (!/^[0-9a-f-]{36}$/.test(id) || Number.isNaN(Date.parse(endAt))) return { error: tr("Ogiltig post.") };
+
+  const { supabase, user } = await requireUser();
+  const { data: task } = await supabase.from("tasks").select("start_at").eq("id", id).eq("assignee_id", user.id).maybeSingle();
+  if (!task?.start_at) return { error: tr("Ärendet kunde inte planeras in.") };
+  const length = Date.parse(endAt) - Date.parse(task.start_at);
+  if (length < 15 * 60_000 || length > 24 * 3_600_000) return { error: tr("Sluttiden måste vara efter starttiden.") };
+
+  const { data, error } = await supabase.from("tasks").update({ end_at: new Date(endAt).toISOString() }).eq("id", id).eq("assignee_id", user.id).select("id");
+  if (error || !data?.length) {
+    if (error) console.error("resizePlannedTask:", error.message);
+    return { error: tr("Ärendet kunde inte planeras in.") };
+  }
+  refresh();
+  return {};
+}
+
 /** Tid som läggs in eller ändras för hand på Tidrapportering. */
 export type TimeEntryInput = {
   date: string;

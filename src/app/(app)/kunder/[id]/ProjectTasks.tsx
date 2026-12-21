@@ -2,22 +2,24 @@
 
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, FileBarChart, GripVertical, KanbanSquare, Layers, Plus, Trash2 } from "lucide-react";
+import { ArrowRightLeft, CircleDot, FileBarChart, GripVertical, KanbanSquare, Layers, Plus, Trash2, UserRound } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { FilterMenu } from "@/components/FilterMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { TaskPanel } from "@/components/LazyPanels";
 import { useClickOutside } from "@/components/TaskBits";
-import { TaskColumnsHeader, TaskRow } from "@/components/TaskTable";
+import { TaskColumnsHeader, TaskRow, loadColumns } from "@/components/TaskTable";
+import { SelectionBar, SelectionMenu } from "@/components/SelectionBar";
+import { showUndo } from "@/lib/undo";
 import { deletePlannedSprint, planNextSprint, setTaskBacklog, setTaskSprint, updatePlannedSprint } from "@/lib/actions/projectExtras";
 import { reorderTasks } from "@/lib/actions/tasks";
 import type { ProjectSprints } from "@/lib/data/projectExtras";
 import { formatHours } from "@/lib/format";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { useLiveTasks } from "@/lib/hooks/useLiveTasks";
-import type { BoardCard, Epic, Person, Sprint } from "@/lib/types";
+import type { BoardCard, Epic, Person, Sprint, StatusColumn } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { NewTask } from "./NewTask";
 import { SprintReportDialog } from "@/components/SprintReport";
@@ -76,6 +78,10 @@ export function ProjectTasks({
   const [pending, startTransition] = useTransition();
   // Sprintrapport som visas (stängda sprintar under Avslutade)
   const [reportId, setReportId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const anchor = useRef<string | null>(null);
+  const clearSelected = useCallback(() => setSelected(new Set()), []);
+  const [columns, setColumns] = useState<StatusColumn[] | null>(null);
   // Ändringar som andra gör syns direkt (pausas medan du drar ett ärende)
   useLiveTasks(projectId, dragId != null);
   const openId = panel?.card.id ?? null;
@@ -171,8 +177,71 @@ export function ProjectTasks({
         { id: null, label: tr("Backlog"), board: false },
       ];
 
+  // ---------- Markera flera (Cmd/Ctrl- eller Skift-klick) och ändra alla på en gång ----------
+  const visibleIds = sections.flatMap((s) => s.cards.filter(visible).map((c) => c.id));
+  const picked = cards.filter((c) => selected.has(c.id));
+  const select = (id: string, range: boolean) => {
+    const from = range && anchor.current ? visibleIds.indexOf(anchor.current) : -1;
+    const to = visibleIds.indexOf(id);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (from !== -1 && to !== -1) visibleIds.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((x) => next.add(x));
+      else if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    anchor.current = id;
+  };
+  const many = (n: number) => tr("{n} ärenden ändrade", { n });
+  const bulkMove = (targetId: string | null) => {
+    const before = picked.map((c) => ({ id: c.id, sprint_id: c.sprint_id, in_backlog: c.in_backlog ?? false }));
+    const go = (id: string, sprintId: string | null, inBacklog: boolean) => (usesSprints ? setSprint(id, sprintId, true) : setBacklog(id, inBacklog, true));
+    void Promise.all(before.map((b) => go(b.id, targetId, targetId !== BOARD))).then(() =>
+      showUndo(many(before.length), () => void Promise.all(before.map((b) => go(b.id, b.sprint_id, b.in_backlog)))),
+    );
+    clearSelected();
+  };
+  const bulkAssign = (assigneeId: string | null) => {
+    const before = picked.map((c) => ({ id: c.id, assignee_id: c.assignee_id }));
+    void Promise.all(before.map((b) => patch(b.id, { assignee_id: assigneeId }))).then(() =>
+      showUndo(many(before.length), () => void Promise.all(before.map((b) => patch(b.id, { assignee_id: b.assignee_id })))),
+    );
+    clearSelected();
+  };
+  const bulkStatus = (columnId: string) => {
+    const column = columns?.find((c) => c.id === columnId);
+    if (!column || !columns) return;
+    const before = picked.map((c) => ({ id: c.id, column: columns.find((x) => x.id === c.board_column_id) }));
+    void Promise.all(before.map((b) => move(b.id, column, true))).then(() =>
+      showUndo(many(before.length), () => void Promise.all(before.map((b) => (b.column ? move(b.id, b.column, true) : null)))),
+    );
+    clearSelected();
+  };
+
   return (
     <>
+      {picked.length > 0 && (
+        <SelectionBar count={picked.length} onClear={clearSelected}>
+          {picked.every((c) => c.status !== "done") && (
+            <SelectionMenu label={tr("Flytta")} icon={<ArrowRightLeft size={14} aria-hidden />} items={moveTargets.map((m) => ({ id: m.id, label: m.label }))} onPick={bulkMove} />
+          )}
+          <SelectionMenu
+            label={tr("Tilldela")}
+            icon={<UserRound size={14} aria-hidden />}
+            items={[...people.map((p) => ({ id: p.id as string | null, label: p.full_name ?? p.email ?? "" })), { id: null, label: tr("Ingen") }]}
+            onPick={bulkAssign}
+          />
+          <SelectionMenu
+            label={tr("Status")}
+            icon={<CircleDot size={14} aria-hidden />}
+            items={columns?.map((c) => ({ id: c.id, label: tr(c.name) })) ?? null}
+            onOpen={() => {
+              if (!columns) void loadColumns(projectId).then(setColumns);
+            }}
+            onPick={bulkStatus}
+          />
+        </SelectionBar>
+      )}
       {show === "done" && usesSprints && sprints.closed.length > 0 && (
         <div role="group" aria-label={tr("Sprintrapporter")} className="mb-5 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-xs text-muted">{tr("Sprintrapporter")}</span>
@@ -269,9 +338,25 @@ export function ProjectTasks({
               >
                 {shown.length > 0 && <li className="list-none"><TaskColumnsHeader lead trail={section.kind !== "closed" && moveTargets.some((m) => m.id !== sprintFor(section.key))} /></li>}
                 {shown.length === 0 && (
-                  <li data-dropzone="true" className="px-5 py-3 text-sm text-muted">
+                  <li data-dropzone="true" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3 text-sm text-muted">
+                    {section.cards.length > 0 && (
+                      <>
+                        {tr("Inga ärenden matchar filtret.")}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuery("");
+                            setEpicFilter("");
+                            setPersonFilter(new Set());
+                          }}
+                          className="inline-flex h-[30px] items-center rounded-md border border-line bg-surface px-2.5 text-sm font-medium text-ink hover:bg-subtle"
+                        >
+                          {tr("Rensa filter")}
+                        </button>
+                      </>
+                    )}
                     {section.cards.length > 0
-                      ? tr("Inga ärenden matchar filtret.")
+                      ? null
                       : section.kind === "closed"
                         ? tr("Inga avslutade ärenden än.")
                         : section.kind === "backlog"
@@ -297,6 +382,8 @@ export function ProjectTasks({
                       editing={editing}
                       open={openId === t.id}
                       onOpen={() => setOpenId(t.id)}
+                      selected={selected.has(t.id)}
+                      onSelect={(range) => select(t.id, range)}
                       lead={
                         section.kind !== "closed" ? (
                           <GripVertical size={14} className="shrink-0 text-line-strong opacity-0 group-hover:opacity-100" aria-hidden />

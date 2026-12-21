@@ -9,6 +9,7 @@ import { holidayName, isWorkday } from "@/lib/holidays";
 import { DatePicker } from "@/components/DatePicker";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
+import { OPEN_ABSENCE } from "@/lib/dockEvents";
 
 const KINDS: { value: AbsenceKind; hint: string }[] = [
   { value: "semester", hint: "Betald semester" },
@@ -27,6 +28,12 @@ const dayText = (n: number, tr: Tr) => tr(n === 1 ? "{n} dag" : "{n} dagar", { n
 export function AbsenceRequest({ todayISO, dailyHours, vacation }: { todayISO: string; dailyHours: number; vacation: VacationBalance | null }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
+  // Det tomma läget under Ansökningar kan öppna panelen (openAbsence i lib/dockEvents)
+  useEffect(() => {
+    const onAsk = () => setOpen(true);
+    window.addEventListener(OPEN_ABSENCE, onAsk);
+    return () => window.removeEventListener(OPEN_ABSENCE, onAsk);
+  }, []);
   return (
     <>
       <button

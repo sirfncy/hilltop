@@ -21,6 +21,11 @@ export type PanelStart = {
   /** Förvalt projekt/ärende, t.ex. från ett förslag */
   projectId?: string;
   taskId?: string;
+  /** Redan tolkat från snabbfältet (QuickTimeField) */
+  subprojectId?: string;
+  hours?: number;
+  comment?: string;
+  workTypeId?: string;
 };
 
 /** Sidopanel för att lägga till eller ändra tid. */
@@ -52,12 +57,12 @@ export function TimeEntryPanel({
   const [projectId, setProjectId] = useState(editing?.project_id ?? start.projectId ?? singleProject?.id ?? "");
   const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
   const [subprojectId, setSubprojectId] = useState(
-    editing?.subproject_id ?? (singleProject?.subprojects.length === 1 ? singleProject.subprojects[0].id : ""),
+    editing?.subproject_id ?? start.subprojectId ?? (singleProject?.subprojects.length === 1 ? singleProject.subprojects[0].id : ""),
   );
-  const [time, setTime] = useState(editing ? hoursText(editing.hours) : "");
+  const [time, setTime] = useState(editing ? hoursText(editing.hours) : start.hours != null ? hoursText(start.hours) : "");
   // Kalenderns rubrik (t.ex. "Odd Hill / Bovän") står kvar som kommentar, så att tiden kan ändras utan att skriva något
-  const [comment, setComment] = useState(editing?.description ?? "");
-  const [workTypeId, setWorkTypeId] = useState(editing?.work_type_id ?? defaultWorkTypeId ?? "");
+  const [comment, setComment] = useState(editing?.description ?? start.comment ?? "");
+  const [workTypeId, setWorkTypeId] = useState(editing?.work_type_id ?? start.workTypeId ?? defaultWorkTypeId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const panel = useRef<HTMLElement>(null);

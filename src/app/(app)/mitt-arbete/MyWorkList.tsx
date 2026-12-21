@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/EmptyState";
+import { openCreate } from "@/lib/dockEvents";
 import { Notice } from "@/components/Notice";
 import { TaskColumnsHeader, TaskList, TaskRow } from "@/components/TaskTable";
 import { TaskPanel } from "@/components/LazyPanels";
@@ -31,11 +33,13 @@ export function MyWorkList({
     {
       title: tr("Att göra"),
       empty: tr("Inget på brädet just nu."),
+      action: { label: tr("Skapa ärende"), onClick: openCreate },
       rows: all.filter((c) => c.on_board).sort(byDue),
     },
     {
       title: tr("Senare"),
       empty: tr("Inget planerat för senare."),
+      action: undefined,
       rows: all.filter((c) => !c.on_board).sort(byDue),
     },
   ];
@@ -50,7 +54,7 @@ export function MyWorkList({
               {s.title} <span className="font-normal text-muted">({s.rows.length})</span>
             </h2>
             {s.rows.length === 0 ? (
-              <p className="rounded-xl border border-line bg-surface px-5 py-3 text-sm text-muted">{s.empty}</p>
+              <EmptyState action={s.action}>{s.empty}</EmptyState>
             ) : (
               <TaskList>
                 <li><TaskColumnsHeader /></li>

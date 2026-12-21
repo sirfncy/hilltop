@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useTra
 import { seenThisSession, setInboxUnread } from "@/lib/inboxUnreadStore";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, Video, X } from "lucide-react";
+import { ArrowRight, Loader2, AtSign, Baby, Bell, Cake, CalendarOff, CalendarClock, CalendarPlus, ListPlus, CalendarX, CalendarCheck, Check, CheckCheck, Clock, ExternalLink, Mail, MessageSquare, Pencil, Trash2, Palmtree, SquareCheckBig, Video, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
@@ -369,6 +369,13 @@ function CaughtUp({ locale }: { locale: Locale }) {
       </span>
       <h2 className="text-xl font-medium text-ink">{t(locale, "Du är helt ikapp")}</h2>
       <p className="mt-1.5 text-base text-ink-2">{t(locale, "Inget nytt just nu. Nya notiser, mejl och inbjudningar dyker upp här.")}</p>
+      <Link
+        href="/mitt-arbete"
+        className="mt-6 inline-flex h-[38px] items-center gap-1.5 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-subtle"
+      >
+        {t(locale, "Gå till Mitt arbete")}
+        <ArrowRight size={15} aria-hidden />
+      </Link>
     </div>
   );
 }

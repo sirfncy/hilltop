@@ -1,5 +1,6 @@
 "use client";
 
+import { OPEN_CREATE } from "@/lib/dockEvents";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
@@ -103,8 +104,14 @@ export function CreateMenu({
       e.preventDefault();
       setOpen(true);
     };
+    // Tomma lägen kan be om dialogen (openCreate i lib/dockEvents)
+    const onAsk = () => setOpen(true);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_CREATE, onAsk);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_CREATE, onAsk);
+    };
   }, [shortcut]);
 
   // Projekt, personer och epics hämtas först när dialogen öppnas

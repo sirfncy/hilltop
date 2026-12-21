@@ -84,7 +84,7 @@ function Cell({ className, children }: { className: string; children: React.Reac
 
 // Kolumnerna hämtas en gång per projekt och återanvänds av alla rader
 const columnCache = new Map<string, Promise<StatusColumn[]>>();
-const loadColumns = (projectId: string) => {
+export const loadColumns = (projectId: string) => {
   let p = columnCache.get(projectId);
   if (!p) {
     p = getProjectColumns(projectId).catch(() => {
@@ -233,7 +233,13 @@ export function TaskRow({
   lead,
   trail,
   drag,
+  selected = false,
+  onSelect,
 }: {
+  /** Markerad tillsammans med andra (Cmd/Ctrl- eller Skift-klick) */
+  selected?: boolean;
+  /** Finns = raden går att markera. range = Skift-klick (allt mellan förra och den här) */
+  onSelect?: (range: boolean) => void;
   card: BoardCard & { project_name?: string };
   editing: TaskEditing;
   open: boolean;
@@ -256,7 +262,13 @@ export function TaskRow({
       tabIndex={0}
       data-task-nav
       aria-label={`${t.key ?? ""} ${t.title}. ${tr("Öppna")}`}
-      onClick={onOpen}
+      data-selected={selected || undefined}
+      onClick={(e) => {
+        if (onSelect && (e.metaKey || e.ctrlKey || e.shiftKey)) {
+          e.preventDefault();
+          onSelect(e.shiftKey);
+        } else onOpen();
+      }}
       onContextMenu={onContextMenu}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -275,7 +287,7 @@ export function TaskRow({
       }}
       onDragEnd={drag?.onDragEnd}
       className={`group flex cursor-pointer items-center gap-2.5 py-2.5 pr-3 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none sm:gap-3 sm:py-2 sm:pr-4 ${lead ? "pl-2" : "pl-4 sm:pl-5"} ${
-        open ? "bg-subtle" : ""
+        selected ? "bg-primary-soft/60 shadow-[inset_3px_0_0_var(--color-primary)] hover:bg-primary-soft/80" : open ? "bg-subtle" : ""
       } ${drag?.dragging ? "opacity-40" : ""}`}
     >
       {lead}

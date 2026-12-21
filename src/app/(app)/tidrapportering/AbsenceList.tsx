@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/EmptyState";
+import { openAbsence } from "@/lib/dockEvents";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Baby, CalendarOff, Check, HeartPulse, Palmtree, Thermometer, X, type LucideIcon } from "lucide-react";
@@ -154,7 +156,7 @@ export function AbsenceList({
 function Requests({ items, todayISO }: { items: Absence[]; todayISO: string }) {
   const tr = useT();
   if (items.length === 0)
-    return <p className="rounded-xl border border-line bg-surface px-4 py-5 text-center text-sm text-muted">{tr("Inga ansökningar än.")}</p>;
+    return <EmptyState action={{ label: tr("Ansök om frånvaro"), onClick: openAbsence }}>{tr("Inga ansökningar än.")}</EmptyState>;
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
       {items.map((a) => (

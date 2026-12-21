@@ -394,9 +394,18 @@ html.lift-dragging, html.lift-dragging * { cursor: grabbing !important; user-sel
 .drag-ghost[data-settling] .drag-ghost-card { transform: none; box-shadow: var(--shadow-card); }
 @keyframes drag-lift { from { transform: none; box-shadow: var(--shadow-card); } }
 
+/* Rutan som växer från ett ärende till sidopanelen (components/PanelGrow.tsx) */
+.panel-grow { position: fixed; z-index: 49; pointer-events: none; background: var(--color-surface); box-shadow: var(--shadow-float); opacity: 0; }
+
+/* Förhandsvisningen av ett ärende (components/TaskPeek.tsx) */
+.task-peek { animation: fade-in 120ms ease-out; }
+
 /* Ångra-raden glider upp underifrån */
 .undo-bar { translate: -50% 0; animation: undo-bar-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes undo-bar-in { from { opacity: 0; translate: -50% 12px; } }
+
+/* Markerar man flera ärenden samtidigt som ångra-raden syns, flyttar ångra-raden upp ett steg */
+body:has(.selection-bar) .undo-bar:not(.selection-bar) { bottom: 9.5rem; }
 
 /* Luckan där det man drar hamnar: grannarna makar på sig. Intill originalet (som redan står kvar
    nedtonat på sin plats) visas ingen lucka. */
