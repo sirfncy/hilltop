@@ -71,3 +71,14 @@ export function restartDesktopApp() {
 export const WINDOWS_DOWNLOAD: { version: string; href: string } | null = { version: "0.4.0", href: "/download/Hilltop-Setup.exe" };
 
 export const MAC_DOWNLOAD: { version: string; href: string } | null = { version: "0.4.0", href: "/download/Hilltop.dmg" };
+
+/**
+ * Det lilla fönstret vid menyraden (app/snabbtid): "close" gömmer det, "saved" säger till huvudfönstret
+ * att tid har sparats (så att menyradens timmar uppdateras), "resize" anpassar höjden efter innehållet.
+ */
+export function quickWindow(action: "close" | "saved"): void;
+export function quickWindow(action: "resize", height: number): void;
+export function quickWindow(action: "close" | "saved" | "resize", height?: number) {
+  if (action === "resize") invoke("quick_resize", { height });
+  else invoke(action === "close" ? "quick_close" : "quick_saved", {});
+}

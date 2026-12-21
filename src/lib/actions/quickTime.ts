@@ -15,7 +15,7 @@ export type QuickTimeOptions = {
   suggestions: TimeSuggestion[];
   workTypes: WorkType[];
   defaultWorkTypeId: string | null;
-  /** Veckans dagar (mån–sön) med redan registrerade timmar – visas i rutan i skrivbordsappen */
+  /** Veckans dagar (mån–sön) med redan registrerade timmar – visas i skrivbordsappens fönster vid menyraden */
   week: { iso: string; hours: number }[];
 };
 

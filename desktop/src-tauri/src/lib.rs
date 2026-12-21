@@ -6,17 +6,18 @@
 //! - appen → sidan: tangenttryck (samma kortkommandon som i webben: C, T, /, ?, G+bokstav) och
 //!   window.__HILLTOP_UPDATE__ när en ny version väntar
 //! - sidan → appen: kommandona remember_page, notify och set_today (src/lib/desktop.ts i webben)
+//! - det lilla fönstret vid menyraden ("quick", visar /snabbtid) → appen: quick_close, quick_saved, quick_resize
 //! - "Starta om" och Google-inloggning: sidan går till en adress som appen fångar
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu, SubmenuBuilder};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -52,7 +53,8 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)));
 
     builder
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // Det lilla fönstret vid menyraden placeras under ikonen varje gång – dess läge sparas inte
+        .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&["quick"]).build())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
@@ -66,7 +68,7 @@ pub fn run() {
                     if shortcut.matches(GLOBAL_MODS, Code::KeyN) {
                         press(app, &["c"]);
                     } else if shortcut.matches(GLOBAL_MODS, Code::KeyT) {
-                        press(app, &["t"]);
+                        toggle_quick(app, false);
                     }
                 })
                 .build(),
@@ -74,15 +76,19 @@ pub fn run() {
         .manage(PendingUpdate::default())
         .manage(Downloads::default())
         .manage(LastPage::default())
-        .invoke_handler(tauri::generate_handler![remember_page, notify, set_today])
+        .manage(Quick::default())
+        .invoke_handler(tauri::generate_handler![remember_page, notify, set_today, quick_close, quick_saved, quick_resize])
         .on_menu_event(|app, event| on_menu(app, event.id().as_ref()))
         .on_window_event(|window, event| {
             // Stänger man fönstret göms det bara: notiser, menyraden och kortkommandon fortsätter
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
+            match event {
+                WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
                     api.prevent_close();
                     let _ = window.hide();
                 }
+                // Det lilla fönstret vid menyraden försvinner när man klickar någon annanstans
+                WindowEvent::Focused(false) if window.label() == "quick" => hide_quick(window.app_handle()),
+                _ => {}
             }
         })
         .setup(|app| {
@@ -91,6 +97,8 @@ pub fn run() {
             handle.set_menu(build_menu(&handle)?)?;
             build_window(&handle)?;
             build_tray(&handle)?;
+            // Skapas gömt redan nu, så att det visas direkt vid första klicket
+            let _ = build_quick(&handle);
 
             for code in [Code::KeyN, Code::KeyT] {
                 let _ = app.global_shortcut().register(Shortcut::new(Some(GLOBAL_MODS), code));
@@ -455,6 +463,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         "autostart" => toggle_autostart(app),
         "new_task" => press(app, &["c"]),
         "add_time" => press(app, &["t"]),
+        "quick_time" => show_quick(app),
         "search" => {
             show_main(app);
             run_script(app, "window.dispatchEvent(new Event('hilltop:open-search'));");
@@ -516,7 +525,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             &item(app, "open", "Öppna Hilltop", None)?,
             &PredefinedMenuItem::separator(app)?,
             &item(app, "new_task", "Nytt ärende", Some("Alt+CmdOrCtrl+N"))?,
-            &item(app, "add_time", "Lägg till tid", Some("Alt+CmdOrCtrl+T"))?,
+            &item(app, "quick_time", "Lägg till tid", Some("Alt+CmdOrCtrl+T"))?,
             &item(app, "go_inbox", "Inbox", None)?,
             &PredefinedMenuItem::separator(app)?,
             &today,
@@ -528,7 +537,13 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
         .tooltip("Hilltop")
         .menu(&menu)
-        .show_menu_on_left_click(true)
+        // Vänsterklick visar det lilla fönstret för tid, högerklick menyn
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                toggle_quick(tray.app_handle(), true);
+            }
+        })
         .build(app)?;
     app.manage(TodayItem(today));
     Ok(())
@@ -547,6 +562,169 @@ fn set_today(app: AppHandle, label: String, detail: String) {
     }
     #[cfg(not(target_os = "macos"))]
     let _ = label;
+}
+
+// ---------------------------------------------------------------- lilla fönstret vid menyraden
+
+/// Bredden på det lilla fönstret (kortet på sidan plus luften runt om för skuggan)
+const QUICK_WIDTH: f64 = 424.0;
+
+/// När det lilla fönstret senast gömdes – ett klick på ikonen direkt efter ska inte visa det igen
+#[derive(Default)]
+struct Quick(Mutex<Option<Instant>>);
+
+fn quick_url() -> Url {
+    format!("{HOME}/snabbtid").parse().expect("ogiltig adress")
+}
+
+fn quick_window(app: &AppHandle) -> Option<WebviewWindow> {
+    app.get_webview_window("quick")
+}
+
+/// Ett litet fönster utan ram som visar /snabbtid: snabbfältet för tid, veckans timmar och totalen.
+/// Det är genomskinligt – sidan ritar själv kortet med rundade hörn och skugga.
+fn build_quick(app: &AppHandle) -> tauri::Result<()> {
+    let nav = app.clone();
+    WebviewWindowBuilder::new(app, "quick", WebviewUrl::External(quick_url()))
+        .title("Lägg till tid")
+        .inner_size(QUICK_WIDTH, 380.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .always_on_top(true)
+        .visible_on_all_workspaces(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .on_navigation(move |url| {
+            if (is_ours(url) && url.path() == "/snabbtid") || matches!(url.scheme(), "about" | "blob" | "data") {
+                return true;
+            }
+            // Allt annat hör hemma i det stora fönstret. Skickas man till inloggningen (inte inloggad)
+            // medan det lilla fönstret syns, visas det stora fönstret i stället.
+            if is_ours(url) && url.path().starts_with("/login") {
+                let app = nav.clone();
+                tauri::async_runtime::spawn(async move {
+                    if quick_window(&app).is_some_and(|w| w.is_visible().unwrap_or(false)) {
+                        hide_quick(&app);
+                        show_main(&app);
+                    }
+                });
+            }
+            false
+        })
+        .build()?;
+    Ok(())
+}
+
+/// Visar det lilla fönstret under ikonen i menyraden (på Windows: ovanför ikonen i aktivitetsfältet)
+fn show_quick(app: &AppHandle) {
+    let Some(window) = quick_window(app) else { return };
+    place_quick(app, &window, None);
+    if window.url().map(|url| url.path() != "/snabbtid").unwrap_or(true) {
+        // Sidan laddades aldrig (t.ex. inte inloggad när appen startade): försök igen
+        let _ = window.navigate(quick_url());
+    } else {
+        // Färska timmar, tomt formulär och markören i snabbfältet
+        let _ = window.eval("window.__hilltopQuickShown && window.__hilltopQuickShown();");
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+fn hide_quick(app: &AppHandle) {
+    let Some(window) = quick_window(app) else { return };
+    if !window.is_visible().unwrap_or(false) {
+        return;
+    }
+    let _ = window.hide();
+    if let Some(quick) = app.try_state::<Quick>() {
+        if let Ok(mut hidden) = quick.0.lock() {
+            *hidden = Some(Instant::now());
+        }
+    }
+}
+
+/// Visar fönstret om det är gömt, gömmer det om det syns. `from_tray`: klicket på ikonen tar först
+/// fokus från fönstret (som då göms) – då ska samma klick inte visa det igen.
+fn toggle_quick(app: &AppHandle, from_tray: bool) {
+    if quick_window(app).is_some_and(|w| w.is_visible().unwrap_or(false)) {
+        return hide_quick(app);
+    }
+    if from_tray {
+        let just_hidden = app
+            .try_state::<Quick>()
+            .and_then(|quick| quick.0.lock().ok().and_then(|hidden| *hidden))
+            .is_some_and(|at| at.elapsed() < Duration::from_millis(400));
+        if just_hidden {
+            return;
+        }
+    }
+    show_quick(app);
+}
+
+/// Ställer fönstret mitt under ikonen i menyraden, inom skärmen. Ligger ikonen på skärmens nedre
+/// halva (Windows aktivitetsfält) ställs fönstret ovanför. `height` (punkter) = höjden fönstret
+/// just fått; annars används den det har.
+fn place_quick(app: &AppHandle, window: &WebviewWindow, height: Option<f64>) {
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let width = QUICK_WIDTH * scale;
+    let height = match height {
+        Some(h) => h * scale,
+        None => window.outer_size().map(|s| s.height as f64).unwrap_or(380.0 * scale),
+    };
+    let icon = app.tray_by_id("main").and_then(|tray| tray.rect().ok().flatten()).map(|rect| {
+        let at = rect.position.to_physical::<f64>(scale);
+        let size = rect.size.to_physical::<f64>(scale);
+        (at.x, at.y, size.width, size.height)
+    });
+    let monitor = icon
+        .and_then(|(x, y, w, h)| app.monitor_from_point(x + w / 2.0, y + h / 2.0).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let Some(monitor) = monitor else { return };
+    let (left, top) = (monitor.position().x as f64, monitor.position().y as f64);
+    let (right, bottom) = (left + monitor.size().width as f64, top + monitor.size().height as f64);
+    let margin = 4.0 * scale;
+
+    // Utan ikonens läge: uppe till höger, under menyraden
+    let (ix, iy, iw, ih) = icon.unwrap_or((right - width / 2.0 - margin, top, 0.0, 28.0 * scale));
+    let x = (ix + iw / 2.0 - width / 2.0).min(right - width - margin).max(left + margin);
+    let below = iy + ih / 2.0 < (top + bottom) / 2.0;
+    let y = if below { iy + ih } else { (iy - height).max(top + margin) };
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Krysset, Avbryt och Esc i det lilla fönstret
+#[tauri::command]
+fn quick_close(app: AppHandle) {
+    hide_quick(&app);
+}
+
+/// Tid sparades i det lilla fönstret: det stora fönstret får veta det, så att dagens timmar i
+/// menyraden (och konfettin när veckan är klar) hänger med
+#[tauri::command]
+fn quick_saved(app: AppHandle) {
+    run_script(&app, "window.dispatchEvent(new CustomEvent('hilltop:time-saved', { detail: {} }));");
+}
+
+/// Sidan berättar hur högt innehållet är (fälten kan fällas ut), så att fönstret är precis så högt
+#[tauri::command]
+fn quick_resize(app: AppHandle, height: f64) {
+    let Some(window) = quick_window(&app) else { return };
+    if !height.is_finite() {
+        return;
+    }
+    // Aldrig högre än skärmen (minus menyrad och lite luft) – då rullar formuläret i fönstret i stället
+    let screen = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .map(|m| m.size().height as f64 / m.scale_factor() - 90.0)
+        .unwrap_or(700.0);
+    let height = height.clamp(160.0, screen.clamp(400.0, 900.0));
+    let _ = window.set_size(LogicalSize::new(QUICK_WIDTH, height));
+    place_quick(&app, &window, Some(height));
 }
 
 // ---------------------------------------------------------------- uppdateringar

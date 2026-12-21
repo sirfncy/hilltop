@@ -3,9 +3,7 @@
 import { notifyTimeSaved } from "@/lib/timeSaved";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
 import { ChevronDown, MessageSquare, Plus, Trash2, X, Zap } from "lucide-react";
-import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { parseQuickTime } from "@/lib/quickTime";
 import { fmtHours } from "@/lib/format";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -39,8 +37,9 @@ export type QuickWeekDay = { iso: string; hours: number };
  * Lägg till eller ändra tid. Överst finns snabbfältet: skriv allt på en rad ("1,5h hmh design kontroll av filmer")
  * så fylls fälten under i medan du skriver. Enter sparar.
  *
- * Visas som sidopanel, eller – med `box` – som en ruta mitt på skärmen (skrivbordsappens kortkommando):
- * där syns snabbfältet och veckan först, och de vanliga fälten fälls ut med en knapp.
+ * Visas som sidopanel, eller – med `box` – som hela innehållet i skrivbordsappens lilla fönster vid
+ * menyraden (app/snabbtid): där syns snabbfältet och veckan först, de vanliga fälten fälls ut med en knapp,
+ * och fönstret står kvar efter att tiden sparats.
  */
 export function TimeEntryPanel({
   projects,
@@ -52,7 +51,7 @@ export function TimeEntryPanel({
   onSaved,
   box,
 }: {
-  /** Finns = visa som ruta mitt på skärmen med veckan, i stället för sidopanel */
+  /** Finns = fyll hela fönstret och visa veckan (skrivbordsappens fönster vid menyraden), i stället för sidopanel */
   box?: { week: QuickWeekDay[]; todayISO: string };
   projects: ProjectWithTasks[];
   suggestions: TimeSuggestion[];
@@ -66,7 +65,8 @@ export function TimeEntryPanel({
 }) {
   const tr = useT();
   const locale = useLocale();
-  const { close: onClose, closing } = useSlideoverClose(onCloseProp);
+  const { close: slideClose, closing } = useSlideoverClose(onCloseProp);
+  const onClose = box ? onCloseProp : slideClose;
   const editing = start.entry;
   const [date, setDate] = useState(start.date);
   const singleProject = projects.length === 1 ? projects[0] : null;
@@ -160,7 +160,7 @@ export function TimeEntryPanel({
       if (res.error) return setError(res.error);
       notifyTimeSaved(date);
       onSaved?.();
-      onClose();
+      if (!box) onClose(); // fönstret vid menyraden står kvar, redo för nästa rad
     });
   };
 
@@ -208,14 +208,11 @@ export function TimeEntryPanel({
 
         {!editing && (
           <div>
-            <label htmlFor="quick-time" className="flex items-baseline justify-between gap-3 text-xs text-ink-2">
-              {tr("Skriv allt på en rad")}
-              <span className="truncate text-muted">{tr("t.ex. 1,5h kund design vad du gjorde")}</span>
-            </label>
-            <span className="relative mt-1 block">
+            <span className="relative block">
               <Zap size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" aria-hidden />
               <input
                 id="quick-time"
+                aria-label={tr("Snabbregistrera tid")}
                 ref={quickInput}
                 value={quick}
                 onChange={(e) => typeQuick(e.target.value)}
@@ -249,36 +246,6 @@ export function TimeEntryPanel({
                 {tr("Fyll i fälten i stället")}
               </button>
             )}
-          </div>
-        )}
-
-        {box && (
-          <div className="rounded-lg border border-line bg-subtle/40 p-2">
-            <ol className="grid grid-cols-7 gap-1">
-              {box.week.map((d) => {
-                const day = new Date(`${d.iso}T12:00`);
-                const selected = d.iso === date;
-                return (
-                  <li key={d.iso}>
-                    <button
-                      type="button"
-                      onClick={() => setDate(d.iso)}
-                      aria-pressed={selected}
-                      className={`flex w-full flex-col items-center gap-0.5 rounded-md px-1 py-1.5 transition-colors ${selected ? "bg-primary text-on-primary" : "hover:bg-subtle"}`}
-                    >
-                      <span className={`text-[11px] first-letter:uppercase ${selected ? "" : d.iso === box.todayISO ? "font-semibold text-primary" : "text-muted"}`}>
-                        {day.toLocaleDateString(dateLocale(locale), { weekday: "short" }).replace(".", "")}
-                      </span>
-                      <span className={`text-sm tabular-nums ${selected ? "font-semibold" : d.hours ? "font-medium text-ink" : "text-muted"}`}>{d.hours ? fmtHours(d.hours).replace(" h", "") : "–"}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            <p className="mt-2 flex items-center justify-between border-t border-line px-1.5 pt-2 text-xs text-ink-2">
-              <span>{tr("Totalt den här veckan")}</span>
-              <span className="text-sm font-semibold tabular-nums text-ink">{fmtHours(weekTotal)}</span>
-            </p>
           </div>
         )}
 
@@ -425,6 +392,38 @@ export function TimeEntryPanel({
         )}
       </fieldset>
 
+      {box && (
+        <div className="px-6 pb-5">
+          <div className="rounded-lg border border-line bg-subtle/40 p-2">
+            <ol className="grid grid-cols-7 gap-1">
+              {box.week.map((d) => {
+                const day = new Date(`${d.iso}T12:00`);
+                const selected = d.iso === date;
+                return (
+                  <li key={d.iso}>
+                    <button
+                      type="button"
+                      onClick={() => setDate(d.iso)}
+                      aria-pressed={selected}
+                      className={`flex w-full flex-col items-center gap-0.5 rounded-md px-1 py-1.5 transition-colors ${selected ? "bg-primary text-on-primary" : "hover:bg-subtle"}`}
+                    >
+                      <span className={`text-[11px] first-letter:uppercase ${selected ? "" : d.iso === box.todayISO ? "font-semibold text-primary" : "text-muted"}`}>
+                        {day.toLocaleDateString(dateLocale(locale), { weekday: "short" }).replace(".", "")}
+                      </span>
+                      <span className={`text-sm tabular-nums ${selected ? "font-semibold" : d.hours ? "font-medium text-ink" : "text-muted"}`}>{d.hours ? fmtHours(d.hours).replace(" h", "") : "–"}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="mt-2 flex items-center justify-between border-t border-line px-1.5 pt-2 text-xs text-ink-2">
+              <span>{tr("Totalt den här veckan")}</span>
+              <span className="text-sm font-semibold tabular-nums text-ink">{fmtHours(weekTotal)}</span>
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center gap-2 border-t border-line px-6 py-4">
         {editing && !locked && (
           <button
@@ -457,32 +456,20 @@ export function TimeEntryPanel({
     </>
   );
 
-  if (box) return <BoxShell onClose={onClose}>{content}</BoxShell>;
+  if (box)
+    return (
+      <div
+        className="flex min-h-0 flex-1 flex-col bg-surface text-left"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onCloseProp();
+        }}
+      >
+        {content}
+      </div>
+    );
   return (
     <Slideover onClose={onClose} closing={closing} labelledBy="time-entry-title" width={420} panelRef={panel}>
       {content}
     </Slideover>
-  );
-}
-
-/** Rutan mitt på skärmen (i stället för sidopanelen): mörkläggning, Esc och fokus som stannar i rutan. */
-function BoxShell({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useFocusTrap(ref, onClose, "container");
-  return createPortal(
-    <>
-      <div className="fade-in fixed inset-0 z-[60] bg-scrim/20" onClick={onClose} aria-hidden />
-      <div
-        ref={ref}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="time-entry-title"
-        className="dialog fixed left-1/2 top-[12vh] z-[61] flex max-h-[80vh] w-[calc(100vw-2rem)] max-w-[460px] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left shadow-float outline-none"
-      >
-        {children}
-      </div>
-    </>,
-    document.body,
   );
 }

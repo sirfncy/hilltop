@@ -13,7 +13,6 @@ import { SearchMenu } from "./SearchMenu";
 import { NotesPanel } from "./NotesPanel";
 import { useLocale, useT } from "./LocaleProvider";
 import { TimeEntryPanel } from "./LazyPanels";
-import { isDesktopApp } from "@/lib/desktop";
 import { discardTaskTimer, getMyTimers, pauseTaskTimer, startTaskTimer, stopTaskTimer } from "@/lib/actions/tasks";
 import { getQuickTimeOptions, type QuickTimeOptions } from "@/lib/actions/quickTime";
 import { OPEN_NOTE, TIMERS_CHANGED, notifyTimersChanged } from "@/lib/dockEvents";
@@ -290,8 +289,6 @@ function TimeButton() {
   const [options, setOptions] = useState<QuickTimeOptions | null>(null);
   const [loading, setLoading] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
-  // Skrivbordsappens kortkommando öppnar en ruta mitt på skärmen i stället för sidopanelen
-  const [asBox, setAsBox] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
@@ -358,9 +355,8 @@ function TimeButton() {
     return () => clearTimeout(id);
   }, [refreshOptions]);
 
-  const openPanel = useCallback(async (box = false) => {
+  const openPanel = useCallback(async () => {
     setMenuOpen(false);
-    setAsBox(box);
     if (optionsRef.current) {
       setPanelOpen(true);
       void refreshOptions().catch(() => {});
@@ -382,7 +378,7 @@ function TimeButton() {
     const onKey = (e: KeyboardEvent) => {
       if (!bareKey(e, "t")) return;
       e.preventDefault();
-      void openPanel(isDesktopApp());
+      void openPanel();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -481,7 +477,6 @@ function TimeButton() {
             workTypes={options.workTypes}
             defaultWorkTypeId={options.defaultWorkTypeId}
             start={{ date: options.todayISO }}
-            box={asBox ? { week: options.week, todayISO: options.todayISO } : undefined}
             onClose={closePanel}
             onSaved={onSaved}
           />,
