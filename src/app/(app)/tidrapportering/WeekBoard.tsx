@@ -313,7 +313,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
         )}
         {/* Kund och projekt i samma lista: klickar man på en kund med flera projekt vecklas de ut */}
         {(needsProject || subprojects.length > 1) && (
-          <div className="w-52 shrink-0">
+          <div className="w-40 shrink-0">
             <CustomerSelect
               projects={needsProject ? projects : projects.filter((pr) => pr.id === projectId)}
               projectId={effectiveProjectId ?? ""}
@@ -327,7 +327,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
             />
           </div>
         )}
-        <label className="flex h-8 w-16 shrink-0 items-center gap-1 rounded-md border border-line px-2 focus-within:border-primary">
+        <label className="flex h-8 w-14 shrink-0 items-center gap-1 rounded-md border border-line px-2 focus-within:border-primary">
           <input
             value={hours}
             autoFocus={autoFocusHours}

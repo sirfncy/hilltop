@@ -1,7 +1,8 @@
 /**
  * Timpris och budget för projekt och subprojekt. Kolumnerna går inte att läsa direkt – databasen lämnar
- * bara ut dem via project_money/subproject_money, som aldrig svarar kunder. Svaret följer samma regler
- * som att se projektet (admin eller medlem), så resultatet blir detsamma som förut för personalen.
+ * bara ut dem via project_money/subproject_money, som aldrig svarar kunder. Beloppen ges bara till admin
+ * och projektledare (kundens egen, eller rollen projektledare hos en kund man är med i). Övrig personal
+ * får null – utom timpriset 0, som bara säger att tiden inte debiteras ("Ej deb.").
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
