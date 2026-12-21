@@ -113,7 +113,7 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
         role="dialog"
         aria-modal="true"
         aria-label={tr("Fråga Hilltop")}
-        className="dialog fixed left-1/2 top-1/2 z-[70] flex max-h-[min(44rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+        className="dialog fixed left-1/2 top-1/2 z-[70] flex max-h-[min(44rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
       >
         <form
           onSubmit={(e) => {
