@@ -1,14 +1,15 @@
 /**
  * Tolkar en rad som "1,5h hmh design kontroll av filmer" till tid, kund, arbetstyp och kommentar.
  * Tid kan stå först eller sist. Därefter läses kund (kod eller namn), delprojekt, ärendenyckel och
- * arbetstyp i valfri ordning från början av raden – resten blir kommentaren.
+ * arbetstyp i valfri ordning från början av raden – resten blir kommentaren. Är resten början på orden
+ * i precis ett öppet ärendes titel hos kunden ("prova" → "Prova göra ankarlänkar") länkas ärendet i stället.
  */
 export type QuickProject = {
   id: string;
   name: string;
   code: string | null;
   subprojects: { id: string; name: string }[];
-  tasks: { id: string; key: string | null; title: string }[];
+  tasks: { id: string; key: string | null; title: string; done?: boolean }[];
 };
 export type QuickWorkType = { id: string; key: string; name: string };
 
@@ -154,6 +155,21 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
     if (!out.subprojectId && project.subprojects.length === 1) out.subprojectId = project.subprojects[0].id;
   }
   out.comment = tokens.join(" ");
+
+  // Resten känns igen som ett ärende hos kunden: varje ord är början på ett ord i titeln, och bara
+  // ett öppet ärende stämmer. Då länkas ärendet och texten behövs inte som kommentar.
+  if (project && !out.taskId && tokens.length && tokens.join("").length >= 3) {
+    const words = (title: string) => norm(title).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const hits = project.tasks.filter((t) => {
+      if (t.done) return false;
+      const title = words(t.title);
+      return tokens.every((token) => title.some((w) => w.startsWith(norm(token))));
+    });
+    if (hits.length === 1) {
+      out.taskId = hits[0].id;
+      out.comment = "";
+    }
+  }
   return out;
 }
 

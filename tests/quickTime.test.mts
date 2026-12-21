@@ -78,3 +78,25 @@ test("saknas något är raden inte klar", () => {
   assert.equal(quickTimeComplete(parse("1,1h hmh skisser"), projects), false);
   assert.equal(quickTimeComplete(parse("1h hmh"), projects), false);
 });
+
+test("resten av raden som stämmer med ett ärendes titel länkar ärendet", () => {
+  const hund = [
+    {
+      id: "h", name: "Hund Med Henrik", code: "HUN", subprojects: [],
+      tasks: [
+        { id: "a", key: "HUN-1", title: "Prova göra ankarlänkar i en PDF" },
+        { id: "b", key: "HUN-2", title: "Ny startsida" },
+        { id: "c", key: "HUN-3", title: "Prova gammal design", done: true },
+      ],
+    },
+  ];
+  const p = (s: string) => parseQuickTime(s, hund, workTypes);
+  assert.deepEqual([p("1h hund prova").taskId, p("1h hund prova").comment], ["a", ""]);
+  assert.equal(p("1h hund ankar pdf").taskId, "a");
+  // Ord som inte finns i titeln: vanlig kommentar
+  assert.deepEqual([p("1h hund prova nya typsnitt").taskId, p("1h hund prova nya typsnitt").comment], [null, "prova nya typsnitt"]);
+  // Stämmer flera ärenden väljs inget
+  assert.equal(parseQuickTime("1h hund prova", [{ ...hund[0], tasks: hund[0].tasks.map((t) => ({ ...t, done: false })) }], workTypes).taskId, null);
+  // För kort för att gissa på
+  assert.equal(p("1h hund ny").taskId, null);
+});
