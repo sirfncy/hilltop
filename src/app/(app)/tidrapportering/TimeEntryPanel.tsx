@@ -399,7 +399,7 @@ export function TimeEntryPanel({
     <>
     {/* Medan en post ändras visas bara den: veckan och de andra posterna kommer tillbaka när du sparar eller avbryter */}
     {!editing && weekBox}
-    <header className="flex flex-wrap items-center gap-y-2.5 border-b border-line px-6 py-3">
+    <header className={`flex flex-wrap items-center gap-y-2.5 px-6 ${box ? "pb-0 pt-4" : "border-b border-line py-3"}`}>
       <div>
         <h2 id="time-entry-title" className="font-display text-lg font-medium">
           {editing ? tr("Ändra tid") : tr("Lägg till tid")}
@@ -435,7 +435,7 @@ export function TimeEntryPanel({
         save();
       }}
     >
-      <fieldset ref={fields} disabled={locked} className="flex-1 space-y-5 px-6 py-5">
+      <fieldset ref={fields} disabled={locked} className={`flex-1 space-y-5 px-6 pb-5 ${box ? "pt-4" : "pt-5"}`}>
         {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden ligger på en godkänd faktura och är låst. Prata med kundens projektledare om något behöver ändras.")}</p>}
 
         {!expanded && (
