@@ -296,7 +296,7 @@ export function TaskRow({
       {lead}
       {!hideKey && (
         <span className={TASK_COL.key}>
-          {t.key && <span data-task-peek={t.key} className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
+          {t.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 sm:flex-nowrap">

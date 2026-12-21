@@ -701,7 +701,7 @@ function TaskCard({
       />
       <div className="min-w-0" title={task.title}>
         <div className={`leading-snug ${short ? "truncate" : ""} ${done ? "line-through" : "font-medium"}`}>
-          {task.key && !task.is_event && <span data-task-peek={task.key} className="mr-1 font-normal text-muted">{task.key}</span>}
+          {task.key && !task.is_event && <span className="mr-1 font-normal text-muted">{task.key}</span>}
           {task.title}
         </div>
         {timed && !short && task.start_at && (

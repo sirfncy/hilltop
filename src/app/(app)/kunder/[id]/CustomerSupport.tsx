@@ -140,13 +140,13 @@ function Row({ ticket: t, onOpen }: { ticket: SupportTicket; onOpen: () => void 
           onClick={onOpen}
           className={`block w-full truncate text-left text-sm font-medium after:absolute after:inset-0 ${t.status === "done" ? "text-muted line-through decoration-muted" : ""}`}
         >
-          {t.key && <span data-task-peek={t.key} className="mr-2 font-normal text-muted">{t.key}</span>}
+          {t.key && <span className="mr-2 font-normal text-muted">{t.key}</span>}
           {t.title}
         </button>
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
           {t.support.reporter_name && <span className="text-ink-2">{t.support.reporter_name}</span>}
           {t.support.reporter_name && <span aria-hidden>·</span>}
-          {t.key && <span data-task-peek={t.key} className="tabular-nums">{t.key}</span>}
+          {t.key && <span className="tabular-nums">{t.key}</span>}
           {t.key && <span aria-hidden>·</span>}
           <SupportTypeChip type={t.support.type} className="text-xs" />
           <span aria-hidden>·</span>

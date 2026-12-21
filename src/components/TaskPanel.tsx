@@ -4,7 +4,7 @@ import { notifyTimeSaved } from "@/lib/timeSaved";
 import { notifyTimersChanged } from "@/lib/dockEvents";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowDownUp, Bell, BellRing, Check, ChevronDown, CornerLeftUp, FileText, History, Link2, KanbanSquare, Pause, Paperclip, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
+import { ArrowDownUp, Bell, BellRing, Check, ChevronDown, CornerLeftUp, FileText, Link2, KanbanSquare, Pause, Paperclip, Pencil, Play, Plus, Timer, Trash2, X } from "lucide-react";
 import {
   addComment,
   discardTaskTimer,
@@ -121,17 +121,6 @@ export function TaskPanel({
   // Vad plus-menyn håller på att lägga till (deluppgift, checklista, länk …)
   const [adding, setAdding] = useState<AddKind | null>(null);
   const [newestFirst, setNewestFirst] = useState(false);
-  // Historiken visas mellan kommentarerna (som i Linear) – går att dölja, valet sparas i webbläsaren
-  const [showHistory, setShowHistory] = useState(true);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (localStorage.getItem("arende-historik") === "av") setShowHistory(false);
-  }, []);
-  const toggleHistory = () =>
-    setShowHistory((v) => {
-      localStorage.setItem("arende-historik", v ? "av" : "pa");
-      return !v;
-    });
   const scrollToNew = useRef(false);
   // Snabbregistrering av tid direkt på kortet (ersätter stapeln med ett fält + spara)
   const [quickEntry, setQuickEntry] = useState(false);
@@ -453,22 +442,11 @@ export function TaskPanel({
                   <h3 className="text-sm font-medium text-ink">
                     {tr("Kommentarer")} {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
                   </h3>
-                  {detail && !customerView && (
-                    <button
-                      type="button"
-                      onClick={toggleHistory}
-                      aria-pressed={showHistory}
-                      className={`ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs hover:bg-subtle hover:text-ink ${showHistory ? "text-ink-2" : "text-muted"}`}
-                    >
-                      <History size={12} aria-hidden />
-                      {showHistory ? tr("Dölj historik") : tr("Visa historik")}
-                    </button>
-                  )}
-                  {detail && detail.comments.length + (showHistory && !customerView ? detail.history.length : 0) > 1 && (
+                  {detail && (detail.comments.length > 1 || (!customerView && detail.history.length > 0)) && (
                     <button
                       type="button"
                       onClick={() => setNewestFirst((v) => !v)}
-                      className={`${customerView ? "ml-auto" : ""} inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink`}
+                      className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
                     >
                       <ArrowDownUp size={12} aria-hidden />
                       {newestFirst ? tr("Senaste först") : tr("Senaste sist")}
@@ -483,11 +461,11 @@ export function TaskPanel({
                       ? tr("Ärendet kunde inte hämtas. Stäng panelen och försök igen.")
                       : tr("Kommentarer finns när Supabase är kopplat.")}
                   </p>
-                ) : detail.comments.length === 0 && !(showHistory && !customerView) ? (
-                  <p className="mt-3 text-sm text-muted">{tr("Inga kommentarer än.")}</p>
+                ) : detail.comments.length === 0 ? (
+                  <p className="mt-3 rounded-xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">{tr("Inga kommentarer än.")}</p>
                 ) : (
                   <ol className="mt-3 space-y-3">
-                    {activityOf(detail, showHistory && !customerView, newestFirst).map((item) =>
+                    {activityOf(detail, "comments", newestFirst).map((item) =>
                       item.kind === "created" ? (
                         <HistoryLine key="created" who={detail.created_by_name} text={tr("skapade ärendet")} at={item.at} />
                       ) : item.kind === "event" ? (
@@ -557,6 +535,22 @@ export function TaskPanel({
                   </ol>
                 )}
               </section>
+
+              {detail && !customerView && (
+                // Historiken har en egen rubrik och ligger alltid under kommentarerna. Den börjar med att ärendet skapades.
+                <section className="mt-8">
+                  <h3 className="text-sm font-medium text-ink">{tr("Historik")}</h3>
+                  <ol className="mt-3 space-y-2">
+                    {activityOf(detail, "history", newestFirst).map((item) =>
+                      item.kind === "created" ? (
+                        <HistoryLine key="created" who={detail.created_by_name} text={tr("skapade ärendet")} at={item.at} />
+                      ) : item.kind === "event" ? (
+                        <HistoryLine key={`e${item.event.id}`} who={item.event.actor_name} text={describeEvent(item.event, tr, locale)} at={item.at} />
+                      ) : null,
+                    )}
+                  </ol>
+                </section>
+              )}
             </div>
 
             {detail && (
@@ -1334,13 +1328,12 @@ type Activity =
   | { kind: "event"; at: string; event: TaskDetail["history"][number] }
   | { kind: "created"; at: string };
 
-/** Kommentarer och (valfritt) historik i tidsordning. Historiken börjar med att ärendet skapades. */
-function activityOf(detail: TaskDetail, withHistory: boolean, newestFirst: boolean): Activity[] {
-  const list: Activity[] = detail.comments.map((comment) => ({ kind: "comment", at: comment.created_at, comment }));
-  if (withHistory) {
-    list.push({ kind: "created", at: detail.created_at });
-    for (const event of detail.history) list.push({ kind: "event", at: event.created_at, event });
-  }
+/** Kommentarerna eller historiken i tidsordning. Historiken börjar med att ärendet skapades. */
+function activityOf(detail: TaskDetail, part: "comments" | "history", newestFirst: boolean): Activity[] {
+  const list: Activity[] =
+    part === "comments"
+      ? detail.comments.map((comment) => ({ kind: "comment", at: comment.created_at, comment }))
+      : [{ kind: "created", at: detail.created_at }, ...detail.history.map((event): Activity => ({ kind: "event", at: event.created_at, event }))];
   list.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.kind === "created" ? -1 : b.kind === "created" ? 1 : 0));
   return newestFirst ? list.reverse() : list;
 }

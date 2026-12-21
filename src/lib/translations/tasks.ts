@@ -20,6 +20,7 @@ export const tasks: Record<string, string> = {
   "Starta klocka": "Start timer",
   "Tiden kan sparas när en minut har gått.": "The time can be saved after one minute.",
   "Sparas som närmaste kvart, minst 15 min.": "Saved to the nearest quarter hour, at least 15 min.",
+  "Historik": "History",
   "Starta klockan": "Start the clock",
   "t.ex. 1,5": "e.g. 1.5",
   "Pausa klockan": "Pause the clock",

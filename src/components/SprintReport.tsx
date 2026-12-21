@@ -148,7 +148,7 @@ function TaskGroup({ title, tasks, empty }: { title: string; tasks: SprintReport
             const over = t.estimate != null && t.spent > t.estimate;
             return (
               <li key={t.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm">
-                {t.key && <span data-task-peek={t.key} className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
+                {t.key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
                 <span className="min-w-0 flex-1 truncate">{t.title}</span>
                 <span title={t.assignee ?? tr("Ingen tilldelad")}>
                   <Avatar name={t.assignee} />

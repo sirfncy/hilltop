@@ -601,7 +601,7 @@ function Card({
         {card.title}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-          {card.key && <span data-task-peek={card.key} className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
+          {card.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
           {card.ai_generated && <AiBadge />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
           {card.estimate_hours != null && (
@@ -851,7 +851,7 @@ function ImportTask({
               .map((t) => (
                 <li key={t.id}>
                   <button type="button" onClick={() => pick(t)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle">
-                    {t.key && <span data-task-peek={t.key} className="shrink-0 text-xs text-muted">{t.key}</span>}
+                    {t.key && <span className="shrink-0 text-xs text-muted">{t.key}</span>}
                     <span className="min-w-0 flex-1 truncate">{t.title}</span>
                     {t.hours > 0 && <span className="shrink-0 text-xs text-muted">{formatHours(t.hours)}</span>}
                   </button>

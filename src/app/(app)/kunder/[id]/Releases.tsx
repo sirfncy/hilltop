@@ -272,7 +272,7 @@ function ReleaseDetails({ release, free, run, claude }: { release: Release; free
           <ul className="mt-1 divide-y divide-line rounded-lg border border-line">
             {release.tasks.map((t) => (
               <li key={t.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                {t.key && <span data-task-peek={t.key} className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
+                {t.key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{t.key}</span>}
                 <span className={`min-w-0 flex-1 truncate ${t.status === "done" ? "text-muted line-through" : ""}`}>{t.title}</span>
                 {t.code && <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${CODE_STATUS_TONE[t.code]}`}>{tr(CODE_STATUS_LABEL[t.code])}</span>}
                 <span className="shrink-0 text-xs text-muted">{tr(TASK_STATUS[t.status])}</span>
@@ -483,7 +483,7 @@ function NewReleasePanel({
                       <li key={t.id}>
                         <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-subtle">
                           <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} className="accent-primary" />
-                          {t.key && <span data-task-peek={t.key} className="w-14 shrink-0 text-xs text-muted">{t.key}</span>}
+                          {t.key && <span className="w-14 shrink-0 text-xs text-muted">{t.key}</span>}
                           <span className="min-w-0 flex-1 truncate">{t.title}</span>
                           <span className="shrink-0 text-xs text-muted">{tr(TASK_STATUS[t.status])}</span>
                         </label>

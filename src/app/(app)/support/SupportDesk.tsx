@@ -402,7 +402,7 @@ function TicketRow({
     <li className={`${ROW} group relative py-3 transition-colors hover:bg-subtle`}>
       <PriorityIcon priority={t.priority} />
       <button type="button" onClick={onOpen} className="min-w-0 text-left text-sm after:absolute after:inset-0 md:truncate">
-        {t.key && <span data-task-peek={t.key} className="block text-xs text-muted md:mr-2 md:inline md:text-sm">{t.key}</span>}
+        {t.key && <span className="block text-xs text-muted md:mr-2 md:inline md:text-sm">{t.key}</span>}
         <span className="line-clamp-2 break-words font-medium md:inline">{t.title}</span>
         {/* Mobil: tiden står under titeln i stället för i en egen kolumn */}
         <span className="mt-1.5 block sm:hidden">

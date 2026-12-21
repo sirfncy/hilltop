@@ -421,7 +421,7 @@ function TaskPicker({
               onMouseEnter={() => setActive(i)}
               className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${i === active ? "bg-subtle" : ""}`}
             >
-              {t.key && <span data-task-peek={t.key} className="shrink-0 text-xs text-muted">{t.key}</span>}
+              {t.key && <span className="shrink-0 text-xs text-muted">{t.key}</span>}
               <span className="truncate">{t.title}</span>
             </button>
           </li>
