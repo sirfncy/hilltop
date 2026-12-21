@@ -259,6 +259,8 @@ export function ProjectTasks({
                 </div>
               )}
 
+              {/* En tom backlog visar ingen ruta – bara medan man drar, så att det syns var man kan släppa */}
+              {!(section.kind === "backlog" && section.cards.length === 0 && !dragId) && (
               <ul
                 data-dropzone="true"
                 className={`mt-2 divide-y divide-line rounded-xl border bg-surface ${
@@ -273,7 +275,7 @@ export function ProjectTasks({
                       : section.kind === "closed"
                         ? tr("Inga avslutade ärenden än.")
                         : section.kind === "backlog"
-                          ? tr("Backloggen är tom. Skriv ett ärende ovan och tryck Enter.")
+                          ? tr("Släpp här")
                           : tr("Dra hit ärenden från backloggen.")}
                   </li>
                 )}
@@ -320,6 +322,7 @@ export function ProjectTasks({
                   </li>
                 ))}
               </ul>
+              )}
             </section>
           );
         })}

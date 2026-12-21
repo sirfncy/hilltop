@@ -166,13 +166,20 @@ function install() {
       if (to) d.ghost.style.transform = `translate3d(${to.left - d.origin.left}px, ${to.top - d.origin.top}px, 0)`;
       d.ghost.style.opacity = "0";
       setTimeout(() => d.ghost.remove(), 240);
-      // När kortet har landat pulserar dess kant två gånger (.drop-pulse i globals.css)
+      // När kortet har landat pulserar dess kant två gånger (.drop-pulse i globals.css). Pulsen ritas i ett
+      // eget lager över sidan, så att varken kolumner eller listramar klipper den.
       if (landed) {
         setTimeout(() => {
-          landed.classList.remove("drop-pulse");
-          void (landed as HTMLElement).offsetWidth; // startar om animationen om man släpper samma kort igen
-          landed.classList.add("drop-pulse");
-          landed.addEventListener("animationend", () => landed.classList.remove("drop-pulse"), { once: true });
+          if (!landed.isConnected) return;
+          const r = landed.getBoundingClientRect();
+          const ring = document.createElement("div");
+          ring.className = "drop-pulse";
+          ring.setAttribute("aria-hidden", "true");
+          const radius = parseFloat(getComputedStyle(landed).borderTopLeftRadius) || 8;
+          Object.assign(ring.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, borderRadius: `${radius}px` });
+          ring.addEventListener("animationend", () => ring.remove(), { once: true });
+          setTimeout(() => ring.remove(), 2000);
+          document.body.append(ring);
         }, 160);
       }
     };

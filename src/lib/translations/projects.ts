@@ -31,7 +31,7 @@ export const projects: Record<string, string> = {
   "Avmarkera alla": "Deselect all",
   "Avslutade": "Completed",
   "Backlog": "Backlog",
-  "Backloggen är tom. Skriv ett ärende ovan och tryck Enter.": "The backlog is empty. Type a task above and press Enter.",
+  "Släpp här": "Drop here",
   "Bara admin kan bjuda in.": "Only admins can invite.",
   "Bara admin kan dra tillbaka inbjudningar.": "Only admins can revoke invitations.",
   "Bara admin kan hantera användare.": "Only admins can manage users.",
