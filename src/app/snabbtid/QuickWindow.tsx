@@ -49,7 +49,9 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
     const fit = () => {
       const form = el.querySelector("form");
       const hidden = form ? form.scrollHeight - form.clientHeight : 0;
-      quickWindow("resize", Math.ceil(el.getBoundingClientRect().height + hidden));
+      // En öppen väljare under en tagg (Kund, Tid …) ska också få plats i fönstret
+      const menu = document.querySelector("[data-chip-menu]")?.getBoundingClientRect().bottom ?? 0;
+      quickWindow("resize", Math.ceil(Math.max(el.getBoundingClientRect().height + hidden, menu + 12)));
     };
     const observer = new ResizeObserver(fit);
     observer.observe(el);
@@ -60,7 +62,7 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
       watch();
       fit();
     });
-    mutations.observe(el, { childList: true, subtree: true });
+    mutations.observe(document.body, { childList: true, subtree: true });
     fit();
     return () => {
       observer.disconnect();

@@ -4,7 +4,7 @@ import { notifyTimeSaved } from "@/lib/timeSaved";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ChevronDown, Plus, Trash2, X, Zap } from "lucide-react";
+import { Plus, SlidersHorizontal, Trash2, X, Zap } from "lucide-react";
 import { parseQuickTime } from "@/lib/quickTime";
 import { fmtHours } from "@/lib/format";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -16,6 +16,8 @@ import type { WorkType } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
+
+type Field = "time" | "project" | "subproject" | "task" | "workType" | "comment";
 
 export type PanelStart = {
   date: string;
@@ -87,29 +89,54 @@ export function TimeEntryPanel({
   // Det som gällde när panelen öppnades: dit går fälten tillbaka när snabbfältet töms
   const [base] = useState({ projectId, taskId, subprojectId, time, comment, workTypeId });
 
+  // Fält man själv valt via en tagg: dem rör snabbfältet inte längre
+  const [pinned, setPinned] = useState<ReadonlySet<Field>>(new Set());
+  const [menu, setMenu] = useState<{ field: Field; anchor: HTMLElement } | null>(null);
+
   /** Snabbfältet fyller i fälten under medan man skriver. */
   const typeQuick = (text: string) => {
     setQuick(text);
     setError(null);
-    if (!text.trim()) {
-      setProjectId(base.projectId);
-      setTaskId(base.taskId);
-      setSubprojectId(base.subprojectId);
-      setTime(base.time);
-      setComment(base.comment);
-      setWorkTypeId(base.workTypeId);
-      return;
-    }
-    const q = parseQuickTime(text, projects, workTypes);
-    const nextProject = q.projectId ?? base.projectId;
+    const free = (field: Field) => !pinned.has(field);
+    const q = text.trim() ? parseQuickTime(text, projects, workTypes) : null;
+    // Kunden styr ärende och projekt: är kunden vald för hand gäller den
+    const nextProject = free("project") ? (q?.projectId ?? base.projectId) : projectId;
+    const sameAsBase = nextProject === base.projectId;
     const only = projects.find((p) => p.id === nextProject)?.subprojects;
-    setProjectId(nextProject);
-    setTaskId(q.taskId ?? (nextProject === base.projectId ? base.taskId : ""));
-    setSubprojectId(q.subprojectId ?? (nextProject === base.projectId ? base.subprojectId : only?.length === 1 ? only[0].id : ""));
-    setTime(q.hours != null ? hoursText(q.hours) : base.time);
-    setComment(q.comment || base.comment);
-    setWorkTypeId(q.workTypeId ?? base.workTypeId);
+    if (free("project")) setProjectId(nextProject);
+    if (free("task")) setTaskId(q?.taskId ?? (sameAsBase ? base.taskId : ""));
+    if (free("subproject")) setSubprojectId(q?.subprojectId ?? (sameAsBase ? base.subprojectId : only?.length === 1 ? only[0].id : ""));
+    if (free("time")) setTime(q?.hours != null ? hoursText(q.hours) : base.time);
+    if (free("comment")) setComment(q?.comment || base.comment);
+    if (free("workType")) setWorkTypeId(q?.workTypeId ?? base.workTypeId);
   };
+
+  /** Ett val i en tagg: gäller tills dialogen stängs, vad man än skriver i snabbfältet. */
+  const pick = (field: Field, value: string) => {
+    setPinned((prev) => {
+      const next = new Set(prev).add(field);
+      // Ny kund: ärende och projekt hör till den gamla och får väljas (eller tolkas) på nytt
+      if (field === "project" && value !== projectId) {
+        next.delete("task");
+        next.delete("subproject");
+      }
+      return next;
+    });
+    setError(null);
+    if (field === "project") {
+      if (value !== projectId) {
+        const subs = projects.find((p) => p.id === value)?.subprojects ?? [];
+        setTaskId("");
+        setSubprojectId(subs.length === 1 ? subs[0].id : "");
+      }
+      setProjectId(value);
+    } else if (field === "subproject") setSubprojectId(value);
+    else if (field === "task") setTaskId(value);
+    else if (field === "workType") setWorkTypeId(value);
+    else if (field === "time") setTime(value);
+    else setComment(value);
+  };
+  const closeMenu = () => setMenu(null);
 
   const project = projects.find((p) => p.id === projectId);
   // En sparad post kan gälla ett gammalt, klart ärende som inte längre finns i listan – visa det ändå
@@ -161,12 +188,77 @@ export function TimeEntryPanel({
 
   const workType = workTypes.find((w) => w.id === workTypeId);
   const task = tasks.find((t) => t.id === taskId);
-  const chip = (label: string, value: string | null | undefined) => (
-    <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs ${value ? "border-primary-200 bg-primary-soft/50 text-ink" : "border-dashed border-line-strong text-muted"}`}>
+  const chip = (field: Field, label: string, value: string | null | undefined) => (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={menu?.field === field}
+      onClick={(e) => {
+        const anchor = e.currentTarget;
+        setMenu((m) => (m?.field === field ? null : { field, anchor }));
+      }}
+      className={`inline-flex h-[26px] items-center gap-1 rounded-md border px-2 text-xs transition-colors hover:border-primary ${value ? "border-primary-200 bg-primary-soft/50 text-ink" : "border-dashed border-line-strong text-muted hover:text-ink"}`}
+    >
       <span className="text-muted">{label}</span>
       {value && <span className="max-w-48 truncate font-medium">{value}</span>}
-    </span>
+    </button>
   );
+  const enterCloses = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      closeMenu();
+    }
+  };
+  const menuBody = () => {
+    if (!menu) return null;
+    const choose = (field: Field) => (value: string) => {
+      pick(field, value);
+      closeMenu();
+    };
+    switch (menu.field) {
+      case "time":
+        return (
+          <div className="p-2" onKeyDown={enterCloses}>
+            <HoursField value={time} onChange={(t) => pick("time", t)} requireQuarters className="w-28" />
+          </div>
+        );
+      case "comment":
+        return (
+          <textarea
+            rows={3}
+            value={comment}
+            onChange={(e) => pick("comment", e.target.value)}
+            onKeyDown={enterCloses}
+            placeholder={tr("Vad gjorde du?")}
+            aria-label={tr("Kommentar")}
+            className="block w-full resize-none rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        );
+      case "project":
+        return <PickList value={projectId} onPick={choose("project")} options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.code ?? undefined }))} />;
+      case "subproject":
+        return <PickList value={subprojectId} onPick={choose("subproject")} options={subprojects.map((sp) => ({ value: sp.id, label: sp.name }))} />;
+      case "task":
+        return (
+          <PickList
+            value={taskId}
+            onPick={choose("task")}
+            options={[
+              { value: "", label: tr("Inget särskilt ärende") },
+              ...tasks.map((t) => ({ value: t.id, label: t.done ? tr("{title} (klar)", { title: t.title }) : t.title, hint: t.key ?? undefined })),
+            ]}
+          />
+        );
+      case "workType":
+        return (
+          <PickList
+            value={workTypeId}
+            onPick={choose("workType")}
+            options={[{ value: "", label: tr("Ingen särskild") }, ...workTypes.map((w) => ({ value: w.id, label: tr(w.name) }))]}
+          />
+        );
+    }
+  };
   const weekTotal = box?.week.reduce((sum, d) => sum + d.hours, 0) ?? 0;
 
   const content = (
@@ -195,43 +287,51 @@ export function TimeEntryPanel({
 
         {!editing && (
           <div>
-            <span className="relative block">
-              <Zap size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" aria-hidden />
-              <input
-                id="quick-time"
-                aria-label={tr("Snabbregistrera tid")}
-                ref={quickInput}
-                value={quick}
-                onChange={(e) => typeQuick(e.target.value)}
-                autoComplete="off"
-                className="h-[42px] w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 outline-none transition-colors focus:border-primary"
-              />
-            </span>
+            <div className="flex gap-2">
+              <span className="relative block min-w-0 flex-1">
+                <Zap size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" aria-hidden />
+                <input
+                  id="quick-time"
+                  aria-label={tr("Snabbregistrera tid")}
+                  ref={quickInput}
+                  value={quick}
+                  onChange={(e) => typeQuick(e.target.value)}
+                  autoComplete="off"
+                  className="h-[42px] w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 outline-none transition-colors focus:border-primary"
+                />
+              </span>
+              <button
+                type="button"
+                onClick={() => setExpanded((open) => !open)}
+                aria-expanded={expanded}
+                aria-label={expanded ? tr("Dölj fälten") : tr("Visa alla fält")}
+                title={expanded ? tr("Dölj fälten") : tr("Visa alla fält")}
+                className={`inline-flex size-[42px] shrink-0 items-center justify-center rounded-lg border transition-colors ${expanded ? "border-primary bg-primary-soft text-primary" : "border-line-strong text-ink-2 hover:bg-subtle hover:text-ink"}`}
+              >
+                <SlidersHorizontal size={17} aria-hidden />
+              </button>
+            </div>
             {!expanded && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-live="polite">
-                {chip(tr("Tid"), hours != null ? fmtHours(hours) : null)}
-                {chip(tr("Kund"), project?.name)}
-                {subprojects.length > 1 && chip(tr("Projekt"), subprojects.find((sp) => sp.id === subprojectId)?.name)}
-                {task && chip(tr("Ärende"), task.key ?? task.title)}
-                {workType && chip(tr("Arbetstyp"), tr(workType.name))}
-                {chip(tr("Kommentar"), comment.trim() || null)}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {chip("time", tr("Tid"), hours != null ? fmtHours(hours) : null)}
+                {chip("project", tr("Kund"), project?.name)}
+                {subprojects.length > 1 && chip("subproject", tr("Projekt"), subprojects.find((sp) => sp.id === subprojectId)?.name)}
+                {tasks.length > 0 && chip("task", tr("Ärende"), task ? (task.key ?? task.title) : null)}
+                {chip("workType", tr("Arbetstyp"), workType ? tr(workType.name) : null)}
+                {chip("comment", tr("Kommentar"), comment.trim() || null)}
               </div>
             )}
-            {expanded ? (
+            {menu && !expanded && (
+              <ChipMenu anchor={menu.anchor} label={tr("Ändra")} onClose={closeMenu}>
+                {menuBody()}
+              </ChipMenu>
+            )}
+            {expanded && (
               <div className="mt-5 flex items-center gap-3 text-xs text-muted" role="separator">
                 <span className="h-px flex-1 bg-line" />
                 {tr("eller fyll i fälten")}
                 <span className="h-px flex-1 bg-line" />
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setExpanded(true)}
-                className="mt-3 inline-flex h-[34px] items-center gap-1.5 rounded-md border border-line px-3 text-sm text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
-              >
-                <ChevronDown size={15} aria-hidden />
-                {tr("Fyll i fälten i stället")}
-              </button>
             )}
           </div>
         )}
@@ -452,5 +552,82 @@ function CenterDialog({ onClose, children }: { onClose: () => void; children: Re
       </div>
     </>,
     document.body,
+  );
+}
+
+/**
+ * Liten ruta under en tagg (Tid, Kund …) där man väljer eller skriver värdet. Ligger direkt i <body>,
+ * så att den inte klipps av dialogrutan. Esc och klick utanför stänger bara den här rutan.
+ */
+function ChipMenu({ anchor, label, onClose, children }: { anchor: HTMLElement; label: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref, onClose);
+  const [at] = useState(() => {
+    const r = anchor.getBoundingClientRect();
+    return { left: Math.max(8, Math.min(r.left, window.innerWidth - 288 - 8)), top: r.bottom + 6 };
+  });
+  useEffect(() => {
+    const down = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (!ref.current?.contains(target) && !anchor.contains(target)) onClose();
+    };
+    document.addEventListener("mousedown", down);
+    return () => document.removeEventListener("mousedown", down);
+  }, [anchor, onClose]);
+  return createPortal(
+    <div
+      ref={ref}
+      data-chip-menu
+      role="dialog"
+      aria-label={label}
+      style={at}
+      className="dialog fixed z-[80] w-72 rounded-xl border border-line bg-surface p-1.5 text-left shadow-float"
+    >
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+/** Lista att välja ur i en tagg. Långa listor får ett sökfält; Enter väljer första träffen. */
+function PickList({ options, value, onPick }: { options: { value: string; label: string; hint?: string }[]; value: string; onPick: (value: string) => void }) {
+  const tr = useT();
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q ? options.filter((o) => `${o.hint ?? ""} ${o.label}`.toLowerCase().includes(q)) : options;
+  return (
+    <>
+      {options.length > 6 && (
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && shown[0]) {
+              e.preventDefault();
+              onPick(shown[0].value);
+            }
+          }}
+          placeholder={tr("Sök…")}
+          aria-label={tr("Sök…")}
+          className="mb-1 h-[34px] w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-primary"
+        />
+      )}
+      <ul className="max-h-52 overflow-y-auto">
+        {shown.map((o) => (
+          <li key={o.value}>
+            <button
+              type="button"
+              onClick={() => onPick(o.value)}
+              aria-current={o.value === value || undefined}
+              className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-subtle ${o.value === value ? "bg-primary-soft/60 font-medium text-ink" : "text-ink-2"}`}
+            >
+              {o.hint && <span className="shrink-0 text-xs font-medium text-muted">{o.hint}</span>}
+              <span className="truncate">{o.label}</span>
+            </button>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="px-2.5 py-1.5 text-sm text-muted">{tr("Inga träffar")}</li>}
+      </ul>
+    </>
   );
 }
