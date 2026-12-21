@@ -188,7 +188,6 @@ export function WeekBoard({
         <TimeEntryPanel
           key={`${panel.entry?.id ?? "ny"}-${panel.date}-${panel.taskId ?? ""}`}
           projects={projects}
-          suggestions={suggestions}
           workTypes={workTypes}
           defaultWorkTypeId={defaultWorkTypeId}
           start={panel}

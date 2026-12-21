@@ -6,7 +6,7 @@ import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { createSuggestedTask, getDaySummary } from "@/lib/actions/daySummary";
 import type { DaySummaryResult, SummaryNewTask } from "@/lib/daySummary";
-import type { ProjectWithTasks, TimeSuggestion } from "@/lib/data/time";
+import type { ProjectWithTasks } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
 import { clockInTz, shiftISODate } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
@@ -22,14 +22,12 @@ type Saved = DaySummaryResult & { at: number };
 export function ClaudeDay({
   todayISO,
   projects,
-  suggestions,
   workTypes,
   defaultWorkTypeId,
   locale,
 }: {
   todayISO: string;
   projects: ProjectWithTasks[];
-  suggestions: TimeSuggestion[];
   workTypes: WorkType[];
   defaultWorkTypeId: string | null;
   locale: Locale;
@@ -71,7 +69,6 @@ export function ClaudeDay({
         <TimeEntryPanel
           key={`${panel.date}-${panel.taskId ?? ""}`}
           projects={projects}
-          suggestions={suggestions}
           workTypes={workTypes}
           defaultWorkTypeId={defaultWorkTypeId}
           start={panel}

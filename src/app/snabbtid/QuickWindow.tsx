@@ -84,7 +84,6 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
       <TimeEntryPanel
         key={round}
         projects={options.projects}
-        suggestions={options.suggestions}
         workTypes={options.workTypes}
         defaultWorkTypeId={options.defaultWorkTypeId}
         start={{ date: options.todayISO }}

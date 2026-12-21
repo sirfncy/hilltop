@@ -473,7 +473,6 @@ function TimeButton() {
         createPortal(
           <TimeEntryPanel
             projects={options.projects}
-            suggestions={options.suggestions}
             workTypes={options.workTypes}
             defaultWorkTypeId={options.defaultWorkTypeId}
             start={{ date: options.todayISO }}

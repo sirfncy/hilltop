@@ -68,9 +68,9 @@ export function restartDesktopApp() {
  * Bygg en ny version i desktop/ (npm run build) och kopiera .dmg-filen hit när appen ändras.
  */
 /** Windows-appens nedladdning – sätts av desktop/release-windows.sh. null = ingen publicerad än. */
-export const WINDOWS_DOWNLOAD: { version: string; href: string } | null = { version: "0.4.0", href: "/download/Hilltop-Setup.exe" };
+export const WINDOWS_DOWNLOAD: { version: string; href: string } | null = { version: "0.5.0", href: "/download/Hilltop-Setup.exe" };
 
-export const MAC_DOWNLOAD: { version: string; href: string } | null = { version: "0.4.0", href: "/download/Hilltop.dmg" };
+export const MAC_DOWNLOAD: { version: string; href: string } | null = { version: "0.5.0", href: "/download/Hilltop.dmg" };
 
 /**
  * Det lilla fönstret vid menyraden (app/snabbtid): "close" gömmer det, "saved" säger till huvudfönstret

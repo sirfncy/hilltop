@@ -3,14 +3,14 @@
 import { notifyTimeSaved } from "@/lib/timeSaved";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ChevronDown, MessageSquare, Plus, Trash2, X, Zap } from "lucide-react";
+import { ChevronDown, Plus, Trash2, X, Zap } from "lucide-react";
 import { parseQuickTime } from "@/lib/quickTime";
 import { fmtHours } from "@/lib/format";
 import { SearchSelect } from "@/components/SearchSelect";
 import { CustomerSelect } from "./CustomerSelect";
 import { HoursField, hoursText, isQuarter, parseHours } from "@/components/HoursField";
 import { createTimeEntry, deleteTimeEntry, updateTimeEntry } from "@/lib/actions/planner";
-import type { ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
+import type { ProjectWithTasks, TimeEntry } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { useLocale, useT } from "@/components/LocaleProvider";
@@ -43,7 +43,6 @@ export type QuickWeekDay = { iso: string; hours: number };
  */
 export function TimeEntryPanel({
   projects,
-  suggestions,
   workTypes,
   defaultWorkTypeId,
   start,
@@ -54,7 +53,6 @@ export function TimeEntryPanel({
   /** Finns = fyll hela fönstret och visa veckan (skrivbordsappens fönster vid menyraden), i stället för sidopanel */
   box?: { week: QuickWeekDay[]; todayISO: string };
   projects: ProjectWithTasks[];
-  suggestions: TimeSuggestion[];
   workTypes: WorkType[];
   /** Förvald arbetstyp utifrån din arbetsroll */
   defaultWorkTypeId: string | null;
@@ -125,7 +123,6 @@ export function TimeEntryPanel({
   const hours = parseHours(time);
   const quarterOk = hours != null && hours > 0 && isQuarter(hours);
   const locked = Boolean(editing?.locked);
-  const daySuggestions = editing ? [] : suggestions.filter((s) => s.date === date);
   const weekday = new Date(`${date}T12:00`).toLocaleDateString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long" });
 
   useEffect(() => {
@@ -134,15 +131,6 @@ export function TimeEntryPanel({
     else if (projectId) hoursInput.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  /** Väljer projekt + ärende med ett klick (från förslag). */
-  const pick = (p: string, t: string) => {
-    if (p !== projectId) setSubprojectId("");
-    setProjectId(p);
-    setTaskId(t);
-    setError(null);
-    hoursInput.current?.focus();
-  };
 
   const save = () => {
     const fail = (message: string) => {
@@ -251,32 +239,6 @@ export function TimeEntryPanel({
 
         {expanded && (
         <>
-
-        {daySuggestions.length > 0 && (
-          <div>
-            <span className="block text-xs text-ink-2">{tr("Du kommenterade de här ärendena – har du jobbat med dem?")}</span>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {daySuggestions.map((s) => {
-                const active = taskId === s.task_id;
-                return (
-                  <button
-                    key={s.task_id}
-                    type="button"
-                    onClick={() => pick(s.project_id, s.task_id)}
-                    aria-pressed={active}
-                    className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm ${
-                      active ? "border-primary bg-primary-soft text-ink" : "border-dashed border-line-strong text-ink-2 hover:border-primary hover:text-ink"
-                    }`}
-                  >
-                    <MessageSquare size={13} className="shrink-0 text-muted" aria-hidden />
-                    {s.task_key && <span className="shrink-0 font-medium">{s.task_key}</span>}
-                    <span className="truncate">{s.task_title}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
         {!singleProject && (
           <div>

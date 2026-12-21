@@ -167,7 +167,6 @@ export const time: Record<string, string> = {
   "Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30.": "Write how long it took, e.g. 1.5 or 1:30.",
   "Ändra tid": "Edit time",
   "Tiden ligger på en godkänd faktura och är låst. Prata med kundens projektledare om något behöver ändras.": "The time is on an approved invoice and is locked. Talk to the customer's project manager if something needs changing.",
-  "Du kommenterade de här ärendena – har du jobbat med dem?": "You commented on these tasks – did you work on them?",
   "(valfritt)": "(optional)",
   "(krävs om kommentar saknas)": "(required unless there's a comment)",
   "(krävs om ärende saknas)": "(required unless there's a task)",

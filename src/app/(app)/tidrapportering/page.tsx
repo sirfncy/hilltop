@@ -146,7 +146,7 @@ async function renderTimeWeek({ vecka, ar }: { vecka: string | null; ar: string 
           <>
             {claudeOn && (
               <span className="mr-2">
-                <ClaudeDay todayISO={todayISO} projects={projects} suggestions={suggestions} workTypes={workTypes} defaultWorkTypeId={defaultWorkTypeId} locale={locale} />
+                <ClaudeDay todayISO={todayISO} projects={projects} workTypes={workTypes} defaultWorkTypeId={defaultWorkTypeId} locale={locale} />
               </span>
             )}
             <WeekNav prev={toISODate(addDays(weekStart, -7))} next={toISODate(addDays(weekStart, 7))} isCurrentWeek={isCurrentWeek} />
