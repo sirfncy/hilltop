@@ -166,6 +166,15 @@ function install() {
       if (to) d.ghost.style.transform = `translate3d(${to.left - d.origin.left}px, ${to.top - d.origin.top}px, 0)`;
       d.ghost.style.opacity = "0";
       setTimeout(() => d.ghost.remove(), 240);
+      // När kortet har landat pulserar dess kant två gånger (.drop-pulse i globals.css)
+      if (landed) {
+        setTimeout(() => {
+          landed.classList.remove("drop-pulse");
+          void (landed as HTMLElement).offsetWidth; // startar om animationen om man släpper samma kort igen
+          landed.classList.add("drop-pulse");
+          landed.addEventListener("animationend", () => landed.classList.remove("drop-pulse"), { once: true });
+        }, 160);
+      }
     };
     // Två bildrutor: då har sidan hunnit rita kortet på sin nya plats
     requestAnimationFrame(() => requestAnimationFrame(land));
