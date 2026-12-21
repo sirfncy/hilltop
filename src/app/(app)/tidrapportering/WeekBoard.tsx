@@ -81,14 +81,16 @@ export function WeekBoard({
                   type="button"
                   onClick={() => setSelectedISO(day.iso)}
                   aria-pressed={isSelected}
-                  aria-label={tr("{day} {date}", { day: day.name, date: day.label })}
-                  className={`flex w-full rounded-none flex-col items-center gap-2 px-1 py-4 text-center transition-colors sm:py-5 ${isSelected ? "bg-[color-mix(in_srgb,var(--color-primary)_16%,var(--color-surface))] shadow-[inset_0_-3px_0_var(--color-primary)]" : "hover:bg-subtle/70"}`}
+                  aria-label={`${tr("{day} {date}", { day: day.name, date: day.label })}${day.holiday ? `, ${tr(day.holiday)}` : ""}`}
+                  title={day.holiday ? tr(day.holiday) : undefined}
+                  // Röda dagar: svagt röd botten och röd text, så att de syns direkt i veckan
+                  className={`flex w-full rounded-none flex-col items-center gap-2 px-1 py-4 text-center transition-colors sm:py-5 ${isSelected ? "bg-[color-mix(in_srgb,var(--color-primary)_16%,var(--color-surface))] shadow-[inset_0_-3px_0_var(--color-primary)]" : day.holiday ? "bg-epic-red-bg/60 hover:bg-epic-red-bg" : "hover:bg-subtle/70"}`}
                 >
-                  <span className={`text-xs sm:text-sm ${isSelected ? "font-semibold text-primary" : "font-medium"} ${isSelected ? "" : day.holiday ? "text-epic-red-fg" : isToday ? "text-ink" : "text-ink-2"}`}>
+                  <span className={`text-xs sm:text-sm ${isSelected ? "font-semibold" : day.holiday ? "font-semibold" : "font-medium"} ${day.holiday ? "text-epic-red-fg" : isSelected ? "text-primary" : isToday ? "text-ink" : "text-ink-2"}`}>
                     {day.name.slice(0, 3)}
                   </span>
-                  <span className={`text-[11px] sm:text-xs ${isSelected ? "text-ink-2" : "text-muted"}`}>{day.label}</span>
-                  <span className={`flex h-1.5 w-full max-w-16 overflow-hidden rounded-full ${isSelected ? "bg-surface" : "bg-subtle"}`} aria-hidden>
+                  <span className={`text-[11px] sm:text-xs ${day.holiday ? "font-medium text-epic-red-fg" : isSelected ? "text-ink-2" : "text-muted"}`}>{day.label}</span>
+                  <span className={`flex h-1.5 w-full max-w-16 overflow-hidden rounded-full ${isSelected || day.holiday ? "bg-surface" : "bg-subtle"}`} aria-hidden>
                     <span className="bar-grow h-full bg-primary" style={{ width: `${Math.min(100, (day.total / dailyHours) * 100)}%` }} />
                     <span className="bar-grow h-full bg-line-strong" style={{ width: `${Math.min(100, ((day.awayHours + day.eveHours) / dailyHours) * 100)}%` }} />
                   </span>
