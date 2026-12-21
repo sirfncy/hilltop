@@ -48,6 +48,23 @@ const saveMode = (mode: Mode) => {
 };
 
 type Field = "time" | "project" | "subproject" | "task" | "workType" | "comment";
+type Values = { projectId: string; taskId: string; subprojectId: string; time: string; comment: string; workTypeId: string };
+
+/** Fältens värden utifrån texten i snabbfältet. Tom text = det som gällde från början. `fixedProject` = kunden är vald för hand. */
+function fromQuick(text: string, base: Values, projects: ProjectWithTasks[], workTypes: WorkType[], fixedProject?: string): Values {
+  const q = text.trim() ? parseQuickTime(text, projects, workTypes) : null;
+  const projectId = fixedProject ?? q?.projectId ?? base.projectId;
+  const sameAsBase = projectId === base.projectId;
+  const only = projects.find((p) => p.id === projectId)?.subprojects;
+  return {
+    projectId,
+    taskId: q?.taskId ?? (sameAsBase ? base.taskId : ""),
+    subprojectId: q?.subprojectId ?? (sameAsBase ? base.subprojectId : only?.length === 1 ? only[0].id : ""),
+    time: q?.hours != null ? hoursText(q.hours) : base.time,
+    comment: q?.comment || base.comment,
+    workTypeId: q?.workTypeId ?? base.workTypeId,
+  };
+}
 
 export type PanelStart = {
   date: string;
@@ -93,6 +110,10 @@ export function TimeEntryPanel({
     onEdit?: (entry: TimeEntry) => void;
     /** Posten som ändras togs bort */
     onRemoved?: () => void;
+    /** Det som stod i snabbfältet innan en post öppnades för ändring – läggs tillbaka när man är klar med den */
+    draft?: string;
+    /** Texten i snabbfältet ändrades */
+    onDraft?: (text: string) => void;
   };
   projects: ProjectWithTasks[];
   workTypes: WorkType[];
@@ -109,25 +130,32 @@ export function TimeEntryPanel({
   const editing = start.entry;
   const [date, setDate] = useState(start.date);
   const singleProject = projects.length === 1 ? projects[0] : null;
-  const [projectId, setProjectId] = useState(editing?.project_id ?? start.projectId ?? singleProject?.id ?? "");
-  const [taskId, setTaskId] = useState(editing?.task_id ?? start.taskId ?? "");
-  const [subprojectId, setSubprojectId] = useState(
-    editing?.subproject_id ?? start.subprojectId ?? (singleProject?.subprojects.length === 1 ? singleProject.subprojects[0].id : ""),
-  );
-  const [time, setTime] = useState(editing ? hoursText(editing.hours) : start.hours != null ? hoursText(start.hours) : "");
-  // Kalenderns rubrik (t.ex. "Odd Hill / Bovän") står kvar som kommentar, så att tiden kan ändras utan att skriva något
-  const [comment, setComment] = useState(editing?.description ?? start.comment ?? "");
-  const [workTypeId, setWorkTypeId] = useState(editing?.work_type_id ?? start.workTypeId ?? defaultWorkTypeId ?? "");
+  // Det som gällde när panelen öppnades: dit går fälten tillbaka när snabbfältet töms.
+  // Kalenderns rubrik (t.ex. "Odd Hill / Bovän") står kvar som kommentar, så att tiden kan ändras utan att skriva något.
+  const [base] = useState<Values>(() => ({
+    projectId: editing?.project_id ?? start.projectId ?? singleProject?.id ?? "",
+    taskId: editing?.task_id ?? start.taskId ?? "",
+    subprojectId: editing?.subproject_id ?? start.subprojectId ?? (singleProject?.subprojects.length === 1 ? singleProject.subprojects[0].id : ""),
+    time: editing ? hoursText(editing.hours) : start.hours != null ? hoursText(start.hours) : "",
+    comment: editing?.description ?? start.comment ?? "",
+    workTypeId: editing?.work_type_id ?? start.workTypeId ?? defaultWorkTypeId ?? "",
+  }));
+  // Tillbaka från en ändrad post i fönstret vid menyraden: det du hade skrivit i snabbfältet står kvar och är tolkat
+  const [first] = useState(() => ({ quick: (!editing && box?.draft) || "", values: !editing && box?.draft ? fromQuick(box.draft, base, projects, workTypes) : base }));
+  const [projectId, setProjectId] = useState(first.values.projectId);
+  const [taskId, setTaskId] = useState(first.values.taskId);
+  const [subprojectId, setSubprojectId] = useState(first.values.subprojectId);
+  const [time, setTime] = useState(first.values.time);
+  const [comment, setComment] = useState(first.values.comment);
+  const [workTypeId, setWorkTypeId] = useState(first.values.workTypeId);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const hoursInput = useRef<HTMLInputElement>(null);
   const quickInput = useRef<HTMLInputElement>(null);
-  const [quick, setQuick] = useState("");
+  const [quick, setQuick] = useState(first.quick);
   // Ny tid: Snabbt (en rad + taggar) eller Manuellt (fälten), det man valde senast. Ändra tid: alltid fälten.
   const mode = useSyncExternalStore<Mode>(subscribeMode, readMode, () => "quick");
   const expanded = Boolean(editing) || mode === "manual";
-  // Det som gällde när panelen öppnades: dit går fälten tillbaka när snabbfältet töms
-  const [base] = useState({ projectId, taskId, subprojectId, time, comment, workTypeId });
 
   // Fält man själv valt via en tagg: dem rör snabbfältet inte längre
   const [pinned, setPinned] = useState<ReadonlySet<Field>>(new Set());
@@ -136,19 +164,17 @@ export function TimeEntryPanel({
   /** Snabbfältet fyller i fälten under medan man skriver. */
   const typeQuick = (text: string) => {
     setQuick(text);
+    if (!editing) box?.onDraft?.(text);
     setError(null);
     const free = (field: Field) => !pinned.has(field);
-    const q = text.trim() ? parseQuickTime(text, projects, workTypes) : null;
     // Kunden styr ärende och projekt: är kunden vald för hand gäller den
-    const nextProject = free("project") ? (q?.projectId ?? base.projectId) : projectId;
-    const sameAsBase = nextProject === base.projectId;
-    const only = projects.find((p) => p.id === nextProject)?.subprojects;
-    if (free("project")) setProjectId(nextProject);
-    if (free("task")) setTaskId(q?.taskId ?? (sameAsBase ? base.taskId : ""));
-    if (free("subproject")) setSubprojectId(q?.subprojectId ?? (sameAsBase ? base.subprojectId : only?.length === 1 ? only[0].id : ""));
-    if (free("time")) setTime(q?.hours != null ? hoursText(q.hours) : base.time);
-    if (free("comment")) setComment(q?.comment || base.comment);
-    if (free("workType")) setWorkTypeId(q?.workTypeId ?? base.workTypeId);
+    const v = fromQuick(text, base, projects, workTypes, free("project") ? undefined : projectId);
+    if (free("project")) setProjectId(v.projectId);
+    if (free("task")) setTaskId(v.taskId);
+    if (free("subproject")) setSubprojectId(v.subprojectId);
+    if (free("time")) setTime(v.time);
+    if (free("comment")) setComment(v.comment);
+    if (free("workType")) setWorkTypeId(v.workTypeId);
   };
 
   /** Ett val i en tagg: gäller tills dialogen stängs, vad man än skriver i snabbfältet. */

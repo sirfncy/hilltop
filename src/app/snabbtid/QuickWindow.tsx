@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check } from "lucide-react";
 import { TimeEntryPanel } from "@/app/(app)/tidrapportering/TimeEntryPanel";
 import { getQuickTimeOptions, type QuickTimeOptions } from "@/lib/actions/quickTime";
@@ -26,6 +26,14 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
   // Vald dag i veckan, och posten som ändras (ingen = ny tid)
   const [day, setDay] = useState<string | null>(null);
   const [editing, setEditing] = useState<TimeEntry | null>(null);
+  // Det som står i snabbfältet: finns kvar när du öppnat en post och går tillbaka
+  const [draft, setDraft] = useState("");
+  // Valet Snabbt/Manuellt finns bara i webbläsaren: formuläret ritas först där, så att fel läge aldrig blinkar till
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const root = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
@@ -38,6 +46,7 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
   useEffect(() => {
     window.__hilltopQuickShown = () => {
       refresh();
+      setDraft("");
       setEditing(null);
       setDay(null);
       setRound((r) => r + 1);
@@ -89,10 +98,11 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
     setRound((r) => r + 1);
   }, [refresh]);
   const onSaved = useCallback(() => {
+    if (!editing) setDraft(""); // den nya raden är sparad
     changed();
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
-  }, [changed]);
+  }, [changed, editing]);
   const onDay = useCallback(
     (iso: string) => {
       setDay(iso);
@@ -114,16 +124,18 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
     // Fönstret är genomskinligt: kortet har rundade hörn och egen skugga, med luft runt om för skuggan
     <div ref={root} className="p-3">
       <div className="relative flex max-h-[calc(100vh-1.5rem)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float">
+      {mounted && (
       <TimeEntryPanel
         key={round}
         projects={options.projects}
         workTypes={options.workTypes}
         defaultWorkTypeId={options.defaultWorkTypeId}
         start={editing ? { date: editing.date, entry: editing } : { date }}
-        box={{ week: options.week, todayISO: options.todayISO, onDay, onEdit, onRemoved: changed }}
+        box={{ week: options.week, todayISO: options.todayISO, onDay, onEdit, onRemoved: changed, draft: editing ? undefined : draft, onDraft: setDraft }}
         onClose={close}
         onSaved={onSaved}
       />
+      )}
       {saved && (
         <p role="status" className="fade-in pointer-events-none absolute bottom-[18px] left-6 inline-flex items-center gap-1 rounded-full bg-leaf-700 px-2.5 py-1 text-xs font-medium text-on-primary">
           <Check size={13} strokeWidth={3} aria-hidden />

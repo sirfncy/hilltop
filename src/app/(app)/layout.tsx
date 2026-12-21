@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { DesktopUpdate } from "@/components/DesktopUpdate";
 import { LiftDrag } from "@/components/LiftDrag";
-import { PanelGrow } from "@/components/PanelGrow";
 import { TaskPeek } from "@/components/TaskPeek";
 import { AccountPrefsSync } from "@/components/AccountPrefsSync";
 import { redirect } from "next/navigation";
@@ -51,7 +50,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       <DesktopUpdate />
       <LiftDrag />
-      <PanelGrow />
       <TaskPeek />
     </div>
   );
