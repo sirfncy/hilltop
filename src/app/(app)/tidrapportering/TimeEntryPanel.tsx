@@ -4,7 +4,7 @@ import { notifyTimeSaved } from "@/lib/timeSaved";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { Plus, Trash2, X, Zap } from "lucide-react";
+import { Plus, Settings, Trash2, X, Zap } from "lucide-react";
 import { Segmented } from "@/components/Segmented";
 import { parseQuickTime } from "@/lib/quickTime";
 import { fmtHours } from "@/lib/format";
@@ -203,6 +203,8 @@ export function TimeEntryPanel({
     else setComment(value);
   };
   const closeMenu = () => setMenu(null);
+  // Fönstret vid menyraden: kugghjulet bredvid fältet, där man byter mellan Snabbt och Manuellt
+  const [modeMenu, setModeMenu] = useState<HTMLElement | null>(null);
 
   const project = projects.find((p) => p.id === projectId);
   // En sparad post kan gälla ett gammalt, klart ärende som inte längre finns i listan – visa det ändå
@@ -271,6 +273,24 @@ export function TimeEntryPanel({
     >
       <span className="text-muted">{label}</span>
       {value && <span className="max-w-48 truncate font-medium">{value}</span>}
+    </button>
+  );
+  const typedHours = parseHours(time);
+  const badTime = time.trim() !== "" && (typedHours == null || typedHours < 0 || (typedHours > 0 && !isQuarter(typedHours)));
+  /** Kugghjulet i fönstret vid menyraden: byter mellan Snabbt (en rad) och Manuellt (fälten). */
+  const gear = (size: string) => (
+    <button
+      type="button"
+      aria-label={tr("Sätt att fylla i")}
+      aria-haspopup="menu"
+      aria-expanded={Boolean(modeMenu)}
+      onClick={(e) => {
+        const anchor = e.currentTarget;
+        setModeMenu((m) => (m ? null : anchor));
+      }}
+      className={`inline-flex shrink-0 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-line-strong hover:text-ink ${size}`}
+    >
+      <Settings size={16} aria-hidden />
     </button>
   );
   const enterCloses = (e: React.KeyboardEvent) => {
@@ -399,6 +419,8 @@ export function TimeEntryPanel({
     <>
     {/* Medan en post ändras visas bara den: veckan och de andra posterna kommer tillbaka när du sparar eller avbryter */}
     {!editing && weekBox}
+    {/* Fönstret vid menyraden har ingen rubrik för ny tid: fältet ligger direkt under veckans poster */}
+    {(!box || editing) && (
     <header className={`flex flex-wrap items-center gap-y-2.5 px-6 ${box ? "pb-0 pt-4" : "border-b border-line py-3"}`}>
       <div>
         <h2 id="time-entry-title" className="font-display text-lg font-medium">
@@ -407,8 +429,8 @@ export function TimeEntryPanel({
         <p className="text-xs text-muted first-letter:uppercase">{weekday}</p>
       </div>
       {!editing && (
-        // Smal dialog (mobil): växeln hamnar på egen rad under rubriken. I appens lilla fönster finns inget kryss, så där får den plats till höger.
-        <div className={box ? "ml-auto" : "order-last w-full sm:order-none sm:ml-auto sm:w-auto"}>
+        // Smal dialog (mobil): växeln hamnar på egen rad under rubriken
+        <div className="order-last w-full sm:order-none sm:ml-auto sm:w-auto">
         <Segmented
           label={tr("Sätt att fylla i")}
           size="sm"
@@ -427,6 +449,7 @@ export function TimeEntryPanel({
         </button>
       )}
     </header>
+    )}
 
     <form
       className="flex flex-1 flex-col overflow-y-auto"
@@ -453,6 +476,7 @@ export function TimeEntryPanel({
                   className="h-[42px] w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 outline-none transition-colors focus:border-primary"
                 />
               </span>
+              {box && gear("size-[42px]")}
             </div>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {chip("time", tr("Tid"), hours != null ? fmtHours(hours) : null)}
@@ -470,7 +494,109 @@ export function TimeEntryPanel({
           </div>
         )}
 
-        {expanded && (
+        {expanded && box && (
+          // Fönstret vid menyraden: fälten tätt, utan rubriker – kund, ärende och arbetstyp, sedan kommentar och tid sida vid sida
+          <div className="space-y-2">
+            {(!singleProject || !editing) && (
+              <div className="flex gap-2">
+                <span className="block min-w-0 flex-1">
+                  {singleProject ? (
+                    <span className="flex h-8 items-center truncate rounded-md bg-subtle px-3 text-sm text-ink-2">{singleProject.name}</span>
+                  ) : (
+                    <CustomerSelect
+                      size="sm"
+                      projects={projects}
+                      projectId={projectId}
+                      subprojectId={subprojectId}
+                      onChange={(p, s) => {
+                        if (p !== projectId) setTaskId("");
+                        setProjectId(p);
+                        setSubprojectId(s);
+                        setError(null);
+                      }}
+                    />
+                  )}
+                </span>
+                {!editing && gear("size-8 rounded-md")}
+              </div>
+            )}
+            {singleProject && subprojects.length > 1 && (
+              <select
+                value={subprojectId}
+                onChange={(e) => setSubprojectId(e.target.value)}
+                aria-label={tr("Projekt")}
+                className="h-8 w-full rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-primary"
+              >
+                <option value="">{tr("Projekt")}</option>
+                {subprojects.map((sp) => (
+                  <option key={sp.id} value={sp.id}>{sp.name}</option>
+                ))}
+              </select>
+            )}
+            <div className="grid grid-cols-[3fr_2fr] gap-2">
+              <SearchSelect
+                key={projectId}
+                size="sm"
+                label={tr("Ärende")}
+                value={taskId}
+                onChange={(v) => {
+                  setTaskId(v);
+                  setError(null);
+                }}
+                disabled={!projectId || tasks.length === 0}
+                placeholder={projectId && tasks.length === 0 ? tr("Inga ärenden") : tr("Ärende")}
+                emptyLabel={tr("Inget särskilt ärende")}
+                options={tasks.map((t) => ({
+                  value: t.id,
+                  label: t.done ? tr("{title} (klar)", { title: t.title }) : t.title,
+                  hint: t.key ?? undefined,
+                }))}
+              />
+              <select
+                value={workTypeId}
+                onChange={(e) => setWorkTypeId(e.target.value)}
+                aria-label={tr("Arbetstyp")}
+                className={`h-8 w-full rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-primary ${workTypeId ? "" : "text-muted"}`}
+              >
+                <option value="">{tr("Arbetstyp")}</option>
+                {workTypes.map((w) => (
+                  <option key={w.id} value={w.id}>{tr(w.name)}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-stretch gap-2">
+              <textarea
+                name="comment"
+                rows={2}
+                value={comment}
+                onChange={(e) => {
+                  setComment(e.target.value);
+                  setError(null);
+                }}
+                aria-label={tr("Kommentar")}
+                placeholder={tr("Kommentar")}
+                className="min-w-0 flex-1 resize-none rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary"
+              />
+              <input
+                ref={hoursInput}
+                value={time}
+                onChange={(e) => {
+                  setTime(e.target.value);
+                  setError(null);
+                }}
+                inputMode="decimal"
+                required
+                aria-label={tr("Tid")}
+                aria-invalid={badTime || undefined}
+                title={badTime ? tr("Bara hela kvartar") : undefined}
+                placeholder="0,0"
+                className={`w-24 rounded-lg border px-2 text-center font-display text-2xl font-medium outline-none placeholder:text-muted focus:border-primary ${badTime ? "border-alert text-alert" : "border-line"}`}
+              />
+            </div>
+          </div>
+        )}
+
+        {expanded && !box && (
         <>
 
         {!singleProject && (
@@ -582,6 +708,22 @@ export function TimeEntryPanel({
         </>
         )}
 
+        {modeMenu && (
+          <ChipMenu anchor={modeMenu} label={tr("Sätt att fylla i")} onClose={() => setModeMenu(null)}>
+            <PickList
+              options={[
+                { value: "quick", label: tr("Snabbt") },
+                { value: "manual", label: tr("Manuellt") },
+              ]}
+              value={mode}
+              onPick={(v) => {
+                saveMode(v as Mode);
+                setModeMenu(null);
+              }}
+            />
+          </ChipMenu>
+        )}
+
         {error && (
           <Notice tone="error">{error}</Notice>
         )}
@@ -625,7 +767,7 @@ export function TimeEntryPanel({
         className="flex min-h-0 flex-1 flex-col bg-surface text-left"
         onKeyDown={(e) => {
           // En öppen väljare under en tagg stänger sig själv på Esc – då ska inte fönstret också stängas
-          if (e.key === "Escape" && !menu) onCloseProp();
+          if (e.key === "Escape" && !menu && !modeMenu) onCloseProp();
         }}
       >
         {content}
