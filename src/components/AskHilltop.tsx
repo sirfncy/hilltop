@@ -105,14 +105,14 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
         role="dialog"
         aria-modal="true"
         aria-label={tr("Fråga Hilltop")}
-        className="dialog fixed left-1/2 top-20 z-[70] flex max-h-[min(44rem,calc(100dvh-7rem))] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+        className="dialog fixed left-1/2 top-1/2 z-[70] flex max-h-[min(44rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
             ask();
           }}
-          className="flex items-center gap-4 border-b border-line px-6 transition-shadow focus-within:shadow-[inset_0_-2px_0_var(--color-primary)]"
+          className="flex items-center gap-4 border-b border-line px-8 transition-shadow focus-within:shadow-[inset_0_-2px_0_var(--color-primary)]"
         >
           <Sparkles size={22} className="shrink-0 text-primary" aria-hidden />
           <textarea
@@ -153,13 +153,13 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
         </form>
 
         {error && (
-          <p role="alert" className="px-6 pt-4 text-sm text-alert">
+          <p role="alert" className="px-8 pt-4 text-sm text-alert">
             {error}
           </p>
         )}
 
         {(turns.length > 0 || asking) && (
-          <div ref={scroller} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5" aria-live="polite">
+          <div ref={scroller} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-8 py-5" aria-live="polite">
             {turns.map((t, i) => (
               <div key={i} className="space-y-2">
                 <p className="text-sm font-medium text-ink-2">{t.q}</p>

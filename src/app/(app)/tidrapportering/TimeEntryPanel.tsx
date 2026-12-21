@@ -421,7 +421,7 @@ export function TimeEntryPanel({
     {!editing && weekBox}
     {/* Fönstret vid menyraden har ingen rubrik för ny tid: fältet ligger direkt under veckans poster */}
     {(!box || editing) && (
-    <header className={`flex flex-wrap items-center gap-y-2.5 px-6 ${box ? "pb-0 pt-4" : "border-b border-line py-3"}`}>
+    <header className={`flex flex-wrap items-center gap-y-2.5 ${box ? "px-6 pb-0 pt-4" : "border-b border-line px-8 py-4"}`}>
       <div>
         <h2 id="time-entry-title" className="font-display text-lg font-medium">
           {editing ? tr("Ändra tid") : tr("Lägg till tid")}
@@ -458,7 +458,7 @@ export function TimeEntryPanel({
         save();
       }}
     >
-      <fieldset ref={fields} disabled={locked} className={`flex-1 space-y-5 px-6 pb-5 ${box ? "pt-4" : "pt-5"}`}>
+      <fieldset ref={fields} disabled={locked} className={`flex-1 space-y-5 ${box ? "px-6 pb-5 pt-4" : "px-8 pb-6 pt-6"}`}>
         {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden ligger på en godkänd faktura och är låst. Prata med kundens projektledare om något behöver ändras.")}</p>}
 
         {!expanded && (
@@ -729,7 +729,7 @@ export function TimeEntryPanel({
         )}
       </fieldset>
 
-      <div className="flex items-center gap-2 border-t border-line px-6 py-4">
+      <div className={`flex items-center gap-2 border-t border-line py-4 ${box ? "px-6" : "px-8"}`}>
         {editing && !locked && (
           <button
             type="button"
@@ -791,7 +791,7 @@ function CenterDialog({ onClose, children }: { onClose: () => void; children: Re
         role="dialog"
         aria-modal="true"
         aria-labelledby="time-entry-title"
-        className="dialog fixed left-1/2 top-1/2 z-[70] flex max-h-[min(44rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface text-left shadow-2xl outline-none"
+        className="dialog fixed left-1/2 top-1/2 z-[70] flex max-h-[min(44rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-surface text-left shadow-2xl outline-none"
       >
         {children}
       </div>

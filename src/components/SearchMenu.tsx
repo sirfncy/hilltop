@@ -238,9 +238,9 @@ export function SearchMenu({
               role="dialog"
               aria-modal="true"
               aria-label={t(locale, "Sök")}
-              className="dialog fixed left-1/2 top-20 z-[70] flex max-h-[min(44rem,calc(100dvh-7rem))] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+              className="dialog fixed left-1/2 top-1/2 z-[70] flex max-h-[min(44rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
             >
-              <div className="flex items-center gap-4 border-b border-line px-6 transition-shadow focus-within:shadow-[inset_0_-2px_0_var(--color-primary)]">
+              <div className="flex items-center gap-4 border-b border-line px-8 transition-shadow focus-within:shadow-[inset_0_-2px_0_var(--color-primary)]">
                 <Search size={22} className="shrink-0 text-muted" />
                 <input
                   ref={input}
@@ -267,7 +267,7 @@ export function SearchMenu({
                 </button>
               </div>
 
-              <div ref={list} id="search-results" role="listbox" className="overflow-y-auto p-3">
+              <div ref={list} id="search-results" role="listbox" className="overflow-y-auto px-4 py-3">
                 {!hasQuery && recent.length === 0 && <p className="px-3 py-12 text-center text-base text-muted">{t(locale, "Börja skriva för att söka i allt.")}</p>}
                 {hasQuery && !loading && flat.length === 0 && (
                   <p className="px-3 py-12 text-center text-base text-muted">
