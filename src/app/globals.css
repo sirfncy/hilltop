@@ -394,6 +394,34 @@ html.lift-dragging, html.lift-dragging * { cursor: grabbing !important; user-sel
 .drag-ghost[data-settling] .drag-ghost-card { transform: none; box-shadow: var(--shadow-card); }
 @keyframes drag-lift { from { transform: none; box-shadow: var(--shadow-card); } }
 
+/* Ångra-raden glider upp underifrån */
+.undo-bar { translate: -50% 0; animation: undo-bar-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes undo-bar-in { from { opacity: 0; translate: -50% 12px; } }
+
+/* Luckan där det man drar hamnar: grannarna makar på sig. Intill originalet (som redan står kvar
+   nedtonat på sin plats) visas ingen lucka. */
+.drop-gap {
+  height: var(--drag-h, 2.5rem);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-primary) 9%, transparent);
+  outline: 1.5px dashed color-mix(in srgb, var(--color-primary) 45%, transparent);
+  outline-offset: -1.5px;
+  animation: drop-gap-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+li > .drop-gap:not(.drop-gap-row):first-child { margin-bottom: 0.5rem; }
+.drop-gap-row { border-radius: 0; }
+@keyframes drop-gap-in { from { height: 0; opacity: 0; } }
+.drop-gap:has(+ [data-dragging]),
+[data-dragging] + .drop-gap,
+li:has(> [data-dragging]) + li > .drop-gap:first-child,
+li:has(> [data-dragging]) + .drop-gap { display: none; }
+
+/* Staplar som växer in från vänster, och bocken som ritas när något just blev klart */
+.bar-grow { transform-origin: left; animation: bar-grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+.check-draw path { stroke-dasharray: 24; animation: check-draw 280ms ease-out backwards; }
+@keyframes check-draw { from { stroke-dashoffset: 24; } }
+
 /* Kortet man just släppt: kanten pulserar två gånger i temats färg. Ett eget lager över sidan
    (components/LiftDrag.tsx), så att ringen aldrig klipps av en kolumn eller listram. */
 .drop-pulse { position: fixed; z-index: 999; pointer-events: none; animation: drop-pulse 1100ms cubic-bezier(0.3, 0, 0.2, 1) both; }

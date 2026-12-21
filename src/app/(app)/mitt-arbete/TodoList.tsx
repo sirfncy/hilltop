@@ -6,6 +6,7 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { addInboxTodo, deleteInboxTodo, planInboxTodo, setInboxTodoDone } from "@/lib/actions/inbox";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { t, type Locale } from "@/lib/i18n";
+import { showUndo } from "@/lib/undo";
 
 type Project = { id: string; name: string; code: string | null };
 
@@ -50,14 +51,26 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
   const toggle = (todo: InboxTodo) => {
     if (unsaved(todo.id)) return;
     const prev = todos;
-    setTodos(todos.map((x) => (x.id === todo.id ? { ...x, done: !x.done } : x)));
+    const set = (done: boolean) => setTodos((cur) => cur.map((x) => (x.id === todo.id ? { ...x, done } : x)));
+    set(!todo.done);
     startTransition(async () => fail((await setInboxTodoDone(todo.id, !todo.done)).error, () => setTodos(prev)));
+    if (!todo.done) {
+      showUndo(t(locale, "Markerad som klar"), () => {
+        set(false);
+        startTransition(async () => fail((await setInboxTodoDone(todo.id, false)).error, () => set(true)));
+      });
+    }
   };
   const remove = (id: string) => {
     if (unsaved(id)) return;
     const prev = todos;
     setTodos(todos.filter((x) => x.id !== id));
-    startTransition(async () => fail((await deleteInboxTodo(id)).error, () => setTodos(prev)));
+    // Tas bort på riktigt först när ångra-raden försvunnit
+    showUndo(
+      t(locale, "Uppgiften togs bort"),
+      () => setTodos(prev),
+      () => startTransition(async () => fail((await deleteInboxTodo(id)).error, () => setTodos(prev))),
+    );
   };
   const plan = (id: string, projectId: string) => {
     if (!projectId || unsaved(id)) return;
@@ -88,7 +101,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
                   onClick={() => toggle(todo)}
                   className={`flex size-5 shrink-0 items-center justify-center rounded border ${todo.done ? "border-primary bg-primary text-on-primary" : "border-line-strong hover:border-primary"}`}
                 >
-                  {todo.done && <Check size={13} strokeWidth={3} />}
+                  {todo.done && <Check size={13} strokeWidth={3} className="check-draw" />}
                 </button>
                 <span className={`min-w-0 flex-1 text-sm ${todo.done ? "text-muted line-through" : ""}`}>{todo.title}</span>
                 {planning === todo.id ? (

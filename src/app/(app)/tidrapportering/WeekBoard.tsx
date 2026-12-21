@@ -89,8 +89,8 @@ export function WeekBoard({
                   </span>
                   <span className={`text-[11px] sm:text-xs ${isSelected ? "text-ink-2" : "text-muted"}`}>{day.label}</span>
                   <span className={`flex h-1.5 w-full max-w-16 overflow-hidden rounded-full ${isSelected ? "bg-surface" : "bg-subtle"}`} aria-hidden>
-                    <span className="h-full bg-primary" style={{ width: `${Math.min(100, (day.total / dailyHours) * 100)}%` }} />
-                    <span className="h-full bg-line-strong" style={{ width: `${Math.min(100, ((day.awayHours + day.eveHours) / dailyHours) * 100)}%` }} />
+                    <span className="bar-grow h-full bg-primary" style={{ width: `${Math.min(100, (day.total / dailyHours) * 100)}%` }} />
+                    <span className="bar-grow h-full bg-line-strong" style={{ width: `${Math.min(100, ((day.awayHours + day.eveHours) / dailyHours) * 100)}%` }} />
                   </span>
                   <span className={`mt-0.5 text-base tabular-nums sm:text-lg ${day.total ? "font-semibold text-ink" : "text-muted"}`}>{fmtHours(day.total)}</span>
                 </button>

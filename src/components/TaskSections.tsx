@@ -39,7 +39,7 @@ function DoneBox({ done, label, onToggle }: { done: boolean; label: string; onTo
         done ? "border-leaf-700 bg-leaf-700 text-on-primary" : "border-line-strong hover:border-leaf-700"
       }`}
     >
-      {done && <Check size={12} strokeWidth={3} />}
+      {done && <Check size={12} strokeWidth={3} className="check-draw" />}
     </button>
   );
 }

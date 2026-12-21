@@ -110,7 +110,7 @@ async function renderStats(params: Params) {
               {invoiced + uninvoiced > 0 && (
                 <span className="flex items-center gap-2">
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-subtle" aria-hidden>
-                    <span className="block h-full rounded-full bg-leaf-700" style={{ width: pct(invoicedShare).replace(" ", "") }} />
+                    <span className="bar-grow block h-full rounded-full bg-leaf-700" style={{ width: pct(invoicedShare).replace(" ", "") }} />
                   </span>
                   <span className="tabular-nums">{pct(invoicedShare)}</span>
                 </span>

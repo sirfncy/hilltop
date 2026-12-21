@@ -579,7 +579,7 @@ function Cell({
       )}
       {total > 0 && (
         <span className="absolute inset-x-2 bottom-1.5 h-0.5 rounded-full bg-line">
-          <span className={`block h-full rounded-full ${bar}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+          <span className={`bar-grow block h-full rounded-full ${bar}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
         </span>
       )}
     </button>

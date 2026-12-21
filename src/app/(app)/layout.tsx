@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { DesktopUpdate } from "@/components/DesktopUpdate";
 import { LiftDrag } from "@/components/LiftDrag";
+import { UndoBar } from "@/components/UndoBar";
 import { AccountPrefsSync } from "@/components/AccountPrefsSync";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -49,6 +50,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       <DesktopUpdate />
       <LiftDrag />
+      <UndoBar />
     </div>
   );
 }

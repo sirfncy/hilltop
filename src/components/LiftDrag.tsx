@@ -152,6 +152,9 @@ function install() {
     drag = d;
     document.body.append(ghost);
     document.documentElement.classList.add("lift-dragging");
+    // Luckan där kortet kan släppas får kortets höjd, och originalet märks ut (se .drop-gap)
+    document.documentElement.style.setProperty("--drag-h", `${origin.height}px`);
+    source.dataset.dragging = "true";
     window.getSelection()?.removeAllRanges();
     d.frame = requestAnimationFrame(loop);
   };
@@ -203,6 +206,8 @@ function install() {
     if (!dropped && d.over?.isConnected) fire(d.over, "dragleave", d);
     if (d.source.isConnected) fire(d.source, "dragend", d);
     document.documentElement.classList.remove("lift-dragging");
+    document.documentElement.style.removeProperty("--drag-h");
+    delete d.source.dataset.dragging;
     settle(d, dropped);
     // Släppet ska inte också räknas som ett klick (som öppnar ärendet)
     const swallow = (e: MouseEvent) => {

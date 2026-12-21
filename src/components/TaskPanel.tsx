@@ -878,7 +878,7 @@ export function TaskPanel({
                   <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-subtle" aria-hidden>
                     {!quickEntry && !timer && (
                       <span
-                        className={`block h-full rounded-full ${card.time_spent + loggedHours > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
+                        className={`bar-grow block h-full rounded-full ${card.time_spent + loggedHours > card.estimate_hours ? "bg-alert" : "bg-leaf-700"}`}
                         style={{ width: `${Math.min(100, ((card.time_spent + loggedHours) / card.estimate_hours) * 100)}%` }}
                       />
                     )}

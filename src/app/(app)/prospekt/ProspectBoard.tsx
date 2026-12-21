@@ -480,8 +480,9 @@ function Card({
   );
 }
 
+/** Luckan där kortet hamnar: korten runt om makar på sig (.drop-gap i globals.css). */
 function DropLine() {
-  return <div className="my-0.5 h-0.5 rounded-full bg-primary" aria-hidden />;
+  return <div className="drop-gap" aria-hidden />;
 }
 
 /** "Lägg till prospekt" längst ner i en kolumn: bara namnet, Enter sparar och fältet står kvar för nästa. */

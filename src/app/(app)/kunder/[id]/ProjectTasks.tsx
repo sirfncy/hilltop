@@ -318,7 +318,7 @@ export function ProjectTasks({
                         return targets.length > 0 ? <MoveMenu targets={targets} onMove={(target) => moveTo(t.id, target)} /> : null;
                       })()}
                     />
-                    {isTarget && target.index === shown.length && i === shown.length - 1 && <DropLine bottom />}
+                    {isTarget && target.index === shown.length && i === shown.length - 1 && <DropLine />}
                   </li>
                 ))}
               </ul>
@@ -527,6 +527,7 @@ function NewSprint({ onCreate, disabled }: { onCreate: () => void; disabled: boo
   );
 }
 
-function DropLine({ bottom = false }: { bottom?: boolean }) {
-  return <div className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-primary ${bottom ? "bottom-0" : "top-0"}`} aria-hidden />;
+/** Luckan där raden hamnar: raderna runt om makar på sig (.drop-gap i globals.css). */
+function DropLine() {
+  return <div className="drop-gap drop-gap-row" aria-hidden />;
 }

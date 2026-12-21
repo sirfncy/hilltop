@@ -21,6 +21,7 @@ import { SprintControl } from "./SprintControl";
 import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
+import { showUndo } from "@/lib/undo";
 import { Notice } from "@/components/Notice";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { useT } from "@/components/LocaleProvider";
@@ -194,6 +195,15 @@ export function KanbanBoard({
       if (res.error) {
         if (!res.moved) setCards((cur) => cur.map((c) => before.get(c.id) ?? c));
         setError(res.error);
+      } else if (card.board_column_id && card.board_column_id !== realColumnId) {
+        // Ångra = kortet tillbaka på sin gamla plats i kolumnen det kom från
+        const oldColumnId = card.board_column_id;
+        const oldOrder = cards.filter((c) => c.board_column_id === oldColumnId).sort((a, b) => a.sort_order - b.sort_order).map((c) => c.id);
+        showUndo(t(locale, "Flyttat till {name}", { name: t(locale, column.name) }), async () => {
+          setCards((cur) => cur.map((c) => (c.id === card.id ? card : c)));
+          const back = await moveCard(card.id, oldColumnId, oldOrder);
+          if (back.error) setError(back.error);
+        });
       }
     });
   }
@@ -666,8 +676,9 @@ function StatusDot({ status }: { status: BoardColumn["task_status"] }) {
   return <span className={`size-2 rounded-full ${tone}`} aria-hidden />;
 }
 
+/** Luckan där kortet hamnar: korten runt om makar på sig (.drop-gap i globals.css). */
 function DropLine() {
-  return <div className="my-0.5 h-0.5 rounded-full bg-primary" aria-hidden />;
+  return <div className="drop-gap" aria-hidden />;
 }
 
 /** Brädet som tabell: samma rader som i Mitt arbete och projektets ärenden. */

@@ -178,7 +178,7 @@ function ReleaseRow({
             {tr("{done}/{total} klara", { done: release.done, total: release.total })}
           </span>
           <span className="h-1 overflow-hidden rounded-full bg-line" aria-hidden>
-            <span className="block h-full rounded-full bg-leaf-700" style={{ width: `${share * 100}%` }} />
+            <span className="bar-grow block h-full rounded-full bg-leaf-700" style={{ width: `${share * 100}%` }} />
           </span>
         </span>
         <span className={`w-20 shrink-0 rounded px-1.5 py-0.5 text-center text-[11px] font-medium ${status.className}`}>{tr(status.label)}</span>
