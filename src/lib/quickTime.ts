@@ -25,14 +25,18 @@ export type QuickTime = {
 
 const norm = (s: string) => s.trim().toLowerCase();
 
-/** "1,5" "1.5h" "2t" "1:30" "45m" "45min" → timmar. Ett naket tal räknas bara som tid om det står först eller sist. */
+const HOUR_UNIT = "h|t|tim|timme|timmar|hr|hrs|hour|hours";
+const MINUTE_UNIT = "m|min|mins|minut|minuter|minute|minutes";
+const quarters = (h: number) => Number.isInteger(Math.round(h * 4 * 1000) / 1000);
+
+/** "1,5" "1.5h" "2t" "1:30" "45m" "45min" "30 minuter" → timmar. Ett naket tal räknas bara som tid om det står först eller sist. */
 export function quickHours(token: string, bare = true): number | null {
   const t = norm(token).replace(",", ".");
   const clock = t.match(/^(\d{1,2}):(\d{2})$/);
   if (clock) return Number(clock[2]) < 60 ? Number(clock[1]) + Number(clock[2]) / 60 : null;
-  const minutes = t.match(/^(\d+)m(in)?$/);
+  const minutes = t.match(new RegExp(`^(\\d+)(${MINUTE_UNIT})$`));
   if (minutes) return Number(minutes[1]) / 60;
-  const withUnit = t.match(/^(\d+\.?\d*|\.\d+)(h|t|tim|timmar|timme)$/);
+  const withUnit = t.match(new RegExp(`^(\\d+\\.?\\d*|\\.\\d+)(${HOUR_UNIT})$`));
   if (withUnit) return Number(withUnit[1]);
   return bare && /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : null;
 }
@@ -55,35 +59,76 @@ const initials = (name: string) =>
     .map((w) => w[0])
     .join("");
 
-export function parseQuickTime(text: string, projects: QuickProject[], workTypes: QuickWorkType[]): QuickTime {
+export function parseQuickTime(
+  text: string,
+  projects: QuickProject[],
+  workTypes: QuickWorkType[],
+  /** `projectId` = kunden är redan vald (då letas ärende och delprojekt hos den). `skipHours` = tiden är redan vald, så tal i texten hör till kommentaren. */
+  fixed: { projectId?: string; skipHours?: boolean } = {},
+): QuickTime {
   const out: QuickTime = { hours: null, projectId: null, subprojectId: null, taskId: null, workTypeId: null, comment: "" };
   const tokens = text.trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) return out;
 
   // Tid: först eller sist ("1,5h hmh …" eller "hmh … 1,5h"), även "1,5 h" med mellanslag
-  const takeHours = (at: "start" | "end") => {
+  const unit = new RegExp(`^(${HOUR_UNIT}|${MINUTE_UNIT})$`, "i");
+  const hourForm = new RegExp(`^(\\d+\\.?\\d*|\\.\\d+)(${HOUR_UNIT})$`, "i");
+  const takeStart = () => {
+    let used = 0;
+    let h: number | null = null;
+    if (tokens.length > 1 && unit.test(tokens[1])) {
+      h = quickHours(tokens[0] + tokens[1]);
+      if (h != null) used = 2;
+    }
+    if (h == null) {
+      h = quickHours(tokens[0]);
+      if (h != null) used = 1;
+    }
+    if (h == null) return;
+    // "1h 30m" och "1 h 30 min": minuterna efter timmarna hör till tiden
+    const wasHours = hourForm.test(tokens.slice(0, used).join("").replace(",", "."));
+    const [a, b] = [tokens[used], tokens[used + 1]];
+    const minuteForm = new RegExp(`^\\d+(${MINUTE_UNIT})$`, "i");
+    if (wasHours && a && minuteForm.test(a)) {
+      h += quickHours(a)!;
+      used += 1;
+    } else if (wasHours && a && b && /^\d+$/.test(a) && new RegExp(`^(${MINUTE_UNIT})$`, "i").test(b)) {
+      h += Number(a) / 60;
+      used += 2;
+    }
+    out.hours = h;
+    tokens.splice(0, used);
+  };
+  // Sist i raden måste tiden verkligen se ut som tid, annars äts slutet av kommentaren upp:
+  // "bugg 42", "version 2.0", "möte kl 13:30" och "bytte 5 m" är inte tid. Jämna kvartar med enhet
+  // ("2h", "45m", "2 tim"), klockform ("1:30") eller decimalkomma ("1,5") räknas.
+  const takeEnd = () => {
     if (out.hours != null || !tokens.length) return;
-    const i = at === "start" ? 0 : tokens.length - 1;
-    const unit = /^(h|t|tim|timmar|timme|m|min)$/i;
-    if (at === "start" && tokens.length > 1 && unit.test(tokens[1])) {
-      const h = quickHours(tokens[0] + tokens[1]);
-      if (h != null) return void ((out.hours = h), tokens.splice(0, 2));
+    const i = tokens.length - 1;
+    const ok = (h: number | null): h is number => h != null && h > 0 && h <= 24 && quarters(h);
+    if (tokens.length > 1 && unit.test(tokens[i])) {
+      const h = /^\d+([.,]\d+)?$/.test(tokens[i - 1]) ? quickHours(tokens[i - 1] + tokens[i]) : null;
+      if (ok(h)) return void ((out.hours = h), tokens.splice(i - 1, 2));
+      return;
     }
-    if (at === "end" && tokens.length > 1 && unit.test(tokens[i])) {
-      const h = quickHours(tokens[i - 1] + tokens[i]);
-      if (h != null) return void ((out.hours = h), tokens.splice(i - 1, 2));
-    }
-    // Sist i raden måste tiden se ut som tid ("2h", "1,5", "1:30") – annars blir "bugg 42" 42 timmar
-    const h = quickHours(tokens[i], at === "start" || /[.,]/.test(tokens[i]));
-    if (h != null) {
+    const bare = /^\d+,\d+$/.test(tokens[i]);
+    const clock = tokens[i].includes(":");
+    if (clock && /^kl\.?$/i.test(tokens[i - 1] ?? "")) return;
+    const h = quickHours(tokens[i], bare);
+    if (ok(h)) {
       out.hours = h;
       tokens.splice(i, 1);
     }
   };
-  takeHours("start");
-  takeHours("end");
+  if (!fixed.skipHours) {
+    takeStart();
+    takeEnd();
+  }
 
-  let project: QuickProject | null = null;
+  // Vald kund gäller: skrivs en kund ändå i texten läses den bort, men byter inte kund
+  const chosen = (fixed.projectId && projects.find((p) => p.id === fixed.projectId)) || null;
+  let project: QuickProject | null = chosen;
+  let customerRead = false;
   // Läs från början så länge orden går att känna igen
   for (let guard = 0; guard < 8 && tokens.length; guard++) {
     const head = tokens[0];
@@ -93,6 +138,7 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
       const hit = projects.flatMap((p) => p.tasks.map((t) => ({ p, t }))).find(({ t }) => t.key != null && norm(t.key) === norm(head));
       if (hit && (!project || project.id === hit.p.id)) {
         project = hit.p;
+        customerRead = true;
         out.taskId = hit.t.id;
         tokens.shift();
         continue;
@@ -110,7 +156,7 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
     }
 
     // Kund: upp till tre ord ("odd hill"), kod, namn eller initialer
-    if (!project) {
+    if (!customerRead) {
       let found = false;
       for (let n = Math.min(3, tokens.length); n >= 1 && !found; n--) {
         const phrase = tokens.slice(0, n).join(" ");
@@ -118,7 +164,8 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
           pick(projects, phrase, (p) => [p.code, p.name]) ??
           (n === 1 && phrase.length >= 2 ? pick(projects, phrase, (p) => [initials(p.name)]) : null);
         if (hit) {
-          project = hit;
+          project = chosen ?? hit;
+          customerRead = true;
           tokens.splice(0, n);
           found = true;
         }
@@ -179,7 +226,7 @@ export function parseQuickTime(text: string, projects: QuickProject[], workTypes
 export function quickTimeComplete(q: QuickTime, projects: QuickProject[]) {
   const project = projects.find((p) => p.id === q.projectId);
   if (!project || q.hours == null || q.hours <= 0 || q.hours > 24) return false;
-  if (!Number.isInteger(Math.round(q.hours * 4 * 1000) / 1000)) return false;
+  if (!quarters(q.hours)) return false;
   if (project.subprojects.length > 0 && !q.subprojectId) return false;
   return Boolean(q.taskId || q.comment.trim());
 }

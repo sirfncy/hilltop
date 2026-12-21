@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useClientLocale } from "@/lib/clientLocale";
 import { t } from "@/lib/i18n";
-import { validDesktopState } from "@/lib/desktopLogin";
+import { desktopLoginCode, validDesktopState } from "@/lib/desktopLogin";
 
 /** Appen fångar adressen /auth/desktop/browser och öppnar den i webbläsaren i stället. */
 export function OpenBrowser() {
@@ -33,6 +33,9 @@ export function OpenBrowser() {
     <>
       <p className="font-medium text-ink">{t(locale, "Fortsätt i webbläsaren")}</p>
       <p className="mt-2 text-sm text-ink-2">{t(locale, "Logga in i fönstret som öppnades. Sedan kommer du tillbaka hit, inloggad.")}</p>
+      <p className="mt-6 text-xs font-medium text-muted">{t(locale, "Kontrollkod")}</p>
+      <p className="mt-1 font-display text-3xl font-medium tracking-[0.2em] text-ink tabular-nums">{desktopLoginCode(state!)}</p>
+      <p className="mt-2 text-sm text-ink-2">{t(locale, "Samma kod ska visas i webbläsaren.")}</p>
       <div className="mt-6 flex justify-center gap-2">
         <button type="button" onClick={open} className="h-[38px] rounded-lg border border-line-strong bg-surface px-4 text-sm font-medium text-ink hover:bg-subtle">
           {t(locale, "Öppna igen")}

@@ -276,4 +276,10 @@ export const common: Record<string, string> = {
   "Manuellt": "Manual",
   "Sätt att fylla i": "How to fill in",
   "Totalt den här veckan": "Total this week",
+  "Logga in i Hilltop-appen?": "Sign in to the Hilltop app?",
+  "Appen loggas in som {email}.": "The app will be signed in as {email}.",
+  "Kontrollkod": "Verification code",
+  "Fortsätt bara om appen visar samma kod och du själv nyss tryckte på Logga in där.": "Only continue if the app shows the same code and you just pressed Sign in there yourself.",
+  "Logga in i appen": "Sign in to the app",
+  "Samma kod ska visas i webbläsaren.": "The same code should be shown in your browser.",
 };

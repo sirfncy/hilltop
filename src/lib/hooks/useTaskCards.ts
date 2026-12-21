@@ -1,11 +1,37 @@
 "use client";
 
-import { useState } from "react";
-import { createEpic, moveTaskToColumn, setSubtaskDone, updateTask, type TaskPatch } from "@/lib/actions/tasks";
-import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
+import { useCallback, useRef, useState } from "react";
+import { createEpic, moveTaskToColumn, moveTasksToColumns, setSubtaskDone, updateTask, updateTasks, type ManyResult, type TaskPatch } from "@/lib/actions/tasks";
+import { setTaskSprint, setTasksBacklog, setTasksSprint } from "@/lib/actions/projectExtras";
 import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Epic, Person, StatusColumn, TaskDetail, TaskRef } from "@/lib/types";
 import { useT } from "@/components/LocaleProvider";
+
+/**
+ * Samlar ändringar som görs i samma ögonblick (flera markerade ärenden) till ett enda anrop till
+ * servern. Annars hämtas sidan om en gång per ärende, och de som inte hunnit sparas hoppar tillbaka
+ * till sitt gamla värde en stund. Svaret per ärende: felmeddelandet, eller inget om det gick bra.
+ */
+function useBatch<T extends { id: string }>(send: (items: T[]) => Promise<ManyResult>, failText: string) {
+  const queue = useRef<{ item: T; done: (error?: string) => void }[]>([]);
+  return useCallback(
+    (item: T) =>
+      new Promise<string | undefined>((done) => {
+        queue.current.push({ item, done });
+        if (queue.current.length > 1) return; // skickas redan med i den här omgången
+        queueMicrotask(async () => {
+          const batch = queue.current;
+          queue.current = [];
+          const res = await send(batch.map((b) => b.item)).catch((): ManyResult => ({ error: failText }));
+          const failed = (b: (typeof batch)[number]) => Boolean(res.error && (!res.failed || res.failed.includes(b.item.id)));
+          // De som gick bra först, så att ett fel inte hinner suddas ut av ett lyckat ärende i samma omgång
+          for (const b of batch) if (!failed(b)) b.done();
+          for (const b of batch) if (failed(b)) b.done(res.error);
+        });
+      }),
+    [send, failText],
+  );
+}
 
 /**
  * Lokal kopia av tasks och epics som ändras direkt i gränssnittet och sparas i bakgrunden.
@@ -23,6 +49,16 @@ export function useTaskCards(
   const [epics, setEpics] = useState(serverEpics);
   const [prevServerEpics, setPrevServerEpics] = useState(serverEpics);
   const [error, setError] = useState<string | null>(null);
+  const failText = tr("Något gick fel. Försök igen.");
+  const savePatch = useBatch(updateTasks, failText);
+  const saveMove = useBatch(moveTasksToColumns, failText);
+  const saveSprint = useBatch(setTasksSprint, failText);
+  const saveBacklog = useBatch(setTasksBacklog, failText);
+  /** Efter en sparning: kortet tillbaka och felet visas om det inte gick. */
+  const settle = (failed: string | undefined, before: BoardCard | undefined) => {
+    if (failed) restore(before);
+    setError(failed ?? null);
+  };
 
   // Ny data från servern (efter sparning) ersätter den lokala kopian.
   if (serverCards !== prevServerCards) {
@@ -66,13 +102,7 @@ export function useTaskCards(
             },
       ),
     );
-    const res = await updateTask(cardId, change);
-    if (res.error) {
-      restore(before);
-      setError(res.error);
-    } else {
-      setError(null);
-    }
+    settle(await savePatch({ id: cardId, patch: change }), before);
   }
 
   /** Byter status = flyttar kortet sist i vald kolumn. */
@@ -84,13 +114,7 @@ export function useTaskCards(
         c.id !== cardId ? c : { ...c, board_column_id: column.id, sort_order: last + 1, status: column.task_status ?? c.status },
       );
     });
-    const res = await moveTaskToColumn(cardId, column.id);
-    if (res.error) {
-      restore(before);
-      setError(res.error);
-    } else {
-      setError(null);
-    }
+    settle(await saveMove({ id: cardId, columnId: column.id }), before);
   }
 
   /** Flyttar ett ärende till en sprint (null = backloggen). Aktiv sprint = brädet. */
@@ -98,13 +122,7 @@ export function useTaskCards(
     const card = cards.find((c) => c.id === cardId);
     if (!card) return;
     setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, sprint_id: sprintId } : c)));
-    const res = await setTaskSprint(card.project_id, cardId, sprintId);
-    if (res.error) {
-      restore(card);
-      setError(res.error);
-    } else {
-      setError(null);
-    }
+    settle(await saveSprint({ id: cardId, projectId: card.project_id, sprintId }), card);
   }
 
   /** Löpande kunder: flyttar ett ärende mellan brädet och backloggen. */
@@ -112,13 +130,7 @@ export function useTaskCards(
     const card = cards.find((c) => c.id === cardId);
     if (!card) return;
     setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, in_backlog: inBacklog } : c)));
-    const res = await setTaskBacklog(card.project_id, cardId, inBacklog);
-    if (res.error) {
-      restore(card);
-      setError(res.error);
-    } else {
-      setError(null);
-    }
+    settle(await saveBacklog({ id: cardId, projectId: card.project_id, inBacklog }), card);
   }
 
   async function addEpic(projectId: string, name: string, color?: EpicColor): Promise<Epic | null> {

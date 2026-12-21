@@ -102,3 +102,31 @@ test("resten av raden som stämmer med ett ärendes titel länkar ärendet", () 
   // För kort för att gissa på
   assert.equal(p("1h hund ny").taskId, null);
 });
+
+test("fler sätt att skriva tid", () => {
+  assert.deepEqual([parse("30 minuter hmh möte").hours, parse("30 minuter hmh möte").projectId], [0.5, "p1"]);
+  assert.deepEqual([parse("1h 30m hmh möte").hours, parse("1h 30m hmh möte").comment], [1.5, "möte"]);
+  assert.deepEqual([parse("1 h 30 min hmh möte").hours, parse("1 h 30 min hmh möte").projectId], [1.5, "p1"]);
+  assert.deepEqual([parse("2 hours hmh meeting").hours, parse("2 hours hmh meeting").projectId], [2, "p1"]);
+  assert.equal(parse("1,5 timmar hmh möte").hours, 1.5);
+});
+
+test("slutet av kommentaren äts inte upp som tid", () => {
+  assert.deepEqual([parse("hmh uppdaterade till version 2.0").hours, parse("hmh uppdaterade till version 2.0").comment], [null, "uppdaterade till version 2.0"]);
+  assert.deepEqual([parse("hmh möte kl 13:30").hours, parse("hmh möte kl 13:30").comment], [null, "möte kl 13:30"]);
+  assert.deepEqual([parse("hmh bytte 5 m").hours, parse("hmh bytte 5 m").comment], [null, "bytte 5 m"]);
+  // Tiden först gäller, även om kommentaren slutar på ett tal med enhet
+  assert.deepEqual([parse("1h hmh höjde gränsen till 2h").hours, parse("1h hmh höjde gränsen till 2h").comment], [1, "höjde gränsen till 2h"]);
+});
+
+test("vald kund och vald tid styr tolkningen", () => {
+  // Kunden är vald för hand: ett ärende hos en annan kund följer inte med, och kunden i texten byter inte kund
+  const other = parseQuickTime("1h hmh-12", projects, workTypes, { projectId: "p2" });
+  assert.deepEqual([other.projectId, other.taskId], ["p2", null]);
+  assert.deepEqual(parseQuickTime("1h hmh support", projects, workTypes, { projectId: "p2" }).subprojectId, "s2");
+  // Kunden gäller redan: ärendet känns igen på titeln utan att kunden skrivs
+  assert.equal(parseQuickTime("1h filmer", projects, workTypes, { projectId: "p1" }).taskId, "t1");
+  // Tiden är vald för hand: tal i texten hör till kommentaren
+  const pinned = parseQuickTime("hmh möte 2h", projects, workTypes, { skipHours: true });
+  assert.deepEqual([pinned.hours, pinned.comment], [null, "möte 2h"]);
+});

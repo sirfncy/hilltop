@@ -51,9 +51,12 @@ type Field = "time" | "project" | "subproject" | "task" | "workType" | "comment"
 export type QuickDraft = { quick: string; values: Values; pinned: Field[] };
 type Values = { projectId: string; taskId: string; subprojectId: string; time: string; comment: string; workTypeId: string };
 
-/** Fältens värden utifrån texten i snabbfältet. Tom text = det som gällde från början. `fixedProject` = kunden är vald för hand. */
-function fromQuick(text: string, base: Values, projects: ProjectWithTasks[], workTypes: WorkType[], fixedProject?: string): Values {
-  const q = text.trim() ? parseQuickTime(text, projects, workTypes) : null;
+/** Fältens värden utifrån texten i snabbfältet. Tom text = det som gällde från början. `fixedProject` = kunden är vald för hand, `fixedTime` = tiden är det. */
+function fromQuick(text: string, base: Values, projects: ProjectWithTasks[], workTypes: WorkType[], fixedProject?: string, fixedTime = false): Values {
+  const parse = (projectId?: string) => parseQuickTime(text, projects, workTypes, { projectId: projectId || undefined, skipHours: fixedTime });
+  let q = text.trim() ? parse(fixedProject) : null;
+  // Ingen kund i texten, men en gäller redan (förvald eller din enda): leta ärende och projekt hos den
+  if (q && !q.projectId && base.projectId) q = parse(base.projectId);
   const projectId = fixedProject ?? q?.projectId ?? base.projectId;
   const sameAsBase = projectId === base.projectId;
   // Texten kan peka ut ett ärende hos en annan kund än den som är vald för hand – ta då inte med det
@@ -162,7 +165,7 @@ export function TimeEntryPanel({
     setError(null);
     const free = (field: Field) => !pinned.has(field);
     // Kunden styr ärende och projekt: är kunden vald för hand gäller den
-    const v = fromQuick(text, base, projects, workTypes, free("project") ? undefined : projectId);
+    const v = fromQuick(text, base, projects, workTypes, free("project") ? undefined : projectId, !free("time"));
     if (free("project")) setProjectId(v.projectId);
     if (free("task")) setTaskId(v.taskId);
     if (free("subproject")) setSubprojectId(v.subprojectId);
@@ -196,6 +199,8 @@ export function TimeEntryPanel({
     else if (field === "time") setTime(value);
     else setComment(value);
   };
+  /** Ifyllt för hand i fälten (Manuellt): står kvar även om man byter till Snabbt och börjar skriva där. */
+  const pin = (...fields: Field[]) => setPinned((prev) => (fields.every((f) => prev.has(f)) ? prev : new Set([...prev, ...fields])));
   const closeMenu = () => setMenu(null);
   // Fönstret vid menyraden: kugghjulet bredvid fältet, där man byter mellan Snabbt och Manuellt
   const [modeMenu, setModeMenu] = useState<HTMLElement | null>(null);
@@ -503,6 +508,7 @@ export function TimeEntryPanel({
                         if (p !== projectId) setTaskId("");
                         setProjectId(p);
                         setSubprojectId(s);
+                        pin("project", "subproject");
                         setError(null);
                       }}
                     />
@@ -514,7 +520,7 @@ export function TimeEntryPanel({
             {singleProject && subprojects.length > 1 && (
               <select
                 value={subprojectId}
-                onChange={(e) => setSubprojectId(e.target.value)}
+                onChange={(e) => (setSubprojectId(e.target.value), pin("subproject"))}
                 aria-label={tr("Projekt")}
                 className="h-8 w-full rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-primary"
               >
@@ -532,6 +538,7 @@ export function TimeEntryPanel({
                 value={taskId}
                 onChange={(v) => {
                   setTaskId(v);
+                  pin("task");
                   setError(null);
                 }}
                 disabled={!projectId || tasks.length === 0}
@@ -545,7 +552,7 @@ export function TimeEntryPanel({
               />
               <select
                 value={workTypeId}
-                onChange={(e) => setWorkTypeId(e.target.value)}
+                onChange={(e) => (setWorkTypeId(e.target.value), pin("workType"))}
                 aria-label={tr("Arbetstyp")}
                 className={`h-8 w-full rounded-md border border-line bg-surface px-2.5 text-sm outline-none focus:border-primary ${workTypeId ? "" : "text-muted"}`}
               >
@@ -562,6 +569,7 @@ export function TimeEntryPanel({
                 value={comment}
                 onChange={(e) => {
                   setComment(e.target.value);
+                  pin("comment");
                   setError(null);
                 }}
                 aria-label={tr("Kommentar")}
@@ -573,6 +581,7 @@ export function TimeEntryPanel({
                 value={time}
                 onChange={(e) => {
                   setTime(e.target.value);
+                  pin("time");
                   setError(null);
                 }}
                 inputMode="decimal"
@@ -602,6 +611,7 @@ export function TimeEntryPanel({
                   if (p !== projectId) setTaskId("");
                   setProjectId(p);
                   setSubprojectId(s);
+                  pin("project", "subproject");
                   setError(null);
                 }}
               />
@@ -625,7 +635,7 @@ export function TimeEntryPanel({
                     name="subproject"
                     value={sp.id}
                     checked={subprojectId === sp.id}
-                    onChange={() => setSubprojectId(sp.id)}
+                    onChange={() => (setSubprojectId(sp.id), pin("subproject"))}
                     className="sr-only"
                   />
                   {sp.name}
@@ -652,6 +662,7 @@ export function TimeEntryPanel({
             value={taskId}
             onChange={(v) => {
               setTaskId(v);
+              pin("task");
               setError(null);
             }}
             disabled={!projectId || tasks.length === 0}
@@ -675,6 +686,7 @@ export function TimeEntryPanel({
             value={comment}
             onChange={(e) => {
               setComment(e.target.value);
+              pin("comment");
               setError(null);
             }}
             placeholder={tr("Vad gjorde du?")}
@@ -686,7 +698,7 @@ export function TimeEntryPanel({
           <span className="block text-xs text-ink-2">{tr("Arbetstyp")}</span>
           <select
             value={workTypeId}
-            onChange={(e) => setWorkTypeId(e.target.value)}
+            onChange={(e) => (setWorkTypeId(e.target.value), pin("workType"))}
             className="mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2 outline-none focus:border-primary"
           >
             <option value="">{tr("Ingen särskild")}</option>

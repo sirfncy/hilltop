@@ -666,7 +666,7 @@ export const TOOLS: Tool[] = [
         if (str(args.assignee) && !["jag", "mig", "me"].includes(str(args.assignee)!.toLowerCase())) {
           return fail("Ärenden utan projekt kan bara vara dina egna. Ange ett projekt för att tilldela någon annan.");
         }
-        const { data, error } = await ctx.db
+        const { data, error } = await asUser(ctx, async () => (await createUserClient())
           .from("tasks")
           .insert({
             title,
@@ -683,7 +683,7 @@ export const TOOLS: Tool[] = [
             ai_generated: true,
           })
           .select(TASK_COLUMNS)
-          .single();
+          .single());
         if (error || !data) return fail("Ärendet kunde inte skapas.");
         return ok(`Skapade ditt ärende ”${title}” (utan projekt).`, (await describe(ctx, [data as TaskRow]))[0]);
       }
@@ -723,7 +723,9 @@ export const TOOLS: Tool[] = [
       const columns = await projectColumns(ctx, project.id);
       const first = columns[0];
 
-      const { data, error } = await ctx.db
+      // Skrivs som användaren (inte med service-nyckeln), så att historiken får rätt namn,
+      // notiserna hoppar över den som gjorde ändringen och databasens egna regler gäller
+      const { data, error } = await asUser(ctx, async () => (await createUserClient())
         .from("tasks")
         .insert({
           title,
@@ -734,7 +736,6 @@ export const TOOLS: Tool[] = [
           status: first?.task_status ?? "todo",
           assignee_id: assigneeId,
           created_by: ctx.userId,
-          // Triggern sätter "tilldelad av" från inloggningen, som saknas här – sätt den själv
           assigned_by: ctx.userId,
           estimate_hours: estimate,
           priority,
@@ -743,7 +744,7 @@ export const TOOLS: Tool[] = [
           ai_generated: true,
         })
         .select(TASK_COLUMNS)
-        .single();
+        .single());
       if (error || !data) return fail("Ärendet kunde inte skapas.");
 
       const [info] = await describe(ctx, [data as TaskRow]);
@@ -805,8 +806,8 @@ export const TOOLS: Tool[] = [
         patch.completed_at = status === "done" ? new Date().toISOString() : null;
       }
 
-      const { error } = await ctx.db.from("tasks").update(patch).eq("id", task.id);
-      if (error) return fail("Statusen kunde inte ändras.");
+      const { data: moved, error } = await asUser(ctx, async () => (await createUserClient()).from("tasks").update(patch).eq("id", task.id).select("id"));
+      if (error || !moved?.length) return fail("Statusen kunde inte ändras.");
 
       const [info] = await describe(ctx, [task]);
       const label = column?.name ?? STATUS_LABEL[status ?? ""] ?? statusInput;
@@ -1205,7 +1206,7 @@ export const TOOLS: Tool[] = [
         changed.push("ansvarig");
       }
       if (!changed.length) return fail("Ange vad som ska ändras.");
-      const { data, error } = await ctx.db.from("tasks").update(patch).eq("id", t.id).select(TASK_COLUMNS).single();
+      const { data, error } = await asUser(ctx, async () => (await createUserClient()).from("tasks").update(patch).eq("id", t.id).select(TASK_COLUMNS).single());
       if (error || !data) return fail("Ärendet kunde inte sparas.");
       const [info] = await describe(ctx, [data as TaskRow]);
       return ok(`${info.key} uppdaterat: ${changed.join(", ")}.`, info);
@@ -1230,7 +1231,7 @@ export const TOOLS: Tool[] = [
       if (!input || !text) return fail("Ange ärende och text.");
       const res = await resolveTask(ctx, input);
       if ("error" in res) return res.error;
-      const { error } = await ctx.db.from("task_comments").insert({ task_id: res.found.id, author_id: ctx.userId, body: text });
+      const { error } = await asUser(ctx, async () => (await createUserClient()).from("task_comments").insert({ task_id: res.found.id, author_id: ctx.userId, body: text }));
       if (error) return fail("Kommentaren kunde inte sparas.");
       const [info] = await describe(ctx, [res.found]);
       return ok(`Kommentaren är sparad på ${info.key} ”${res.found.title}”.`);

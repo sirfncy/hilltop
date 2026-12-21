@@ -72,6 +72,46 @@ function onlyPatchFields(patch: TaskPatch): TaskPatch {
 
 /** Ändrar fält på en task. Vem som får ändra styrs av RLS i databasen. */
 export async function updateTask(taskId: string, patch: TaskPatch): Promise<Result> {
+  const res = await saveTaskPatch(taskId, patch);
+  if (!res.error && isSupabaseConfigured) refresh();
+  return res;
+}
+
+export type ManyResult = { error?: string; failed?: string[] };
+const MANY_MAX = 200;
+
+/** Kör `run` för varje ärende och samlar ihop vilka som inte gick. `inOrder` = ett i taget (när ordningen spelar roll). */
+async function forEachTask<T extends { id: string }>(items: T[], run: (item: T) => Promise<Result>, inOrder = false): Promise<ManyResult & { saved: number }> {
+  const list = items.slice(0, MANY_MAX);
+  const results: Result[] = [];
+  if (inOrder) for (const item of list) results.push(await run(item));
+  else results.push(...(await Promise.all(list.map(run))));
+  const failed = list.filter((_, i) => results[i].error).map((x) => x.id);
+  return { saved: list.length - failed.length, ...(failed.length && { error: results.find((r) => r.error)!.error, failed }) };
+}
+
+/**
+ * Samma ändring som updateTask, för flera ärenden i ett enda anrop (flera markerade): sidan hämtas
+ * om en gång i stället för en gång per ärende.
+ */
+export async function updateTasks(items: { id: string; patch: TaskPatch }[]): Promise<ManyResult> {
+  const { saved, ...res } = await forEachTask(items, (x) => saveTaskPatch(x.id, x.patch));
+  if (saved && isSupabaseConfigured) refresh();
+  return res;
+}
+
+/** Flyttar flera ärenden till var sin kolumn i ett anrop (flera markerade får ny status). */
+export async function moveTasksToColumns(items: { id: string; columnId: string }[]): Promise<ManyResult> {
+  // Ett i taget: varje ärende läggs sist i sin kolumn, efter det som just flyttades dit
+  const { saved, ...res } = await forEachTask(items, (x) => saveTaskMove(x.id, x.columnId), true);
+  if (saved && isSupabaseConfigured) {
+    refresh();
+    revalidatePath("/veckoplan");
+  }
+  return res;
+}
+
+async function saveTaskPatch(taskId: string, patch: TaskPatch): Promise<Result> {
   const tr = await getT();
   if (patch.title !== undefined && !patch.title.trim()) return { error: tr("Titeln kan inte vara tom.") };
   if (patch.estimate_hours != null && (!Number.isFinite(patch.estimate_hours) || patch.estimate_hours < 0 || patch.estimate_hours > 1000)) {
@@ -108,7 +148,6 @@ export async function updateTask(taskId: string, patch: TaskPatch): Promise<Resu
   }
   if (!data?.length) return { error: tr("Du har inte behörighet att ändra den här tasken.") };
   if (patch.assignee_id !== undefined) sendEmailsSoon();
-  refresh();
   return {};
 }
 
@@ -641,6 +680,15 @@ export async function getProjectColumns(projectId: string): Promise<StatusColumn
  * Kolumnens status (t.ex. "Klart") följer med.
  */
 export async function moveTaskToColumn(taskId: string, columnId: string): Promise<Result> {
+  const res = await saveTaskMove(taskId, columnId);
+  if (!res.error && isSupabaseConfigured) {
+    refresh();
+    revalidatePath("/veckoplan");
+  }
+  return res;
+}
+
+async function saveTaskMove(taskId: string, columnId: string): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
@@ -678,9 +726,6 @@ export async function moveTaskToColumn(taskId: string, columnId: string): Promis
   if (status === "done" && before?.status !== "done") await suggestTimeOnDone(taskId);
   // Statusbyte kan ge notiser (t.ex. kundens mejl när ett supportärende påbörjas eller löses) – skicka direkt
   if (status && status !== before?.status) sendEmailsSoon();
-
-  refresh();
-  revalidatePath("/veckoplan");
   return {};
 }
 

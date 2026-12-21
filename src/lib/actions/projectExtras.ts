@@ -62,43 +62,60 @@ export async function deletePlannedSprint(projectId: string, sprintId: string): 
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+type ManyResult = { error?: string; failed?: string[] };
+
+/** Ärendena (med deluppgifter) i ett projekt får samma ändring i ett enda steg. Ger id:n på dem som inte ändrades. */
+async function updateInProject(projectId: string, taskIds: string[], change: { sprint_id: string | null } | { in_backlog: boolean }): Promise<string[]> {
+  const ids = taskIds.filter((id) => UUID.test(id));
+  if (!ids.length) return taskIds;
+  const supabase = await createClient();
+  if ("sprint_id" in change && change.sprint_id) {
+    // Sprinten måste höra till samma kund, annars försvinner ärendet från sitt eget bräde
+    const { data: sprint } = await supabase.from("sprints").select("id").eq("id", change.sprint_id).eq("project_id", projectId).maybeSingle();
+    if (!sprint) return taskIds;
+  }
+  const list = ids.join(",");
+  const { data, error } = await supabase.from("tasks").update(change).or(`id.in.(${list}),parent_id.in.(${list})`).eq("project_id", projectId).select("id");
+  if (error) return taskIds;
+  const done = new Set((data ?? []).map((r) => r.id as string));
+  return taskIds.filter((id) => !done.has(id));
+}
+
+/** Samma flytt för flera ärenden, grupperat per kund: ett steg i databasen och en omhämtning per kund. */
+async function moveMany<T extends { id: string; projectId: string }>(items: T[], keyOf: (item: T) => string, changeOf: (item: T) => Parameters<typeof updateInProject>[2]): Promise<ManyResult> {
+  const tr = await getT();
+  if (!isSupabaseConfigured) return { error: tr(DEMO.error), failed: items.map((x) => x.id) };
+  const groups = new Map<string, T[]>();
+  for (const item of items.slice(0, 200)) groups.set(`${item.projectId}|${keyOf(item)}`, [...(groups.get(`${item.projectId}|${keyOf(item)}`) ?? []), item]);
+  const failed = (
+    await Promise.all([...groups.values()].map((group) => updateInProject(group[0].projectId, group.map((x) => x.id), changeOf(group[0]))))
+  ).flat();
+  for (const projectId of new Set(items.map((x) => x.projectId))) refresh(projectId);
+  return failed.length ? { error: tr("Ärendet kunde inte flyttas."), failed } : {};
+}
+
 /** Flyttar ett ärende (med deluppgifter) till en sprint, eller tillbaka till backloggen (null). */
 export async function setTaskSprint(projectId: string, taskId: string, sprintId: string | null): Promise<Result> {
-  const tr = await getT();
-  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
-  if (!UUID.test(taskId)) return { error: tr("Ogiltigt ärende.") };
-  const supabase = await createClient();
-  if (sprintId) {
-    // Sprinten måste höra till samma kund, annars försvinner ärendet från sitt eget bräde
-    const { data: sprint } = await supabase.from("sprints").select("id").eq("id", sprintId).eq("project_id", projectId).maybeSingle();
-    if (!sprint) return { error: tr("Ärendet kunde inte flyttas.") };
-  }
-  const { data, error } = await supabase
-    .from("tasks")
-    .update({ sprint_id: sprintId })
-    .or(`id.eq.${taskId},parent_id.eq.${taskId}`)
-    .eq("project_id", projectId)
-    .select("id");
-  if (error || !data?.length) return { error: tr("Ärendet kunde inte flyttas.") };
-  refresh(projectId);
-  return {};
+  if (isSupabaseConfigured && !UUID.test(taskId)) return { error: (await getT())("Ogiltigt ärende.") };
+  const { error } = await setTasksSprint([{ id: taskId, projectId, sprintId }]);
+  return error ? { error } : {};
+}
+
+/** Flera markerade ärenden till en sprint (eller backloggen) i ett anrop. */
+export async function setTasksSprint(items: { id: string; projectId: string; sprintId: string | null }[]): Promise<ManyResult> {
+  return moveMany(items, (x) => x.sprintId ?? "", (x) => ({ sprint_id: x.sprintId }));
 }
 
 /** Löpande kunder: lägger ärendet (med deluppgifter) i backloggen eller på brädet. */
 export async function setTaskBacklog(projectId: string, taskId: string, inBacklog: boolean): Promise<Result> {
-  const tr = await getT();
-  if (!isSupabaseConfigured) return { error: tr(DEMO.error) };
-  if (!UUID.test(taskId)) return { error: tr("Ogiltigt ärende.") };
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tasks")
-    .update({ in_backlog: inBacklog })
-    .or(`id.eq.${taskId},parent_id.eq.${taskId}`)
-    .eq("project_id", projectId)
-    .select("id");
-  if (error || !data?.length) return { error: tr("Ärendet kunde inte flyttas.") };
-  refresh(projectId);
-  return {};
+  if (isSupabaseConfigured && !UUID.test(taskId)) return { error: (await getT())("Ogiltigt ärende.") };
+  const { error } = await setTasksBacklog([{ id: taskId, projectId, inBacklog }]);
+  return error ? { error } : {};
+}
+
+/** Löpande kunder: flera markerade ärenden till backloggen eller brädet i ett anrop. */
+export async function setTasksBacklog(items: { id: string; projectId: string; inBacklog: boolean }[]): Promise<ManyResult> {
+  return moveMany(items, (x) => String(x.inBacklog), (x) => ({ in_backlog: x.inBacklog }));
 }
 
 // ---------- Medlemmar ----------
