@@ -49,6 +49,14 @@ function Answer({ text, onNavigate }: { text: string; onNavigate: () => void }) 
   return <div className="space-y-2 text-sm leading-relaxed text-ink">{blocks}</div>;
 }
 
+/** Förslag som visas innan man frågat något. Ett klick ställer frågan. */
+const SUGGESTIONS = [
+  "Vad är försenat den här veckan?",
+  "Vad ska jag jobba med idag?",
+  "Hur mycket tid har jag registrerat den här veckan?",
+  "Vem är ledig nästa vecka?",
+];
+
 /**
  * Fråga Hilltop: en ruta som ser ut som sökrutan, där man frågar fritt om ärenden, projekt, tid och frånvaro.
  * Svaren bygger bara på det man själv får se. Samtalet finns kvar om man stänger och öppnar rutan igen.
@@ -77,8 +85,8 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [turns, asking]);
 
-  function ask() {
-    const q = question.trim();
+  function ask(text?: string) {
+    const q = (text ?? question).trim();
     if (!q || asking) return;
     setQuestion("");
     setError(null);
@@ -156,6 +164,24 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
           <p role="alert" className="px-8 pt-4 text-sm text-alert">
             {error}
           </p>
+        )}
+
+        {turns.length === 0 && !asking && (
+          // Innan första frågan: några förslag att klicka på, så att rutan inte bara är ett tomt fält
+          <div className="px-8 pb-6 pt-5">
+            <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">{tr("Prova att fråga")}</p>
+            <ul className="-mx-3 mt-2">
+              {SUGGESTIONS.map((q) => (
+                <li key={q}>
+                  <button type="button" onClick={() => ask(tr(q))} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-ink-2 hover:bg-subtle hover:text-ink">
+                    <Sparkles size={15} className="shrink-0 text-muted" aria-hidden />
+                    {tr(q)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs text-muted">{tr("Svaren bygger bara på det du själv får se i Hilltop.")}</p>
+          </div>
         )}
 
         {(turns.length > 0 || asking) && (
