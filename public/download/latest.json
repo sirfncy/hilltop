@@ -14,6 +14,10 @@
     "darwin-universal": {
       "url": "https://hilltop.oddhill.se/download/Hilltop.app.tar.gz?v=0.5.0",
       "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWnRGNFo4Z3g0b3hXU1ZNOHpnVGw0T1hSOWViR2NNOFBJSkY3aGhnVjJaZUF5bUJMQTdzbkN3ek1DL3pDZGVHT2VrNHlGRnRqb0ZyS1A1VWVXeUJOVHVoNkc2SUdhY1FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODU5MTIwCWZpbGU6SGlsbHRvcC5hcHAudGFyLmd6CXZlcnNpb246MC41LjAKYnJOU0hzWmgzSHZyTmgzQWgwT1B1TnZjbEpwRkp5MkJJd1FQcTJDQ0N6d0oyZGRJZjkrM3ZnWVE3R3V5aWxDSTVMY050cTFmT0pXRWpGN256Vmp0Q3c9PQo="
+    },
+    "windows-x86_64": {
+      "url": "https://hilltop.oddhill.se/download/Hilltop-Setup.exe?v=0.5.0",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWnRGNFo4Z3g0bzBKWlVoQW8rdzhwWjR5OHo4RXN3NkNJQTZmc05TNlYydTlLTG51ODBHN1dySS84Wm1BRUVPbUE2QnREdmdwRkhVVzJzYU1SMzBtYVVNVldqd3BzMkFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3ODU5NDI5CWZpbGU6SGlsbHRvcF8wLjUuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC41LjAKMkd1c0E2c1h1ZlFPY3d6a2VBYVJpTkxqRlV5SFVtV1hmZEJ2ZkZjcHBDRGhiNEpVMjRjZkdoK0NnMG1BUHlVc202d0k1MHRCcXdpcmY5S0tXYitDQXc9PQo="
     }
   }
 }

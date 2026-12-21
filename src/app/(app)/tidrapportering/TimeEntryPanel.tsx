@@ -1,7 +1,8 @@
 "use client";
 
 import { notifyTimeSaved } from "@/lib/timeSaved";
-import { Slideover, useSlideoverClose } from "@/components/Slideover";
+import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChevronDown, Plus, Trash2, X, Zap } from "lucide-react";
 import { parseQuickTime } from "@/lib/quickTime";
@@ -37,7 +38,7 @@ export type QuickWeekDay = { iso: string; hours: number };
  * Lägg till eller ändra tid. Överst finns snabbfältet: skriv allt på en rad ("1,5h hmh design kontroll av filmer")
  * så fylls fälten under i medan du skriver. Enter sparar.
  *
- * Visas som sidopanel, eller – med `box` – som hela innehållet i skrivbordsappens lilla fönster vid
+ * Visas som en dialogruta mitt på skärmen (som sökrutan), eller – med `box` – som hela innehållet i skrivbordsappens lilla fönster vid
  * menyraden (app/snabbtid): där syns snabbfältet och veckan först, de vanliga fälten fälls ut med en knapp,
  * och fönstret står kvar efter att tiden sparats.
  */
@@ -50,7 +51,7 @@ export function TimeEntryPanel({
   onSaved,
   box,
 }: {
-  /** Finns = fyll hela fönstret och visa veckan (skrivbordsappens fönster vid menyraden), i stället för sidopanel */
+  /** Finns = fyll hela fönstret och visa veckan (skrivbordsappens fönster vid menyraden), i stället för dialogruta */
   box?: { week: QuickWeekDay[]; todayISO: string };
   projects: ProjectWithTasks[];
   workTypes: WorkType[];
@@ -63,8 +64,7 @@ export function TimeEntryPanel({
 }) {
   const tr = useT();
   const locale = useLocale();
-  const { close: slideClose, closing } = useSlideoverClose(onCloseProp);
-  const onClose = box ? onCloseProp : slideClose;
+  const onClose = onCloseProp;
   const editing = start.entry;
   const [date, setDate] = useState(start.date);
   const singleProject = projects.length === 1 ? projects[0] : null;
@@ -79,12 +79,11 @@ export function TimeEntryPanel({
   const [workTypeId, setWorkTypeId] = useState(editing?.work_type_id ?? start.workTypeId ?? defaultWorkTypeId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const panel = useRef<HTMLElement>(null);
   const hoursInput = useRef<HTMLInputElement>(null);
   const quickInput = useRef<HTMLInputElement>(null);
   const [quick, setQuick] = useState("");
-  // I rutan är de vanliga fälten hopfällda tills man ber om dem (eller något saknas när man sparar)
-  const [expanded, setExpanded] = useState(!box);
+  // För ny tid är de vanliga fälten hopfällda tills man ber om dem (eller något saknas när man sparar)
+  const [expanded, setExpanded] = useState(Boolean(editing));
   // Det som gällde när panelen öppnades: dit går fälten tillbaka när snabbfältet töms
   const [base] = useState({ projectId, taskId, subprojectId, time, comment, workTypeId });
 
@@ -208,7 +207,7 @@ export function TimeEntryPanel({
                 className="h-[42px] w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 outline-none transition-colors focus:border-primary"
               />
             </span>
-            {!expanded && quick.trim() && (
+            {!expanded && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-live="polite">
                 {chip(tr("Tid"), hours != null ? fmtHours(hours) : null)}
                 {chip(tr("Kund"), project?.name)}
@@ -430,8 +429,28 @@ export function TimeEntryPanel({
       </div>
     );
   return (
-    <Slideover onClose={onClose} closing={closing} labelledBy="time-entry-title" width={420} panelRef={panel}>
-      {content}
-    </Slideover>
+    <CenterDialog onClose={onClose}>{content}</CenterDialog>
+  );
+}
+
+/** Dialogruta mitt på skärmen, som sökrutan: mörkläggning, Esc stänger och fokus stannar i rutan. */
+function CenterDialog({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref, onClose, "container");
+  return createPortal(
+    <>
+      <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={onClose} aria-hidden />
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="time-entry-title"
+        className="dialog fixed left-1/2 top-20 z-[70] flex max-h-[min(44rem,calc(100dvh-7rem))] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface text-left shadow-2xl outline-none"
+      >
+        {children}
+      </div>
+    </>,
+    document.body,
   );
 }
