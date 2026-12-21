@@ -205,6 +205,7 @@ export const common: Record<string, string> = {
   "Avmarkera": "Clear selection",
   "Markera": "Select",
   "Markera alla": "Select all",
+  "Till backlog": "To backlog",
   "Tilldela mig": "Assign to me",
   "Dra för att ändra tiden": "Drag to change the time",
   "Skriv tid med vanliga ord": "Type time in plain words",

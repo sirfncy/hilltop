@@ -21,7 +21,7 @@ import { SprintControl } from "./SprintControl";
 import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
-import { useTaskMenu, useTaskSelection } from "@/lib/hooks/useTaskSelection";
+import { useTaskSelection } from "@/lib/hooks/useTaskSelection";
 import type { TaskMenuAction } from "@/components/TaskMenu";
 import { Notice } from "@/components/Notice";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
@@ -216,7 +216,30 @@ export function KanbanBoard({
     targets.every((c) => (sprintMode ? c.sprint_id != null : true))
       ? [{ label: t(locale, "Skicka till backlog"), icon: <Undo2 size={14} aria-hidden />, onPick: () => targets.forEach((c) => void sendToBacklog(c)) }]
       : [];
-  const { openMenu, menu } = useTaskMenu({ people, patch, move, meId, onOpen: setOpenId, extra: backlogAction });
+  // Korten går att markera flera åt gången (Cmd/Ctrl- eller Skift-klick), i kolumnernas ordning
+  const { selected, select, bar, openMenu } = useTaskSelection({
+    cards,
+    visibleIds: view === "board" && !noSprint ? columns.flatMap((column) => shown(column.key).map((c) => c.id)) : [],
+    people,
+    patch,
+    move,
+    meId,
+    onOpen: setOpenId,
+    menuExtra: (targets, done) => backlogAction(targets).map((a) => ({ ...a, onPick: () => (a.onPick?.(), done()) })),
+    extra: (picked, done) =>
+      backlogAction(picked).map((a) => (
+        <button
+          key={a.label}
+          type="button"
+          title={a.label}
+          onClick={() => (a.onPick?.(), done())}
+          className="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full bg-surface/15 px-3 font-medium hover:bg-surface/25 max-sm:px-2.5"
+        >
+          {a.icon}
+          <span className="max-sm:sr-only">{t(locale, "Till backlog")}</span>
+        </button>
+      )),
+  });
 
   async function add(column: BoardColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {    const realColumnId = column.byProject[projectId];
     const res = await createCard(realColumnId, title, { assignee_id, estimate_hours });
@@ -455,6 +478,8 @@ export function KanbanBoard({
                       people={people}
                       dragging={dragId === card.id}
                       onOpen={() => setOpenId(card.id)}
+                      selected={selected.has(card.id)}
+                      onSelect={(range) => select(card.id, range)}
                       onContext={(e) => openMenu(e, card)}
                       onAssign={(assignee_id) => patch(card.id, { assignee_id })}
                       onDragStart={() => setDragId(card.id)}
@@ -488,7 +513,7 @@ export function KanbanBoard({
         })}
       </div>}
 
-      {menu}
+      {bar}
 
 
       {panel && (
@@ -513,6 +538,8 @@ function Card({
   epic,
   people,
   dragging,
+  selected,
+  onSelect,
   onOpen,
   onContext,
   onAssign,
@@ -524,6 +551,9 @@ function Card({
   epic: Epic | null;
   people: Person[];
   dragging: boolean;
+  /** Markerad tillsammans med andra (Cmd/Ctrl- eller Skift-klick) */
+  selected: boolean;
+  onSelect: (range: boolean) => void;
   onOpen: () => void;
   onContext: (e: React.MouseEvent) => void;
   onAssign: (personId: string | null) => void;
@@ -547,7 +577,16 @@ function Card({
       aria-label={`${card.key ? card.key + " " : ""}${card.title}. ${t(locale, "Öppna")}`}
       aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
       title={t(locale, "Alt + pil vänster/höger flyttar kortet")}
-      onClick={onOpen}
+      data-selected={selected || undefined}
+      onMouseDown={(e) => {
+        if (e.shiftKey) e.preventDefault(); // annars markerar webbläsaren texten mellan korten
+      }}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) {
+          e.preventDefault();
+          onSelect(e.shiftKey);
+        } else onOpen();
+      }}
       onContextMenu={onContext}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return; // tangenter i menyn inne i kortet
@@ -569,7 +608,9 @@ function Card({
         onDragStart();
       }}
       onDragEnd={onDragEnd}
-      className={`cursor-pointer rounded-lg border border-line bg-surface px-3 py-2.5 shadow-card transition-opacity hover:border-line-strong ${
+      className={`cursor-pointer rounded-lg border px-3 py-2.5 shadow-card transition-[opacity,border-color,box-shadow] ${
+        selected ? "border-primary bg-primary-soft/60 ring-1 ring-primary" : "border-line bg-surface hover:border-line-strong"
+      } ${
         card.support ? "overflow-hidden pt-0" : ""
       } ${dragging ? "opacity-40" : ""}`}
     >

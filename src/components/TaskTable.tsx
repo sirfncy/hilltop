@@ -289,7 +289,7 @@ export function TaskRow({
         drag.onDragStart();
       }}
       onDragEnd={drag?.onDragEnd}
-      className={`group flex cursor-pointer items-center gap-2.5 py-2.5 pr-3 transition-colors hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none sm:gap-3 sm:py-2 sm:pr-4 ${lead ? "pl-2" : "pl-4 sm:pl-5"} ${
+      className={`group flex cursor-pointer items-center gap-2.5 !rounded-none py-2.5 pr-3 transition-colors [li:last-child>&]:!rounded-b-[11px] hover:bg-subtle focus-visible:bg-subtle focus-visible:outline-none sm:gap-3 sm:py-2 sm:pr-4 ${lead ? "pl-2" : "pl-4 sm:pl-5"} ${
         selected ? "bg-primary-soft/60 shadow-[inset_3px_0_0_var(--color-primary)] hover:bg-primary-soft/80" : open ? "bg-subtle" : ""
       } ${drag?.dragging ? "opacity-40" : ""}`}
     >
