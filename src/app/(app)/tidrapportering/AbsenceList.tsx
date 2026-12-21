@@ -1,7 +1,5 @@
 "use client";
 
-import { EmptyState } from "@/components/EmptyState";
-import { openAbsence } from "@/lib/dockEvents";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Baby, CalendarOff, Check, HeartPulse, Palmtree, Thermometer, X, type LucideIcon } from "lucide-react";
@@ -119,10 +117,12 @@ export function AbsenceList({
           </dl>
         </section>
 
-        <section aria-label={tr("Ansökningar, frånvaro {year}", { year })} className="lg:col-start-1 lg:row-start-2">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{tr("Ansökningar")}</h3>
-          <Requests items={yearItems} todayISO={todayISO} />
-        </section>
+        {yearItems.length > 0 && (
+          <section aria-label={tr("Ansökningar, frånvaro {year}", { year })} className="lg:col-start-1 lg:row-start-2">
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{tr("Ansökningar")}</h3>
+            <Requests items={yearItems} todayISO={todayISO} />
+          </section>
+        )}
 
         <section className="mt-4 flex flex-col lg:col-start-2 lg:row-start-1 lg:mt-0" aria-label={tr("Semester {from} – {to}", { from: longDate(vacationPeriod.start, locale), to: longDate(vacationPeriod.end, locale) })}>
           <h2 className="mb-3 flex flex-wrap items-center gap-x-2 font-medium lg:h-7">
@@ -143,20 +143,19 @@ export function AbsenceList({
           </div>
         </section>
 
-        <section aria-label={tr("Ansökningar, semester")} className="lg:col-start-2 lg:row-start-2">
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{tr("Ansökningar")}</h3>
-          <Requests items={vacationItems} todayISO={todayISO} />
-        </section>
+        {vacationItems.length > 0 && (
+          <section aria-label={tr("Ansökningar, semester")} className="lg:col-start-2 lg:row-start-2">
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-muted">{tr("Ansökningar")}</h3>
+            <Requests items={vacationItems} todayISO={todayISO} />
+          </section>
+        )}
       </div>
     </div>
   );
 }
 
-/** Egna ansökningar – eller en tom ruta som säger att det inte finns några än */
+/** Egna ansökningar (visas bara när det finns några) */
 function Requests({ items, todayISO }: { items: Absence[]; todayISO: string }) {
-  const tr = useT();
-  if (items.length === 0)
-    return <EmptyState action={{ label: tr("Ansök om frånvaro"), onClick: openAbsence }}>{tr("Inga ansökningar än.")}</EmptyState>;
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
       {items.map((a) => (
