@@ -1,5 +1,6 @@
 "use client";
 
+import { useTaskSelection } from "@/lib/hooks/useTaskSelection";
 import { EmptyState } from "@/components/EmptyState";
 import { openCreate } from "@/lib/dockEvents";
 import { Notice } from "@/components/Notice";
@@ -29,7 +30,7 @@ export function MyWorkList({
   const { cards, epics, patch, move, addEpic, error, setOpenId, panel } = useTaskCards(serverCards, serverEpics, people);
   const editing = { people, epics, patch, move, addEpic };
   const all = cards as MyWorkCard[];
-  const sections = [
+  const sections: { title: string; empty: string; action?: { label: string; onClick: () => void }; rows: MyWorkCard[] }[] = [
     {
       title: tr("Att göra"),
       empty: tr("Inget på brädet just nu."),
@@ -39,13 +40,15 @@ export function MyWorkList({
     {
       title: tr("Senare"),
       empty: tr("Inget planerat för senare."),
-      action: undefined,
       rows: all.filter((c) => !c.on_board).sort(byDue),
     },
   ];
 
+  const { selected, select, bar } = useTaskSelection({ cards, visibleIds: sections.flatMap((x) => x.rows.map((c) => c.id)), people, patch, move });
+
   return (
     <>
+      {bar}
       {error && <Notice tone="error" className="mb-3">{error}</Notice>}
       <div className="space-y-10">
         {sections.map((s) => (
@@ -60,7 +63,7 @@ export function MyWorkList({
                 <li><TaskColumnsHeader /></li>
                 {s.rows.map((t) => (
                   <li key={t.id} className="last:rounded-b-xl">
-                    <TaskRow card={t} editing={editing} open={panel?.card.id === t.id} onOpen={() => setOpenId(t.id)} />
+                    <TaskRow card={t} editing={editing} open={panel?.card.id === t.id} onOpen={() => setOpenId(t.id)} selected={selected.has(t.id)} onSelect={(range) => select(t.id, range)} />
                   </li>
                 ))}
               </TaskList>

@@ -22,6 +22,7 @@ import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { showUndo } from "@/lib/undo";
+import { useTaskSelection } from "@/lib/hooks/useTaskSelection";
 import { Notice } from "@/components/Notice";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { useT } from "@/components/LocaleProvider";
@@ -708,8 +709,10 @@ function BoardTable({
       (order.get(keyOf.get(a.board_column_id) ?? "") ?? 0) - (order.get(keyOf.get(b.board_column_id) ?? "") ?? 0) ||
       a.sort_order - b.sort_order,
   );
+  const { selected, select, bar } = useTaskSelection({ cards, visibleIds: rows.map((c) => c.id), people: editing.people, patch: editing.patch, move: editing.move });
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-2">
+      {bar}
       {rows.length === 0 ? (
         <p className="rounded-xl border border-line bg-surface px-5 py-10 text-center text-muted">{tr("Inga ärenden.")}</p>
       ) : (
@@ -717,7 +720,7 @@ function BoardTable({
           <li><TaskColumnsHeader /></li>
           {rows.map((c) => (
             <li key={c.id} className="last:rounded-b-xl">
-              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} />
+              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} selected={selected.has(c.id)} onSelect={(range) => select(c.id, range)} />
             </li>
           ))}
         </TaskList>
