@@ -17,8 +17,12 @@ export function initials(name: string | null | undefined) {
     .toUpperCase();
 }
 
-export function Avatar({ name, src, size = "sm" }: { name: string | null; src?: string | null; size?: "sm" | "md" }) {
-  const dims = size === "sm" ? "size-5 text-[10px]" : "size-7 text-xs";
+/** sm = 20 px (rader), card = 24 px (ärendekort på brädet), md = 28 px */
+type AvatarSize = "sm" | "card" | "md";
+const AVATAR_DIMS: Record<AvatarSize, string> = { sm: "size-5 text-[10px]", card: "size-6 text-[11px]", md: "size-7 text-xs" };
+
+export function Avatar({ name, src, size = "sm" }: { name: string | null; src?: string | null; size?: AvatarSize }) {
+  const dims = AVATAR_DIMS[size];
   if (name && src) {
     // eslint-disable-next-line @next/next/no-img-element -- profilbilder kommer från olika ställen (t.ex. Google)
     return <img src={src} alt="" className={`shrink-0 rounded-full object-cover ${dims}`} />;
@@ -29,7 +33,7 @@ export function Avatar({ name, src, size = "sm" }: { name: string | null; src?: 
     </span>
   ) : (
     <span className={`grid shrink-0 place-items-center rounded-full border border-dashed border-line-strong text-muted ${dims}`}>
-      <UserRound size={size === "sm" ? 11 : 14} />
+      <UserRound size={size === "sm" ? 11 : size === "card" ? 12 : 14} />
     </span>
   );
 }
@@ -93,7 +97,7 @@ export function AssigneeMenu({
   value: string | null;
   onChange: (personId: string | null) => void;
   showName?: boolean;
-  size?: "sm" | "md";
+  size?: AvatarSize;
 }) {
   const tr = useT();
   const [open, setOpen] = useState(false);
