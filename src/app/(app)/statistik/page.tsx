@@ -16,6 +16,7 @@ import { todayDateInTz } from "@/lib/timezone";
 import { isoWeekNumber } from "@/lib/week";
 import { StatsToolbar } from "./StatsToolbar";
 import { StatsRowItem } from "./StatsRowItem";
+import { RollingNumber } from "@/components/RollingNumber";
 
 export const metadata = { title: "Statistik & rapporter · Hilltop" };
 
@@ -185,7 +186,7 @@ function KeyFigure({ label, value, href, children }: { label: string; value: str
   const body = (
     <>
       <dt className="text-sm text-ink-2">{label}</dt>
-      <dd className="truncate font-display text-lg font-medium tabular-nums tracking-tight sm:text-xl">{value}</dd>
+      <dd className="truncate font-display text-lg font-medium tabular-nums tracking-tight sm:text-xl"><RollingNumber value={value} /></dd>
       {children && <dd className="text-xs text-muted">{children}</dd>}
     </>
   );

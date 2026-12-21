@@ -266,6 +266,7 @@ export function TaskRow({
         }
       }}
       draggable={drag?.draggable}
+      data-drag-id={t.id}
       onDragStart={(e) => {
         if (!drag) return;
         e.dataTransfer.effectAllowed = "move";

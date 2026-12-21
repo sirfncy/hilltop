@@ -8,6 +8,7 @@ import { LinkSpinner } from "@/components/Spinner";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { BILLING_STEPS, formatMoney } from "@/lib/billing";
 import type { BillingStep } from "@/lib/billing";
+import { RollingNumber } from "@/components/RollingNumber";
 
 const navBtn = "inline-grid size-[34px] shrink-0 place-items-center rounded-md border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink";
 
@@ -147,7 +148,7 @@ export function BillingSteps({
                   </LinkSpinner>
                   {s.count > 0 && <span className="ml-auto text-xs tabular-nums text-muted">{s.count}</span>}
                 </span>
-                <span className="block truncate font-display text-lg font-medium tabular-nums tracking-tight sm:text-xl">{formatMoney(s.amount, locale)}</span>
+                <span className="block truncate font-display text-lg font-medium tabular-nums tracking-tight sm:text-xl"><RollingNumber value={formatMoney(s.amount, locale)} /></span>
               </Link>
               {i < steps.length - 1 && (
                 <ChevronRight aria-hidden size={20} strokeWidth={2.25} className="absolute -right-[26px] top-1/2 hidden -translate-y-1/2 text-muted lg:block" />

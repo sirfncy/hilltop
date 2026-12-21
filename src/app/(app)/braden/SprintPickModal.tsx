@@ -150,6 +150,7 @@ export function SprintPickModal({
       <li
         key={task.id}
         draggable={canDrag}
+        data-drag-id={task.id}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = "move";
           e.dataTransfer.setData("text/plain", task.id);

@@ -90,6 +90,7 @@
   /* Skuggor */
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04);
   --shadow-float: 0 24px 60px -24px rgb(0 0 0 / 0.18);
+  --shadow-lift: 0 22px 44px -14px rgb(0 0 0 / 0.3), 0 6px 14px -6px rgb(0 0 0 / 0.14);
 
   /* Systemfärger */
   --color-success: #68dec5;
@@ -352,6 +353,51 @@ button, a, input, select, textarea {
   transition: background-color 120ms, color 120ms, border-color 120ms, box-shadow 120ms, opacity 120ms, transform 120ms;
 }
 button:active:not(:disabled) { transform: scale(0.97); }
+
+/* Rullande siffror (components/RollingNumber.tsx): varje siffra är en spalt 0–9 som skjuts till rätt läge */
+.odo { user-select: none; }
+.odo-digit { display: inline-block; height: 1lh; overflow: hidden; vertical-align: top; }
+.odo-col {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--d) * -10%));
+  transition: transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: odo-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i) * 60ms);
+}
+.odo-col > span { height: 1lh; }
+@keyframes odo-in { from { transform: translateY(0); } }
+/* Äldre webbläsare utan enheten lh: visa bara siffran, utan rullning */
+@supports not (height: 1lh) {
+  .odo-digit { height: auto; overflow: visible; vertical-align: baseline; }
+  .odo-col { display: inline; transform: none; animation: none; }
+  .odo-col > span { height: auto; }
+  .odo-col > span:not(.odo-cur) { display: none; }
+}
+
+/* Dra och släpp med lyft (components/LiftDrag.tsx): kopian som följer pekaren */
+[draggable="true"] { user-select: none; -webkit-user-select: none; }
+html.lift-dragging, html.lift-dragging * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
+.drag-ghost { position: fixed; z-index: 1000; pointer-events: none; will-change: transform; }
+.drag-ghost[data-settling] { transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease-in; }
+.drag-ghost-card {
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lift);
+  transform: rotate(var(--tilt, 2deg)) scale(1.03);
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 220ms;
+  animation: drag-lift 200ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.drag-ghost-card > * { margin: 0 !important; opacity: 1 !important; height: 100%; list-style: none; }
+.drag-ghost[data-settling] .drag-ghost-card { transform: none; box-shadow: var(--shadow-card); }
+@keyframes drag-lift { from { transform: none; box-shadow: var(--shadow-card); } }
+
+/* Staplade avatarer dras isär när man pekar på dem, så att var och en går att träffa */
+.avatar-stack > * { transition: margin 200ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.avatar-stack:hover > *, .avatar-stack:focus-within > * { margin-inline: 3px !important; }
+.avatar-stack > *:hover { z-index: 1; transform: translateY(-2px) scale(1.14); }
 
 /* Respektera "minska rörelse" */
 @media (prefers-reduced-motion: reduce) {

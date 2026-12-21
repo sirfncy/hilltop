@@ -33,7 +33,7 @@ export function PersonFilter({
   };
   return (
     <div role="group" aria-label={tr("Filtrera på person")} className="flex items-center">
-      <span className="flex items-center -space-x-2.5">
+      <span className="avatar-stack flex items-center -space-x-2.5">
         {shown.map((p) => (
           <PersonToggle
             key={p.id}

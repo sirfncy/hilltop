@@ -35,6 +35,7 @@ import { weekDayGoals, weekTarget } from "@/lib/weekGoal";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
+import { RollingNumber } from "@/components/RollingNumber";
 
 export const metadata = { title: "Tidrapportering · Hilltop" };
 
@@ -247,7 +248,7 @@ function big(text: string) {
   if (!m) return text;
   return (
     <>
-      {m[1]}
+      <RollingNumber value={m[1]} />
       <span className="ml-1 text-lg font-normal">{m[2]}</span>
     </>
   );

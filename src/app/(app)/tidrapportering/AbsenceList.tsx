@@ -8,6 +8,7 @@ import { isWorkday } from "@/lib/holidays";
 import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, longDate, type Absence, type AbsenceKind, type VacationBalance } from "@/lib/absence";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
+import { RollingNumber } from "@/components/RollingNumber";
 
 const short = (iso: string, locale: Locale) => new Date(iso + "T12:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" });
 export const absenceRange = (a: Absence, locale: Locale = "sv") =>
@@ -110,7 +111,7 @@ export function AbsenceList({
                   <Icon kind={p.kind} />
                   <span className="min-w-0 hyphens-manual">{tr(ABSENCE_LABEL[p.kind])}</span>
                 </dt>
-                <dd className="mt-0.5 text-xl font-medium tabular-nums">{p.days ? days(p.days, locale) : <span className="text-muted">–</span>}</dd>
+                <dd className="mt-0.5 text-xl font-medium tabular-nums">{p.days ? <RollingNumber value={days(p.days, locale)} /> : <span className="text-muted">–</span>}</dd>
               </div>
             ))}
           </dl>
@@ -134,7 +135,7 @@ export function AbsenceList({
               {tr("Semester kvar")}
             </dt>
             <dd className={`mt-1 text-4xl font-medium tabular-nums ${vacation && vacation.remaining <= 0 ? "text-alert" : ""}`}>
-              {vacation ? String(Math.round(Math.max(vacation.remaining, 0) * 10) / 10).replace(".", ",") : "–"}
+              {vacation ? <RollingNumber value={String(Math.round(Math.max(vacation.remaining, 0) * 10) / 10).replace(".", ",")} /> : "–"}
               {vacation && <span className="text-base font-normal text-muted"> {tr("av {n}", { n: String(vacation.total).replace(".", ",") })}</span>}
             </dd>
           </div>

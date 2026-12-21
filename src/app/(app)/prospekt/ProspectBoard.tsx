@@ -19,6 +19,7 @@ import { PROSPECT_STATUSES, formatKr, formatKrShort, isOpen, type Prospect, type
 import type { Person } from "@/lib/types";
 import { FollowUpChip, StatusDot, StatusPicker } from "./ProspectBits";
 import { ProspectPanel } from "./ProspectPanel";
+import { RollingNumber } from "@/components/RollingNumber";
 
 type DropTarget = { status: ProspectStatus; index: number };
 type View = "board" | "list";
@@ -382,7 +383,7 @@ function Stat({ label, value, hint, alert = false }: { label: string; value: str
     <span className="block">
       <span className="block text-xs text-muted">{label}</span>
       <span className="mt-0.5 flex items-baseline gap-2">
-        <span className="font-display text-xl font-medium tabular-nums">{value}</span>
+        <span className="font-display text-xl font-medium tabular-nums"><RollingNumber value={value} /></span>
         <span className={`text-xs ${alert ? "text-alert" : "text-muted"}`}>{hint}</span>
       </span>
     </span>
@@ -436,6 +437,7 @@ function Card({
         }
       }}
       draggable
+      data-drag-id={p.id}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", p.id);

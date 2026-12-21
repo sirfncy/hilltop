@@ -568,6 +568,7 @@ function Card({
         }
       }}
       draggable
+      data-drag-id={card.id}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", card.id);
