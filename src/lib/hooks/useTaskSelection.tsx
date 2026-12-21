@@ -6,13 +6,12 @@ import { SelectionBar, SelectionMenu } from "@/components/SelectionBar";
 import { loadColumns } from "@/components/TaskTable";
 import { useT } from "@/components/LocaleProvider";
 import type { TaskPatch } from "@/lib/actions/tasks";
-import { showUndo } from "@/lib/undo";
 import type { BoardCard, Person, StatusColumn } from "@/lib/types";
 
 /**
  * Markera flera ärenden i en lista (Cmd/Ctrl- eller Skift-klick) och ändra alla på en gång.
  * Ger `selected` och `select` till raderna och `bar` – raden längst ner med Tilldela och Status
- * (plus egna menyer via `extra`, t.ex. Flytta). Allt går att ångra.
+ * (plus egna menyer via `extra`, t.ex. Flytta).
  */
 export function useTaskSelection({
   cards,
@@ -28,7 +27,7 @@ export function useTaskSelection({
   people: Person[];
   patch: (cardId: string, change: TaskPatch) => Promise<unknown>;
   move: (cardId: string, column: StatusColumn) => Promise<unknown>;
-  extra?: (picked: BoardCard[], done: (count: number, undo: () => void) => void) => React.ReactNode;
+  extra?: (picked: BoardCard[], done: () => void) => React.ReactNode;
 }) {
   const tr = useT();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -54,16 +53,10 @@ export function useTaskSelection({
     anchor.current = id;
   };
 
-  /** Efter en ändring: avmarkera och visa ångra-raden. */
-  const done = (count: number, undo: () => void) => {
-    showUndo(tr("{n} ärenden ändrade", { n: count }), undo);
-    clear();
-  };
+  /** Efter en ändring: avmarkera. */
+  const done = clear;
   const assign = (assigneeId: string | null) => {
-    const before = picked.map((c) => ({ id: c.id, assignee_id: c.assignee_id }));
-    void Promise.all(before.map((b) => patch(b.id, { assignee_id: assigneeId }))).then(() =>
-      done(before.length, () => void Promise.all(before.map((b) => patch(b.id, { assignee_id: b.assignee_id })))),
-    );
+    void Promise.all(picked.map((c) => patch(c.id, { assignee_id: assigneeId }))).then(done);
   };
   // Status väljs på namn: varje ärende flyttas till kolumnen med det namnet på sin egen kunds bräde
   const known = columns && projectIds.every((p) => columns[p]);
@@ -72,14 +65,12 @@ export function useTaskSelection({
     : null;
   const setStatus = (name: string) => {
     if (!columns) return;
-    const before = picked.map((c) => ({
-      id: c.id,
-      to: columns[c.project_id]?.find((x) => x.name === name),
-      from: columns[c.project_id]?.find((x) => x.id === c.board_column_id),
-    }));
-    void Promise.all(before.map((b) => (b.to ? move(b.id, b.to) : null))).then(() =>
-      done(before.length, () => void Promise.all(before.map((b) => (b.from ? move(b.id, b.from) : null)))),
-    );
+    void Promise.all(
+      picked.map((c) => {
+        const to = columns[c.project_id]?.find((x) => x.name === name);
+        return to ? move(c.id, to) : null;
+      }),
+    ).then(done);
   };
 
   const bar =

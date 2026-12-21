@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { DesktopUpdate } from "@/components/DesktopUpdate";
 import { LiftDrag } from "@/components/LiftDrag";
-import { UndoBar } from "@/components/UndoBar";
 import { PanelGrow } from "@/components/PanelGrow";
 import { TaskPeek } from "@/components/TaskPeek";
 import { AccountPrefsSync } from "@/components/AccountPrefsSync";
@@ -52,7 +51,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </Suspense>
       <DesktopUpdate />
       <LiftDrag />
-      <UndoBar />
       <PanelGrow />
       <TaskPeek />
     </div>

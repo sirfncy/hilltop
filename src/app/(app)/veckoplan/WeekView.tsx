@@ -10,7 +10,6 @@ import { CalendarCheck, ChevronLeft, ChevronRight, Video, X } from "lucide-react
 import type { InboxTodo } from "@/lib/data/inbox";
 import { PageHeader } from "@/components/PageHeader";
 import { createPlannedTask, getPlannable, loadWeekEvents, resizePlannedTask, scheduleExisting, setPlannerDone, type PlannableItem } from "@/lib/actions/planner";
-import { showUndo } from "@/lib/undo";
 import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import type { Person, Task } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
@@ -183,7 +182,7 @@ export function WeekView({
   const isDone = (t: Task) => overrides[t.id] ?? t.status === "done";
 
   /** Sparar en ny sluttid på ett eget inplanerat ärende. Går det fel hoppar kortet tillbaka. */
-  function saveEnd(id: string, endISO: string, from: string | null, undoable = true) {
+  function saveEnd(id: string, endISO: string, from: string | null) {
     if (endISO === from) return;
     setEnds((e) => ({ ...e, [id]: endISO }));
     setError(null);
@@ -191,9 +190,8 @@ export function WeekView({
       const res = await resizePlannedTask(id, endISO);
       if (res.error) {
         setEnds((e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== id)));
-        return setError(res.error);
+        setError(res.error);
       }
-      if (undoable && from) showUndo(tr("Tiden ändrad"), () => saveEnd(id, from, endISO, false));
     });
   }
   /** Tiden som ska visas: det man drar just nu, annars det man nyss sparat, annars serverns. */

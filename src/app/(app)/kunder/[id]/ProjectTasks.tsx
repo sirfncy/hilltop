@@ -189,11 +189,7 @@ export function ProjectTasks({
           icon={<ArrowRightLeft size={14} aria-hidden />}
           items={moveTargets.map((m) => ({ id: m.id, label: m.label }))}
           onPick={(targetId) => {
-            const before = picked.map((c) => ({ id: c.id, sprint_id: c.sprint_id, in_backlog: c.in_backlog ?? false }));
-            const go = (id: string, sprintId: string | null, inBacklog: boolean) => (usesSprints ? setSprint(id, sprintId) : setBacklog(id, inBacklog));
-            void Promise.all(before.map((b) => go(b.id, targetId, targetId !== BOARD))).then(() =>
-              done(before.length, () => void Promise.all(before.map((b) => go(b.id, b.sprint_id, b.in_backlog)))),
-            );
+            void Promise.all(picked.map((c) => (usesSprints ? setSprint(c.id, targetId) : setBacklog(c.id, targetId !== BOARD)))).then(done);
           }}
         />
       ),

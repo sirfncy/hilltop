@@ -6,7 +6,6 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { addInboxTodo, deleteInboxTodo, planInboxTodo, setInboxTodoDone } from "@/lib/actions/inbox";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { t, type Locale } from "@/lib/i18n";
-import { showUndo } from "@/lib/undo";
 
 type Project = { id: string; name: string; code: string | null };
 
@@ -57,12 +56,6 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     set(!todo.done);
     if (!todo.done) setFresh(todo.id);
     startTransition(async () => fail((await setInboxTodoDone(todo.id, !todo.done)).error, () => setTodos(prev)));
-    if (!todo.done) {
-      showUndo(t(locale, "Markerad som klar"), () => {
-        set(false);
-        startTransition(async () => fail((await setInboxTodoDone(todo.id, false)).error, () => set(true)));
-      });
-    }
   };
   const remove = (id: string) => {
     if (unsaved(id)) return;
@@ -70,10 +63,9 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     const removed = todos[at];
     if (!removed) return;
     setTodos(todos.filter((x) => x.id !== id));
-    // Bara den här uppgiften läggs tillbaka – annat som hunnit ändras under tiden ligger kvar
+    // Går det fel läggs bara den här uppgiften tillbaka – annat som hunnit ändras under tiden ligger kvar
     const putBack = () => setTodos((cur) => (cur.some((x) => x.id === id) ? cur : [...cur.slice(0, at), removed, ...cur.slice(at)]));
-    // Tas bort på riktigt först när ångra-raden försvunnit
-    showUndo(t(locale, "Uppgiften togs bort"), putBack, () => startTransition(async () => fail((await deleteInboxTodo(id)).error, putBack)));
+    startTransition(async () => fail((await deleteInboxTodo(id)).error, putBack));
   };
   const plan = (id: string, projectId: string) => {
     if (!projectId || unsaved(id)) return;

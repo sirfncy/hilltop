@@ -24,7 +24,7 @@ export function SelectionBar({ count, onClear, children }: { count: number; onCl
     <div
       role="toolbar"
       aria-label={tr("Åtgärder för markerade ärenden")}
-      className="selection-bar undo-bar fixed bottom-24 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-1 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-sm text-surface shadow-float"
+      className="selection-bar fixed bottom-24 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-1 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-sm text-surface shadow-float"
     >
       <span className="mr-2 whitespace-nowrap font-medium tabular-nums">{tr("{n} markerade", { n: count })}</span>
       {children}

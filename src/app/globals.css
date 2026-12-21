@@ -402,12 +402,9 @@ body:has(.panel-grow) .slideover:not([data-closing]) { animation: fade-in 420ms 
 /* Förhandsvisningen av ett ärende (components/TaskPeek.tsx) */
 .task-peek { animation: fade-in 120ms ease-out; }
 
-/* Ångra-raden glider upp underifrån */
-.undo-bar { translate: -50% 0; animation: undo-bar-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes undo-bar-in { from { opacity: 0; translate: -50% 12px; } }
-
-/* Markerar man flera ärenden samtidigt som ångra-raden syns, flyttar ångra-raden upp ett steg */
-body:has(.selection-bar) .undo-bar:not(.selection-bar) { bottom: 9.5rem; }
+/* Raden för markerade ärenden glider upp underifrån */
+.selection-bar { translate: -50% 0; animation: selection-bar-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes selection-bar-in { from { opacity: 0; translate: -50% 12px; } }
 
 /* Luckan där det man drar hamnar: grannarna makar på sig. Intill originalet (som redan står kvar
    nedtonat på sin plats) visas ingen lucka. */
