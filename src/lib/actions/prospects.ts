@@ -260,6 +260,9 @@ export async function convertProspect(id: string, input: { name: string; code: s
   const { error: linkError } = await supabase.from("prospects").update({ project_id: projectId, status: "vunnen" }).eq("id", id);
   if (linkError) {
     console.error("convertProspect link:", linkError.message);
+    // Ta bort den nyss skapade kunden igen, så att ett nytt försök inte möts av "nyckeln används redan"
+    const { data: undone } = await supabase.from("projects").delete().eq("id", projectId).select("id");
+    if (undone?.length) return { error: tr("Prospektet kunde inte göras om till kund. Försök igen.") };
     return { error: tr("Kunden skapades, men prospektet kunde inte kopplas till den."), projectId, projectName: name };
   }
   refresh();

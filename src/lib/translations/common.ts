@@ -282,4 +282,5 @@ export const common: Record<string, string> = {
   "Fortsätt bara om appen visar samma kod och du själv nyss tryckte på Logga in där.": "Only continue if the app shows the same code and you just pressed Sign in there yourself.",
   "Logga in i appen": "Sign in to the app",
   "Samma kod ska visas i webbläsaren.": "The same code should be shown in your browser.",
+  "Prospektet kunde inte göras om till kund. Försök igen.": "The prospect could not be turned into a customer. Try again.",
 };

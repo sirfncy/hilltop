@@ -83,6 +83,23 @@ export function KeyboardShortcuts({ customer = false }: { customer?: boolean }) 
     };
   }, []);
 
+  // G och sedan en bokstav inom en sekund. Fångas före andra kortkommandon på samma bokstav
+  // (T öppnar annars tidsregistreringen i stället för att gå till Tidrapportering).
+  useEffect(() => {
+    if (customer) return;
+    const onGoTo = (e: KeyboardEvent) => {
+      if (help || e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTyping(e.target)) return;
+      const to = GO_TO[e.key.toLowerCase()];
+      if (!to || !pendingG.current || Date.now() - pendingG.current >= 1000) return;
+      pendingG.current = 0;
+      e.preventDefault();
+      e.stopPropagation();
+      router.push(to.href);
+    };
+    document.addEventListener("keydown", onGoTo, true);
+    return () => document.removeEventListener("keydown", onGoTo, true);
+  }, [customer, help, router]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTyping(e.target)) return;
@@ -95,13 +112,7 @@ export function KeyboardShortcuts({ customer = false }: { customer?: boolean }) 
       }
       if (help) return;
 
-      // G och sedan en bokstav inom en sekund
-      if (!customer && pendingG.current && Date.now() - pendingG.current < 1000 && GO_TO[key]) {
-        pendingG.current = 0;
-        e.preventDefault();
-        router.push(GO_TO[key].href);
-        return;
-      }
+      // (G och sedan en bokstav tas om hand av lyssnaren nedan, före alla andra)
       pendingG.current = 0;
 
       // Den öppna ärendepanelen: bokstaven öppnar fältets meny

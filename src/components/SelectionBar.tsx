@@ -43,7 +43,8 @@ export function SelectionBar({
     <div
       role="toolbar"
       aria-label={tr("Åtgärder för markerade ärenden")}
-      className="selection-bar fixed bottom-24 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-1 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-sm text-surface shadow-float"
+      // Under paneler och dialoger (z-40 och uppåt): öppnas ett ärende ligger raden bakom det, inte ovanpå
+      className="selection-bar fixed bottom-24 left-1/2 z-[35] flex max-w-[calc(100vw-2rem)] items-center gap-1 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-sm text-surface shadow-float"
     >
       <span className="mr-2 whitespace-nowrap font-medium tabular-nums">{tr("{n} markerade", { n: count })}</span>
       {children}

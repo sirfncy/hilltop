@@ -37,6 +37,8 @@ const STAFF_ONLY = new Set([
   "manage_user", "create_customer", "update_customer", "customer_member", "subproject", "add_customer_link",
   "prospects", "create_prospect", "update_prospect", "prospect_to_customer",
   "support_queue", "my_schedule", "book_meeting", "plan_task", "sprint",
+  // Den öppna vägen till alla appens funktioner: kunder har de egna verktygen för ärenden och kommentarer
+  "app_actions", "find", "run_action",
 ]);
 
 export function rpcError(id: JsonRpcId, code: number, message: string): JsonRpcResponse {
