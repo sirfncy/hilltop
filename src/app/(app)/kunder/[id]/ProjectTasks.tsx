@@ -176,12 +176,26 @@ export function ProjectTasks({
       ];
 
   // ---------- Markera flera (Cmd/Ctrl- eller Skift-klick) och ändra alla på en gång ----------
-  const { selected, select, bar } = useTaskSelection({
+  const moveMany = (list: BoardCard[], targetId: string | null) =>
+    Promise.all(list.map((c) => (usesSprints ? setSprint(c.id, targetId) : setBacklog(c.id, targetId !== BOARD))));
+  const { selected, select, bar, openMenu } = useTaskSelection({
     cards,
     visibleIds: sections.flatMap((s) => s.cards.filter(visible).map((c) => c.id)),
     people,
     patch,
     move,
+    meId,
+    onOpen: setOpenId,
+    menuExtra: (targets, done) =>
+      targets.every((c) => c.status !== "done")
+        ? [
+            {
+              label: tr("Flytta"),
+              icon: <ArrowRightLeft size={14} aria-hidden />,
+              sub: moveTargets.map((m) => ({ label: m.label, onPick: () => void moveMany(targets, m.id).then(done) })),
+            },
+          ]
+        : [],
     extra: (picked, done) =>
       picked.every((c) => c.status !== "done") && (
         <SelectionMenu
@@ -189,7 +203,7 @@ export function ProjectTasks({
           icon={<ArrowRightLeft size={14} aria-hidden />}
           items={moveTargets.map((m) => ({ id: m.id, label: m.label }))}
           onPick={(targetId) => {
-            void Promise.all(picked.map((c) => (usesSprints ? setSprint(c.id, targetId) : setBacklog(c.id, targetId !== BOARD)))).then(done);
+            void moveMany(picked, targetId).then(done);
           }}
         />
       ),
@@ -338,6 +352,7 @@ export function ProjectTasks({
                       editing={editing}
                       open={openId === t.id}
                       onOpen={() => setOpenId(t.id)}
+                      onContextMenu={(e) => openMenu(e, t)}
                       selected={selected.has(t.id)}
                       onSelect={(range) => select(t.id, range)}
                       lead={

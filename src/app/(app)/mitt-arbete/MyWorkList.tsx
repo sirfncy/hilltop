@@ -44,7 +44,7 @@ export function MyWorkList({
     },
   ];
 
-  const { selected, select, bar } = useTaskSelection({ cards, visibleIds: sections.flatMap((x) => x.rows.map((c) => c.id)), people, patch, move });
+  const { selected, select, bar, openMenu } = useTaskSelection({ cards, visibleIds: sections.flatMap((x) => x.rows.map((c) => c.id)), people, patch, move, meId, onOpen: setOpenId });
 
   return (
     <>
@@ -63,7 +63,7 @@ export function MyWorkList({
                 <li><TaskColumnsHeader /></li>
                 {s.rows.map((t) => (
                   <li key={t.id} className="last:rounded-b-xl">
-                    <TaskRow card={t} editing={editing} open={panel?.card.id === t.id} onOpen={() => setOpenId(t.id)} selected={selected.has(t.id)} onSelect={(range) => select(t.id, range)} />
+                    <TaskRow card={t} editing={editing} open={panel?.card.id === t.id} onOpen={() => setOpenId(t.id)} onContextMenu={(e) => openMenu(e, t)} selected={selected.has(t.id)} onSelect={(range) => select(t.id, range)} />
                   </li>
                 ))}
               </TaskList>

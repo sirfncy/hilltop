@@ -2,7 +2,7 @@
 
 import { Segmented } from "@/components/Segmented";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { CalendarDays, Columns3, Download, ExternalLink, Flag, Layers, LifeBuoy, ListTree, Plus, Table2, Undo2 } from "lucide-react";
+import { CalendarDays, Columns3, Download, Flag, Layers, LifeBuoy, ListTree, Plus, Table2, Undo2 } from "lucide-react";
 import { AssigneeMenu } from "@/components/AssigneeMenu";
 import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilter";
 import { FilterMenu } from "@/components/FilterMenu";
@@ -21,7 +21,8 @@ import { SprintControl } from "./SprintControl";
 import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
-import { useTaskSelection } from "@/lib/hooks/useTaskSelection";
+import { useTaskMenu, useTaskSelection } from "@/lib/hooks/useTaskSelection";
+import type { TaskMenuAction } from "@/components/TaskMenu";
 import { Notice } from "@/components/Notice";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { useT } from "@/components/LocaleProvider";
@@ -84,7 +85,6 @@ export function KanbanBoard({
   const [personFilter, setPersonFilter] = useState<Set<string>>(new Set());
   const [, startTransition] = useTransition();
   const [view, setView] = useState<"board" | "table">("board");
-  const [menu, setMenu] = useState<{ x: number; y: number; card: BoardCard } | null>(null);
   // Ändringar som andra gör syns direkt (pausas medan du drar ett kort)
   useLiveTasks(projectId ?? null, dragId != null);
 
@@ -210,6 +210,13 @@ export function KanbanBoard({
     setError(null);
     setCards((prev) => prev.filter((c) => c.id !== card.id));
   }
+
+  // Högerklicksmenyn: samma på korten och i tabellen
+  const backlogAction = (targets: BoardCard[]): TaskMenuAction[] =>
+    targets.every((c) => (sprintMode ? c.sprint_id != null : true))
+      ? [{ label: t(locale, "Skicka till backlog"), icon: <Undo2 size={14} aria-hidden />, onPick: () => targets.forEach((c) => void sendToBacklog(c)) }]
+      : [];
+  const { openMenu, menu } = useTaskMenu({ people, patch, move, meId, onOpen: setOpenId, extra: backlogAction });
 
   async function add(column: BoardColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {    const realColumnId = column.byProject[projectId];
     const res = await createCard(realColumnId, title, { assignee_id, estimate_hours });
@@ -379,10 +386,8 @@ export function KanbanBoard({
           editing={{ people, epics, patch, move, addEpic }}
           openId={panel?.card.id ?? null}
           onOpen={(id) => setOpenId(id)}
-          onContext={(e, card) => {
-            e.preventDefault();
-            setMenu({ x: e.clientX, y: e.clientY, card });
-          }}
+          meId={meId}
+          menuExtra={backlogAction}
           footer={
             todoColumn && !noSprint && (
               <div className="mt-2 flex flex-wrap items-start gap-1 [&>*]:mx-0 [&>*]:mb-0">
@@ -450,10 +455,7 @@ export function KanbanBoard({
                       people={people}
                       dragging={dragId === card.id}
                       onOpen={() => setOpenId(card.id)}
-                      onContext={(e) => {
-                        e.preventDefault();
-                        setMenu({ x: e.clientX, y: e.clientY, card });
-                      }}
+                      onContext={(e) => openMenu(e, card)}
                       onAssign={(assignee_id) => patch(card.id, { assignee_id })}
                       onDragStart={() => setDragId(card.id)}
                       onDragEnd={reset}
@@ -486,16 +488,7 @@ export function KanbanBoard({
         })}
       </div>}
 
-      {menu && (
-        <CardMenu
-          x={menu.x}
-          y={menu.y}
-          canBacklog={sprintMode ? menu.card.sprint_id != null : true}
-          onClose={() => setMenu(null)}
-          onOpen={() => setOpenId(menu.card.id)}
-          onBacklog={() => sendToBacklog(menu.card)}
-        />
-      )}
+      {menu}
 
 
       {panel && (
@@ -680,7 +673,8 @@ function BoardTable({
   editing,
   openId,
   onOpen,
-  onContext,
+  meId,
+  menuExtra,
   footer,
 }: {
   footer?: React.ReactNode;
@@ -690,7 +684,8 @@ function BoardTable({
   editing: TaskEditing;
   openId: string | null;
   onOpen: (id: string) => void;
-  onContext: (e: React.MouseEvent, card: BoardCard) => void;
+  meId: string | null;
+  menuExtra: (targets: BoardCard[]) => TaskMenuAction[];
 }) {
   const tr = useT();
   const order = new Map(columns.map((c, i) => [c.key, i]));
@@ -699,7 +694,16 @@ function BoardTable({
       (order.get(keyOf.get(a.board_column_id) ?? "") ?? 0) - (order.get(keyOf.get(b.board_column_id) ?? "") ?? 0) ||
       a.sort_order - b.sort_order,
   );
-  const { selected, select, bar } = useTaskSelection({ cards, visibleIds: rows.map((c) => c.id), people: editing.people, patch: editing.patch, move: editing.move });
+  const { selected, select, bar, openMenu } = useTaskSelection({
+    cards,
+    visibleIds: rows.map((c) => c.id),
+    people: editing.people,
+    patch: editing.patch,
+    move: editing.move,
+    meId,
+    onOpen,
+    menuExtra: (targets, done) => menuExtra(targets).map((a) => ({ ...a, onPick: () => (a.onPick?.(), done()) })),
+  });
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-2">
       {bar}
@@ -710,80 +714,13 @@ function BoardTable({
           <li><TaskColumnsHeader /></li>
           {rows.map((c) => (
             <li key={c.id} className="last:rounded-b-xl">
-              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => onContext(e, c)} selected={selected.has(c.id)} onSelect={(range) => select(c.id, range)} />
+              <TaskRow card={c} editing={editing} open={openId === c.id} onOpen={() => onOpen(c.id)} onContextMenu={(e) => openMenu(e, c)} selected={selected.has(c.id)} onSelect={(range) => select(c.id, range)} />
             </li>
           ))}
         </TaskList>
       )}
       {footer}
     </div>
-  );
-}
-
-/** Högerklicksmeny för ett ärende. */
-function CardMenu({
-  x,
-  y,
-  canBacklog,
-  onClose,
-  onOpen,
-  onBacklog,
-}: {
-  x: number;
-  y: number;
-  canBacklog: boolean;
-  onClose: () => void;
-  onOpen: () => void;
-  onBacklog: () => void;
-}) {
-  const tr = useT();
-  const root = useRef<HTMLUListElement>(null);
-  useClickOutside(root, true, onClose);
-  // Öppnad med tangentbordet (menytangenten / Shift+F10): menyn hamnar vid kortet i stället för i hörnet
-  const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  const at = x === 0 && y === 0 && opener ? opener.getBoundingClientRect() : null;
-  const left = at ? at.left + 8 : x;
-  const top = at ? at.top + 8 : y;
-  // Fokus på första valet; piltangenterna går mellan valen. När menyn stängs: tillbaka till kortet.
-  useEffect(() => {
-    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    return () => {
-      requestAnimationFrame(() => {
-        const now = document.activeElement;
-        if (opener?.isConnected && (!now || now === document.body)) opener.focus({ preventScroll: true });
-      });
-    };
-  }, [opener]);
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const items = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
-  };
-  const item = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-subtle";
-  return (
-    <ul
-      ref={root}
-      role="menu"
-      aria-label={tr("Åtgärder för ärendet")}
-      onKeyDown={onKeyDown}
-      style={{ left: Math.min(left, window.innerWidth - 220), top: Math.min(top, window.innerHeight - 100) }}
-      className="fixed z-50 w-52 rounded-lg border border-line bg-surface p-1 shadow-lg"
-    >
-      <li role="none">
-        <button type="button" role="menuitem" className={item} onClick={() => (onClose(), onOpen())}>
-          <ExternalLink size={14} className="text-muted" /> {tr("Öppna")}
-        </button>
-      </li>
-      {canBacklog && (
-        <li role="none">
-          <button type="button" role="menuitem" className={item} onClick={() => (onClose(), onBacklog())}>
-            <Undo2 size={14} className="text-muted" /> {tr("Skicka till backlog")}
-          </button>
-        </li>
-      )}
-    </ul>
   );
 }
 

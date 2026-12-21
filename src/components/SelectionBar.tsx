@@ -2,23 +2,40 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronUp, X } from "lucide-react";
+import { CheckCheck, ChevronUp, X } from "lucide-react";
 import { useClickOutside } from "@/components/TaskBits";
 import { useT } from "@/components/LocaleProvider";
 
 /**
  * Raden som dyker upp längst ner när man markerat flera ärenden (Cmd/Ctrl- eller Skift-klick).
- * Ligger över verktygsraden; Esc avmarkerar.
+ * Ligger över verktygsraden; Esc avmarkerar och Cmd/Ctrl+A markerar alla som syns.
  */
-export function SelectionBar({ count, onClear, children }: { count: number; onClear: () => void; children: React.ReactNode }) {
+export function SelectionBar({
+  count,
+  onClear,
+  onSelectAll,
+  children,
+}: {
+  count: number;
+  onClear: () => void;
+  /** Saknas när allt redan är markerat */
+  onSelectAll?: () => void;
+  children: React.ReactNode;
+}) {
   const tr = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClear();
+      if (e.key === "Escape") return onClear();
+      const el = e.target as HTMLElement | null;
+      const typing = el?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName ?? "");
+      if (onSelectAll && !typing && e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        onSelectAll();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClear]);
+  }, [onClear, onSelectAll]);
 
   return createPortal(
     <div
@@ -28,6 +45,17 @@ export function SelectionBar({ count, onClear, children }: { count: number; onCl
     >
       <span className="mr-2 whitespace-nowrap font-medium tabular-nums">{tr("{n} markerade", { n: count })}</span>
       {children}
+      {onSelectAll && (
+        <button
+          type="button"
+          onClick={onSelectAll}
+          aria-label={tr("Markera alla")}
+          title={tr("Markera alla")}
+          className="ml-1 inline-flex size-[30px] shrink-0 items-center justify-center rounded-full hover:bg-surface/15"
+        >
+          <CheckCheck size={15} aria-hidden />
+        </button>
+      )}
       <button
         type="button"
         onClick={onClear}
@@ -74,14 +102,15 @@ export function SelectionMenu<T extends string | null>({
           if (!open) onOpen?.();
           setOpen((o) => !o);
         }}
-        className="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full bg-surface/15 px-3 font-medium hover:bg-surface/25 aria-expanded:bg-surface/25"
+        title={label}
+        className="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full bg-surface/15 px-3 font-medium max-sm:px-2.5 hover:bg-surface/25 aria-expanded:bg-surface/25"
       >
         {icon}
-        {label}
-        <ChevronUp size={13} aria-hidden className="opacity-70" />
+        <span className="max-sm:sr-only">{label}</span>
+        <ChevronUp size={13} aria-hidden className="opacity-70 max-sm:hidden" />
       </button>
       {open && (
-        <ul role="menu" className="absolute bottom-full left-0 mb-2 max-h-72 w-60 overflow-y-auto rounded-lg border border-line bg-surface p-1 text-ink shadow-lg">
+        <ul role="menu" className="absolute bottom-full left-0 mb-2 max-sm:fixed max-sm:inset-x-4 max-sm:bottom-40 max-sm:w-auto max-h-72 w-60 overflow-y-auto rounded-lg border border-line bg-surface p-1 text-ink shadow-lg">
           {items == null && <li className="px-2 py-1.5 text-sm text-muted">{tr("Hämtar …")}</li>}
           {items?.length === 0 && empty && <li className="px-2 py-1.5 text-sm text-muted">{empty}</li>}
           {items?.map((it) => (
