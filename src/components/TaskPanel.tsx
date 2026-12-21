@@ -385,7 +385,7 @@ export function TaskPanel({
               )}
 
               <section className="mt-6">
-                <h3 className="text-xs font-medium uppercase tracking-wider text-muted">{tr("Beskrivning")}</h3>
+                <h3 className="text-sm font-medium text-ink">{tr("Beskrivning")}</h3>
                 {loading ? (
                   <Skeleton className="mt-2 h-16 w-full rounded-lg bg-subtle" />
                 ) : (
@@ -450,7 +450,7 @@ export function TaskPanel({
 
               <section className="mt-8">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-medium uppercase tracking-wider text-muted">
+                  <h3 className="text-sm font-medium text-ink">
                     {tr("Kommentarer")} {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
                   </h3>
                   {detail && !customerView && (

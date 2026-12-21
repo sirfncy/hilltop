@@ -24,7 +24,7 @@ import { useTimeZone } from "./TimeZoneProvider";
 import { todayInTz } from "@/lib/timezone";
 import { useT } from "./LocaleProvider";
 
-const heading = "text-xs font-medium uppercase tracking-wider text-muted";
+const heading = "text-sm font-medium text-ink";
 
 /** Rund bock – klar / inte klar. */
 function DoneBox({ done, label, onToggle }: { done: boolean; label: string; onToggle: () => void }) {
