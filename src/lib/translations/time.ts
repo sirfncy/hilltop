@@ -150,6 +150,7 @@ export const time: Record<string, string> = {
   Kund: "Customer",
   "Välj kund…": "Choose a customer…",
   "Ändra {hours} {title}": "Edit {hours} {title}",
+  "Registrerat {date}": "Logged {date}",
   Låst: "Locked",
   "du kommenterade": "you commented",
   // Föreslagen tidsrapportering

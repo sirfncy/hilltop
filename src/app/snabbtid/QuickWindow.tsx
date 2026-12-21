@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { TimeEntryPanel } from "@/app/(app)/tidrapportering/TimeEntryPanel";
 import { getQuickTimeOptions, type QuickTimeOptions } from "@/lib/actions/quickTime";
+import type { TimeEntry } from "@/lib/data/time";
 import { quickWindow } from "@/lib/desktop";
 import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import { useT } from "@/components/LocaleProvider";
@@ -22,6 +23,9 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
   // Ny nyckel = tomt formulär (efter sparad tid, eller när fönstret visas på nytt)
   const [round, setRound] = useState(0);
   const [saved, setSaved] = useState(false);
+  // Vald dag i veckan, och posten som ändras (ingen = ny tid)
+  const [day, setDay] = useState<string | null>(null);
+  const [editing, setEditing] = useState<TimeEntry | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
@@ -34,6 +38,8 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
   useEffect(() => {
     window.__hilltopQuickShown = () => {
       refresh();
+      setEditing(null);
+      setDay(null);
       setRound((r) => r + 1);
     };
     return () => {
@@ -70,14 +76,39 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
     };
   }, []);
 
-  const close = useCallback(() => quickWindow("close"), []);
-  const onSaved = useCallback(() => {
+  // Avbryt eller Esc: lämnar ändringen om en post är öppen, annars stängs fönstret
+  const close = useCallback(() => {
+    if (!editing) return quickWindow("close");
+    setEditing(null);
+    setRound((r) => r + 1);
+  }, [editing]);
+  const changed = useCallback(() => {
     quickWindow("saved");
     refresh();
+    setEditing(null);
     setRound((r) => r + 1);
+  }, [refresh]);
+  const onSaved = useCallback(() => {
+    changed();
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
-  }, [refresh]);
+  }, [changed]);
+  const onDay = useCallback(
+    (iso: string) => {
+      setDay(iso);
+      // Byter du dag mitt i en ändring lämnas ändringen, så att posten inte flyttas av misstag
+      if (editing) {
+        setEditing(null);
+        setRound((r) => r + 1);
+      }
+    },
+    [editing],
+  );
+  const onEdit = useCallback((entry: TimeEntry) => {
+    setEditing(entry);
+    setRound((r) => r + 1);
+  }, []);
+  const date = day ?? options.todayISO;
 
   return (
     // Fönstret är genomskinligt: kortet har rundade hörn och egen skugga, med luft runt om för skuggan
@@ -88,13 +119,13 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
         projects={options.projects}
         workTypes={options.workTypes}
         defaultWorkTypeId={options.defaultWorkTypeId}
-        start={{ date: options.todayISO }}
-        box={{ week: options.week, todayISO: options.todayISO }}
+        start={editing ? { date: editing.date, entry: editing } : { date }}
+        box={{ week: options.week, todayISO: options.todayISO, onDay, onEdit, onRemoved: changed }}
         onClose={close}
         onSaved={onSaved}
       />
       {saved && (
-        <p role="status" className="fade-in pointer-events-none absolute right-14 top-4 inline-flex items-center gap-1 rounded-full bg-leaf-700 px-2.5 py-1 text-xs font-medium text-on-primary">
+        <p role="status" className="fade-in pointer-events-none absolute bottom-[18px] left-6 inline-flex items-center gap-1 rounded-full bg-leaf-700 px-2.5 py-1 text-xs font-medium text-on-primary">
           <Check size={13} strokeWidth={3} aria-hidden />
           {tr("Sparat")}
         </p>

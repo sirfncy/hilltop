@@ -1,7 +1,7 @@
 "use server";
 
 import { getCurrentProfile } from "@/lib/auth";
-import { getProjectsWithTasks, getWeekTime, getWorkTypes, type ProjectWithTasks } from "@/lib/data/time";
+import { getProjectsWithTasks, getWeekTime, getWorkTypes, type ProjectWithTasks, type TimeEntry } from "@/lib/data/time";
 import { getTimeZone } from "@/lib/timezone-server";
 import { todayDateInTz } from "@/lib/timezone";
 import { addDays, startOfWeek, toISODate } from "@/lib/week";
@@ -15,7 +15,7 @@ export type QuickTimeOptions = {
   workTypes: WorkType[];
   defaultWorkTypeId: string | null;
   /** Veckans dagar (mån–sön) med redan registrerade timmar – visas i skrivbordsappens fönster vid menyraden */
-  week: { iso: string; hours: number }[];
+  week: { iso: string; hours: number; entries: TimeEntry[] }[];
 };
 
 /** Det som behövs för att registrera tid på idag från den flytande knappen. Hämtas när knappen trycks. */
@@ -28,7 +28,8 @@ export async function getQuickTimeOptions(): Promise<QuickTimeOptions> {
   const defaultWorkTypeId = typeKey ? (workTypes.find((w) => w.key === typeKey)?.id ?? null) : null;
   const week = Array.from({ length: 7 }, (_, i) => {
     const iso = toISODate(addDays(weekStart, i));
-    return { iso, hours: entries.filter((e) => e.date === iso).reduce((sum, e) => sum + e.hours, 0) };
+    const day = entries.filter((e) => e.date === iso);
+    return { iso, hours: day.reduce((sum, e) => sum + e.hours, 0), entries: day };
   });
   return { todayISO, projects, workTypes, defaultWorkTypeId, week };
 }

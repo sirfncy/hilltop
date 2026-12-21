@@ -17,6 +17,7 @@ import type { WorkType } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
+import { holidayName } from "@/lib/holidays";
 
 /** Snabbt = skriv allt på en rad, Manuellt = de vanliga fälten. Det senaste valet sparas i webbläsaren. */
 type Mode = "quick" | "manual";
@@ -63,7 +64,7 @@ export type PanelStart = {
 };
 
 /** Veckan i rutan: en rad per dag med det som redan är registrerat */
-export type QuickWeekDay = { iso: string; hours: number };
+export type QuickWeekDay = { iso: string; hours: number; entries?: TimeEntry[] };
 
 /**
  * Lägg till eller ändra tid. Överst finns snabbfältet: skriv allt på en rad ("1,5h hmh design kontroll av filmer")
@@ -83,7 +84,16 @@ export function TimeEntryPanel({
   box,
 }: {
   /** Finns = fyll hela fönstret och visa veckan (skrivbordsappens fönster vid menyraden), i stället för dialogruta */
-  box?: { week: QuickWeekDay[]; todayISO: string };
+  box?: {
+    week: QuickWeekDay[];
+    todayISO: string;
+    /** En dag valdes i veckan */
+    onDay?: (iso: string) => void;
+    /** En registrerad post trycktes: öppna den för ändring */
+    onEdit?: (entry: TimeEntry) => void;
+    /** Posten som ändras togs bort */
+    onRemoved?: () => void;
+  };
   projects: ProjectWithTasks[];
   workTypes: WorkType[];
   /** Förvald arbetstyp utifrån din arbetsroll */
@@ -213,6 +223,10 @@ export function TimeEntryPanel({
       if (!editing) return;
       const res = await deleteTimeEntry(editing.id);
       if (res.error) return setError(res.error);
+      if (box) {
+        notifyTimeSaved(date);
+        return box.onRemoved?.();
+      }
       onClose();
     });
 
@@ -292,36 +306,67 @@ export function TimeEntryPanel({
   const weekTotal = box?.week.reduce((sum, d) => sum + d.hours, 0) ?? 0;
 
   // Fönstret vid menyraden: veckans översikt ligger överst, formuläret under
+  const dayEntries = box?.week.find((d) => d.iso === date)?.entries ?? [];
   const weekBox = box && (
-    <div className="border-b border-line px-6 py-4">
-          <div className="rounded-lg border border-line bg-subtle/40 p-2">
-            <ol className="grid grid-cols-7 gap-1">
-              {box.week.map((d) => {
-                const day = new Date(`${d.iso}T12:00`);
-                const selected = d.iso === date;
-                return (
-                  <li key={d.iso}>
-                    <button
-                      type="button"
-                      onClick={() => setDate(d.iso)}
-                      aria-pressed={selected}
-                      className={`flex w-full flex-col items-center gap-0.5 rounded-md px-1 py-1.5 transition-colors ${selected ? "bg-primary text-on-primary" : "hover:bg-subtle"}`}
-                    >
-                      <span className={`text-[11px] first-letter:uppercase ${selected ? "" : d.iso === box.todayISO ? "font-semibold text-primary" : "text-muted"}`}>
-                        {day.toLocaleDateString(dateLocale(locale), { weekday: "short" }).replace(".", "")}
-                      </span>
-                      <span className={`text-sm tabular-nums ${selected ? "font-semibold" : d.hours ? "font-medium text-ink" : "text-muted"}`}>{d.hours ? fmtHours(d.hours).replace(" h", "") : "–"}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            <p className="mt-2 flex items-center justify-between border-t border-line px-1.5 pt-2 text-xs text-ink-2">
-              <span>{tr("Totalt den här veckan")}</span>
-              <span className="text-sm font-semibold tabular-nums text-ink">{fmtHours(weekTotal)}</span>
-            </p>
-          </div>
-        </div>
+    <div className="border-b border-line">
+      <ol className="grid grid-cols-7 gap-1 px-3 pt-3">
+        {box.week.map((d) => {
+          const day = new Date(`${d.iso}T12:00`);
+          const selected = d.iso === date;
+          const holiday = holidayName(d.iso);
+          return (
+            <li key={d.iso}>
+              <button
+                type="button"
+                onClick={() => {
+                  setDate(d.iso);
+                  box.onDay?.(d.iso);
+                }}
+                aria-pressed={selected}
+                title={holiday ? tr(holiday) : undefined}
+                className={`flex w-full flex-col items-center gap-0.5 rounded-md px-1 py-1.5 transition-colors ${selected ? "bg-primary text-on-primary" : "hover:bg-subtle"}`}
+              >
+                <span
+                  className={`text-[11px] first-letter:uppercase ${selected ? "" : holiday ? "font-semibold text-epic-red-fg" : d.iso === box.todayISO ? "font-semibold text-primary" : "text-muted"}`}
+                >
+                  {day.toLocaleDateString(dateLocale(locale), { weekday: "short" }).replace(".", "")}
+                </span>
+                <span className={`text-sm tabular-nums ${selected ? "font-semibold" : d.hours ? "font-medium text-ink" : "text-muted"}`}>{d.hours ? fmtHours(d.hours).replace(" h", "") : "–"}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-2 flex items-center justify-between border-t border-line px-6 py-2.5 text-xs text-ink-2">
+        <span>{tr("Totalt den här veckan")}</span>
+        <span className="text-sm font-semibold tabular-nums text-ink">{fmtHours(weekTotal)}</span>
+      </p>
+      {dayEntries.length > 0 && (
+        // Dagens registrerade poster: tryck på en för att ändra den
+        <ul aria-label={tr("Registrerat {date}", { date: weekday })} className="max-h-44 overflow-y-auto border-t border-line px-3 py-1.5">
+          {dayEntries.map((e) => (
+            <li key={e.id}>
+              <button
+                type="button"
+                onClick={() => box.onEdit?.(e)}
+                aria-current={editing?.id === e.id ? "true" : undefined}
+                aria-label={tr("Ändra {hours} {title}", { hours: fmtHours(e.hours), title: e.task_title ?? e.project_name ?? e.description ?? "" })}
+                className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink ${editing?.id === e.id ? "bg-subtle text-ink" : ""}`}
+              >
+                {(e.task_key ?? e.project_code) && (
+                  <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{e.task_key ?? e.project_code}</span>
+                )}
+                <span className="min-w-0 flex-1 truncate">
+                  {e.auto ? e.description : (e.task_title ?? e.project_name)}
+                  {!e.auto && e.description && <span className="text-muted"> · {e.description}</span>}
+                </span>
+                <span className="shrink-0 font-medium tabular-nums text-ink">{fmtHours(e.hours)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 
   const content = (
@@ -335,8 +380,8 @@ export function TimeEntryPanel({
         <p className="text-xs text-muted first-letter:uppercase">{weekday}</p>
       </div>
       {!editing && (
-        // Smalt (mobil, appens lilla fönster): växeln hamnar på egen rad under rubriken
-        <div className="order-last w-full sm:order-none sm:ml-auto sm:w-auto">
+        // Smal dialog (mobil): växeln hamnar på egen rad under rubriken. I appens lilla fönster finns inget kryss, så där får den plats till höger.
+        <div className={box ? "ml-auto" : "order-last w-full sm:order-none sm:ml-auto sm:w-auto"}>
         <Segmented
           label={tr("Sätt att fylla i")}
           size="sm"
@@ -349,9 +394,11 @@ export function TimeEntryPanel({
         />
         </div>
       )}
-      <button type="button" onClick={onClose} aria-label={tr("Stäng")} className={`${editing ? "ml-auto" : "ml-auto sm:ml-3"} rounded-md p-1 text-muted hover:bg-subtle hover:text-ink`}>
-        <X size={18} />
-      </button>
+      {!box && (
+        <button type="button" onClick={onClose} aria-label={tr("Stäng")} className={`${editing ? "ml-auto" : "ml-auto sm:ml-3"} rounded-md p-1 text-muted hover:bg-subtle hover:text-ink`}>
+          <X size={18} />
+        </button>
+      )}
     </header>
 
     <form
