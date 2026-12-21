@@ -290,7 +290,7 @@ export function TimeEntryPanel({
 
   const content = (
     <>
-    <header className="flex items-center border-b border-line px-6 py-3">
+    <header className="flex flex-wrap items-center gap-y-2.5 border-b border-line px-6 py-3">
       <div>
         <h2 id="time-entry-title" className="font-display text-lg font-medium">
           {editing ? tr("Ändra tid") : tr("Lägg till tid")}
@@ -298,10 +298,11 @@ export function TimeEntryPanel({
         <p className="text-xs text-muted first-letter:uppercase">{weekday}</p>
       </div>
       {!editing && (
+        // Smalt (mobil, appens lilla fönster): växeln hamnar på egen rad under rubriken
+        <div className="order-last w-full sm:order-none sm:ml-auto sm:w-auto">
         <Segmented
           label={tr("Sätt att fylla i")}
           size="sm"
-          className="ml-auto"
           value={mode}
           onChange={saveMode}
           options={[
@@ -309,8 +310,9 @@ export function TimeEntryPanel({
             { value: "manual", label: tr("Manuellt") },
           ]}
         />
+        </div>
       )}
-      <button type="button" onClick={onClose} aria-label={tr("Stäng")} className={`${editing ? "ml-auto" : "ml-3"} rounded-md p-1 text-muted hover:bg-subtle hover:text-ink`}>
+      <button type="button" onClick={onClose} aria-label={tr("Stäng")} className={`${editing ? "ml-auto" : "ml-auto sm:ml-3"} rounded-md p-1 text-muted hover:bg-subtle hover:text-ink`}>
         <X size={18} />
       </button>
     </header>
