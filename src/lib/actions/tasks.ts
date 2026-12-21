@@ -462,6 +462,7 @@ export async function getTaskDetail(taskId: string, { markSeen = false }: { mark
       const r = task.reporter as unknown as { full_name: string | null; email: string | null } | null;
       return r ? (r.full_name ?? r.email) : null;
     })(),
+    created_by_avatar: (task.reporter as unknown as { avatar_url?: string | null } | null)?.avatar_url ?? null,
     history: ((eventRows ?? []) as unknown as { id: number; field: TaskEvent["field"]; old_value: string | null; new_value: string | null; created_at: string; actor: { full_name: string | null; email: string | null } | null }[]).map(
       (e): TaskEvent => ({
         id: e.id,

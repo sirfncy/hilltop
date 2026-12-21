@@ -283,6 +283,7 @@ export type TaskDetail = {
   support: SupportInfo | null;
   /** Vem som skapade ärendet (för historikens första rad) */
   created_by_name: string | null;
+  created_by_avatar: string | null;
   /** Ändringar på ärendet, äldst först (tom för kunder) */
   history: TaskEvent[];
   /** Följer du ärendet (får aviseringar om kommentarer och ändringar)? */

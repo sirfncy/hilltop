@@ -874,16 +874,21 @@ export function TaskPanel({
                 {quickError && <p role="alert" className="mt-2 text-xs text-alert">{quickError}</p>}
               </Field>
 
+              {/* Vem som skapade ärendet – går inte att ändra. Supportärenden visar det redan som "Rapporterad av". */}
+              {detail?.created_by_name && !supportInfo?.reporter_name && (
+                <Field label={tr("Rapportör")}>
+                  <span className="inline-flex items-center gap-2 text-sm">
+                    <Avatar name={detail.created_by_name} src={detail.created_by_avatar} size="sm" />
+                    {detail.created_by_name}
+                  </span>
+                </Field>
+              )}
+
               {createdAt && (
                 <Field label={tr("Skapad")}>
                   <time dateTime={createdAt} className="text-sm text-ink-2">
                     {formatInTz(createdAt, tz, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }, dateLocale(locale))}
                   </time>
-                  {detail?.created_by_name && (
-                    <span className="text-xs text-muted">
-                      {tr("av {name}", { name: detail.created_by_name })}
-                    </span>
-                  )}
                 </Field>
               )}
             </div>
