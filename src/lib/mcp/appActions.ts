@@ -201,6 +201,7 @@ const ACTIONS: Record<string, Action> = {
   addInboxTodo: a("Snabbuppgifter", "Lägger till en snabbuppgift", ["title", "extra?: { description?, estimate_hours? }"], inbox.addInboxTodo),
   setInboxTodoDone: a("Snabbuppgifter", "Bockar av en snabbuppgift", [ID("quickTaskId"), "done: boolean"], inbox.setInboxTodoDone),
   deleteInboxTodo: a("Snabbuppgifter", "Tar bort en snabbuppgift", [ID("quickTaskId")], inbox.deleteInboxTodo),
+  moveInboxTodo: a("Snabbuppgifter", "Flyttar en snabbuppgift i listan (position: tal mellan grannarnas, lägst först)", [ID("quickTaskId"), "position: number"], inbox.moveInboxTodo),
   planInboxTodo: a("Snabbuppgifter", "Gör om en snabbuppgift till ett ärende hos en kund", [ID("quickTaskId"), ID("projectId")], inbox.planInboxTodo),
 
   // ---------------------------------------------------------------- sprintar och releaser

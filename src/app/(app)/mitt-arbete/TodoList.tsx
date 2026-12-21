@@ -75,8 +75,8 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     startTransition(async () => fail((await planInboxTodo(id, projectId)).error, () => setTodos(prev)));
   };
 
-  const open = todos.filter((x) => !x.done).sort((a, b) => a.position - b.position);
-  const done = todos.filter((x) => x.done);
+  // En lista i din egen ordning. En avbockad uppgift ligger kvar där den låg (den rensas vid midnatt).
+  const list = [...todos].sort((a, b) => a.position - b.position);
 
   // Dra en öppen uppgift till en ny plats. "gap" är var den hamnar: före uppgiften med det id:t, eller sist.
   const [dragId, setDragId] = useState<string | null>(null);
@@ -87,10 +87,10 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     setDragId(null);
     setGap(null);
     if (!id || !target || target === id) return;
-    const rest = open.filter((x) => x.id !== id);
+    const rest = list.filter((x) => x.id !== id);
     const at = target === "end" ? rest.length : rest.findIndex((x) => x.id === target);
     if (at < 0) return;
-    if (open.findIndex((x) => x.id === id) === at) return; // samma plats som förut
+    if (list.findIndex((x) => x.id === id) === at) return; // samma plats som förut
     const before = rest[at - 1]?.position;
     const after = rest[at]?.position;
     const position = before == null ? (after == null ? 0 : after - 1) : after == null ? before + 1 : (before + after) / 2;
@@ -107,20 +107,19 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
       <div className="rounded-xl border border-line bg-surface transition-[border-color,box-shadow] has-[form_input:focus-visible]:border-primary has-[form_input:focus-visible]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-focus)_25%,transparent)]">
         {todos.length > 0 && (
           <ul className="divide-y divide-line">
-            {[...open, ...done].map((todo, i) => {
-              const movable = !todo.done && !unsaved(todo.id) && open.length > 1;
+            {list.map((todo, i) => {
+              const movable = !todo.done && !unsaved(todo.id) && list.length > 1;
               // Över den övre halvan av en rad hamnar uppgiften före den, över den nedre efter
               const over = (e: React.DragEvent<HTMLLIElement>) => {
                 if (!dragId) return;
                 e.preventDefault();
-                if (todo.done) return setGap("end");
                 const r = e.currentTarget.getBoundingClientRect();
-                const next = open[open.findIndex((x) => x.id === todo.id) + 1];
+                const next = list[i + 1];
                 setGap(e.clientY < r.top + r.height / 2 ? todo.id : (next?.id ?? "end"));
               };
               return (
               <Fragment key={todo.id}>
-              {dragId && (gap === todo.id || (gap === "end" && i === open.length)) && <li className="drop-gap drop-gap-row" aria-hidden onDragOver={(e) => e.preventDefault()} onDrop={drop} />}
+              {dragId && gap === todo.id && <li className="drop-gap drop-gap-row" aria-hidden onDragOver={(e) => e.preventDefault()} onDrop={drop} />}
               <li
                 draggable={movable}
                 data-drag-id={todo.id}
@@ -179,7 +178,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
               </Fragment>
               );
             })}
-            {dragId && gap === "end" && done.length === 0 && <li className="drop-gap drop-gap-row" aria-hidden onDragOver={(e) => e.preventDefault()} onDrop={drop} />}
+            {dragId && gap === "end" && <li className="drop-gap drop-gap-row" aria-hidden onDragOver={(e) => e.preventDefault()} onDrop={drop} />}
           </ul>
         )}
         <form

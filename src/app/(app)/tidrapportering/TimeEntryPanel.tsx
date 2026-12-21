@@ -597,7 +597,8 @@ export function TimeEntryPanel({
       <div
         className="flex min-h-0 flex-1 flex-col bg-surface text-left"
         onKeyDown={(e) => {
-          if (e.key === "Escape") onCloseProp();
+          // En öppen väljare under en tagg stänger sig själv på Esc – då ska inte fönstret också stängas
+          if (e.key === "Escape" && !menu) onCloseProp();
         }}
       >
         {content}

@@ -2677,7 +2677,7 @@ export const TOOLS: Tool[] = [
 
   {
     name: "move_quick_task",
-    description: "Flyttar en snabbuppgift i listan i Mitt arbete (id eller del av titeln). place: plats bland de öppna uppgifterna, 1 = överst; utelämna för sist.",
+    description: "Flyttar en snabbuppgift i listan i Mitt arbete (id eller del av titeln). place: plats i listan, 1 = överst; utelämna för sist.",
     inputSchema: {
       type: "object",
       properties: { quick_task: { type: "string" }, place: { type: "integer", minimum: 1 } },
@@ -2687,8 +2687,8 @@ export const TOOLS: Tool[] = [
     async run(ctx, args) {
       const q = str(args.quick_task)?.toLowerCase();
       if (!q) return fail("Ange vilken snabbuppgift.");
-      const open = (await quickTasks(ctx)).filter((t) => !t.done);
-      const hits = open.filter((t) => t.id === q || t.title.toLowerCase().includes(q));
+      const open = await quickTasks(ctx);
+      const hits = open.filter((t) => !t.done && (t.id === q || t.title.toLowerCase().includes(q)));
       if (hits.length !== 1) return fail(hits.length ? "Flera snabbuppgifter matchar." : "Hittar ingen sådan öppen snabbuppgift.", hits.map((t) => t.title));
       const rest = open.filter((t) => t.id !== hits[0].id);
       const at = Math.min(typeof args.place === "number" ? Math.max(1, Math.floor(args.place)) - 1 : rest.length, rest.length);
