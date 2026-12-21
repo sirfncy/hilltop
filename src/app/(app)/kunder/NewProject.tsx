@@ -34,7 +34,7 @@ export function NewProject() {
       <dialog
         ref={dialog}
         aria-labelledby="new-project-title"
-        className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
+        className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:scrim-dim"
       >
         <form action={action} className="p-6">
           <div className="flex items-start justify-between">

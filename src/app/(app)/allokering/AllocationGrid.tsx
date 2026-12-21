@@ -846,7 +846,7 @@ function BlockDialog({
   const field = "w-full rounded-lg border border-line bg-transparent px-3 py-2 outline-none focus:border-primary";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/30 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center scrim-dim p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} role="dialog" aria-modal="true" aria-label={tr("Allokera tid")} tabIndex={-1} className="w-full max-w-md rounded-xl border border-line bg-surface p-6 shadow-lg">
         <div className="flex items-center justify-between">
           <h2 className="flex items-baseline gap-2 font-display text-lg font-medium text-ink">

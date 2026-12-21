@@ -70,7 +70,7 @@ function SlideoverPanel({
 
   return (
     <>
-      <div data-closing={closing || undefined} className="slideover-scrim fixed inset-0 z-40 bg-scrim/10" onClick={onClose} aria-hidden />
+      <div data-closing={closing || undefined} className="slideover-scrim fixed inset-0 z-40 scrim-dim" onClick={onClose} aria-hidden />
       <aside
         ref={panel}
         tabIndex={-1}

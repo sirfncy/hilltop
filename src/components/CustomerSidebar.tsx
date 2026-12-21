@@ -92,7 +92,7 @@ export function CustomerSidebar({
         {brand}
         {demoBadge}
       </div>
-      {mobileOpen && <div className="fixed inset-0 z-40 bg-scrim/30 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
+      {mobileOpen && <div className="fixed inset-0 z-40 scrim-dim lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
       <aside
         data-customer-nav

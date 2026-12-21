@@ -784,14 +784,14 @@ function CenterDialog({ onClose, children }: { onClose: () => void; children: Re
   useFocusTrap(ref, onClose, "container");
   return createPortal(
     <>
-      <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={onClose} aria-hidden />
+      <div className="fade-in fixed inset-0 z-[60] scrim-dim" onClick={onClose} aria-hidden />
       <div
         ref={ref}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="time-entry-title"
-        className="dialog fixed left-1/2 top-20 z-[70] flex max-h-[min(44rem,calc(100dvh-7rem))] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface text-left shadow-2xl outline-none"
+        className="dialog fixed left-1/2 top-1/2 z-[70] flex max-h-[min(44rem,calc(100dvh-4rem))] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-line bg-surface text-left shadow-2xl outline-none"
       >
         {children}
       </div>

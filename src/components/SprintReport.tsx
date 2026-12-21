@@ -53,7 +53,7 @@ export function SprintReportDialog({ sprintId, onClose }: { sprintId: string; on
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-40 bg-scrim/20" onClick={onClose} aria-hidden />
+      <div className="fixed inset-0 z-40 scrim-dim" onClick={onClose} aria-hidden />
       <div
         ref={dialogRef}
         role="dialog"

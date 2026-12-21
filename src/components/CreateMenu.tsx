@@ -179,7 +179,7 @@ export function CreateMenu({
       {open &&
         createPortal(
         <>
-          <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={close} aria-hidden />
+          <div className="fade-in fixed inset-0 z-[60] scrim-dim" onClick={close} aria-hidden />
           <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t(locale, "Skapa")} className="dialog fixed left-1/2 top-20 z-[70] max-h-[calc(100vh-6rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 overflow-y-auto rounded-2xl border border-line bg-surface shadow-2xl">
             <form
               onSubmit={(e) => {

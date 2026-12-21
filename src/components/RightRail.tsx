@@ -167,7 +167,7 @@ function StaffRail({ meId, role, claude }: { meId: string; role: AppRole; claude
   return (
     <>
       {/* Små skärmar: panelen ligger ovanpå innehållet. Stora: den tar plats bredvid. */}
-      {notesOpen && <div className="fade-in fixed inset-0 z-30 bg-scrim/10 lg:hidden" onClick={() => writeNotesOpen(false)} aria-hidden />}
+      {notesOpen && <div className="fade-in fixed inset-0 z-30 scrim-dim lg:hidden" onClick={() => writeNotesOpen(false)} aria-hidden />}
       <aside
         aria-label={tr("Anteckningar")}
         inert={!notesOpen}

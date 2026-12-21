@@ -196,7 +196,7 @@ export function ImageCropDialog({
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-40 bg-scrim/30" onClick={busy ? undefined : onCancel} aria-hidden />
+      <div className="fixed inset-0 z-40 scrim-dim" onClick={busy ? undefined : onCancel} aria-hidden />
       <div
         ref={dialogRef}
         role="dialog"

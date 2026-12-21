@@ -196,6 +196,13 @@ html[data-accent="yellow"] {
 /* Sidans marginaler – smalare på mobil, luftigare på stora skärmar.
    Nertill alltid 7rem: den flytande verktygsraden nere till höger (ca 5rem hög räknat från
    skärmkanten) får aldrig täcka slutet av sidan – samma luft som sidopanelerna har. */
+/* Bakgrunden bakom dialoger och sidopaneler: lite mörkare och suddig, så att blicken hamnar på det man ska göra */
+@utility scrim-dim {
+  background-color: color-mix(in oklab, var(--color-scrim) 22%, transparent);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
 @utility page {
   padding: 1.5rem 1.25rem 7rem;
   @media (min-width: 768px) {

@@ -232,7 +232,7 @@ export function SearchMenu({
       {open &&
         createPortal(
           <>
-            <div className="fade-in fixed inset-0 z-[60] bg-scrim/10" onClick={close} aria-hidden />
+            <div className="fade-in fixed inset-0 z-[60] scrim-dim" onClick={close} aria-hidden />
             <div
               ref={dialogRef}
               role="dialog"

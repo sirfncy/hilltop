@@ -184,7 +184,7 @@ export function SprintPickModal({
   // Portal till <body>: annars hamnar rutan under docken och fel på sidan (inuti brädets behållare)
   return createPortal(
     <>
-      <div className="fixed inset-0 z-40 bg-scrim/20" onClick={onClose} aria-hidden />
+      <div className="fixed inset-0 z-40 scrim-dim" onClick={onClose} aria-hidden />
       <div
         ref={dialogRef}
         role="dialog"

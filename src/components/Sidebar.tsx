@@ -172,7 +172,7 @@ export function Sidebar({
         </button>
         {brand}
       </div>
-      {mobileOpen && <div className="fixed inset-0 z-40 bg-scrim/30 lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
+      {mobileOpen && <div className="fixed inset-0 z-40 scrim-dim lg:hidden" onClick={() => setMobileOpen(false)} aria-hidden />}
 
     <aside
       className={`grain fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-line bg-nav transition-transform lg:static lg:z-auto lg:w-60 lg:max-w-none lg:translate-none lg:transition-none xl:w-64 ${

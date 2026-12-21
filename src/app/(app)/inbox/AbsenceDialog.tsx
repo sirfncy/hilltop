@@ -22,7 +22,7 @@ function Shell({ title, subtitle, onClose, children }: { title: string; subtitle
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
       aria-labelledby="absence-dialog-title"
-      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
+      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:scrim-dim"
     >
       <div className="p-6">
         <div className="flex items-start justify-between gap-4">

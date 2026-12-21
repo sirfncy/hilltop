@@ -192,7 +192,7 @@ function ShortcutHelp({ customer, onClose }: { customer: boolean; onClose: () =>
   // Portal till <body>: rutan ska ligga över docken och sidans paneler
   return createPortal(
     <>
-      <div className="fixed inset-0 z-40 bg-scrim/20" onClick={onClose} aria-hidden />
+      <div className="fixed inset-0 z-40 scrim-dim" onClick={onClose} aria-hidden />
       <div
         ref={dialogRef}
         role="dialog"

@@ -62,7 +62,7 @@ export function SupportForm({
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && close()}
       aria-labelledby="support-form-title"
-      className="m-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto lg:max-w-4xl rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
+      className="m-auto max-h-[92dvh] w-full max-w-2xl overflow-y-auto lg:max-w-4xl rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:scrim-dim"
     >
       <div className="flex items-start justify-between gap-4 px-7 pt-6">
         <div>

@@ -773,7 +773,7 @@ function NewTaskDialog({
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
       aria-labelledby="new-task-title"
-      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim/20"
+      className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:scrim-dim"
     >
       <form
         className="p-6"
@@ -937,7 +937,7 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
   useFocusTrap(box, onClose); // Esc stänger, Tab stannar i rutan
   return (
     <>
-      <div className="fade-in fixed inset-0 z-40 bg-scrim/10" onClick={onClose} aria-hidden />
+      <div className="fade-in fixed inset-0 z-40 scrim-dim" onClick={onClose} aria-hidden />
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="dialog fixed left-1/2 top-24 z-50 w-full max-w-sm -translate-x-1/2 rounded-xl border border-line bg-surface p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-medium">{label}</h2>
