@@ -131,6 +131,7 @@ export function TaskPanel({
   // Nyss loggad tid, tills sidan har hämtat om ärendet (då ingår den redan i card.time_spent)
   const [logged, setLogged] = useState({ base: card.time_spent, hours: 0 });
   const loggedHours = logged.base === card.time_spent ? logged.hours : 0;
+  const createdAt = detail?.created_at ?? card.created_at ?? null;
   const spentHours = card.time_spent + loggedHours;
   const hasEstimate = card.estimate_hours != null && card.estimate_hours > 0;
   const overEstimate = card.estimate_hours != null && spentHours > card.estimate_hours;
@@ -872,6 +873,19 @@ export function TaskPanel({
                   ))}
                 {quickError && <p role="alert" className="mt-2 text-xs text-alert">{quickError}</p>}
               </Field>
+
+              {createdAt && (
+                <Field label={tr("Skapad")}>
+                  <time dateTime={createdAt} className="text-sm text-ink-2">
+                    {formatInTz(createdAt, tz, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }, dateLocale(locale))}
+                  </time>
+                  {detail?.created_by_name && (
+                    <span className="text-xs text-muted">
+                      {tr("av {name}", { name: detail.created_by_name })}
+                    </span>
+                  )}
+                </Field>
+              )}
             </div>
             )}
           </div>
