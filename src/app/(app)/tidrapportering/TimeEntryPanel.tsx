@@ -48,6 +48,8 @@ const saveMode = (mode: Mode) => {
 };
 
 type Field = "time" | "project" | "subproject" | "task" | "workType" | "comment";
+/** Det som är ifyllt i formuläret just nu: texten i snabbfältet, fälten och vilka fält som valts för hand via en tagg. */
+export type QuickDraft = { quick: string; values: Values; pinned: Field[] };
 type Values = { projectId: string; taskId: string; subprojectId: string; time: string; comment: string; workTypeId: string };
 
 /** Fältens värden utifrån texten i snabbfältet. Tom text = det som gällde från början. `fixedProject` = kunden är vald för hand. */
@@ -107,13 +109,12 @@ export function TimeEntryPanel({
     /** En dag valdes i veckan */
     onDay?: (iso: string) => void;
     /** En registrerad post trycktes: öppna den för ändring */
-    onEdit?: (entry: TimeEntry) => void;
+    /** En post öppnas för ändring. `draft` = det som var ifyllt för den nya raden just då. */
+    onEdit?: (entry: TimeEntry, draft: QuickDraft) => void;
     /** Posten som ändras togs bort */
     onRemoved?: () => void;
-    /** Det som stod i snabbfältet innan en post öppnades för ändring – läggs tillbaka när man är klar med den */
-    draft?: string;
-    /** Texten i snabbfältet ändrades */
-    onDraft?: (text: string) => void;
+    /** Det som var ifyllt innan en post öppnades för ändring – läggs tillbaka när man är klar med den */
+    draft?: QuickDraft | null;
   };
   projects: ProjectWithTasks[];
   workTypes: WorkType[];
@@ -141,7 +142,7 @@ export function TimeEntryPanel({
     workTypeId: editing?.work_type_id ?? start.workTypeId ?? defaultWorkTypeId ?? "",
   }));
   // Tillbaka från en ändrad post i fönstret vid menyraden: det du hade skrivit i snabbfältet står kvar och är tolkat
-  const [first] = useState(() => ({ quick: (!editing && box?.draft) || "", values: !editing && box?.draft ? fromQuick(box.draft, base, projects, workTypes) : base }));
+  const [first] = useState(() => (!editing && box?.draft) || { quick: "", values: base, pinned: [] as Field[] });
   const [projectId, setProjectId] = useState(first.values.projectId);
   const [taskId, setTaskId] = useState(first.values.taskId);
   const [subprojectId, setSubprojectId] = useState(first.values.subprojectId);
@@ -158,13 +159,12 @@ export function TimeEntryPanel({
   const expanded = Boolean(editing) || mode === "manual";
 
   // Fält man själv valt via en tagg: dem rör snabbfältet inte längre
-  const [pinned, setPinned] = useState<ReadonlySet<Field>>(new Set());
+  const [pinned, setPinned] = useState<ReadonlySet<Field>>(() => new Set(first.pinned));
   const [menu, setMenu] = useState<{ field: Field; anchor: HTMLElement } | null>(null);
 
   /** Snabbfältet fyller i fälten under medan man skriver. */
   const typeQuick = (text: string) => {
     setQuick(text);
-    if (!editing) box?.onDraft?.(text);
     setError(null);
     const free = (field: Field) => !pinned.has(field);
     // Kunden styr ärende och projekt: är kunden vald för hand gäller den
@@ -374,7 +374,7 @@ export function TimeEntryPanel({
             <li key={e.id}>
               <button
                 type="button"
-                onClick={() => box.onEdit?.(e)}
+                onClick={() => box.onEdit?.(e, { quick, values: { projectId, taskId, subprojectId, time, comment, workTypeId }, pinned: [...pinned] })}
                 aria-current={editing?.id === e.id ? "true" : undefined}
                 aria-label={tr("Ändra {hours} {title}", { hours: fmtHours(e.hours), title: e.task_title ?? e.project_name ?? e.description ?? "" })}
                 className={`flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm text-ink-2 hover:bg-subtle hover:text-ink ${editing?.id === e.id ? "bg-subtle text-ink" : ""}`}

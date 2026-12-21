@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check } from "lucide-react";
-import { TimeEntryPanel } from "@/app/(app)/tidrapportering/TimeEntryPanel";
+import { TimeEntryPanel, type QuickDraft } from "@/app/(app)/tidrapportering/TimeEntryPanel";
 import { getQuickTimeOptions, type QuickTimeOptions } from "@/lib/actions/quickTime";
 import type { TimeEntry } from "@/lib/data/time";
 import { quickWindow } from "@/lib/desktop";
@@ -26,8 +26,8 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
   // Vald dag i veckan, och posten som ändras (ingen = ny tid)
   const [day, setDay] = useState<string | null>(null);
   const [editing, setEditing] = useState<TimeEntry | null>(null);
-  // Det som står i snabbfältet: finns kvar när du öppnat en post och går tillbaka
-  const [draft, setDraft] = useState("");
+  // Det som är ifyllt för den nya raden (text, fält och val via taggar): finns kvar när du öppnat en post och går tillbaka
+  const [draft, setDraft] = useState<QuickDraft | null>(null);
   // Valet Snabbt/Manuellt finns bara i webbläsaren: formuläret ritas först där, så att fel läge aldrig blinkar till
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -46,7 +46,7 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
   useEffect(() => {
     window.__hilltopQuickShown = () => {
       refresh();
-      setDraft("");
+      setDraft(null);
       setEditing(null);
       setDay(null);
       setRound((r) => r + 1);
@@ -98,7 +98,7 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
     setRound((r) => r + 1);
   }, [refresh]);
   const onSaved = useCallback(() => {
-    if (!editing) setDraft(""); // den nya raden är sparad
+    if (!editing) setDraft(null); // den nya raden är sparad
     changed();
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
@@ -114,7 +114,8 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
     },
     [editing],
   );
-  const onEdit = useCallback((entry: TimeEntry) => {
+  const onEdit = useCallback((entry: TimeEntry, filled: QuickDraft) => {
+    setDraft(filled);
     setEditing(entry);
     setRound((r) => r + 1);
   }, []);
@@ -131,7 +132,7 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
         workTypes={options.workTypes}
         defaultWorkTypeId={options.defaultWorkTypeId}
         start={editing ? { date: editing.date, entry: editing } : { date }}
-        box={{ week: options.week, todayISO: options.todayISO, onDay, onEdit, onRemoved: changed, draft: editing ? undefined : draft, onDraft: setDraft }}
+        box={{ week: options.week, todayISO: options.todayISO, onDay, onEdit, onRemoved: changed, draft: editing ? null : draft }}
         onClose={close}
         onSaved={onSaved}
       />
