@@ -462,7 +462,7 @@ export function TaskPanel({
                       : tr("Kommentarer finns när Supabase är kopplat.")}
                   </p>
                 ) : detail.comments.length === 0 ? (
-                  <p className="mt-3 rounded-xl border border-dashed border-line px-4 py-5 text-center text-sm text-muted">{tr("Inga kommentarer än.")}</p>
+                  <p className="mt-3 rounded-xl border border-dashed border-line px-4 py-9 text-center text-sm text-muted">{tr("Inga kommentarer än.")}</p>
                 ) : (
                   <ol className="mt-3 space-y-3">
                     {activityOf(detail, "comments", newestFirst).map((item) =>
@@ -543,9 +543,9 @@ export function TaskPanel({
                   <ol className="mt-3 space-y-2">
                     {activityOf(detail, "history", newestFirst).map((item) =>
                       item.kind === "created" ? (
-                        <HistoryLine key="created" who={detail.created_by_name} text={tr("skapade ärendet")} at={item.at} />
+                        <HistoryLine flush key="created" who={detail.created_by_name} text={tr("skapade ärendet")} at={item.at} />
                       ) : item.kind === "event" ? (
-                        <HistoryLine key={`e${item.event.id}`} who={item.event.actor_name} text={describeEvent(item.event, tr, locale)} at={item.at} />
+                        <HistoryLine flush key={`e${item.event.id}`} who={item.event.actor_name} text={describeEvent(item.event, tr, locale)} at={item.at} />
                       ) : null,
                     )}
                   </ol>
@@ -815,7 +815,7 @@ export function TaskPanel({
                         requireQuarters
                         placeholder={tr("t.ex. 1,5")}
                         emptyUnitLabel={tr("h")}
-                        className="h-9 w-28 bg-surface !py-0"
+                        className="h-9 min-w-0 flex-1 bg-surface !py-0"
                       />
                       {(detail?.subprojects.length ?? 0) > 1 && (
                         <SubprojectSelect

@@ -86,7 +86,7 @@ export function HoursField({
         aria-invalid={bad || undefined}
         className={`rounded-lg border border-line px-3 py-2 outline-none focus:border-primary ${className}`}
       />
-      <span className={`text-sm ${bad ? "text-alert" : "text-muted"}`}>
+      <span className={`shrink-0 text-sm ${bad ? "text-alert" : "text-muted"}`}>
         {hours == null || hours <= 0
           ? (emptyUnitLabel ?? tr("timmar"))
           : bad

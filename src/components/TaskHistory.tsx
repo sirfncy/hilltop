@@ -56,12 +56,13 @@ export function describeEvent(e: TaskEvent, tr: Tr, locale: Locale): string {
 }
 
 /** En rad i ärendets aktivitet: liten ikon, vem, vad och när. Lågmäld så att kommentarerna syns mest. */
-export function HistoryLine({ who, text, at }: { who: string | null; text: string; at: string }) {
+/** flush: utan indrag, när raderna står under en egen rubrik i stället för mellan kommentarskort. */
+export function HistoryLine({ who, text, at, flush = false }: { who: string | null; text: string; at: string; flush?: boolean }) {
   const tr = useT();
   const tz = useTimeZone();
   const locale = useLocale();
   return (
-    <li className="flex items-start gap-3 px-3.5 text-xs text-muted">
+    <li className={`flex items-start gap-3 text-xs text-muted ${flush ? "" : "px-3.5"}`}>
       <span className="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-subtle" aria-hidden>
         <History size={12} />
       </span>
