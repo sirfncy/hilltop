@@ -251,7 +251,6 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
   const s = !isPending ? row.item : null;
   const meeting = isPending && p!.origin === "meeting";
   const Icon = isPending ? (meeting ? CalendarClock : CheckCircle2) : MessageSquare;
-  const iconTone = isPending && !meeting ? "text-leaf-700" : "text-muted";
 
   const taskKey = isPending ? p!.task_key : s!.task_key;
   const title = isPending ? (p!.task_title ?? p!.description ?? tr("Tid")) : s!.task_title;
@@ -301,7 +300,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
   return (
     <li className={`rounded-lg border border-line bg-surface py-2 pl-4 pr-2.5 ${pending ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        <Icon size={14} className={`mr-1 shrink-0 ${iconTone}`} aria-hidden />
+        <Icon size={14} className="mr-1 shrink-0 text-muted" aria-hidden />
         {key && <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">{key}</span>}
         <span className="min-w-[55%] flex-1 truncate text-sm sm:min-w-0">
           {title}
