@@ -3,8 +3,9 @@
 import { notifyTimeSaved } from "@/lib/timeSaved";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { Plus, SlidersHorizontal, Trash2, X, Zap } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { Plus, Trash2, X, Zap } from "lucide-react";
+import { Segmented } from "@/components/Segmented";
 import { parseQuickTime } from "@/lib/quickTime";
 import { fmtHours } from "@/lib/format";
 import { SearchSelect } from "@/components/SearchSelect";
@@ -16,6 +17,34 @@ import type { WorkType } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
+
+/** Snabbt = skriv allt på en rad, Manuellt = de vanliga fälten. Det senaste valet sparas i webbläsaren. */
+type Mode = "quick" | "manual";
+const MODE_KEY = "hilltop:time-entry-mode";
+const MODE_EVENT = "hilltop:time-entry-mode";
+const subscribeMode = (onChange: () => void) => {
+  window.addEventListener(MODE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(MODE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+};
+const readMode = (): Mode => {
+  try {
+    return localStorage.getItem(MODE_KEY) === "manual" ? "manual" : "quick";
+  } catch {
+    return "quick";
+  }
+};
+const saveMode = (mode: Mode) => {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // Privat läge utan lagring: valet gäller bara tills sidan laddas om
+  }
+  window.dispatchEvent(new Event(MODE_EVENT));
+};
 
 type Field = "time" | "project" | "subproject" | "task" | "workType" | "comment";
 
@@ -84,8 +113,9 @@ export function TimeEntryPanel({
   const hoursInput = useRef<HTMLInputElement>(null);
   const quickInput = useRef<HTMLInputElement>(null);
   const [quick, setQuick] = useState("");
-  // För ny tid är de vanliga fälten hopfällda tills man ber om dem (eller något saknas när man sparar)
-  const [expanded, setExpanded] = useState(Boolean(editing));
+  // Ny tid: Snabbt (en rad + taggar) eller Manuellt (fälten), det man valde senast. Ändra tid: alltid fälten.
+  const mode = useSyncExternalStore<Mode>(subscribeMode, readMode, () => "quick");
+  const expanded = Boolean(editing) || mode === "manual";
   // Det som gällde när panelen öppnades: dit går fälten tillbaka när snabbfältet töms
   const [base] = useState({ projectId, taskId, subprojectId, time, comment, workTypeId });
 
@@ -152,17 +182,14 @@ export function TimeEntryPanel({
   const weekday = new Date(`${date}T12:00`).toLocaleDateString(dateLocale(locale), { weekday: "long", day: "numeric", month: "long" });
 
   useEffect(() => {
-    // Ny tid: börja i snabbfältet. Ändrar du en post börjar du på tiden.
-    if (!editing) quickInput.current?.focus();
+    // Snabbt: börja i snabbfältet. Manuellt: är kunden redan vald börjar du på tiden.
+    if (!expanded) quickInput.current?.focus();
     else if (projectId) hoursInput.current?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- när dialogen öppnas och när man byter läge
+  }, [expanded]);
 
   const save = () => {
-    const fail = (message: string) => {
-      setExpanded(true); // visa fälten, så att man ser vad som saknas
-      setError(message);
-    };
+    const fail = (message: string) => setError(message);
     if (!projectId) return fail(tr("Välj ett projekt."));
     if (subprojects.length && !subprojectId) return fail(tr("Välj vilket projekt tiden gäller."));
     if (hours == null) return fail(tr("Skriv hur lång tid det tog, t.ex. 1,5 eller 1:30."));
@@ -270,7 +297,20 @@ export function TimeEntryPanel({
         </h2>
         <p className="text-xs text-muted first-letter:uppercase">{weekday}</p>
       </div>
-      <button type="button" onClick={onClose} aria-label={tr("Stäng")} className="ml-auto rounded-md p-1 text-muted hover:bg-subtle hover:text-ink">
+      {!editing && (
+        <Segmented
+          label={tr("Sätt att fylla i")}
+          size="sm"
+          className="ml-auto"
+          value={mode}
+          onChange={saveMode}
+          options={[
+            { value: "quick", label: tr("Snabbt") },
+            { value: "manual", label: tr("Manuellt") },
+          ]}
+        />
+      )}
+      <button type="button" onClick={onClose} aria-label={tr("Stäng")} className={`${editing ? "ml-auto" : "ml-3"} rounded-md p-1 text-muted hover:bg-subtle hover:text-ink`}>
         <X size={18} />
       </button>
     </header>
@@ -285,7 +325,7 @@ export function TimeEntryPanel({
       <fieldset disabled={locked} className="flex-1 space-y-5 px-6 py-5">
         {locked && <p className="rounded-lg bg-subtle px-3 py-2 text-sm text-ink-2">{tr("Tiden ligger på en godkänd faktura och är låst. Prata med kundens projektledare om något behöver ändras.")}</p>}
 
-        {!editing && (
+        {!expanded && (
           <div>
             <div className="flex gap-2">
               <span className="relative block min-w-0 flex-1">
@@ -300,18 +340,7 @@ export function TimeEntryPanel({
                   className="h-[42px] w-full rounded-lg border border-line-strong bg-surface pl-9 pr-3 outline-none transition-colors focus:border-primary"
                 />
               </span>
-              <button
-                type="button"
-                onClick={() => setExpanded((open) => !open)}
-                aria-expanded={expanded}
-                aria-label={expanded ? tr("Dölj fälten") : tr("Visa alla fält")}
-                title={expanded ? tr("Dölj fälten") : tr("Visa alla fält")}
-                className={`inline-flex size-[42px] shrink-0 items-center justify-center rounded-lg border transition-colors ${expanded ? "border-primary bg-primary-soft text-primary" : "border-line-strong text-ink-2 hover:bg-subtle hover:text-ink"}`}
-              >
-                <SlidersHorizontal size={17} aria-hidden />
-              </button>
             </div>
-            {!expanded && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {chip("time", tr("Tid"), hours != null ? fmtHours(hours) : null)}
                 {chip("project", tr("Kund"), project?.name)}
@@ -320,18 +349,10 @@ export function TimeEntryPanel({
                 {chip("workType", tr("Arbetstyp"), workType ? tr(workType.name) : null)}
                 {chip("comment", tr("Kommentar"), comment.trim() || null)}
               </div>
-            )}
-            {menu && !expanded && (
+            {menu && (
               <ChipMenu anchor={menu.anchor} label={tr("Ändra")} onClose={closeMenu}>
                 {menuBody()}
               </ChipMenu>
-            )}
-            {expanded && (
-              <div className="mt-5 flex items-center gap-3 text-xs text-muted" role="separator">
-                <span className="h-px flex-1 bg-line" />
-                {tr("eller fyll i fälten")}
-                <span className="h-px flex-1 bg-line" />
-              </div>
             )}
           </div>
         )}

@@ -284,9 +284,9 @@ export const common: Record<string, string> = {
   "{a} av {b} h": "{a} of {b} h",
   "Kunder kan inte skapa eller ändra sprintar.": "Customers can't create or change sprints.",
   "Snabbregistrera tid": "Quick time entry",
-  "eller fyll i fälten": "or fill in the fields",
-  "Visa alla fält": "Show all fields",
   "Ändra": "Change",
-  "Dölj fälten": "Hide the fields",
+  "Snabbt": "Quick",
+  "Manuellt": "Manual",
+  "Sätt att fylla i": "How to fill in",
   "Totalt den här veckan": "Total this week",
 };
