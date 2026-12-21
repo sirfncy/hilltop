@@ -5,7 +5,7 @@ import { getWeekGoalStatus } from "@/lib/actions/weekGoal";
 import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import { TIME_SAVED_EVENT } from "@/lib/timeSaved";
 
-const storageKey = (week: string) => `hilltop-veckomal-${week}`;
+const storageKey = (week: string, scope: string) => `hilltop-veckomal-${scope}${week}`;
 
 function celebrated(key: string) {
   try {
@@ -28,7 +28,7 @@ function setCelebrated(key: string, on: boolean) {
  * minus röda dagar och godkänd frånvaro). Lyssnar på att tid sparas, var i appen det än görs, och
  * visas en gång per vecka. Går du under målet igen (t.ex. tar bort tid) kan den visas igen nästa gång.
  */
-export function WeekGoalConfetti() {
+export function WeekGoalConfetti({ scope = "" }: { /** Eget minne för "redan firat", t.ex. skrivbordsappens lilla fönster: där ska konfettin synas även om huvudfönstret (som kan vara gömt) redan har firat */ scope?: string }) {
   useEffect(() => {
     let busy = false;
     const onSaved = async (e: Event) => {
@@ -36,7 +36,7 @@ export function WeekGoalConfetti() {
       busy = true;
       try {
         const status = await getWeekGoalStatus((e as CustomEvent<{ date?: string }>).detail?.date);
-        const key = storageKey(status.week);
+        const key = storageKey(status.week, scope);
         if (status.target <= 0 || status.total < status.target) {
           setCelebrated(key, false);
           return;
@@ -52,7 +52,7 @@ export function WeekGoalConfetti() {
     };
     window.addEventListener(TIME_SAVED_EVENT, onSaved);
     return () => window.removeEventListener(TIME_SAVED_EVENT, onSaved);
-  }, []);
+  }, [scope]);
 
   return null;
 }

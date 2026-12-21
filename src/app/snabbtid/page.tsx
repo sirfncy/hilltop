@@ -9,6 +9,7 @@ import { getTimeZone } from "@/lib/timezone-server";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { TimeZoneProvider } from "@/components/TimeZoneProvider";
 import { QuickWindow } from "./QuickWindow";
+import { WeekGoalConfetti } from "@/components/WeekGoalConfetti";
 
 export const metadata: Metadata = { title: "Lägg till tid · Hilltop" };
 
@@ -36,6 +37,8 @@ async function Content() {
       <style>{"html, body { background: transparent !important; }"}</style>
       <TimeZoneProvider timeZone={timeZone} sync={false}>
         <QuickWindow initial={options} />
+        {/* Konfetti här med när veckans tid är registrerad, precis som i webben */}
+        <WeekGoalConfetti scope="quick-" />
       </TimeZoneProvider>
     </LocaleProvider>
   );
