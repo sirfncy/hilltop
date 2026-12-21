@@ -21,7 +21,6 @@ import { SprintControl } from "./SprintControl";
 import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
-import { showUndo } from "@/lib/undo";
 import { useTaskSelection } from "@/lib/hooks/useTaskSelection";
 import { Notice } from "@/components/Notice";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
@@ -196,15 +195,6 @@ export function KanbanBoard({
       if (res.error) {
         if (!res.moved) setCards((cur) => cur.map((c) => before.get(c.id) ?? c));
         setError(res.error);
-      } else if (card.board_column_id && card.board_column_id !== realColumnId) {
-        // Ångra = kortet tillbaka på sin gamla plats i kolumnen det kom från
-        const oldColumnId = card.board_column_id;
-        const oldOrder = cards.filter((c) => c.board_column_id === oldColumnId).sort((a, b) => a.sort_order - b.sort_order).map((c) => c.id);
-        showUndo(t(locale, "Flyttat till {name}", { name: t(locale, column.name) }), async () => {
-          setCards((cur) => cur.map((c) => (c.id === card.id ? card : c)));
-          const back = await moveCard(card.id, oldColumnId, oldOrder);
-          if (back.error) setError(back.error);
-        });
       }
     });
   }
@@ -611,7 +601,7 @@ function Card({
         {card.title}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-          {card.key && <span className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
+          {card.key && <span data-task-peek={card.key} className="rounded bg-primary-soft px-1.5 py-0.5 text-[11px] font-medium text-primary">{card.key}</span>}
           {card.ai_generated && <AiBadge />}
           {epic && <EpicChip name={epic.name} color={epic.color} />}
           {card.estimate_hours != null && (

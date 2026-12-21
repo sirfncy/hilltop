@@ -27,7 +27,7 @@ export function useTaskSelection({
   visibleIds: string[];
   people: Person[];
   patch: (cardId: string, change: TaskPatch) => Promise<unknown>;
-  move: (cardId: string, column: StatusColumn, silent?: boolean) => Promise<unknown>;
+  move: (cardId: string, column: StatusColumn) => Promise<unknown>;
   extra?: (picked: BoardCard[], done: (count: number, undo: () => void) => void) => React.ReactNode;
 }) {
   const tr = useT();
@@ -77,8 +77,8 @@ export function useTaskSelection({
       to: columns[c.project_id]?.find((x) => x.name === name),
       from: columns[c.project_id]?.find((x) => x.id === c.board_column_id),
     }));
-    void Promise.all(before.map((b) => (b.to ? move(b.id, b.to, true) : null))).then(() =>
-      done(before.length, () => void Promise.all(before.map((b) => (b.from ? move(b.id, b.from, true) : null)))),
+    void Promise.all(before.map((b) => (b.to ? move(b.id, b.to) : null))).then(() =>
+      done(before.length, () => void Promise.all(before.map((b) => (b.from ? move(b.id, b.from) : null)))),
     );
   };
 

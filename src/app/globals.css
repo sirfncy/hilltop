@@ -395,7 +395,9 @@ html.lift-dragging, html.lift-dragging * { cursor: grabbing !important; user-sel
 @keyframes drag-lift { from { transform: none; box-shadow: var(--shadow-card); } }
 
 /* Rutan som växer från ett ärende till sidopanelen (components/PanelGrow.tsx) */
-.panel-grow { position: fixed; z-index: 49; pointer-events: none; background: var(--color-surface); box-shadow: var(--shadow-float); opacity: 0; }
+.panel-grow { position: fixed; z-index: 60; pointer-events: none; background: var(--color-primary-soft); border: 1.5px solid var(--color-primary); box-shadow: var(--shadow-float); opacity: 0; }
+/* Panelen tonar in bakom rutan i stället för att glida in från kanten */
+body:has(.panel-grow) .slideover:not([data-closing]) { animation: fade-in 420ms ease-out; }
 
 /* Förhandsvisningen av ett ärende (components/TaskPeek.tsx) */
 .task-peek { animation: fade-in 120ms ease-out; }
@@ -428,8 +430,10 @@ li:has(> [data-dragging]) + .drop-gap { display: none; }
 /* Staplar som växer in från vänster, och bocken som ritas när något just blev klart */
 .bar-grow { transform-origin: left; animation: bar-grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @keyframes bar-grow { from { transform: scaleX(0); } }
-.check-draw path { stroke-dasharray: 24; animation: check-draw 280ms ease-out backwards; }
+.check-draw { animation: check-pop 500ms cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+.check-draw path { stroke-dasharray: 24; animation: check-draw 450ms ease-out 80ms backwards; }
 @keyframes check-draw { from { stroke-dashoffset: 24; } }
+@keyframes check-pop { from { transform: scale(0.3); } 60% { transform: scale(1.35); } }
 
 /* Kortet man just släppt: kanten pulserar två gånger i temats färg. Ett eget lager över sidan
    (components/LiftDrag.tsx), så att ringen aldrig klipps av en kolumn eller listram. */

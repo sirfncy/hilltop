@@ -101,21 +101,19 @@ export function WeekBoard({
         </ol>
 
         <div className="border-t border-line px-4 py-5 sm:px-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-medium">
+          <QuickTimeField key={d.iso} date={d.iso} projects={projects} workTypes={workTypes} defaultWorkTypeId={defaultWorkTypeId} onOpenPanel={setPanel}>
+            <h2 className="shrink-0 font-medium">
               {d.name} <span className="font-normal text-muted">{d.label}</span>
             </h2>
             <button
               type="button"
               onClick={() => setPanel({ date: d.iso })}
-              className="inline-flex h-[34px] items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-hover"
+              className="inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-hover"
             >
               <Plus size={15} strokeWidth={2.25} aria-hidden />
               {tr("Lägg till tid")}
             </button>
-          </div>
-
-          <QuickTimeField key={d.iso} date={d.iso} projects={projects} workTypes={workTypes} defaultWorkTypeId={defaultWorkTypeId} onOpenPanel={setPanel} />
+          </QuickTimeField>
 
           {(dayPending.length > 0 || daySuggestions.length > 0) && (
             <div className="mb-3 rounded-lg border border-primary-200 bg-primary-soft/40 p-2.5">

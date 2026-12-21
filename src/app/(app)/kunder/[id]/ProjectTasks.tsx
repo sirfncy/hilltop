@@ -13,7 +13,6 @@ import { useClickOutside } from "@/components/TaskBits";
 import { TaskColumnsHeader, TaskRow } from "@/components/TaskTable";
 import { SelectionMenu } from "@/components/SelectionBar";
 import { useTaskSelection } from "@/lib/hooks/useTaskSelection";
-import { showUndo } from "@/lib/undo";
 import { deletePlannedSprint, planNextSprint, setTaskBacklog, setTaskSprint, updatePlannedSprint } from "@/lib/actions/projectExtras";
 import { reorderTasks } from "@/lib/actions/tasks";
 import type { ProjectSprints } from "@/lib/data/projectExtras";
@@ -162,31 +161,6 @@ export function ProjectTasks({
         return;
       }
       setError(null);
-      // Ångra: samma ordning och sektion som innan
-      const old = new Map(before.map((c) => [c.id, c]));
-      showUndo(tr("Ärendet flyttat"), async () => {
-        setCards((cur) =>
-          cur.map((c) => {
-            const b = old.get(c.id);
-            if (!b || (!orderOf.has(c.id) && c.id !== card.id)) return c;
-            return { ...c, list_order: b.list_order, ...(c.id === card.id && { sprint_id: b.sprint_id, in_backlog: b.in_backlog }) };
-          }),
-        );
-        const back = changes.flatMap((ch) => {
-          const order = old.get(ch.id)?.list_order;
-          return order == null ? [] : [{ id: ch.id, list_order: order }];
-        });
-        const [o, s] = await Promise.all([
-          reorderTasks(projectId, back),
-          !sprintChanged
-            ? Promise.resolve({})
-            : usesSprints
-              ? setTaskSprint(projectId, card.id, card.sprint_id)
-              : setTaskBacklog(projectId, card.id, card.in_backlog ?? false),
-        ]);
-        const failed = o.error ?? (s as { error?: string }).error;
-        if (failed) setError(failed);
-      });
     });
   }
 
@@ -216,7 +190,7 @@ export function ProjectTasks({
           items={moveTargets.map((m) => ({ id: m.id, label: m.label }))}
           onPick={(targetId) => {
             const before = picked.map((c) => ({ id: c.id, sprint_id: c.sprint_id, in_backlog: c.in_backlog ?? false }));
-            const go = (id: string, sprintId: string | null, inBacklog: boolean) => (usesSprints ? setSprint(id, sprintId, true) : setBacklog(id, inBacklog, true));
+            const go = (id: string, sprintId: string | null, inBacklog: boolean) => (usesSprints ? setSprint(id, sprintId) : setBacklog(id, inBacklog));
             void Promise.all(before.map((b) => go(b.id, targetId, targetId !== BOARD))).then(() =>
               done(before.length, () => void Promise.all(before.map((b) => go(b.id, b.sprint_id, b.in_backlog)))),
             );

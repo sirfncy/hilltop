@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { CornerDownLeft, Zap } from "lucide-react";
+import { Plus, Zap } from "lucide-react";
 import type { ProjectWithTasks } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
 import { createTimeEntry } from "@/lib/actions/planner";
@@ -21,7 +21,10 @@ export function QuickTimeField({
   workTypes,
   defaultWorkTypeId,
   onOpenPanel,
+  children,
 }: {
+  /** Det som står på samma rad som fältet: dagens rubrik före, knappen "Lägg till tid" efter */
+  children: [React.ReactNode, React.ReactNode];
   date: string;
   projects: ProjectWithTasks[];
   workTypes: WorkType[];
@@ -84,7 +87,9 @@ export function QuickTimeField({
 
   return (
     <div className="mb-4">
-      <label className="relative block">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {children[0]}
+      <label className="relative ml-auto block min-w-0 flex-1 basis-56 sm:max-w-md">
         <span className="sr-only">{tr("Skriv tid med vanliga ord")}</span>
         <Zap size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
         <input
@@ -102,11 +107,22 @@ export function QuickTimeField({
           ref={input}
           readOnly={pending}
           aria-busy={pending}
-          placeholder={tr("Snabbt: 1,5h kund arbetstyp vad du gjorde")}
           autoComplete="off"
-          className="h-[38px] w-full rounded-md border border-line bg-surface pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted read-only:opacity-60 focus:border-primary"
+          className="h-[34px] w-full rounded-md border border-line bg-surface pl-9 pr-9 text-sm outline-none transition-colors placeholder:text-muted read-only:opacity-60 focus:border-primary"
         />
+        <button
+          type="button"
+          onClick={submit}
+          disabled={!text.trim() || pending}
+          aria-label={tr("Lägg till")}
+          title={tr("Lägg till")}
+          className="absolute right-1 top-1/2 grid size-[26px] -translate-y-1/2 place-items-center rounded text-muted transition-colors hover:bg-subtle hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+        >
+          <Plus size={16} strokeWidth={2.25} aria-hidden />
+        </button>
       </label>
+      {children[1]}
+      </div>
       {text.trim() && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-live="polite">
           {chip(tr("Tid"), q.hours != null ? fmtHours(q.hours) : null)}
@@ -115,10 +131,6 @@ export function QuickTimeField({
           {task && chip(tr("Ärende"), task.key ?? task.title)}
           {workType && chip(tr("Arbetstyp"), tr(workType.name))}
           {chip(tr("Kommentar"), q.comment || null)}
-          <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted">
-            <CornerDownLeft size={12} aria-hidden />
-            {complete ? tr("Enter sparar") : tr("Enter öppnar formuläret")}
-          </span>
         </div>
       )}
       {error && (

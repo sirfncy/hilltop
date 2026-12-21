@@ -6,7 +6,6 @@ import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Epic, Person, StatusColumn, TaskDetail, TaskRef } from "@/lib/types";
 import { useT } from "@/components/LocaleProvider";
-import { showUndo } from "@/lib/undo";
 
 /**
  * Lokal kopia av tasks och epics som ändras direkt i gränssnittet och sparas i bakgrunden.
@@ -77,7 +76,7 @@ export function useTaskCards(
   }
 
   /** Byter status = flyttar kortet sist i vald kolumn. */
-  async function move(cardId: string, column: StatusColumn, silent = false) {
+  async function move(cardId: string, column: StatusColumn) {
     const before = cards.find((c) => c.id === cardId);
     setCards((prev) => {
       const last = Math.max(-1, ...prev.filter((c) => c.board_column_id === column.id).map((c) => c.sort_order));
@@ -91,19 +90,11 @@ export function useTaskCards(
       setError(res.error);
     } else {
       setError(null);
-      // Ångra = tillbaka till kolumnen kortet låg i
-      if (!silent && before && before.board_column_id && before.board_column_id !== column.id) {
-        showUndo(tr("Flyttat till {name}", { name: tr(column.name) }), async () => {
-          restore(before);
-          const back = await moveTaskToColumn(cardId, before.board_column_id!);
-          if (back.error) setError(back.error);
-        });
-      }
     }
   }
 
   /** Flyttar ett ärende till en sprint (null = backloggen). Aktiv sprint = brädet. */
-  async function setSprint(cardId: string, sprintId: string | null, silent = false) {
+  async function setSprint(cardId: string, sprintId: string | null) {
     const card = cards.find((c) => c.id === cardId);
     if (!card) return;
     setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, sprint_id: sprintId } : c)));
@@ -113,12 +104,11 @@ export function useTaskCards(
       setError(res.error);
     } else {
       setError(null);
-      if (!silent && card.sprint_id !== sprintId) showUndo(tr("Ärendet flyttat"), () => setSprint(cardId, card.sprint_id, true));
     }
   }
 
   /** Löpande kunder: flyttar ett ärende mellan brädet och backloggen. */
-  async function setBacklog(cardId: string, inBacklog: boolean, silent = false) {
+  async function setBacklog(cardId: string, inBacklog: boolean) {
     const card = cards.find((c) => c.id === cardId);
     if (!card) return;
     setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, in_backlog: inBacklog } : c)));
@@ -128,7 +118,6 @@ export function useTaskCards(
       setError(res.error);
     } else {
       setError(null);
-      if (!silent && (card.in_backlog ?? false) !== inBacklog) showUndo(inBacklog ? tr("Flyttat till backloggen") : tr("Flyttat till brädet"), () => setBacklog(cardId, card.in_backlog ?? false, true));
     }
   }
 
