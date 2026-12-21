@@ -114,6 +114,34 @@ function serialize(root: HTMLElement): string {
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\s+$/g, "");
 }
 
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** En rad sparad text till fältets HTML – samma regler som MentionText visar texten med */
+const inlineHtml = (s: string) =>
+  escapeHtml(s)
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+    .replace(/~~([^~\n]+)~~/g, "<s>$1</s>")
+    .replace(/(?<![\w])_([^_\n]+)_(?![\w])/g, "<i>$1</i>");
+
+/** Sparad text till fältets innehåll (motsatsen till serialize), så att en befintlig text går att redigera */
+function toHtml(text: string): string {
+  const out: string[] = [];
+  const rows = text.split("\n");
+  for (let i = 0; i < rows.length; ) {
+    const take = (re: RegExp) => {
+      const items: string[] = [];
+      while (i < rows.length && re.test(rows[i])) items.push(rows[i++].replace(re, ""));
+      return items;
+    };
+    if (/^- /.test(rows[i])) out.push(`<ul>${take(/^- /).map((r) => `<li>${inlineHtml(r)}</li>`).join("")}</ul>`);
+    else if (/^\d+\. /.test(rows[i])) out.push(`<ol>${take(/^\d+\. /).map((r) => `<li>${inlineHtml(r)}</li>`).join("")}</ol>`);
+    else if (/^> /.test(rows[i])) out.push(`<blockquote>${take(/^> /).map((r) => `<div>${inlineHtml(r) || "<br>"}</div>`).join("")}</blockquote>`);
+    else out.push(`<div>${inlineHtml(rows[i++]) || "<br>"}</div>`);
+  }
+  return out.join("");
+}
+
 /**
  * Listor och citat bygger om raden, och då hoppar markören till radens början. Före kommandot läggs
  * en osynlig markör där markören står, och efteråt flyttas markören tillbaka dit och markören tas bort.
@@ -168,6 +196,10 @@ export function CommentEditor({
   placeholder,
   label,
   ref,
+  initialText,
+  autoFocus = false,
+  onBlur,
+  variant = "comment",
 }: {
   people: Person[];
   /** Ärendet som kommenteras – föreslås inte sig självt */
@@ -178,11 +210,34 @@ export function CommentEditor({
   placeholder: string;
   label: string;
   ref?: React.Ref<CommentEditorHandle>;
+  /** Text som redan finns (t.ex. en beskrivning) och ska gå att redigera */
+  initialText?: string;
+  autoFocus?: boolean;
+  onBlur?: () => void;
+  /** "description": samma mått som beskrivningsrutan, och knappraden svävar ovanför till höger så att höjden inte ändras */
+  variant?: "comment" | "description";
 }) {
   const tr = useT();
   const editor = useRef<HTMLDivElement>(null);
-  const [empty, setEmpty] = useState(true);
+  const [empty, setEmpty] = useState(!initialText?.trim());
   const [focused, setFocused] = useState(false);
+  const desc = variant === "description";
+
+  // Fyll fältet med den befintliga texten en gång, och ställ markören sist
+  const start = useRef({ text: initialText, focus: autoFocus });
+  useEffect(() => {
+    const root = editor.current;
+    if (!root) return;
+    if (start.current.text?.trim()) root.innerHTML = toHtml(start.current.text);
+    if (!start.current.focus) return;
+    root.focus();
+    const range = document.createRange();
+    range.selectNodeContents(root);
+    range.collapse(false);
+    const sel = document.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  }, []);
   const [activeTools, setActiveTools] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState<Query | null>(null);
   const [active, setActive] = useState(0);
@@ -337,9 +392,13 @@ export function CommentEditor({
   }
 
   return (
-    <div className={`rounded-lg border bg-surface transition-colors ${focused ? "border-primary" : "border-line"}`}>
+    <div className={`relative rounded-lg border bg-surface transition-colors ${desc ? "mt-2" : ""} ${focused ? "border-primary" : "border-line"}`}>
       <div className="relative">
-        {empty && <span className="pointer-events-none absolute left-4 top-3 text-base leading-7 text-muted sm:text-[15px]">{placeholder}</span>}
+        {empty && (
+          <span className={`pointer-events-none absolute text-muted ${desc ? "left-3 top-2.5 text-sm leading-relaxed" : "left-4 top-3 text-base leading-7 sm:text-[15px]"}`}>
+            {placeholder}
+          </span>
+        )}
         <div
           ref={editor}
           role="textbox"
@@ -351,6 +410,7 @@ export function CommentEditor({
           onBlur={() => {
             setFocused(false);
             setTimeout(() => setQuery(null), 120);
+            onBlur?.();
           }}
           onInput={() => {
             changed();
@@ -382,6 +442,11 @@ export function CommentEditor({
                 return;
               }
             }
+            if (e.key === "Escape" && desc) {
+              e.stopPropagation();
+              e.currentTarget.blur();
+              return;
+            }
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
               onSubmit();
@@ -393,12 +458,12 @@ export function CommentEditor({
               run(tool.cmd);
             }
           }}
-          className="comment-editor max-h-72 min-h-24 overflow-y-auto px-4 py-3 text-base leading-7 text-ink outline-none sm:text-[15px]"
+          className={`comment-editor text-ink outline-none ${desc ? "min-h-[126px] px-3 py-2.5 text-sm leading-relaxed" : "max-h-72 min-h-24 overflow-y-auto px-4 py-3 text-base leading-7 sm:text-[15px]"}`}
         />
       </div>
 
       {/* Formatering – knapparna tar inte fokus, så markeringen i texten finns kvar */}
-      <div className="flex items-center gap-0.5 border-t border-line px-2 py-1">
+      <div className={desc ? "absolute bottom-full right-0 mb-1 flex items-center gap-0.5" : "flex items-center gap-0.5 border-t border-line px-2 py-1"}>
         {TOOLS.map((t) => (
           <button
             key={t.cmd}
@@ -411,7 +476,7 @@ export function CommentEditor({
             aria-label={tr(t.label)}
             aria-pressed={activeTools.has(t.cmd)}
             title={t.key ? `${tr(t.label)} (⌘${t.key})` : tr(t.label)}
-            className={`rounded p-1.5 hover:bg-subtle hover:text-ink ${activeTools.has(t.cmd) ? "bg-subtle text-ink" : "text-muted"} ${t.cmd === "mention" ? "ml-2" : ""}`}
+            className={`rounded p-1.5 hover:bg-subtle hover:text-ink ${activeTools.has(t.cmd) ? "bg-subtle text-ink" : "text-muted"} ${t.cmd === "mention" ? "ml-2" : ""} ${desc ? "!p-1" : ""}`}
           >
             <t.icon size={14} />
           </button>

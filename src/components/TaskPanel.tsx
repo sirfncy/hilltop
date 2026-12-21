@@ -26,7 +26,7 @@ import { HoursField, isQuarter, parseHours } from "./HoursField";
 import { formatHours } from "@/lib/format";
 import { EpicMenu } from "./EpicMenu";
 import { SeenIcon, formatSeen } from "./Seen";
-import { AiBadge, AiEstimateMark, Lightbox, MentionText, MentionTextarea, PRIORITY_LABEL, PriorityIcon, PriorityMenu, findMentions } from "./TaskBits";
+import { AiBadge, AiEstimateMark, Lightbox, MentionText, PRIORITY_LABEL, PriorityIcon, PriorityMenu, findMentions } from "./TaskBits";
 import { SlaBadge, SupportMark, SupportTypeMenu } from "./SupportBits";
 import { setSupportType } from "@/lib/actions/support";
 import { customerStatus } from "@/lib/support";
@@ -1149,7 +1149,7 @@ function Description({
 
   if (!editing) {
     return (
-      <div className={`group relative flex min-h-20 items-start text-left transition-colors ${disabled ? "" : "hover:border-line-strong"} ${box}`}>
+      <div className={`group relative flex min-h-32 items-start text-left transition-colors ${disabled ? "" : "hover:border-line-strong"} ${box}`}>
         {/* Hela rutan är en knapp som öppnar redigering; ärendekorten ligger ovanpå och går att klicka separat. */}
         <button type="button" disabled={disabled} onClick={() => setEditing(true)} aria-label={tr("Redigera beskrivning")} className="absolute inset-0 rounded-lg" />
         {text.trim() ? (
@@ -1164,28 +1164,23 @@ function Description({
     );
   }
 
+  // Samma fält som för kommentarer: fet, kursiv, listor, citat, @ och #. Knapparna svävar ovanför rutan,
+  // så att rutan är lika hög som när den inte redigeras.
   return (
-    <MentionTextarea
-      value={text}
-      people={people}
-      listBelow
-      linkTasks
-      excludeTaskId={taskId}
+    <CommentEditor
+      variant="description"
+      initialText={text}
       autoFocus
-      aria-label={tr("Beskrivning")}
-      placeholder={tr("Lägg till en beskrivning… Skriv @ för att nämna någon, # för att länka ett ärende")}
-      onValueChange={setText}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          e.currentTarget.blur();
-        }
-      }}
+      people={people}
+      excludeTaskId={taskId}
+      onChange={setText}
+      onSubmit={() => (document.activeElement as HTMLElement | null)?.blur()}
       onBlur={() => {
         setEditing(false);
         if (text.trim() !== value.trim()) onSave(text.trim());
       }}
-      className={`field-sizing-content min-h-20 resize-none bg-surface outline-none placeholder:text-muted focus:border-primary ${box}`}
+      placeholder={tr("Lägg till en beskrivning… Skriv @ för att nämna någon, # för att länka ett ärende")}
+      label={tr("Beskrivning")}
     />
   );
 }
