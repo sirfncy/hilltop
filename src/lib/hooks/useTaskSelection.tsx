@@ -115,7 +115,7 @@ export function useTaskMenu({
 
 /**
  * Markera flera ärenden i en lista (Cmd/Ctrl- eller Skift-klick, eller Markera i högerklicksmenyn)
- * och ändra alla på en gång. Ger `selected` och `select` till raderna, `openMenu` till radernas
+ * och ändra alla på en gång i raden längst ner. Högerklicksmenyn gäller alltid ett ärende. Ger `selected` och `select` till raderna, `openMenu` till radernas
  * onContextMenu och `bar` – raden längst ner med Tilldela, Status och Prioritet (plus egna menyer
  * via `extra`, t.ex. Flytta) tillsammans med högerklicksmenyn.
  */
@@ -162,21 +162,22 @@ export function useTaskSelection({
 
   /** Efter en ändring: avmarkera. */
   const done = clear;
-  const { openMenu, menu } = useTaskMenu({
+  const single = useTaskMenu({
     people,
     patch,
     move,
     meId,
     onOpen,
-    // Högerklick på ett markerat ärende gäller alla markerade
-    targetsOf: (card) => (picked.length > 1 && picked.some((c) => c.id === card.id) ? picked : [card]),
     isSelected: (id) => selected.has(id),
     toggleSelect: (id) => select(id, false),
-    extra: menuExtra && ((targets) => menuExtra(targets, targets.length > 1 ? done : () => {})),
-    after: (targets) => {
-      if (targets.length > 1) done();
-    },
+    extra: menuExtra && ((targets) => menuExtra(targets, () => {})),
   });
+  const menu = single.menu;
+  // Flera markerade: raden längst ner har redan alla val, så högerklick på dem öppnar ingen meny till
+  const openMenu = (e: React.MouseEvent, card: BoardCard) => {
+    if (picked.length > 1 && picked.some((c) => c.id === card.id)) return e.preventDefault();
+    single.openMenu(e, card);
+  };
 
   const bar = (
     <>
