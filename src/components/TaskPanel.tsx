@@ -443,7 +443,7 @@ export function TaskPanel({
                   <h3 className="text-sm font-medium text-ink">
                     {tr("Kommentarer")} {detail && detail.comments.length > 0 && <span>· {detail.comments.length}</span>}
                   </h3>
-                  {detail && (detail.comments.length > 1 || (!customerView && detail.history.length > 0)) && (
+                  {detail && detail.comments.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setNewestFirst((v) => !v)}
@@ -467,11 +467,7 @@ export function TaskPanel({
                 ) : (
                   <ol className="mt-3 space-y-3">
                     {activityOf(detail, "comments", newestFirst).map((item) =>
-                      item.kind === "created" ? (
-                        <HistoryLine key="created" who={detail.created_by_name} text={tr("skapade ärendet")} at={item.at} />
-                      ) : item.kind === "event" ? (
-                        <HistoryLine key={`e${item.event.id}`} who={item.event.actor_name} text={describeEvent(item.event, tr, locale)} at={item.at} />
-                      ) : (
+                      item.kind !== "comment" ? null : (
                       (() => {
                       const c = item.comment;
                       return (
@@ -540,7 +536,19 @@ export function TaskPanel({
               {detail && !customerView && (
                 // Historiken har en egen rubrik och ligger alltid under kommentarerna. Den börjar med att ärendet skapades.
                 <section className="mt-8">
-                  <h3 className="text-sm font-medium text-ink">{tr("Historik")}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-medium text-ink">{tr("Historik")}</h3>
+                    {detail.history.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setNewestFirst((v) => !v)}
+                        className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-ink"
+                      >
+                        <ArrowDownUp size={12} aria-hidden />
+                        {newestFirst ? tr("Senaste först") : tr("Senaste sist")}
+                      </button>
+                    )}
+                  </div>
                   <ol className="mt-3 space-y-2">
                     {activityOf(detail, "history", newestFirst).map((item) =>
                       item.kind === "created" ? (
