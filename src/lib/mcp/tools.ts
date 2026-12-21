@@ -28,7 +28,7 @@ import { convertProspect, createProspect, saveContact } from "@/lib/actions/pros
 import { deleteTimeEntry, updateTimeEntry } from "@/lib/actions/planner";
 import { addBlock } from "@/lib/actions/allocation";
 import { deleteNote, setNoteShared, updateNote } from "@/lib/actions/notes";
-import { deleteInboxTodo } from "@/lib/actions/inbox";
+import { deleteInboxTodo, moveInboxTodo } from "@/lib/actions/inbox";
 import { sendMeetingInvite } from "@/lib/actions/meetings";
 import { inviteUser, setUserActive, setUserRole } from "@/lib/actions/users";
 import { approveInvoices, createInvoices, markInvoicesSent } from "@/lib/actions/billing";
@@ -98,7 +98,7 @@ function todayFor(ctx: McpContext) {
   return todayInTz(ctx.timeZone);
 }
 
-type QuickTask = { id: string; title: string; done: boolean; description: string | null; estimate_hours: number | null };
+type QuickTask = { id: string; title: string; done: boolean; description: string | null; estimate_hours: number | null; position: number };
 
 /**
  * Mina snabbuppgifter (Mitt arbete): öppna och de som bockats av i dag. Klara från tidigare dagar
@@ -109,8 +109,9 @@ async function quickTasks(ctx: McpContext): Promise<QuickTask[]> {
   await ctx.db.from("inbox_todos").delete().eq("user_id", ctx.userId).eq("done", true).lt("done_at", startOfToday);
   const { data, error } = await ctx.db
     .from("inbox_todos")
-    .select("id, title, done, description, estimate_hours")
+    .select("id, title, done, description, estimate_hours, position")
     .eq("user_id", ctx.userId)
+    .order("position", { ascending: true })
     .order("created_at", { ascending: true })
     .limit(200);
   if (error) throw new Error(error.message);
@@ -2670,6 +2671,33 @@ export const TOOLS: Tool[] = [
       return asUser(ctx, async () => {
         const r = await deleteInboxTodo(hits[0].id);
         return r.error ? fail(r.error) : ok(`”${hits[0].title}” är borttagen.`);
+      });
+    },
+  },
+
+  {
+    name: "move_quick_task",
+    description: "Flyttar en snabbuppgift i listan i Mitt arbete (id eller del av titeln). place: plats bland de öppna uppgifterna, 1 = överst; utelämna för sist.",
+    inputSchema: {
+      type: "object",
+      properties: { quick_task: { type: "string" }, place: { type: "integer", minimum: 1 } },
+      required: ["quick_task"],
+      additionalProperties: false,
+    },
+    async run(ctx, args) {
+      const q = str(args.quick_task)?.toLowerCase();
+      if (!q) return fail("Ange vilken snabbuppgift.");
+      const open = (await quickTasks(ctx)).filter((t) => !t.done);
+      const hits = open.filter((t) => t.id === q || t.title.toLowerCase().includes(q));
+      if (hits.length !== 1) return fail(hits.length ? "Flera snabbuppgifter matchar." : "Hittar ingen sådan öppen snabbuppgift.", hits.map((t) => t.title));
+      const rest = open.filter((t) => t.id !== hits[0].id);
+      const at = Math.min(typeof args.place === "number" ? Math.max(1, Math.floor(args.place)) - 1 : rest.length, rest.length);
+      const before = rest[at - 1]?.position;
+      const after = rest[at]?.position;
+      const position = before == null ? (after == null ? Number(hits[0].position) : Number(after) - 1) : after == null ? Number(before) + 1 : (Number(before) + Number(after)) / 2;
+      return asUser(ctx, async () => {
+        const r = await moveInboxTodo(hits[0].id, position);
+        return r.error ? fail(r.error) : ok(`”${hits[0].title}” ligger nu på plats ${at + 1} av ${rest.length + 1}.`);
       });
     },
   },

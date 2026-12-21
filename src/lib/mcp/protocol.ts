@@ -31,7 +31,7 @@ export const ERR = {
  */
 const STAFF_ONLY = new Set([
   "report_time", "my_time", "pending_time", "approve_time", "edit_time",
-  "quick_tasks", "add_quick_task", "complete_quick_task", "delete_quick_task",
+  "quick_tasks", "add_quick_task", "complete_quick_task", "delete_quick_task", "move_quick_task",
   "invoices", "project_finance", "allocation", "allocate",
   "who_is_away", "my_absence", "request_absence", "manage_absence",
   "manage_user", "create_customer", "update_customer", "customer_member", "subproject", "add_customer_link",
@@ -69,7 +69,7 @@ const INSTRUCTIONS =
   "också att göra här, med samma behörigheter: create_customer/update_customer/customer_member/subproject/" +
   "add_customer_link för kunder, delete_task/add_subtask/checklist/epic/plan_task/watch_task/link_tasks för ärenden, " +
   "sprint och release, request_absence/manage_absence för frånvaro, create_prospect/prospect_to_customer, " +
-  "edit_time och allocate för tid, edit_note, delete_quick_task, book_meeting, manage_user och invoices. " +
+  "edit_time och allocate för tid, edit_note, delete_quick_task, move_quick_task, book_meeting, manage_user och invoices. " +
   "Allt annat i appen nås via app_actions (lista), find (id:n) och run_action (kör). " +
   "Fråga inte om bekräftelse i onödan – gör det användaren ber om. Svara på svenska.";
 

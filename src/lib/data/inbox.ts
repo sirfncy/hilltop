@@ -51,7 +51,8 @@ export type InboxData = {
   people: Person[];
   me: string | null;
 };
-export type InboxTodo = { id: string; title: string; done: boolean };
+/** position = platsen i listan (lägst först); en flyttad uppgift får ett värde mellan sina grannar */
+export type InboxTodo = { id: string; title: string; done: boolean; position: number };
 
 const fmtHours = (h: number) => `${Math.round(h * 100) / 100}`.replace(".", ",");
 
@@ -63,14 +64,20 @@ export async function getOff(): Promise<string[]> {
 }
 
 export async function getTodos(): Promise<InboxTodo[]> {
-  if (!isSupabaseConfigured) return [];
+  if (!isSupabaseConfigured)
+    return ["Boka lunch med Anna", "Skicka offert till Kund AB", "Läsa igenom workshopanteckningar"].map((title, i) => ({
+      id: `00000000-0000-0000-0000-00000000000${i + 1}`,
+      title,
+      done: false,
+      position: i + 1,
+    }));
   const supabase = await createClient();
   // Klara snabbuppgifter rensas vid midnatt: allt som bockades av före dagens början (din tidszon) tas bort.
   // Tiden de gav ligger kvar som förslag i tidrapporten.
   const startOfToday = dayRangeUtc(todayInTz(await getTimeZone()), await getTimeZone()).from;
   await supabase.from("inbox_todos").delete().eq("done", true).lt("done_at", startOfToday);
-  const { data } = await supabase.from("inbox_todos").select("id, title, done").order("created_at", { ascending: true });
-  return (data ?? []) as InboxTodo[];
+  const { data } = await supabase.from("inbox_todos").select("id, title, done, position").order("position", { ascending: true }).order("created_at", { ascending: true });
+  return (data ?? []).map((t) => ({ ...t, position: Number(t.position) })) as InboxTodo[];
 }
 
 /** Sådant du dolt respektive sett i Inbox (id:n). */

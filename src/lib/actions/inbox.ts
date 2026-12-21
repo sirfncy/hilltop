@@ -335,6 +335,18 @@ export async function setInboxTodoDone(id: string, done: boolean): Promise<Resul
   return {};
 }
 
+/** Flyttar en snabbuppgift i listan: position är ett tal mellan de nya grannarnas (lägst hamnar först). */
+export async function moveInboxTodo(id: string, position: number): Promise<Result> {
+  const tr = await getT();
+  if (!TODO_ID.test(id) || !Number.isFinite(position)) return { error: tr("Ogiltig post.") };
+  if (!isSupabaseConfigured) return {};
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("inbox_todos").update({ position }).eq("id", id).select("id");
+  if (error || !data?.length) return { error: tr("Kunde inte spara.") };
+  // Ingen omladdning av sidan: listan i webbläsaren har redan flyttat raden
+  return {};
+}
+
 export async function deleteInboxTodo(id: string): Promise<Result> {
   const tr = await getT();
   if (!TODO_ID.test(id)) return { error: tr("Ogiltig post.") };

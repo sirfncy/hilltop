@@ -444,8 +444,14 @@ function Shell({
         </span>
         <div className="min-w-0 flex-1">
           {children}
-          {meta && <p className="mt-3 border-t border-line-strong pt-3 text-xs text-muted @3xl:hidden">{meta("sm")}</p>}
-          {below && <div className="mt-3 border-t border-line-strong pt-3 @3xl:hidden">{below}</div>}
+          {/* Smalt kort: avsändare, tid och reaktioner till vänster och knappen till höger, på en rad */}
+          {(meta || below || action) && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line-strong pt-3 @3xl:hidden">
+              {meta && <p className="text-xs text-muted">{meta("sm")}</p>}
+              {below}
+              {action && <div className="ml-auto min-w-0 [&>span]:flex-wrap [&>span]:justify-end">{action}</div>}
+            </div>
+          )}
         </div>
         </div>
         {(meta || below) && (
@@ -455,7 +461,7 @@ function Shell({
           </div>
         )}
         {action && (
-          <div className="min-w-0 pl-[52px] @md:pl-16 @3xl:shrink-0 @3xl:pl-0 [&>span]:flex-wrap [&>span]:justify-start @3xl:[&>span]:justify-end">{action}</div>
+          <div className="hidden min-w-0 shrink-0 @3xl:block [&>span]:flex-wrap [&>span]:justify-end">{action}</div>
         )}
         {/* Sist i koden så att Tab tar kortets innehåll först och krysset sist (det syns ändå i hörnet) */}
         {dismiss && <div className="absolute right-2 top-2 z-10 @md:right-2.5 @md:top-2.5">{dismiss}</div>}

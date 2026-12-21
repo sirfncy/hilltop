@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { Check, FolderInput, Plus, X } from "lucide-react";
 import { SearchSelect } from "@/components/SearchSelect";
-import { addInboxTodo, deleteInboxTodo, planInboxTodo, setInboxTodoDone } from "@/lib/actions/inbox";
+import { addInboxTodo, deleteInboxTodo, moveInboxTodo, planInboxTodo, setInboxTodoDone } from "@/lib/actions/inbox";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -36,7 +36,7 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     const title = text.trim();
     if (!title) return;
     const tempId = `tmp-${Date.now()}`;
-    setTodos([...todos, { id: tempId, title, done: false }]);
+    setTodos([...todos, { id: tempId, title, done: false, position: Date.now() / 1000 }]);
     setText("");
     startTransition(async () => {
       const res = await addInboxTodo(title);
@@ -75,8 +75,29 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     startTransition(async () => fail((await planInboxTodo(id, projectId)).error, () => setTodos(prev)));
   };
 
-  const open = todos.filter((x) => !x.done);
+  const open = todos.filter((x) => !x.done).sort((a, b) => a.position - b.position);
   const done = todos.filter((x) => x.done);
+
+  // Dra en öppen uppgift till en ny plats. "gap" är var den hamnar: före uppgiften med det id:t, eller sist.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [gap, setGap] = useState<string | "end" | null>(null);
+  const drop = () => {
+    const id = dragId;
+    const target = gap;
+    setDragId(null);
+    setGap(null);
+    if (!id || !target || target === id) return;
+    const rest = open.filter((x) => x.id !== id);
+    const at = target === "end" ? rest.length : rest.findIndex((x) => x.id === target);
+    if (at < 0) return;
+    if (open.findIndex((x) => x.id === id) === at) return; // samma plats som förut
+    const before = rest[at - 1]?.position;
+    const after = rest[at]?.position;
+    const position = before == null ? (after == null ? 0 : after - 1) : after == null ? before + 1 : (before + after) / 2;
+    const prev = todos;
+    setTodos(todos.map((x) => (x.id === id ? { ...x, position } : x)));
+    startTransition(async () => fail((await moveInboxTodo(id, position)).error, () => setTodos(prev)));
+  };
 
   return (
     <section className="mb-10" aria-label={t(locale, "Snabbuppgifter")}>
@@ -86,8 +107,37 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
       <div className="rounded-xl border border-line bg-surface transition-[border-color,box-shadow] has-[form_input:focus-visible]:border-primary has-[form_input:focus-visible]:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-focus)_25%,transparent)]">
         {todos.length > 0 && (
           <ul className="divide-y divide-line">
-            {[...open, ...done].map((todo) => (
-              <li key={todo.id} className="group flex items-center gap-3 px-5 py-2.5">
+            {[...open, ...done].map((todo, i) => {
+              const movable = !todo.done && !unsaved(todo.id) && open.length > 1;
+              // Över den övre halvan av en rad hamnar uppgiften före den, över den nedre efter
+              const over = (e: React.DragEvent<HTMLLIElement>) => {
+                if (!dragId) return;
+                e.preventDefault();
+                if (todo.done) return setGap("end");
+                const r = e.currentTarget.getBoundingClientRect();
+                const next = open[open.findIndex((x) => x.id === todo.id) + 1];
+                setGap(e.clientY < r.top + r.height / 2 ? todo.id : (next?.id ?? "end"));
+              };
+              return (
+              <Fragment key={todo.id}>
+              {dragId && (gap === todo.id || (gap === "end" && i === open.length)) && <li className="drop-gap drop-gap-row" aria-hidden onDragOver={(e) => e.preventDefault()} onDrop={drop} />}
+              <li
+                draggable={movable}
+                data-drag-id={todo.id}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("text/plain", todo.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDragId(todo.id);
+                  setGap(todo.id);
+                }}
+                onDragOver={over}
+                onDrop={drop}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setGap(null);
+                }}
+                className={`group flex items-center gap-3 px-5 py-2.5 transition-colors first:rounded-t-[11px] hover:bg-subtle/60 ${movable ? "cursor-grab" : ""} ${dragId === todo.id ? "opacity-40" : ""}`}
+              >
                 <button
                   type="button"
                   role="checkbox"
@@ -126,7 +176,10 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
                   </span>
                 )}
               </li>
-            ))}
+              </Fragment>
+              );
+            })}
+            {dragId && gap === "end" && done.length === 0 && <li className="drop-gap drop-gap-row" aria-hidden onDragOver={(e) => e.preventDefault()} onDrop={drop} />}
           </ul>
         )}
         <form
