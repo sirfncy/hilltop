@@ -118,7 +118,7 @@ export function Sidebar({
           <Icon
               size={18}
               strokeWidth={1.8}
-              className={`transition-[translate,scale,color] duration-200 ease-out motion-safe:group-hover:-translate-y-px motion-safe:group-hover:scale-110 ${
+              className={`transition-[translate,scale,color] duration-200 ease-out group-hover:-translate-y-px group-hover:scale-110 ${
                 active ? "text-primary" : "text-muted group-hover:text-ink-2"
               }`}
             />

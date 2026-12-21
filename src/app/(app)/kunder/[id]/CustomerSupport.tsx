@@ -50,10 +50,10 @@ export function CustomerSupport({
     <>
       {/* Överst: vad supporten är och knappen, centrerat i en box med en livboj som svävar och snurrar långsamt */}
       <section className="mb-10 rounded-2xl border border-line bg-surface px-6 py-10 text-center sm:py-12">
-        <div className="relative mx-auto mb-5 grid size-16 place-items-center motion-safe:animate-[float-soft_4s_ease-in-out_infinite]">
-          <span className="absolute inset-0 rounded-full bg-primary-soft motion-safe:animate-[ring-out_2.8s_ease-out_infinite]" aria-hidden />
+        <div className="relative mx-auto mb-5 grid size-16 place-items-center animate-[float-soft_4s_ease-in-out_infinite]">
+          <span className="absolute inset-0 rounded-full bg-primary-soft animate-[ring-out_2.8s_ease-out_infinite]" aria-hidden />
           <span className="relative grid size-16 place-items-center rounded-full bg-primary-soft text-primary">
-            <LifeBuoy size={30} strokeWidth={1.6} className="motion-safe:animate-[spin_12s_linear_infinite]" aria-hidden />
+            <LifeBuoy size={30} strokeWidth={1.6} className="animate-[spin_12s_linear_infinite]" aria-hidden />
           </span>
         </div>
         <h2 className="font-display text-2xl font-medium tracking-tight">{tr("Support")}</h2>

@@ -89,7 +89,6 @@ type Piece = {
 /** Ritar konfetti som regnar ner över hela fönstret i några sekunder och tar sedan bort sig själv. */
 export function rainConfetti() {
   if (typeof window === "undefined") return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   const root = getComputedStyle(document.documentElement);
   const colors = COLOR_TOKENS.map((t) => root.getPropertyValue(t).trim()).filter(Boolean);

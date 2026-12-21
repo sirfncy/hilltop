@@ -466,8 +466,8 @@ export function TaskPanel({
                   <div className="mt-3 flex flex-col items-center gap-3 rounded-xl border border-dashed border-line px-4 py-10 text-center">
                     {/* Samma svävande ikon med ring som de andra tomma lägena (Inbox, Support) */}
                     <span className="relative grid size-11 place-items-center" aria-hidden>
-                      <span className="absolute inset-0 rounded-xl bg-primary-200 motion-safe:animate-[ring-out_3.2s_ease-out_infinite]" />
-                      <span className="relative grid size-11 place-items-center rounded-xl bg-surface text-primary shadow-sm ring-1 ring-line-strong motion-safe:animate-[float-soft_4s_ease-in-out_infinite]">
+                      <span className="absolute inset-0 rounded-xl bg-primary-200 animate-[ring-out_3.2s_ease-out_infinite]" />
+                      <span className="relative grid size-11 place-items-center rounded-xl bg-surface text-primary shadow-sm ring-1 ring-line-strong animate-[float-soft_4s_ease-in-out_infinite]">
                         <MessageCircle size={18} />
                       </span>
                     </span>
@@ -770,7 +770,7 @@ export function TaskPanel({
                     // Klockan: en egen ruta med läge, tid och tydliga knappar
                     <div className="mt-3 w-full rounded-lg border border-line bg-subtle/60 p-3">
                       <div className="flex items-center gap-2">
-                        <span aria-hidden className={`size-2 shrink-0 rounded-full ${timer.status === "running" ? "bg-leaf-700 motion-safe:animate-pulse" : "bg-line-strong"}`} />
+                        <span aria-hidden className={`size-2 shrink-0 rounded-full ${timer.status === "running" ? "bg-leaf-700 animate-pulse" : "bg-line-strong"}`} />
                         <span className="text-xs text-ink-2">{timer.status === "running" ? tr("Klockan går") : tr("Klockan är pausad")}</span>
                         <span className="ml-auto font-display text-xl font-medium tabular-nums" role="timer">
                           {formatElapsed(elapsedSeconds)}

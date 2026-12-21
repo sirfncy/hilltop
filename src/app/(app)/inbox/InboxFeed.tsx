@@ -231,8 +231,6 @@ export function InboxFeed({ data, locale, claude = false }: { data: InboxData; l
   /** Kort som håller på att försvinna: id -> fördröjning (ms). Raden animeras ut innan den tas bort på riktigt. */
   const [leaving, setLeaving] = useState<Map<string, number>>(new Map());
   const exit = (ids: string[], then: () => void) => {
-    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return then();
     const step = ids.length > 1 ? 45 : 0;
     setLeaving((m) => new Map([...m, ...ids.map((id, n) => [id, n * step] as const)]));
     setTimeout(() => {
@@ -362,8 +360,8 @@ function CaughtUp({ locale }: { locale: Locale }) {
   return (
     <div className="mx-auto mt-6 flex max-w-md flex-col items-center rounded-2xl border border-line px-8 py-12 text-center">
       <span className="relative mb-6 grid size-16 place-items-center">
-        <span aria-hidden className="absolute inset-0 rounded-2xl bg-primary-200 motion-safe:animate-[ring-out_3.2s_ease-out_infinite]" />
-        <span className="relative grid size-16 place-items-center rounded-2xl bg-surface text-primary shadow-sm ring-1 ring-line-strong motion-safe:animate-[float-soft_4s_ease-in-out_infinite]">
+        <span aria-hidden className="absolute inset-0 rounded-2xl bg-primary-200 animate-[ring-out_3.2s_ease-out_infinite]" />
+        <span className="relative grid size-16 place-items-center rounded-2xl bg-surface text-primary shadow-sm ring-1 ring-line-strong animate-[float-soft_4s_ease-in-out_infinite]">
           <CheckCheck size={30} strokeWidth={1.8} />
         </span>
       </span>
@@ -439,7 +437,7 @@ function Shell({
       >
         {unread && <span aria-hidden className="absolute -left-1 -top-1 size-3 rounded-full bg-alert ring-2 ring-surface" />}
         <div className="flex min-w-0 flex-1 items-start gap-3 @md:gap-4 @3xl:items-center">
-        <span className={`grid size-10 shrink-0 place-items-center rounded-xl transition-transform duration-200 ease-out @md:size-12 motion-safe:group-hover/card:-rotate-3 motion-safe:group-hover/card:scale-105 ${toneClass}`}>
+        <span className={`grid size-10 shrink-0 place-items-center rounded-xl transition-transform duration-200 ease-out @md:size-12 group-hover/card:-rotate-3 group-hover/card:scale-105 ${toneClass}`}>
           <Icon size={22} strokeWidth={1.8} />
         </span>
         <div className="min-w-0 flex-1">

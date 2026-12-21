@@ -5,7 +5,7 @@ const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 /**
  * Siffror som rullar fram som en mätare – när sidan visas och när värdet ändras.
  * Bara stil (.odo-* i globals.css), så den fungerar även i serverkomponenter.
- * Skärmläsare får det vanliga värdet; "minska rörelse" stänger av rullningen.
+ * Skärmläsare får det vanliga värdet.
  */
 export function RollingNumber({ value }: { value: string }) {
   const chars = [...value];
