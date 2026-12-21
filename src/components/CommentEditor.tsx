@@ -200,6 +200,7 @@ export function CommentEditor({
   autoFocus = false,
   onBlur,
   variant = "comment",
+  minHeight,
 }: {
   people: Person[];
   /** Ärendet som kommenteras – föreslås inte sig självt */
@@ -216,6 +217,8 @@ export function CommentEditor({
   onBlur?: () => void;
   /** "description": samma mått som beskrivningsrutan, och knappraden svävar ovanför till höger så att höjden inte ändras */
   variant?: "comment" | "description";
+  /** Rutans lägsta höjd i punkter, ram inräknad – så att den är lika hög som det den ersätter */
+  minHeight?: number;
 }) {
   const tr = useT();
   const editor = useRef<HTMLDivElement>(null);
@@ -406,6 +409,7 @@ export function CommentEditor({
           aria-label={label}
           contentEditable
           suppressContentEditableWarning
+          style={minHeight ? { minHeight: minHeight - 2 } : undefined}
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);
@@ -463,7 +467,7 @@ export function CommentEditor({
       </div>
 
       {/* Formatering – knapparna tar inte fokus, så markeringen i texten finns kvar */}
-      <div className={desc ? "absolute bottom-full right-0 mb-1 flex items-center gap-0.5" : "flex items-center gap-0.5 border-t border-line px-2 py-1"}>
+      <div className={desc ? "absolute bottom-full right-0 mb-2 flex items-center gap-0.5" : "flex items-center gap-0.5 border-t border-line px-2 py-1"}>
         {TOOLS.map((t) => (
           <button
             key={t.cmd}

@@ -764,13 +764,13 @@ export function TaskPanel({
                         </div>
                       ) : (
                         <>
-                          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                          <div className="mt-3 flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={handleStopOrAskSubproject}
                               disabled={timerBusy || elapsedSeconds < 60}
                               title={elapsedSeconds < 60 ? tr("Tiden kan sparas när en minut har gått.") : tr("Sparas som närmaste kvart, minst 15 min.")}
-                              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
+                              className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-2 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink"
                             >
                               <Check size={15} aria-hidden />
                               {tr("Spara")}
@@ -779,7 +779,7 @@ export function TaskPanel({
                               type="button"
                               onClick={timer.status === "running" ? handlePauseTimer : () => handleStartTimer()}
                               disabled={timerBusy}
-                              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2.5 text-sm text-ink-2 hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+                              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-surface px-2 text-sm text-ink-2 hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               {timer.status === "running" ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
                               {timer.status === "running" ? tr("Pausa") : tr("Fortsätt")}
@@ -843,7 +843,7 @@ export function TaskPanel({
                     </form>
                   ) : (
                     // Två tydliga val: fyll i tiden själv, eller låt klockan räkna
-                    <div className="mt-3 flex w-full flex-wrap gap-1.5">
+                    <div className="mt-3 grid w-full grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -852,10 +852,12 @@ export function TaskPanel({
                           setQuickError(null);
                           setQuickEntry(true);
                         }}
+                        aria-label={tr("Lägg till tid")}
+                        title={tr("Lägg till tid")}
                         className={TIME_BUTTON}
                       >
                         <Plus size={14} aria-hidden />
-                        {tr("Lägg till tid")}
+                        {tr("Lägg till")}
                       </button>
                       <button
                         type="button"
@@ -864,10 +866,12 @@ export function TaskPanel({
                           handleStartTimer();
                         }}
                         disabled={timerBusy}
+                        aria-label={tr("Starta klocka")}
+                        title={tr("Starta klocka")}
                         className={TIME_BUTTON}
                       >
                         <Timer size={14} aria-hidden />
-                        {tr("Starta klocka")}
+                        {tr("Klocka")}
                       </button>
                     </div>
                   ))}
@@ -903,7 +907,7 @@ export function TaskPanel({
 
 /** De två knapparna under "Tid registrerad": lägg till tid och starta klocka. */
 const TIME_BUTTON =
-  "inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line px-2.5 text-sm text-ink-2 transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex h-9 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-line px-2 text-sm text-ink-2 transition-colors hover:border-line-strong hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
 
 /** Ett fält i högerspalten: luftig etikett ovanför värdet i stället för ett tätt tabellrutnät. */
 /** Supportdelen av ett ärende: typ, svarstid och vem som rapporterade. */
@@ -1165,12 +1169,19 @@ function Description({
     setText(value);
   }
   const box = "mt-2 w-full rounded-lg border border-line bg-subtle/50 px-3 py-2.5 text-sm leading-relaxed";
+  // Rutans höjd precis när man klickar: redigeringsfältet blir minst lika högt, så att inget hoppar
+  const view = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | undefined>(undefined);
 
   if (!editing) {
     return (
-      <div className={`group relative flex min-h-32 items-start text-left transition-colors ${disabled ? "" : "hover:border-line-strong"} ${box}`}>
+      <div ref={view} className={`group relative flex min-h-32 items-start text-left transition-colors ${disabled ? "" : "hover:border-line-strong"} ${box}`}>
         {/* Hela rutan är en knapp som öppnar redigering; ärendekorten ligger ovanpå och går att klicka separat. */}
-        <button type="button" disabled={disabled} onClick={() => setEditing(true)} aria-label={tr("Redigera beskrivning")} className="absolute inset-0 rounded-lg" />
+        <button type="button" disabled={disabled} onClick={() => {
+            setHeight(view.current?.offsetHeight);
+            setEditing(true);
+          }}
+          aria-label={tr("Redigera beskrivning")} className="absolute inset-0 rounded-lg" />
         {text.trim() ? (
           <span className="pointer-events-none relative block whitespace-pre-wrap text-ink-2 [&_a]:pointer-events-auto">
             <MentionText text={text} people={people} linkTasks />
@@ -1188,6 +1199,7 @@ function Description({
   return (
     <CommentEditor
       variant="description"
+      minHeight={height}
       initialText={text}
       autoFocus
       people={people}

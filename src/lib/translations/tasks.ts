@@ -38,6 +38,7 @@ export const tasks: Record<string, string> = {
   "Avbryt": "Cancel",
   "av": "of",
   "Rapportör": "Reporter",
+  "Klocka": "Timer",
   "Skapad": "Created",
   "Kommentarer": "Comments",
   "Senaste först": "Newest first",
