@@ -124,7 +124,7 @@ export function UserList({ users, meId }: { users: AdminUser[]; meId: string | n
                     </button>
                   </span>
                   <span className={`${COL.seen} text-xs tabular-nums text-muted`}>
-                    {u.last_sign_in_at ? lastSeen(u.last_sign_in_at, tz, locale) : tr("Aldrig")}
+                    {u.last_active_at ? lastSeen(u.last_active_at, tz, locale) : tr("Aldrig")}
                   </span>
                   <span className={COL.type}>
                     <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted">{u.user_type === "kund" ? tr("Kund") : tr("Anställd")}</span>

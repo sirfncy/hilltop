@@ -88,7 +88,7 @@ export function UserPanel({ user, meId, onClose: onCloseProp }: { user: AdminUse
           )}
           <div>
             <dt className="text-xs text-muted">{tr("Senast aktiv")}</dt>
-            <dd>{user.last_sign_in_at ? `${formatInTz(user.last_sign_in_at, tz, { day: "numeric", month: "short" }, locale)} ${clockInTz(user.last_sign_in_at, tz)}` : tr("Aldrig")}</dd>
+            <dd>{user.last_active_at ? `${formatInTz(user.last_active_at, tz, { day: "numeric", month: "short" }, locale)} ${clockInTz(user.last_active_at, tz)}` : tr("Aldrig")}</dd>
           </div>
         </dl>
 
