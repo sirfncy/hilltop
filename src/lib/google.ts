@@ -1,3 +1,4 @@
+import { fetchWithTimeout, safeFetch } from "@/lib/safeFetch";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { decryptSecret, encryptionConfigured, encryptSecret, isEncrypted } from "@/lib/crypto";
@@ -54,7 +55,7 @@ type TokenResponse = { access_token: string; expires_in?: number; refresh_token?
 async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
   // Nätverksfel eller ett svar som inte är JSON ska ge ett vanligt "gick inte", inte en kraschad sida
   try {
-    const res = await fetch("https://oauth2.googleapis.com/token", {
+    const res = await fetchWithTimeout("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...body }),
@@ -81,17 +82,7 @@ export function emailFromIdToken(idToken?: string) {
 }
 
 export async function revokeToken(token: string) {
-  await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: "POST" }).catch(() => {});
-}
-
-export type GoogleConnection = { google_email: string | null; connected_at: string };
-
-/** Den inloggades koppling, eller null. */
-export async function getGoogleConnection(): Promise<GoogleConnection | null> {
-  if (!isSupabaseConfigured) return null;
-  const supabase = await createClient();
-  const { data } = await supabase.from("google_connections").select("google_email, connected_at").maybeSingle();
-  return data;
+  await safeFetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`, { method: "POST" });
 }
 
 /**
@@ -131,14 +122,6 @@ export async function getGoogleAccessToken(
 /** Åtkomstnycklar per användare och koppling (minne per serverinstans, bara på servern). */
 const accessTokenCache = new Map<string, { token: string; expiresAt: number }>();
 
-/** Vilka rättigheter kopplingen faktiskt har (för att visa "koppla om"). */
-export async function getGoogleScopes(accessToken: string): Promise<string[]> {
-  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`, { cache: "no-store" });
-  if (!res.ok) return [];
-  const info = (await res.json()) as { scope?: string };
-  return info.scope?.split(" ") ?? [];
-}
-
 type GoogleEvent = {
   id: string;
   summary?: string;
@@ -166,7 +149,7 @@ export async function getCalendarEvents(from: Date, to: Date): Promise<Task[]> {
     orderBy: "startTime",
     maxResults: "250",
   });
-  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+  const res = await safeFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
@@ -235,7 +218,7 @@ export async function getRecentMeetings(from: Date, to: Date): Promise<Meeting[]
     orderBy: "startTime",
     maxResults: "250",
   });
-  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+  const res = await safeFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
@@ -294,7 +277,7 @@ export async function createMeeting(invite: MeetingInvite): Promise<{ link?: str
       conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } },
     }),
   };
-  const res = await fetch(
+  const res = await safeFetch(
     `https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=all${invite.online ? "&conferenceDataVersion=1" : ""}`,
     {
       method: "POST",
@@ -345,7 +328,7 @@ export type MeetingEvent = {
 const eventUrl = (eventId: string) => `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`;
 
 async function fetchEvent(accessToken: string, eventId: string): Promise<FullEvent | null> {
-  const res = await fetch(eventUrl(eventId), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  const res = await safeFetch(eventUrl(eventId), { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
   if (!res.ok) {
     console.error("Google getEvent:", res.status);
     return null;
@@ -403,7 +386,7 @@ export async function updateMeetingEvent(eventId: string, invite: MeetingInvite)
     body.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
   }
   if (!invite.online && hadMeet) body.conferenceData = null;
-  const res = await fetch(`${eventUrl(eventId)}?sendUpdates=all&conferenceDataVersion=1`, {
+  const res = await safeFetch(`${eventUrl(eventId)}?sendUpdates=all&conferenceDataVersion=1`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -421,7 +404,7 @@ export async function updateMeetingEvent(eventId: string, invite: MeetingInvite)
 export async function cancelMeetingEvent(eventId: string): Promise<{ error?: string }> {
   const accessToken = await getGoogleAccessToken();
   if (!accessToken) return { error: "Koppla Google under Inställningar först." };
-  const res = await fetch(`${eventUrl(eventId)}?sendUpdates=all`, {
+  const res = await safeFetch(`${eventUrl(eventId)}?sendUpdates=all`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
@@ -444,7 +427,7 @@ export type MeetingRoom = { id: string; name: string; location?: string | null; 
 export async function getMeetingRooms(): Promise<MeetingRoom[]> {
   const accessToken = await getGoogleAccessToken();
   if (!accessToken) return [];
-  const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=freeBusyReader&maxResults=250", {
+  const res = await safeFetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=freeBusyReader&maxResults=250", {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
@@ -474,7 +457,7 @@ export async function getBusy(ids: string[], start: string, end: string): Promis
   if (ids.length === 0) return { busy: [], unknown: [] };
   const accessToken = await getGoogleAccessToken();
   if (!accessToken) return null;
-  const res = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
+  const res = await safeFetch("https://www.googleapis.com/calendar/v3/freeBusy", {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ timeMin: start, timeMax: end, timeZone: await getTimeZone(), items: ids.map((id) => ({ id })) }),
@@ -531,7 +514,7 @@ function driveKind(mime: string): DriveFile["kind"] {
 type DriveItem = { id: string; name: string; mimeType: string; webViewLink?: string; modifiedTime?: string };
 
 async function driveGet<T>(token: string, path: string, params: Record<string, string>): Promise<{ ok: true; data: T } | { ok: false; status: number; reason?: string }> {
-  const res = await fetch(`https://www.googleapis.com/drive/v3/${path}?${new URLSearchParams(params)}`, {
+  const res = await safeFetch(`https://www.googleapis.com/drive/v3/${path}?${new URLSearchParams(params)}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });

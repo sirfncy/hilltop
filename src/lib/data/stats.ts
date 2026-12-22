@@ -4,11 +4,18 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, startOfWeek, toISODate } from "@/lib/week";
 import { sprintRanges, parse, type SprintRow } from "./allocation";
 import { getProjects } from "./projects";
-import { fetchAll } from "@/lib/supabase/fetchAll";
+import { fetchAll, fetchIn } from "@/lib/supabase/fetchAll";
+import { invoicedAmounts, type InvoicedEntry, type InvoicedInvoice, type InvoicedRow } from "./invoicedAmounts";
 import { getBillingStart } from "./billing";
 
 type TimeRow = { project_id: string | null; subproject_id: string | null; hours: number | string; billable: boolean | null };
-type PeriodTimeRow = TimeRow & { date: string; invoice_id: string | null; invoice_hours: number | string | null; invoices: { status: string } | null };
+type PeriodTimeRow = TimeRow & {
+  id: string;
+  date: string;
+  invoice_id: string | null;
+  invoice_hours: number | string | null;
+  invoices: { status: string; project_id: string | null; period_end: string | null; grouping: string } | null;
+};
 type TaskRow = { project_id: string; sprint_id: string | null; status: string; estimate_hours: number | string };
 
 export type StatsPeriod = { view: "vecka" | "manad"; from: string; to: string; prev: string; next: string };
@@ -46,7 +53,7 @@ export type StatsRow = {
   /** Debiterbara timmar (debiterbar tid på debiterbart projekt, inte delprojekt med 0 kr) */
   billable: number;
   amount: number;
-  /** Tid på godkända/skickade fakturor (kr, med fakturans justerade timmar) */
+  /** Belopp på godkända/skickade fakturor (fakturans egna rader, fördelade på dagarna arbetet gjordes) */
   invoiced: number;
   /** Debiterbar tid som ännu inte är på en godkänd faktura (kr). Tid före faktureringens start räknas inte. */
   uninvoiced: number;
@@ -91,10 +98,11 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     return [...rows.values()];
   }
 
-  const { timeRows, te, taskRows, ke, ae, pe, sprints, subRows, rateRows, allTimeRows } = await queries!;
+  const { timeRows, te, taskRows, ke, ae, pe, sprints, subRows, rateRows, allTimeRows, invoiced } = await queries!;
   const ranges = sprintRanges(sprints, today);
   // Tid på ett utkast räknas inte som fakturerad än. Fakturor man inte får se (andra projektledares kunder)
-  // kommer tillbaka utan status – de har passerat granskningen i nästan alla fall och räknas som fakturerade.
+  // kommer tillbaka utan status – de har passerat granskningen i nästan alla fall och räknas som fakturerade,
+  // med dagens timpris eftersom raderna inte går att läsa.
   const drafts = new Set(timeRows.filter((e) => e.invoice_id && e.invoices?.status === "utkast").map((e) => e.invoice_id!));
   // Intäkt = godkänd debiterbar tid × projektets timpris (inget pris eller ej debiterbart projekt = 0).
   // Har delprojektet ett eget timpris används det i stället (0 kr = aldrig fakturerat).
@@ -133,7 +141,7 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
     if (e.billable && billableProject.has(e.project_id) && subRateOverride !== 0) r.billable += h;
     if (e.billable) {
       r.amount += h * rate;
-      if (e.invoice_id && !drafts.has(e.invoice_id)) r.invoiced += Number(e.invoice_hours ?? h) * rate;
+      if (e.invoice_id && !drafts.has(e.invoice_id)) r.invoiced += e.invoices ? (invoiced.byEntry.get(e.id) ?? 0) : Number(e.invoice_hours ?? h) * rate;
       else if (e.date >= billingStart) r.uninvoiced += h * rate;
     }
     const subId = e.subproject_id && subName.has(e.subproject_id) ? e.subproject_id : null;
@@ -141,6 +149,13 @@ export async function getStats(period: StatsPeriod, personId: string | null, tod
       const sub = r.subs.find((x) => x.id === subId);
       if (sub) sub.worked += h;
       else r.subs.push({ id: subId, name: subName.get(subId)!, worked: h, budget: budgetOf(subId) });
+    }
+  }
+  // Fakturor utan tid (t.ex. fastpris) hör inte till någon person
+  if (!personId) {
+    for (const x of invoiced.withoutTime) {
+      const r = x.project_id ? get(x.project_id) : undefined;
+      if (r && x.date && x.date >= period.from && x.date <= period.to) r.invoiced += x.amount;
     }
   }
   for (const r of rows.values()) {
@@ -180,13 +195,15 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
   const time = fetchAll<PeriodTimeRow>((from, to) => {
     let q = supabase
       .from("time_entries")
-      .select("project_id, subproject_id, hours, billable, date, invoice_id, invoice_hours, invoices(status)")
+      .select("id, project_id, subproject_id, hours, billable, date, invoice_id, invoice_hours, invoices(status, project_id, period_end, grouping)")
       .eq("status", "approved")
       .gte("date", period.from)
       .lte("date", period.to);
     if (personId) q = q.eq("user_id", personId);
     return q.order("id").range(from, to) as unknown as PromiseLike<{ data: PeriodTimeRow[] | null; error: { message: string } | null }>;
   });
+  const invoicedQ = invoicedInPeriod(supabase, period, time);
+  invoicedQ.catch(() => {});
   const sprintsQ = supabase.from("sprints").select("id, project_id, status, starts_on, ends_on").in("status", ["active", "planned"]);
   // Öppna ärenden i "att göra" eller i en sprint. Sprintarna filtreras här nedan i stället för i frågan,
   // så att den inte behöver vänta på sprintlistan.
@@ -202,7 +219,8 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
     return q.order("id").range(from, to);
   });
   // Timpris och budget kommer via project_money/subproject_money (kolumnerna går inte att läsa direkt)
-  const subs = Promise.all([supabase.from("subprojects").select("id, project_id, name").order("name"), subprojectMoney(supabase)]).then(([{ data }, money]) => ({
+  const subs = Promise.all([supabase.from("subprojects").select("id, project_id, name").order("name"), subprojectMoney(supabase)]).then(([{ data, error }, money]) => ({
+    error,
     data: (data ?? []).map((sp) => ({ ...sp, hourly_rate: money.get(sp.id)?.hourly_rate ?? null, budget: money.get(sp.id)?.budget ?? null })),
   }));
   // All debiterad tid sedan starten (oavsett period) – för att jämföra mot budget. Bara för projekt som har en budget.
@@ -213,7 +231,7 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
       supabase.from("time_entries").select("project_id, subproject_id, hours, billable").eq("status", "approved").eq("billable", true).in("subproject_id", budgeted).order("id").range(from, to),
     );
   });
-  const [{ data: timeRows, error: te }, { data: allTasks, error: ke }, { data: sprintRows }, { data: subRows }, { data: rateRows, error: pe }, { data: allTimeRows, error: ae }] = await Promise.all([
+  const [{ data: timeRows, error: te }, { data: allTasks, error: ke }, { data: sprintRows, error: se }, { data: subRows, error: ue }, { data: rateRows, error: pe }, { data: allTimeRows, error: ae }, invoiced] = await Promise.all([
     time,
     tasks,
     sprintsQ,
@@ -223,11 +241,44 @@ async function statsQueries(period: StatsPeriod, personId: string | null) {
       data: (data ?? []).map((p) => ({ ...p, hourly_rate: money.get(p.id)?.hourly_rate ?? null })),
     })),
     allTime,
+    invoicedQ,
   ]);
+  if (se) throw new Error(`getStats sprints: ${se.message}`);
+  if (ue) throw new Error(`getStats subprojects: ${ue.message}`);
   const sprints = (sprintRows ?? []) as SprintRow[];
   const open = new Set(sprints.map((sp) => sp.id));
   const taskRows = allTasks.filter((t) => t.status === "todo" || (t.sprint_id && open.has(t.sprint_id)));
-  return { timeRows, te, taskRows, ke, ae, pe, sprints, subRows, rateRows, allTimeRows };
+  return { timeRows, te, taskRows, ke, ae, pe, sprints, subRows, rateRows, allTimeRows, invoiced };
+}
+
+/** Beloppen på fakturorna som rör perioden: de som har tid i den, och de vars period slutar i den. Aldrig utkast. */
+async function invoicedInPeriod(supabase: Awaited<ReturnType<typeof createClient>>, period: StatsPeriod, time: Promise<{ data: PeriodTimeRow[] }>) {
+  type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
+  const [{ data: timeRows }, ending] = await Promise.all([
+    time,
+    fetchAll<InvoicedInvoice>((from, to) =>
+      supabase.from("invoices").select("id, project_id, period_end, grouping").neq("status", "utkast").gte("period_end", period.from).lte("period_end", period.to).order("id").range(from, to),
+    ),
+  ]);
+  if (ending.error) throw new Error(`getStats invoices: ${ending.error.message}`);
+  const invoices = new Map(ending.data.map((i) => [i.id, i]));
+  for (const e of timeRows) if (e.invoice_id && e.invoices && e.invoices.status !== "utkast") invoices.set(e.invoice_id, { id: e.invoice_id, ...e.invoices });
+  const ids = [...invoices.keys()];
+  const [rows, entries] = await Promise.all([
+    fetchIn(ids, (chunk) =>
+      fetchAll<InvoicedRow>((from, to) =>
+        supabase.from("invoice_rows").select("invoice_id, kind, quantity, unit_price, subproject_id, work_type_id, user_id").in("invoice_id", chunk).order("id").range(from, to),
+      ),
+    ),
+    fetchIn(ids, (chunk) =>
+      fetchAll<InvoicedEntry>(
+        (from, to) => supabase.from("time_entries").select("id, invoice_id, hours, invoice_hours, subproject_id, work_type_id, user_id").in("invoice_id", chunk).order("id").range(from, to) as Page<InvoicedEntry>,
+      ),
+    ),
+  ]);
+  if (rows.error) throw new Error(`getStats invoice rows: ${rows.error.message}`);
+  if (entries.error) throw new Error(`getStats invoice time: ${entries.error.message}`);
+  return invoicedAmounts([...invoices.values()], rows.data, entries.data);
 }
 
 /** Månaden (YYYY-MM) som perioden faktureras i – för länken till Fakturering. */

@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { createClient, getAuth } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentProfile } from "@/lib/auth";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { Person, Profile } from "@/lib/types";
 
@@ -32,9 +33,5 @@ export const getPeople = cache(async (): Promise<Person[]> => {
 /** Inloggad användares roll (null om utloggad). I demoläge: admin, så allt syns. */
 export async function getMyRole(): Promise<Profile["role"] | null> {
   if (!isSupabaseConfigured) return "admin";
-  const supabase = await createClient();
-  const auth = await getAuth();
-  if (!auth.user) return null;
-  const { data } = await supabase.from("profiles").select("role").eq("id", auth.user.id).maybeSingle();
-  return (data?.role as Profile["role"] | undefined) ?? null;
+  return (await getCurrentProfile())?.role ?? null;
 }

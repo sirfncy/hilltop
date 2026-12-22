@@ -10,6 +10,7 @@ import { Notice } from "@/components/Notice";
 import { changePct, formatMoney, type BillingGrouping, type BillingSettings, type InvoiceStatus, type PreviousInvoice } from "@/lib/billing";
 import { saveBillingSettings } from "@/lib/actions/billing";
 import { FortnoxCustomerField } from "./FortnoxCustomerField";
+import { safeAction } from "@/lib/safeAction";
 
 export type ChipTone = "neutral" | "warning" | "error" | "success" | "info";
 
@@ -115,7 +116,7 @@ export function BillingSettingsPanel({
 
   const save = () =>
     startTransition(async () => {
-      const res = await saveBillingSettings(projectId, form, draftId && applyToDraft ? draftId : undefined);
+      const res = await safeAction(saveBillingSettings(projectId, form, draftId && applyToDraft ? draftId : undefined));
       if (res.error) setError(res.error);
       else onClose();
     });

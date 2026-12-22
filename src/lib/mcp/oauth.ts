@@ -24,12 +24,14 @@ export function pkceMatches(verifier: string, challenge: string) {
   return createHash("sha256").update(verifier, "utf8").digest("base64url") === challenge;
 }
 
-/** https, eller http mot den egna datorn (Claude Code). Inga andra adresser. */
+const CLAUDE_HOSTS = ["claude.ai", "claude.com"];
+
+/** Bara Claude (claude.ai och claude.com) och den egna datorn (Claude Code) kan kopplas. Inga andra sajter. */
 export function isAllowedRedirectUri(uri: string) {
   try {
     const u = new URL(uri);
-    if (u.hash) return false;
-    if (u.protocol === "https:") return true;
+    if (u.hash || u.username || u.password) return false;
+    if (u.protocol === "https:") return CLAUDE_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
     return u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
   } catch {
     return false;

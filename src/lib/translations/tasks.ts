@@ -26,6 +26,7 @@ export const tasks: Record<string, string> = {
   "Logga tid och stoppa klockan": "Log time and stop the clock",
   "Ta bort klockan utan att logga tid": "Discard the clock without logging time",
   "Klockan kunde inte startas.": "The clock couldn't be started.",
+  "Klockan kunde inte tas bort.": "The timer could not be removed.",
   "Klockan kunde inte pausas.": "The clock couldn't be paused.",
   "Klockan är inte igång.": "The clock isn't running.",
   "Klockan har gått i över 24 timmar. Lägg in tiden för hand och ta sedan bort klockan.": "The timer has run for more than 24 hours. Add the time manually, then remove the timer.",
@@ -275,4 +276,6 @@ export const tasks: Record<string, string> = {
   "flyttade till brädet": "moved to the board",
   "ändrade titeln till ”{to}”": "renamed to “{to}”",
   "ändrade beskrivningen": "changed the description",
+  "Beskrivningen är inte sparad.": "The description isn't saved.",
+  Formatering: "Formatting",
 };

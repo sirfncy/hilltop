@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { appOriginForLinks, actionIp } from "@/lib/appOrigin";
 import { rateLimited } from "@/lib/rateLimit";
 import { createClient } from "@/lib/supabase/server";
@@ -30,16 +31,17 @@ export async function requestPasswordReset(_: unknown, formData: FormData): Prom
   // Med Postmark skickar vi eget mejl (samma stil som övriga mejl); utan faller vi
   // tillbaka på Supabases egna mejlutskick för lösenordsåterställning.
   if (postmarkConfigured && serviceConfigured) {
-    const admin = createServiceClient();
-    const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
-    if (!error && data.properties.hashed_token) {
+    // Efter svaret: annars syns det på svarstiden om adressen har ett konto
+    after(async () => {
+      const { data, error } = await createServiceClient().auth.admin.generateLink({ type: "recovery", email });
+      if (error || !data.properties.hashed_token) return;
       const fullName = (data.user?.user_metadata?.full_name as string | undefined) ?? email;
       await sendPasswordResetEmail({
         to: email,
         fullName,
         passwordUrl: `${origin}/auth/valj-losenord?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=recovery`,
       });
-    }
+    });
     return { ok: true };
   }
 

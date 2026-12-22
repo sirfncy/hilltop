@@ -12,6 +12,7 @@ import { createProjectTask } from "@/lib/actions/projectExtras";
 import { t, type Locale } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
 import { parseHours } from "@/components/HoursField";
+import { safeAction } from "@/lib/safeAction";
 
 type Options = {
   projects: { id: string; name: string; code: string | null }[];
@@ -130,6 +131,7 @@ export function CreateMenu({
   const assignable = customer ? (options?.people.filter((p) => options.members?.[projectId]?.includes(p.id)) ?? []) : (options?.people ?? []);
 
   function submit() {
+    if (pending) return;
     const clean = title.trim();
     if (!clean) return setError(t(locale, "Skriv en sammanfattning."));
     if (customer && !projectId) return setError(t(locale, "Du har inget projekt att skapa ärendet i än."));
@@ -139,8 +141,8 @@ export function CreateMenu({
     setError(null);
     startTransition(async () => {
       const res = isTask
-        ? await createProjectTask(projectId, { title: clean, assignee_id: assigneeId || null, estimate_hours: hours, description, epic_id: epicId || null })
-        : await addInboxTodo(clean, { description, estimate_hours: hours });
+        ? await safeAction(createProjectTask(projectId, { title: clean, assignee_id: assigneeId || null, estimate_hours: hours, description, epic_id: epicId || null }))
+        : await safeAction(addInboxTodo(clean, { description, estimate_hours: hours }));
       if (res.error) return setError(res.error);
       router.refresh();
       if (another) {

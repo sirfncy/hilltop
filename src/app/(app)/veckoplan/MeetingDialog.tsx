@@ -13,6 +13,8 @@ import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { todayInTz, zonedToUtc } from "@/lib/timezone";
+import { actionErrorText, safeAction } from "@/lib/safeAction";
+import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 
 type Tr = (text: string, vars?: Record<string, string | number>) => string;
 
@@ -71,6 +73,7 @@ export function MeetingDialog({
   const [taken, setTaken] = useState<{ key: string; ids: ReadonlySet<string> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const { asking, confirm } = useConfirmClick();
 
   const q = query.trim().toLowerCase();
   const suggestions = q
@@ -93,7 +96,8 @@ export function MeetingDialog({
   useEffect(() => {
     if (!eventId) return;
     let alive = true;
-    loadMeeting(eventId).then((m) => {
+    const failed = (e: unknown) => ({ error: actionErrorText(e) });
+    loadMeeting(eventId).catch(failed).then((m) => {
       if (!alive) return;
       if ("error" in m) {
         setError(m.error);
@@ -132,7 +136,9 @@ export function MeetingDialog({
   useEffect(() => {
     if (online || rooms) return;
     let alive = true;
-    listMeetingRooms().then((r) => alive && setRooms(r));
+    listMeetingRooms()
+      .then((r) => alive && setRooms(r))
+      .catch((e) => alive && setError(actionErrorText(e))); // rummen hämtas igen nästa gång "På plats" väljs
     return () => {
       alive = false;
     };
@@ -146,7 +152,9 @@ export function MeetingDialog({
     const timer = setTimeout(() => {
       const list = attendeeKey ? attendeeKey.split(",") : [];
       if (list.length === 0 && !roomToCheck) return setAvailability(null);
-      checkAvailability({ date, start, end, attendees: list, roomId: roomToCheck, ignore: original }).then((a) => alive && setAvailability(a));
+      checkAvailability({ date, start, end, attendees: list, roomId: roomToCheck, ignore: original })
+        .then((a) => alive && setAvailability(a))
+        .catch(() => alive && setAvailability(null)); // okänt – visa inget hellre än något gammalt
     }, 400);
     return () => {
       alive = false;
@@ -164,6 +172,7 @@ export function MeetingDialog({
       const [d, s, e] = timeKey.split(" ");
       busyRooms({ date: d, start: s, end: e, roomIds: roomIdsKey.split(","), ignore: original }).then(
         (ids) => alive && setTaken(ids ? { key: timeKey, ids: new Set(ids) } : null),
+        () => alive && setTaken(null),
       );
     }, 300);
     return () => {
@@ -198,7 +207,7 @@ export function MeetingDialog({
             className="mt-4 space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (locked) return;
+              if (locked || pending) return;
               // Ett möte som redan börjat får ändras så länge det inte flyttas bakåt i tiden
               const moved = !original || zonedToUtc(date, start, tz) !== new Date(original.start).toISOString();
               if (moved && hasPassed(date, start, tz)) return setError(tr("Tiden har redan passerat. Välj en senare tid."));
@@ -214,7 +223,7 @@ export function MeetingDialog({
                   location: "",
                   room,
                 };
-                const res = eventId ? await updateMeeting(eventId, input) : await sendMeetingInvite(input);
+                const res = eventId ? await safeAction(updateMeeting(eventId, input)) : await safeAction(sendMeetingInvite(input));
                 if (res.error) return setError(res.error);
                 onClose(); // Rakt tillbaka till veckoplanen, där mötet syns
 
@@ -382,15 +391,17 @@ export function MeetingDialog({
                   type="button"
                   disabled={pending}
                   onClick={() =>
-                    startTransition(async () => {
-                      const res = await cancelMeeting(eventId!);
-                      if (res.error) return setError(res.error);
-                      onClose();
-                    })
+                    confirm("cancel", () =>
+                      startTransition(async () => {
+                        const res = await safeAction(cancelMeeting(eventId!));
+                        if (res.error) return setError(res.error);
+                        onClose();
+                      }),
+                    )
                   }
                   className="rounded-md px-3 py-1.5 text-sm text-epic-red-fg hover:bg-subtle disabled:opacity-50"
                 >
-                  {tr("Avboka möte")}
+                  {asking ? tr("Klicka igen för att avboka") : tr("Avboka möte")}
                 </button>
               )}
               <div className="ml-auto flex gap-2">

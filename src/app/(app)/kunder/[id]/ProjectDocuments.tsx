@@ -11,6 +11,7 @@ import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
 import { openNote } from "@/lib/dockEvents";
+import { safeAction } from "@/lib/safeAction";
 
 const ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
 const KIND = { doc: "Google Docs", sheet: "Google Sheets", slides: "Google Slides", other: "Länk" };
@@ -142,7 +143,7 @@ export function ProjectDocuments({
                 aria-label={tr("Ta bort {name}", { name: d.title })}
                 onClick={() =>
                   startTransition(async () => {
-                    const res = await deleteProjectDocument(projectId, d.id);
+                    const res = await safeAction(deleteProjectDocument(projectId, d.id));
                     setError(res.error ?? null);
                   })
                 }
@@ -159,7 +160,7 @@ export function ProjectDocuments({
         onSubmit={(e) => {
           e.preventDefault();
           startTransition(async () => {
-            const res = await addProjectDocument(projectId, title, url);
+            const res = await safeAction(addProjectDocument(projectId, title, url));
             setError(res.error ?? null);
             if (!res.error) {
               setUrl("");

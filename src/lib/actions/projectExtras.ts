@@ -3,6 +3,7 @@
 import { after } from "next/server";
 import { autoEstimateTask } from "@/lib/aiEstimate";
 import { getT } from "@/lib/locale";
+import { isCustomerUser } from "@/lib/customerRules";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -85,6 +86,8 @@ async function updateInProject(projectId: string, taskIds: string[], change: { s
 async function moveMany<T extends { id: string; projectId: string }>(items: T[], keyOf: (item: T) => string, changeOf: (item: T) => Parameters<typeof updateInProject>[2]): Promise<ManyResult> {
   const tr = await getT();
   if (!isSupabaseConfigured) return { error: tr(DEMO.error), failed: items.map((x) => x.id) };
+  // Kunder planerar inte: sprint och backlog är teamets
+  if (await isCustomerUser()) return { error: tr("Ärendet kunde inte flyttas."), failed: items.map((x) => x.id) };
   const groups = new Map<string, T[]>();
   for (const item of items.slice(0, 200)) groups.set(`${item.projectId}|${keyOf(item)}`, [...(groups.get(`${item.projectId}|${keyOf(item)}`) ?? []), item]);
   const failed = (

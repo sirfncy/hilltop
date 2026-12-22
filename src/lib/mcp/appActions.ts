@@ -7,6 +7,7 @@
  */
 import type { McpContext } from "./access";
 import { asUser } from "./asUser";
+import { customerActionError } from "./customerGuard";
 import { createClient } from "@/lib/supabase/server";
 
 import * as kunder from "@/app/(app)/kunder/actions";
@@ -408,6 +409,12 @@ type Kind = (typeof KINDS)[number];
 
 const like = (s: string) => `%${s.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
 
+/** Första dagen i månaden efter YYYY-MM (alla månader har inte en 31:a). */
+function nextMonth(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  return m >= 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+}
+
 async function find(ctx: McpContext, kind: Kind, query: string, parent: string | undefined) {
   const db = await createClient();
   const q = query.trim();
@@ -456,7 +463,7 @@ async function find(ctx: McpContext, kind: Kind, query: string, parent: string |
       // query: YYYY-MM eller YYYY-MM-DD (standard: senaste 30 posterna)
       let r = db.from("time_entries").select("id, date, hours, status, project_id, task_id, description").eq("user_id", parent ?? ctx.userId).order("date", { ascending: false }).limit(100);
       if (/^\d{4}-\d{2}-\d{2}$/.test(q)) r = r.eq("date", q);
-      else if (/^\d{4}-\d{2}$/.test(q)) r = r.gte("date", `${q}-01`).lte("date", `${q}-31`);
+      else if (/^\d{4}-\d{2}$/.test(q)) r = r.gte("date", `${q}-01`).lt("date", nextMonth(q));
       return (await r).data;
     }
     case "work_type":
@@ -489,7 +496,7 @@ async function find(ctx: McpContext, kind: Kind, query: string, parent: string |
     case "invoice": {
       let r = db.from("invoices").select("id, project_id, period_start, period_end, status, amount").order("period_start", { ascending: false }).limit(50);
       if (parent) r = r.eq("project_id", parent);
-      if (/^\d{4}-\d{2}$/.test(q)) r = r.gte("period_start", `${q}-01`).lte("period_start", `${q}-31`);
+      if (/^\d{4}-\d{2}$/.test(q)) r = r.gte("period_start", `${q}-01`).lt("period_start", nextMonth(q));
       return (await r).data;
     }
     case "invoice_row":
@@ -547,6 +554,8 @@ export const APP_ACTION_TOOLS: Tool[] = [
       if (!action) return fail(`Okänd funktion ”${name}”. Använd app_actions för att se vad som finns.`);
       const params = Array.isArray(args.args) ? args.args : args.args === undefined ? [] : [args.args];
       try {
+        const blocked = await customerActionError(ctx, name, params);
+        if (blocked) return fail(blocked);
         const res = await asUser(ctx, () => action.fn(...params));
         const err = res && typeof res === "object" && "error" in res ? (res as { error?: unknown }).error : undefined;
         if (typeof err === "string" && err) return fail(err);

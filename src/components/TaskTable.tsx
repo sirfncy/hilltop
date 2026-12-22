@@ -20,8 +20,8 @@ import { useLocale, useT } from "@/components/LocaleProvider";
 export type TaskEditing = {
   people: Person[];
   epics: Epic[];
-  patch: (cardId: string, change: TaskPatch) => Promise<void>;
-  move: (cardId: string, column: StatusColumn) => Promise<void>;
+  patch: (cardId: string, change: TaskPatch) => Promise<unknown>;
+  move: (cardId: string, column: StatusColumn) => Promise<unknown>;
   addEpic: (projectId: string, name: string, color?: EpicColor) => Promise<Epic | null>;
 };
 

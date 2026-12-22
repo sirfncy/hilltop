@@ -46,7 +46,9 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
   const tr = await getT();
   const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare", "support"] as const;
   const requested = TABS.find((t) => t === flik) ?? "bradet";
-  const [project, view, allPeople, role, me, sprints, members, documents, releaseTasks, subprojects] = await Promise.all([
+  // Allt hämtas samtidigt. Releaserna behöver sina ärenden, så den hämtningen delas.
+  const releaseTasksPromise = getReleaseTasks(id);
+  const [project, view, allPeople, role, me, sprints, members, documents, releaseTasks, subprojects, releases, notes, isStarred, openRef] = await Promise.all([
     getProject(id),
     getBoardView(id, { includeClosedSprints: true }),
     getPeople(),
@@ -55,11 +57,14 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
     getProjectSprints(id),
     getProjectMembers(id),
     getProjectDocuments(id),
-    getReleaseTasks(id),
+    releaseTasksPromise,
     getSubprojects(id),
+    getReleases(id, releaseTasksPromise),
+    getProjectNotes(id),
+    isProjectStarred(id),
+    requested !== "support" && requested !== "bradet" ? null : typeof arende === "string" ? getTaskRef(arende) : null,
   ]);
   if (!project) notFound();
-  const [releases, notes] = await Promise.all([getReleases(id, releaseTasks), getProjectNotes(id)]);
   // Drive-mappen kan vara stor och långsam att läsa: den hämtas bara på fliken Dokument, och där
   // visas fliken direkt medan filerna strömmar in (sidan väntar inte på Google).
   const drive = requested === "dokument" ? getProjectDriveFiles(project.drive_folder_id) : null;
@@ -71,7 +76,7 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
   const tab = requested === "support" && (!isCustomer || !project.support_enabled) ? "bradet" : requested;
   // Kundens supportsida (anställda har Support i huvudmenyn)
   const support = tab === "support" && isCustomer ? await getCustomerSupport(id) : null;
-  const starred = isCustomer ? false : await isProjectStarred(id);
+  const starred = !isCustomer && isStarred;
   const canEdit = role === "admin" || role === "projektledare" || role === "medarbetare";
   // Kunder ser aldrig kundens inställningar, oavsett roll
   const canSeeSettings = !isCustomer && (role === "admin" || role === "projektledare");
@@ -82,11 +87,9 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
   const onBoard = (c: (typeof open)[number]) =>
     project.work_mode === "continuous" ? !c.in_backlog : Boolean(sprints.active && c.sprint_id === sprints.active.id);
   const openCount = open.filter((c) => !onBoard(c)).length;
-  // Brädet visar bara den aktiva sprinten, så det hämtas separat (och bara när fliken är öppen)
-  const [board, openRef] =
-    tab === "bradet"
-      ? await Promise.all([getBoardView(id), typeof arende === "string" ? getTaskRef(arende) : Promise.resolve(null)])
-      : [null, null];
+  // Brädet visar bara den aktiva sprinten: samma ärenden som ovan, utan det som inte ligger på brädet
+  const onBoardIds = new Set(view.onBoardIds);
+  const board = tab === "bradet" ? { ...view, cards: view.cards.filter((c) => onBoardIds.has(c.id)) } : null;
 
   return (
     <>

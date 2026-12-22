@@ -47,6 +47,7 @@ import { sendInvoicesToFortnox } from "@/lib/actions/fortnox";
 import { invoiceRemarks, periodText } from "@/lib/fortnoxInvoice";
 import { Segmented } from "@/components/Segmented";
 import { BillingSettingsPanel, ChangeVsPrevious, Chip, GroupingChoice, StatusChip } from "../BillingBits";
+import { safeAction } from "@/lib/safeAction";
 
 type Run = (action: () => Promise<{ error?: string }>, after?: () => void) => void;
 
@@ -110,7 +111,7 @@ export function InvoiceView({
   }, [confirmDelete]);
   const run: Run = (action, after) =>
     startTransition(async () => {
-      const res = await action();
+      const res = await safeAction(action());
       setError(res.error ?? null);
       if (!res.error) after?.();
       // Sparades det inte ska fälten visa det som faktiskt gäller, inte det nyss inskrivna
@@ -465,9 +466,15 @@ function Summary({ inv, run, draft, claude }: { inv: InvoiceDetail; run: Run; dr
   const blur = () => {
     const next = text.trim() || null;
     if (next === (saved ?? null)) return;
-    setSaved(next);
-    setEdited(Boolean(next));
-    run(() => updateInvoice(inv.id, { summary_text: next }));
+    if (next) setEdited(true); // Claude ska inte skriva över din text medan den sparas
+    // Först när det gått räknas texten som sparad – annars försöker nästa gång du lämnar fältet igen
+    run(
+      () => updateInvoice(inv.id, { summary_text: next }),
+      () => {
+        setSaved(next);
+        setEdited(Boolean(next));
+      },
+    );
   };
 
   return (

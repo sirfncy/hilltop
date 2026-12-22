@@ -1,5 +1,6 @@
 "use client";
 
+import { safeAction } from "@/lib/safeAction";
 import { useEffect, useState, useTransition } from "react";
 import { Bell } from "lucide-react";
 import { saveReminder } from "@/lib/actions/settings";
@@ -24,7 +25,7 @@ export function ReminderSettings({ enabled, time, dailyHours }: { enabled: boole
 
   const save = (nextOn: boolean, nextTime: string) =>
     startTransition(async () => {
-      const res = await saveReminder(nextOn, nextTime);
+      const res = await safeAction(saveReminder(nextOn, nextTime));
       setMsg(res.error ? { text: res.error } : { text: tr("Sparat."), ok: true });
     });
 

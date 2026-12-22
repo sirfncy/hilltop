@@ -43,6 +43,10 @@ import { dateLocale, type Locale } from "@/lib/i18n";
 import { useLocale, useT } from "./LocaleProvider";
 import { setTaskRelease } from "@/lib/actions/releases";
 import { CodeSection, ReleaseSelect } from "./TaskCode";
+import { actionErrorText, safeAction } from "@/lib/safeAction";
+import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
+import { readDraft, saveDraft } from "@/lib/commentDrafts";
+import { Notice } from "./Notice";
 
 const STATUS_LABEL: Record<BoardCard["status"], string> = {
   inbox: "Inkorg",
@@ -61,8 +65,8 @@ export function TaskPanel({
   people,
   epics,
   onCreateEpic,
-  onPatch,
-  onMove,
+  onPatch: onPatchProp,
+  onMove: onMoveProp,
   onClose: onCloseProp,
   onOpenTask,
   onDetail,
@@ -77,16 +81,17 @@ export function TaskPanel({
   people: Person[];
   epics: Epic[];
   onCreateEpic: (name: string, color: EpicColor) => Promise<Epic | null>;
-  onPatch: (patch: TaskPatch) => Promise<void>;
+  /** Sparar ändringen. Svarar med felmeddelandet om det inte gick (kortet är då återställt) */
+  onPatch: (patch: TaskPatch) => Promise<string | undefined>;
   /** Byter status (= kolumn på brädet) */
-  onMove: (column: StatusColumn) => Promise<void>;
+  onMove: (column: StatusColumn) => Promise<string | undefined>;
   onClose: () => void;
   /** Öppna ett annat ärende i panelen (deluppgift, länkat ärende, huvudärende) */
   onOpenTask?: (ref: TaskRef) => void;
   /** Anropas när ärendets uppgifter har hämtats */
   onDetail?: (detail: TaskDetail) => void;
   /** Flytta ärendet till en sprint (aktiv sprint = brädet) */
-  onSetSprint?: (sprintId: string | null) => Promise<void>;
+  onSetSprint?: (sprintId: string | null) => Promise<string | undefined>;
   /** Den inloggades id – förvald person på nya deluppgifter */
   meId?: string | null;
   /** Kunder kan se nedlagd tid men inte registrera själva */
@@ -141,16 +146,20 @@ export function TaskPanel({
   const timer = detail?.active_timer ?? null;
   const [timerBusy, setTimerBusy] = useState(false);
   const [stoppingTimer, setStoppingTimer] = useState(false);
+  const { asking: askingDiscard, confirm: confirmDiscard } = useConfirmClick();
   const [timerSubproject, setTimerSubproject] = useState("");
   const [now, setNow] = useState(() => Date.now());
 
   // Byter panelen ärende (deluppgift, länkat ärende …)? Börja om – inget ska följa med från förra ärendet.
   const [shownId, setShownId] = useState(card.id);
+  // Något i panelen gick inte att spara – visas överst, eftersom listans eget fel ligger bakom panelen
+  const [saveError, setSaveError] = useState<string | null>(null);
   if (shownId !== card.id) {
     setShownId(card.id);
     setDetail(null);
     setLoading(isSupabaseConfigured);
     setAdding(null);
+    setSaveError(null);
     setQuickEntry(false);
     setQuickHours("");
     setQuickSubproject("");
@@ -181,7 +190,7 @@ export function TaskPanel({
   const timerAction = async (run: () => Promise<{ error?: string }>) => {
     setTimerBusy(true);
     try {
-      const res = await run();
+      const res = await safeAction(run());
       if (res.error) setQuickError(res.error);
       notifyTimersChanged();
       await reload();
@@ -241,9 +250,8 @@ export function TaskPanel({
     setQuickError(null);
     setQuickSaving(true);
     // Låses alltid upp igen, även om nätet försvinner mitt i sparningen
-    const res = await quickLogTime(card.id, hours, quickSubproject || null)
-      .catch(() => ({ error: tr("Något gick fel. Försök igen.") }))
-      .finally(() => setQuickSaving(false));
+    const res = await safeAction(quickLogTime(card.id, hours, quickSubproject || null));
+    setQuickSaving(false);
     if (res.error) return setQuickError(res.error);
     notifyTimeSaved();
     setLogged((l) => ({ base: card.time_spent, hours: (l.base === card.time_spent ? l.hours : 0) + hours }));
@@ -262,6 +270,15 @@ export function TaskPanel({
   useEffect(() => {
     onDetailRef.current = onDetail;
   });
+  /** Visar felet i panelen om ändringen inte gick att spara (och om samma ärende fortfarande visas). */
+  const shown = async (saving: Promise<string | undefined>) => {
+    const id = card.id;
+    const failed = await saving;
+    if (currentId.current === id) setSaveError(failed ?? null);
+    return failed;
+  };
+  const onPatch = (patch: TaskPatch) => shown(onPatchProp(patch));
+  const onMove = async (column: StatusColumn) => void (await shown(onMoveProp(column)));
   const reload = async () => {
     const id = card.id;
     const d = await getTaskDetail(id).catch(() => null);
@@ -316,8 +333,9 @@ export function TaskPanel({
               onChange={async (on) => {
                 const before = detail;
                 setDetail((d) => (d ? { ...d, watching: on, watchers: on ? [...d.watchers, { id: meId ?? "me", name: tr("Du") }] : d.watchers.filter((w) => w.id !== meId) } : d));
-                const res = await setTaskWatching(card.id, on);
-                if (res.error) setDetail(before);
+                const res = await safeAction(setTaskWatching(card.id, on));
+                setSaveError(res.error ?? null);
+                if (res.error) setDetail((d) => (d?.id === before.id ? { ...d, watching: before.watching, watchers: before.watchers } : d));
                 else await reload();
               }}
             />
@@ -332,6 +350,11 @@ export function TaskPanel({
             <X size={18} />
           </button>
         </header>
+        {saveError && (
+          <Notice tone="error" className="mx-4 mt-3 sm:mx-6">
+            {saveError}
+          </Notice>
+        )}
 
         {/* Mobil: en enda kolumn som rullar i sin helhet (fälten under texten). Större skärmar: två kolumner med egen scroll. */}
         <div className="flex max-h-full min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
@@ -347,7 +370,7 @@ export function TaskPanel({
               )}
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <EditableTitle key={card.id} value={card.title} onSave={(title) => onPatch({ title })} />
+                  <EditableTitle key={card.id} value={card.title} onSave={async (title) => void (await onPatch({ title }))} />
                 </div>
                 {/* Kunden kan inte lägga till länkar, deluppgifter m.m. på sitt supportärende (databasen sparar dem inte) */}
                 {!customerView && (
@@ -366,8 +389,11 @@ export function TaskPanel({
                   adding={adding === "figma" || adding === "doc" ? adding : null}
                   onAddingChange={() => setAdding(null)}
                   onFigmaChange={async (figma_url) => {
+                    const { id, figma_url: before } = detail;
                     setDetail((d) => (d ? { ...d, figma_url } : d));
-                    await onPatch({ figma_url });
+                    const failed = await onPatchProp({ figma_url });
+                    if (failed) setDetail((d) => (d?.id === id ? { ...d, figma_url: before } : d));
+                    return failed;
                   }}
                   onDocumentsChange={(documents) => setDetail((d) => (d ? { ...d, documents } : d))}
                 />
@@ -386,10 +412,11 @@ export function TaskPanel({
                     taskId={card.id}
                     onSave={async (description) => {
                       const before = new Set(findMentions(detail?.description ?? "", people));
-                      await onPatch({ description: description || null });
-                      setDetail((d) => (d ? { ...d, description } : d));
+                      const failed = await onPatchProp({ description: description || null });
+                      if (failed) return failed;
+                      setDetail((d) => (d?.id === detail?.id && d ? { ...d, description } : d));
                       const added = findMentions(description, people).filter((id) => !before.has(id));
-                      if (added.length) await notifyMentions(card.id, added, "en beskrivning");
+                      if (added.length) await safeAction(notifyMentions(card.id, added, "en beskrivning"));
                     }}
                   />
                 )}
@@ -587,7 +614,9 @@ export function TaskPanel({
 
             {detail && (
               <CommentForm
+                key={card.id}
                 taskId={card.id}
+                meId={meId}
                 people={people}
                 onSaved={async () => {
                   scrollToNew.current = true;
@@ -603,9 +632,9 @@ export function TaskPanel({
               <button
                 type="button"
                 onClick={async () => {
-                  const sprint = detail.active_sprint_id;
+                  const { id, active_sprint_id: sprint, sprint_id: before } = detail;
                   setDetail((d) => (d ? { ...d, sprint_id: sprint } : d));
-                  await onSetSprint(sprint);
+                  if (await shown(onSetSprint(sprint))) setDetail((d) => (d?.id === id ? { ...d, sprint_id: before } : d));
                 }}
                 className="mb-5 inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1 text-xs text-ink-2 hover:bg-subtle hover:text-ink"
               >
@@ -621,9 +650,12 @@ export function TaskPanel({
                 createdAt={detail?.created_at ?? card.created_at}
                 editable={supportEditable}
                 onType={async (type) => {
+                  const before = detail?.support?.type;
                   setDetail((d) => (d?.support ? { ...d, support: { ...d.support, type } } : d));
-                  await setSupportType(card.id, type);
-                  await reload();
+                  const res = await safeAction(setSupportType(card.id, type));
+                  setSaveError(res.error ?? null);
+                  if (res.error && before) setDetail((d) => (d?.support && d.id === card.id ? { ...d, support: { ...d.support, type: before } } : d));
+                  else await reload();
                 }}
               />
             )}
@@ -670,8 +702,7 @@ export function TaskPanel({
                   people={people}
                   value={card.assignee_id}
                   onChange={async (assignee_id) => {
-                    await onPatch({ assignee_id });
-                    await reload();
+                    if (!(await onPatch({ assignee_id }))) await reload();
                   }}
                   showName
                 />
@@ -714,9 +745,12 @@ export function TaskPanel({
                     releases={detail.releases}
                     value={detail.release_id}
                     onChange={async (release_id) => {
+                      const { id, release_id: before } = detail;
                       setDetail((d) => (d ? { ...d, release_id } : d));
-                      await setTaskRelease(card.id, release_id);
-                      await reload();
+                      const res = await safeAction(setTaskRelease(card.id, release_id));
+                      setSaveError(res.error ?? null);
+                      if (res.error) setDetail((d) => (d?.id === id ? { ...d, release_id: before } : d));
+                      else await reload();
                     }}
                   />
                 </Field>
@@ -817,15 +851,16 @@ export function TaskPanel({
                             </button>
                             <button
                               type="button"
-                              onClick={handleDiscardTimer}
+                              onClick={() => confirmDiscard(card.id, () => void handleDiscardTimer())}
                               disabled={timerBusy}
-                              aria-label={tr("Ta bort klockan utan att logga tid")}
+                              aria-label={askingDiscard ? tr("Klicka igen för att ta bort") : tr("Ta bort klockan utan att logga tid")}
                               title={tr("Ta bort klockan utan att logga tid")}
-                              className="grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-subtle hover:text-alert disabled:cursor-not-allowed disabled:opacity-60"
+                              className={`grid size-9 shrink-0 place-items-center rounded-md hover:bg-subtle hover:text-alert disabled:cursor-not-allowed disabled:opacity-60 ${askingDiscard ? "bg-subtle text-alert" : "text-muted"}`}
                             >
                               <Trash2 size={15} aria-hidden />
                             </button>
                           </div>
+                          {askingDiscard === card.id && <p role="status" className="mt-1.5 text-xs text-alert">{tr("Klicka igen för att ta bort klockan. Tiden loggas inte.")}</p>}
                         </>
                       )}
                     </div>
@@ -1198,24 +1233,32 @@ function Description({
   disabled: boolean;
   people: Person[];
   taskId: string;
-  onSave: (v: string) => Promise<void>;
+  /** Svarar med felmeddelandet om det inte gick */
+  onSave: (v: string) => Promise<string | undefined>;
 }) {
   const tr = useT();
   const [text, setText] = useState(value);
   const [editing, setEditing] = useState(false);
+  // Gick inte att spara: texten står kvar i rutan med felet under, så att inget behöver skrivas om
+  const [error, setError] = useState<string | null>(null);
   // Ändrad av någon annan medan panelen är öppen: visa det nya (annars sparas din gamla kopia över)
   const [seen, setSeen] = useState(value);
-  if (seen !== value && !editing) {
+  if (seen !== value && !editing && !error) {
     setSeen(value);
     setText(value);
   }
   const box = "mt-2 w-full rounded-lg border border-line bg-subtle/50 px-3 py-2.5 text-sm leading-relaxed";
+  const save = async () => {
+    const saved = text.trim();
+    setError(saved === value.trim() ? null : ((await onSave(saved)) ?? null));
+  };
   // Rutans höjd precis när man klickar: redigeringsfältet blir minst lika högt, så att inget hoppar
   const view = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | undefined>(undefined);
 
   if (!editing) {
     return (
+      <>
       <div ref={view} className={`group relative flex min-h-32 items-start text-left transition-colors ${disabled ? "" : "hover:border-line-strong"} ${box}`}>
         {/* Hela rutan är en knapp som öppnar redigering; ärendekorten ligger ovanpå och går att klicka separat. */}
         <button type="button" disabled={disabled} onClick={() => {
@@ -1232,6 +1275,15 @@ function Description({
         )}
         {!disabled && <Pencil size={13} className="pointer-events-none absolute right-2.5 top-2.5 text-muted opacity-0 group-hover:opacity-100" aria-hidden />}
       </div>
+      {error && (
+        <p role="alert" className="mt-1.5 text-xs text-alert">
+          {tr("Beskrivningen är inte sparad.")} {error}{" "}
+          <button type="button" onClick={save} className="font-medium underline">
+            {tr("Försök igen")}
+          </button>
+        </p>
+      )}
+      </>
     );
   }
 
@@ -1249,7 +1301,7 @@ function Description({
       onSubmit={() => (document.activeElement as HTMLElement | null)?.blur()}
       onBlur={() => {
         setEditing(false);
-        if (text.trim() !== value.trim()) onSave(text.trim());
+        void save();
       }}
       placeholder={tr("Lägg till en beskrivning… Skriv @ för att nämna någon, # för att länka ett ärende")}
       label={tr("Beskrivning")}
@@ -1257,9 +1309,11 @@ function Description({
   );
 }
 
-function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Person[]; onSaved: () => Promise<void> }) {
+function CommentForm({ taskId, meId, people, onSaved }: { taskId: string; meId: string | null; people: Person[]; onSaved: () => Promise<void> }) {
   const tr = useT();
-  const [body, setBody] = useState("");
+  // Utkastet ligger kvar om panelen stängs innan kommentaren är skickad
+  const [draft] = useState(() => readDraft(meId, taskId));
+  const [body, setBody] = useState(draft);
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -1281,27 +1335,33 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
       setError(null);
       // 1. Ladda upp filerna direkt till Supabase Storage
       // Databasbiblioteket laddas först när något faktiskt laddas upp, så att det inte följer med varje sida
-      const { createClient } = await import("@/lib/supabase/client");
-      const supabase = createClient();
       const uploaded: UploadedFile[] = [];
-      for (const file of files) {
-        const safe = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
-        const path = `${taskId}/${crypto.randomUUID()}/${safe}`;
-        const { error: upErr } = await supabase.storage.from("attachments").upload(path, file, {
-          contentType: file.type || undefined,
-        });
-        if (upErr) {
-          setError(tr("{name} kunde inte laddas upp.", { name: file.name }));
-          return;
+      try {
+        const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
+        for (const file of files) {
+          const safe = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
+          const path = `${taskId}/${crypto.randomUUID()}/${safe}`;
+          const { error: upErr } = await supabase.storage.from("attachments").upload(path, file, {
+            contentType: file.type || undefined,
+          });
+          if (upErr) {
+            setError(tr("{name} kunde inte laddas upp.", { name: file.name }));
+            return;
+          }
+          uploaded.push({ path, name: file.name, size: file.size, mime_type: file.type || "application/octet-stream" });
         }
-        uploaded.push({ path, name: file.name, size: file.size, mime_type: file.type || "application/octet-stream" });
+      } catch (e) {
+        setError(actionErrorText(e));
+        return;
       }
       // 2. Spara kommentaren och koppla filerna
-      const res = await addComment(taskId, body, uploaded, findMentions(body, people));
+      const res = await safeAction(addComment(taskId, body, uploaded, findMentions(body, people)));
       if (res.error) {
         setError(res.error);
         return;
       }
+      saveDraft(meId, taskId, "");
       setBody("");
       editor.current?.clear();
       setFiles([]);
@@ -1327,7 +1387,11 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
         ref={editor}
         people={people}
         excludeTaskId={taskId}
-        onChange={setBody}
+        initialText={draft}
+        onChange={(text) => {
+          setBody(text);
+          saveDraft(meId, taskId, text);
+        }}
         onSubmit={submit}
         placeholder={tr("Skriv en kommentar… @ nämner någon, # länkar ett ärende")}
         label={tr("Ny kommentar")}
@@ -1366,7 +1430,12 @@ function CommentForm({ taskId, people, onSaved }: { taskId: string; people: Pers
           <Paperclip size={14} />
           {tr("Bifoga fil")}
         </button>
-        <input ref={picker} type="file" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+        <input ref={picker} type="file" multiple hidden
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = ""; // annars går samma fil inte att välja igen efter att den tagits bort
+          }}
+        />
         <button
           aria-busy={pending}
           type="submit"

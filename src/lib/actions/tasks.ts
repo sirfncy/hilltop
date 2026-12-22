@@ -13,6 +13,7 @@ import { dateInTz, todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getWorkTypes } from "@/lib/data/time";
 import { getCurrentProfile } from "@/lib/auth";
+import { canAssign, isCustomerUser } from "@/lib/customerRules";
 import { WORK_ROLE_DEFAULT_TYPE } from "@/lib/workTypes";
 import { supportInfoFromRow } from "@/lib/support";
 import type { WorkRole } from "@/lib/types";
@@ -125,17 +126,10 @@ async function saveTaskPatch(taskId: string, patch: TaskPatch): Promise<Result> 
   }
   if (!isSupabaseConfigured) return {}; // demoläge: inget sparas
 
-  const { supabase, user } = await requireUser();
-  // Kunder kan bara tilldela personer som är med i ärendets projekt
-  if (patch.assignee_id) {
-    const { data: me } = await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle();
-    if (me?.user_type === "kund") {
-      const { data: task } = await supabase.from("tasks").select("project_id").eq("id", taskId).maybeSingle();
-      const { data: member } = task?.project_id
-        ? await supabase.from("project_members").select("user_id").eq("project_id", task.project_id).eq("user_id", patch.assignee_id).maybeSingle()
-        : { data: null };
-      if (!member) return { error: tr("Personen är inte med i projektet.") };
-    }
+  const { supabase } = await requireUser();
+  if (patch.assignee_id && (await isCustomerUser())) {
+    const { data: task } = await supabase.from("tasks").select("project_id").eq("id", taskId).maybeSingle();
+    if (!(await canAssign(task?.project_id, patch.assignee_id))) return { error: tr("Personen är inte med i projektet.") };
   }
   const { data, error } = await supabase
     .from("tasks")
@@ -267,7 +261,8 @@ export async function pauseTaskTimer(taskId: string): Promise<Result> {
 export async function discardTaskTimer(taskId: string): Promise<Result> {
   if (!isSupabaseConfigured) return {};
   const { supabase, user } = await requireUser();
-  await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
+  const { error } = await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
+  if (error) return { error: (await getT())("Klockan kunde inte tas bort.") };
   revalidatePath("/tidrapportering");
   return {};
 }
@@ -787,6 +782,7 @@ export async function setSubtaskDone(taskId: string, done: boolean): Promise<Res
     .select("id");
   if (error || !data?.length) return { error: tr("Deluppgiften kunde inte sparas.") };
   if (done) await suggestTimeOnDone(taskId);
+  sendEmailsSoon();
   refresh();
   return {};
 }
@@ -806,6 +802,10 @@ export async function createSubtask(
     return { task: { id: `demo-${crypto.randomUUID()}`, key: null, title, status: "todo", assignee_id: input.assignee_id, estimate_hours: input.estimate_hours } };
   }
   const { supabase, user } = await requireUser();
+  if (input.assignee_id && (await isCustomerUser())) {
+    const { data: parent } = await supabase.from("tasks").select("project_id").eq("id", parentId).maybeSingle();
+    if (!(await canAssign(parent?.project_id, input.assignee_id))) return { error: tr("Personen är inte med i projektet.") };
+  }
   const { data, error } = await supabase
     .from("tasks")
     .insert({
@@ -833,7 +833,10 @@ export async function deleteTask(taskId: string): Promise<Result> {
   const tr = await getT();
   if (!isSupabaseConfigured) return {};
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.from("tasks").delete().eq("id", taskId).select("id");
+  let del = supabase.from("tasks").delete().eq("id", taskId);
+  // Supportärenden ligger kvar som historik – bara teamet kan ta bort dem
+  if (await isCustomerUser()) del = del.eq("is_support", false);
+  const { data, error } = await del.select("id");
   if (error || !data?.length) return { error: tr("Du har inte behörighet att ta bort det här.") };
   refresh();
   return {};

@@ -5,6 +5,7 @@ import { Palmtree } from "lucide-react";
 import { saveVacationMonth } from "@/lib/actions/settings";
 import { monthNames } from "@/lib/absence";
 import { useLocale, useT } from "@/components/LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 /** Admin: när en ny semesterperiod börjar (nya semesterdagar den 1:a i vald månad). */
 export function VacationPeriodSetting({ month }: { month: number }) {
@@ -15,9 +16,11 @@ export function VacationPeriodSetting({ month }: { month: number }) {
   const [pending, startTransition] = useTransition();
 
   const save = (next: number) => {
+    const before = value;
     setValue(next);
     startTransition(async () => {
-      const res = await saveVacationMonth(next);
+      const res = await safeAction(saveVacationMonth(next));
+      if (res.error) setValue(before);
       setMsg(res.error ? { text: res.error } : { text: tr("Sparat."), ok: true });
     });
   };

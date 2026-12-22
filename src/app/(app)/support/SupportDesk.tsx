@@ -22,6 +22,7 @@ import { dateLocale } from "@/lib/i18n";
 import { dateInTz } from "@/lib/timezone";
 import type { SupportDashboard, SupportTicket, SupportWeek } from "@/lib/data/support";
 import type { Person, Priority, StatusColumn, SupportType } from "@/lib/types";
+import { safeAction } from "@/lib/safeAction";
 
 type View = "all" | "open" | "resolved";
 const DAY = 86400_000;
@@ -576,7 +577,7 @@ function Schedule({
     const next = { ...settings, fallback_user_id: id || null };
     onSettings(next);
     start(async () => {
-      const res = await updateSupportSettings({ fallback_user_id: next.fallback_user_id });
+      const res = await safeAction(updateSupportSettings({ fallback_user_id: next.fallback_user_id }));
       if (res.error) {
         setErr(res.error);
         onSettings(before);
@@ -597,7 +598,7 @@ function Schedule({
       return next;
     });
     start(async () => {
-      const res = await setSupportWeek(week, userId || null);
+      const res = await safeAction(setSupportWeek(week, userId || null));
       if (res.error) {
         setErr(res.error);
         setLocal((m) => {
@@ -708,7 +709,7 @@ function SlaSettings({
     latest.current = sla;
     start(async () => {
       // Bara svarstiderna skickas – inte reservpersonen, som kan ha ändrats under tiden
-      const res = await updateSupportSettings({ sla_hours: sla });
+      const res = await safeAction(updateSupportSettings({ sla_hours: sla }));
       if (res.error) {
         latest.current = { ...latest.current, [key]: before };
         setMsg({ ok: false, text: res.error });

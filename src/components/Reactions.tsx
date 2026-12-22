@@ -6,6 +6,7 @@ import { toggleReaction } from "@/lib/actions/tasks";
 import { REACTION_EMOJIS, type Reaction } from "@/lib/types";
 import { useClickOutside } from "./TaskBits";
 import { useT } from "./LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 /** Reaktioner under en kommentar: de som finns som små piller, plus en knapp för att lägga till. */
 export function Reactions({ comment, onChange, className = "mt-2" }: { comment: { id: string; reactions: Reaction[] }; onChange: (r: Reaction[]) => void; className?: string }) {
@@ -25,7 +26,7 @@ export function Reactions({ comment, onChange, className = "mt-2" }: { comment: 
           .filter((r) => r.count > 0)
       : [...before, { emoji, count: 1, mine: true, names: [] }];
     onChange(next);
-    const res = await toggleReaction(comment.id, emoji, on);
+    const res = await safeAction(toggleReaction(comment.id, emoji, on));
     if (res.error) onChange(before);
   };
 

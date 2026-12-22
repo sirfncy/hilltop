@@ -133,10 +133,11 @@ export async function getAllocationView(today: Date, onlyUserId: string | null =
       peopleQuery,
       // Alla sidor: många personer × veckor × kunder går över 1000 rader
       fetchAll(blocks),
-      supabase.from("tasks").select("id, project_id, title, number, projects(code)").neq("status", "done").order("number", { ascending: false }).limit(1000),
+      // Bara ärenden hos kunder som går att välja i dialogen (inte avslutade eller pausade, inga möten)
+      supabase.from("tasks").select("id, project_id, title, number, projects!inner(code, status)").neq("status", "done").eq("is_event", false).not("projects.status", "in", "(avslutat,pausat)").order("number", { ascending: false }).limit(1000),
     ]);
-  if (peopleError) console.error("getAllocationView profiles:", peopleError.message);
-  if (blockError) console.error("getAllocationView allocations:", blockError.message);
+  if (peopleError) throw new Error(`getAllocationView profiles: ${peopleError.message}`);
+  if (blockError) throw new Error(`getAllocationView allocations: ${blockError.message}`);
 
   const people: AllocationPerson[] = ((peopleRows ?? []) as Person[]).map((p) => ({ ...p, capacity: defaultCapacity }));
 

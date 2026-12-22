@@ -192,7 +192,8 @@ function ShortcutHelp({ customer, onClose }: { customer: boolean; onClose: () =>
     },
     ...(customer
       ? []
-      : [{ title: tr("Gå till"), rows: Object.values(GO_TO).map((g, i) => [["G", Object.keys(GO_TO)[i].toUpperCase()], tr(g.label)] as [string[], string]) }]),
+      : [{ title: tr("Veckoplan"), rows: [[["Shift", "↑/↓"], tr("Kortare eller längre tid (kryssrutan markerad)")]] as [string[], string][] },
+        { title: tr("Gå till"), rows: Object.values(GO_TO).map((g, i) => [["G", Object.keys(GO_TO)[i].toUpperCase()], tr(g.label)] as [string[], string]) }]),
   ];
 
   // Portal till <body>: rutan ska ligga över docken och sidans paneler

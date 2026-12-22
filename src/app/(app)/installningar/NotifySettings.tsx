@@ -1,5 +1,6 @@
 "use client";
 
+import { safeAction } from "@/lib/safeAction";
 import { useState, useTransition } from "react";
 import { saveNotifyPrefs } from "@/lib/actions/users";
 import type { NotificationType } from "@/lib/actions/notifications";
@@ -36,7 +37,7 @@ export function NotifySettings({
     const next = { ...prefs, [key]: !(prefs[key] ?? true) };
     setPrefs(next);
     startTransition(async () => {
-      const res = await saveNotifyPrefs(next);
+      const res = await safeAction(saveNotifyPrefs(next));
       if (res.error) {
         setError(res.error);
         setPrefs(prefs);

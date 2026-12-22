@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from "@/lib/safeFetch";
+
 /**
  * Postmark – mejlutskick. Utan POSTMARK_SERVER_TOKEN och POSTMARK_FROM skickas inget
  * (appen fungerar som vanligt, bara utan mejl).
@@ -10,7 +12,7 @@ export type Mail = { to: string; subject: string; html: string; text: string };
 export async function sendMail(mail: Mail): Promise<boolean> {
   if (!postmarkConfigured) return false;
   try {
-    const res = await fetch("https://api.postmarkapp.com/email", {
+    const res = await fetchWithTimeout("https://api.postmarkapp.com/email", {
       method: "POST",
       headers: {
         Accept: "application/json",

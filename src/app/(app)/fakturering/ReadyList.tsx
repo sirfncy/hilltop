@@ -13,6 +13,7 @@ import { dateLocale } from "@/lib/i18n";
 import { formatHoursBilling, formatMoney, type BillingCustomer } from "@/lib/billing";
 import { createInvoices } from "@/lib/actions/billing";
 import { BillingSettingsPanel, Chip } from "./BillingBits";
+import { safeAction } from "@/lib/safeAction";
 
 /**
  * Steg 1 – Underlag. Kunder med godkänd, debiterbar tid t.o.m. periodens slut. Bocka i kunderna och skapa
@@ -63,7 +64,7 @@ export function ReadyList({
   const create = () =>
     startTransition(async () => {
       setError(null);
-      const res = await createInvoices(chosen.map((c) => c.project_id), month);
+      const res = await safeAction(createInvoices(chosen.map((c) => c.project_id), month));
       if (res.error) {
         setError(res.error);
         return;

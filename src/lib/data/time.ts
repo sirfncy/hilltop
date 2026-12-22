@@ -277,7 +277,11 @@ export async function getPendingTime(sync = true): Promise<PendingTime[]> {
   const supabase = await createClient();
   const auth = await getAuth();
   if (!auth.user) return [];
-  if (sync) await importMeetings(supabase, auth.user.id);
+  // Google får högst drygt en sekund på sig; hinner det inte med kommer mötena med nästa gång sidan öppnas
+  if (sync) {
+    const imported = importMeetings(supabase, auth.user.id).catch((e) => console.error("importMeetings:", e instanceof Error ? e.message : e));
+    await Promise.race([imported, new Promise((r) => setTimeout(r, 1200))]);
+  }
   const { data, error } = await supabase
     .from("time_entries")
     .select("id, date, hours, description, source_key, project_id, task_id, projects(code), tasks(number, title, estimate_hours)")

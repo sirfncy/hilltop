@@ -6,7 +6,7 @@ import { fetchIn } from "@/lib/supabase/fetchAll";
 
 export type MyWorkCard = BoardCard & {
   project_name: string;
-  /** true = ärendet ligger på ett bräde (aktiv sprint / projekt utan sprintar) */
+  /** true = ärendet ligger på ett bräde (startad sprint / löpande kund, utom backloggen) */
   on_board: boolean;
 };
 
@@ -27,25 +27,19 @@ export async function getMyWork(userId: string | null): Promise<{ cards: MyWorkC
   const base = supabase
     .from("tasks")
     .select("*, projects(name, code, work_mode), sprints!tasks_sprint_id_fkey(status), epics(name), task_reads(user_id, seen_at), profiles!tasks_assignee_id_fkey(full_name)");
-  const [{ data: tasks, error }, { data: sprints }] = await Promise.all([
-    (userId ? base.eq("assignee_id", userId) : base.is("assignee_id", null).is("parent_id", null))
-      .neq("status", "done")
-      .eq("is_event", false)
-      .not("project_id", "is", null),
-    supabase.from("sprints").select("project_id").eq("status", "active"),
-  ]);
-  if (error) {
-    console.error("getMyWork:", error.message);
-    return { cards: [], epics: [] };
-  }
+  const { data: tasks, error } = await (userId ? base.eq("assignee_id", userId) : base.is("assignee_id", null).is("parent_id", null))
+    .neq("status", "done")
+    .eq("is_event", false)
+    .not("project_id", "is", null);
+  // Hellre felsidan än en tom lista som ser ut som att inget finns att göra
+  if (error) throw new Error(`getMyWork: ${error.message}`);
   const list = tasks ?? [];
-  const projectsInSprint = new Set((sprints ?? []).map((s) => s.project_id));
   const ids = list.map((t) => t.id);
   const projectIds = [...new Set(list.map((t) => t.project_id as string))];
 
   const [{ data: epicRows }, { data: totals }, { data: subRows }] = await Promise.all([
     projectIds.length ? supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name") : Promise.resolve({ data: [] }),
-    ids.length ? supabase.rpc("task_time_totals", { task_ids: ids }) : Promise.resolve({ data: [] }),
+    fetchIn(ids, (chunk) => supabase.rpc("task_time_totals", { task_ids: chunk }), 500),
     fetchIn(ids, (chunk) => supabase.from("tasks").select("parent_id, status, estimate_hours").in("parent_id", chunk)),
   ]);
   const time = new Map(((totals ?? []) as { task_id: string; hours: number | string }[]).map((r) => [r.task_id, Number(r.hours)]));
@@ -61,14 +55,10 @@ export async function getMyWork(userId: string | null): Promise<{ cards: MyWorkC
   const cards = list.map((t): MyWorkCard => {
     const project = t.projects as unknown as { name: string; code: string | null } | null;
     const sprintStatus = (t.sprints as unknown as { status: string } | null)?.status;
-    // Samma regel som brädet: projekt med aktiv sprint visar bara den sprinten, annars allt utom stängda sprintar
+    // Samma regel som brädet (getBoardView): kunder med sprintar visar bara den startade sprinten
     // Löpande kunder: det som ligger i backloggen är inte på brädet
     const continuous = (t.projects as unknown as { work_mode?: string } | null)?.work_mode === "continuous";
-    const inScope = continuous
-      ? !t.in_backlog && sprintStatus !== "closed"
-      : projectsInSprint.has(t.project_id)
-        ? sprintStatus === "active"
-        : sprintStatus !== "closed";
+    const inScope = continuous ? !t.in_backlog && sprintStatus !== "closed" : sprintStatus === "active";
     return {
       id: t.id,
       key: t.jira_issue_key ?? (project?.code && t.number ? `${project.code}-${t.number}` : null),

@@ -18,18 +18,28 @@ export const metadata = { title: "Användare · Hilltop" };
 export default function Page({ searchParams }: PageProps<"/anvandare">) {
   return (
     <div className="page">
-      <PageHeader
-        title="Användare"
-        actions={
-          <Suspense fallback={null}>
-            <Invite />
-          </Suspense>
-        }
-      />
+      {/* Språket läses ur en cookie, så rubriken måste ligga under Suspense (tom rubrik = samma höjd) */}
+      <Suspense fallback={<PageHeader title={"\u00a0"} />}>
+        <Header />
+      </Suspense>
       <Suspense fallback={<UsersSkeleton />}>
         <Users searchParams={searchParams} />
       </Suspense>
     </div>
+  );
+}
+
+async function Header() {
+  const tr = await getT();
+  return (
+    <PageHeader
+      title={tr("Användare")}
+      actions={
+        <Suspense fallback={null}>
+          <Invite />
+        </Suspense>
+      }
+    />
   );
 }
 

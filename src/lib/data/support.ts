@@ -51,7 +51,7 @@ async function toTickets(rows: Row[]): Promise<SupportTicket[]> {
   const supabase = await createClient();
   const ids = rows.map((r) => r.id);
   const [{ data: totals }, { data: commentRows }, { data: labelRows }, { data: triageRows }] = await Promise.all([
-    supabase.rpc("task_time_totals", { task_ids: ids }),
+    fetchIn(ids, (chunk) => supabase.rpc("task_time_totals", { task_ids: chunk }), 500),
     fetchIn(ids, (chunk) => supabase.from("task_comments").select("task_id").in("task_id", chunk)),
     // Hela teamet hanterar support – även den som inte är med i kundens projekt ska se kundens namn och nyckel
     supabase.rpc("support_project_labels"),
@@ -129,7 +129,8 @@ export async function getSupportDashboard(todayISO: string): Promise<SupportDash
     supabase.from("profiles").select("id, full_name, email, avatar_url, user_type").eq("active", true).neq("user_type", "kund").order("full_name"),
     supabase.from("epics").select("id, project_id, name, color").order("name"),
   ]);
-  if (ticketRes.error) console.error("getSupportDashboard:", ticketRes.error.message);
+  // En tom kö ska betyda att inget väntar, inte att databasen svarade fel
+  if (ticketRes.error) throw new Error(`getSupportDashboard: ${ticketRes.error.message}`);
 
   return {
     tickets: await toTickets((ticketRes.data ?? []) as Row[]),
@@ -158,7 +159,7 @@ export async function getCustomerSupport(projectId: string): Promise<{ tickets: 
       .limit(200),
     supabase.from("support_settings").select("sla_hours, fallback_user_id").maybeSingle(),
   ]);
-  if (ticketRes.error) console.error("getCustomerSupport:", ticketRes.error.message);
+  if (ticketRes.error) throw new Error(`getCustomerSupport: ${ticketRes.error.message}`);
   return { tickets: await toTickets((ticketRes.data ?? []) as Row[]), settings: readSettings(settingsRes.data) };
 }
 

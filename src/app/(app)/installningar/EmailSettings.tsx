@@ -1,5 +1,6 @@
 "use client";
 
+import { safeAction } from "@/lib/safeAction";
 import { useState, useTransition } from "react";
 import { saveEmailPrefs } from "@/lib/actions/users";
 import type { NotificationType } from "@/lib/actions/notifications";
@@ -44,7 +45,7 @@ export function EmailSettings({ enabled: initialEnabled, types: initialTypes, lo
     setEnabled(nextEnabled);
     setTypes(nextTypes);
     startTransition(async () => {
-      const res = await saveEmailPrefs(nextEnabled, nextTypes);
+      const res = await safeAction(saveEmailPrefs(nextEnabled, nextTypes));
       if (res.error) {
         setError(res.error);
         setEnabled(prev.enabled);

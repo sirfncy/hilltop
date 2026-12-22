@@ -1,5 +1,6 @@
 "use client";
 
+import { safeAction } from "@/lib/safeAction";
 import { Segmented } from "@/components/Segmented";
 import { useState, useTransition } from "react";
 import { setLocale } from "@/lib/actions/locale";
@@ -23,7 +24,7 @@ export function LanguageSettings({ locale }: { locale: Locale }) {
           start(async () => {
             // Engelska: hämta ordlistan först, så att sidan byter språk direkt när den laddas om
             if (key === "en") await loadEnglish();
-            await setLocale(key);
+            await safeAction(setLocale(key));
           });
         }}
       />

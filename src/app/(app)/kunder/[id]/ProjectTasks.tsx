@@ -23,6 +23,7 @@ import type { BoardCard, Epic, Person, Sprint } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { NewTask } from "./NewTask";
 import { SprintReportDialog } from "@/components/SprintReport";
+import { safeAction } from "@/lib/safeAction";
 
 const BACKLOG = "backlog";
 const CLOSED = "closed";
@@ -147,12 +148,12 @@ export function ProjectTasks({
     );
     startTransition(async () => {
       const [order, sprint] = await Promise.all([
-        reorderTasks(projectId, changes),
+        safeAction(reorderTasks(projectId, changes)),
         !sprintChanged
           ? Promise.resolve({})
           : usesSprints
-            ? setTaskSprint(projectId, card.id, newSprint)
-            : setTaskBacklog(projectId, card.id, section.key !== BOARD),
+            ? safeAction(setTaskSprint(projectId, card.id, newSprint))
+            : safeAction(setTaskBacklog(projectId, card.id, section.key !== BOARD)),
       ]);
       const err = order.error ?? (sprint as { error?: string }).error;
       if (err) {
@@ -249,7 +250,7 @@ export function ProjectTasks({
             disabled={pending}
             onCreate={() =>
               startTransition(async () => {
-                const res = await planNextSprint(projectId, `Sprint ${sprintCount + 1}`, null);
+                const res = await safeAction(planNextSprint(projectId, `Sprint ${sprintCount + 1}`, null));
                 setError(res.error ?? null);
               })
             }
@@ -286,7 +287,7 @@ export function ProjectTasks({
                 projectId={projectId}
                 onDelete={() =>
                   startTransition(async () => {
-                    const res = await deletePlannedSprint(projectId, section.key);
+                    const res = await safeAction(deletePlannedSprint(projectId, section.key));
                     setError(res.error ?? null);
                   })
                 }
@@ -464,7 +465,7 @@ function SprintName({ sprint, total }: { sprint: Sprint; total: number }) {
     setEditing(false);
     const next = name.trim();
     if (!next || next === sprint.name) return setName(sprint.name);
-    const res = await updatePlannedSprint(sprint.id, { name: next });
+    const res = await safeAction(updatePlannedSprint(sprint.id, { name: next }));
     if (res.error) {
       setError(res.error);
       return setName(sprint.name);

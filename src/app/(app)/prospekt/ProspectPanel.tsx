@@ -34,6 +34,8 @@ import {
 } from "@/lib/prospects";
 import type { Person } from "@/lib/types";
 import { StatusPicker, useDayLabel } from "./ProspectBits";
+import { safeAction } from "@/lib/safeAction";
+import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 
 const field = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-primary";
 
@@ -48,7 +50,7 @@ export function ProspectPanel({
   isAdmin,
   today,
   startConverting,
-  onPatch,
+  onPatch: onPatchProp,
   onStatus,
   onLocal,
   onDeleted,
@@ -61,9 +63,10 @@ export function ProspectPanel({
   today: string;
   /** Öppna med "Gör till kund" framme (efter att kortet dragits till Vunnen) */
   startConverting: boolean;
-  onPatch: (change: ProspectPatch) => Promise<void>;
-  /** Byter status; klart när flytten är sparad */
-  onStatus: (status: ProspectStatus) => Promise<void>;
+  /** Svarar med felmeddelandet om det inte gick (prospektet är då återställt) */
+  onPatch: (change: ProspectPatch) => Promise<string | undefined>;
+  /** Byter status; klart när flytten är sparad. Svarar som onPatch */
+  onStatus: (status: ProspectStatus) => Promise<string | undefined>;
   /** Uppdaterar kortet på tavlan utan att spara (det är redan sparat) */
   onLocal: (change: Partial<Prospect>) => void;
   onDeleted: () => void;
@@ -73,12 +76,20 @@ export function ProspectPanel({
   const { close: onClose, closing } = useSlideoverClose(onCloseProp);
   const [activities, setActivities] = useState<ProspectActivity[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Visas i panelen: tavlans eget felmeddelande ligger bakom den
+  const [error, setError] = useState<string | null>(null);
   const demo = !isSupabaseConfigured;
+
+  const onPatch = async (change: ProspectPatch) => {
+    const failed = await onPatchProp(change);
+    setError(failed ?? null);
+    return failed;
+  };
 
   async function reload() {
     forgetActivities(p.id);
-    const res = await activitiesFor(p.id);
-    if (res.activities) setActivities(res.activities);
+    const res = await activitiesFor(p.id).catch(() => null);
+    if (res?.activities) setActivities(res.activities);
     else setLoadFailed(true);
   }
   useEffect(() => {
@@ -104,7 +115,9 @@ export function ProspectPanel({
 
   async function changeStatus(status: ProspectStatus) {
     const from = p.status;
-    await onStatus(status);
+    const failed = await onStatus(status);
+    setError(failed ?? null);
+    if (failed) return;
     if (demo) localLine({ kind: "status", body: "", old_value: from, new_value: status });
     else await reload();
   }
@@ -119,6 +132,11 @@ export function ProspectPanel({
           <X size={18} />
         </button>
       </header>
+      {error && (
+        <Notice tone="error" className="mx-4 mt-3 sm:mx-6">
+          {error}
+        </Notice>
+      )}
 
       <div className="flex max-h-full min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         {/* Vänster: namn, nästa steg, kontakter, beskrivning och aktivitet */}
@@ -145,7 +163,7 @@ export function ProspectPanel({
             <h3 className="text-sm font-medium text-ink">{tr("Aktivitet")}</h3>
             <Composer
               onSave={async (kind, body) => {
-                const res = await addActivity(p.id, kind, body);
+                const res = await safeAction(addActivity(p.id, kind, body));
                 if (res.error) return res.error;
                 onLocal({ last_activity_at: new Date().toISOString() });
                 if (demo) localLine({ kind, body: body.trim(), old_value: null, new_value: null });
@@ -168,7 +186,8 @@ export function ProspectPanel({
                 onDelete={async (id) => {
                   const before = activities;
                   setActivities((cur) => cur?.filter((a) => a.id !== id) ?? null);
-                  const res = await deleteActivity(id);
+                  const res = await safeAction(deleteActivity(id));
+                  setError(res.error ?? null);
                   if (res.error) setActivities(before);
                 }}
               />
@@ -248,14 +267,22 @@ function CopyLink({ id }: { id: string }) {
   );
 }
 
-function EditableName({ value, onSave }: { value: string; onSave: (v: string) => Promise<void> }) {
+function EditableName({ value, onSave }: { value: string; onSave: (v: string) => Promise<unknown> }) {
   const tr = useT();
   const [text, setText] = useState(value);
+  const [editing, setEditing] = useState(false);
+  // Ändrat av någon annan medan panelen är öppen: visa det nya (annars sparas din gamla kopia över)
+  const [seen, setSeen] = useState(value);
+  if (seen !== value && !editing) {
+    setSeen(value);
+    setText(value);
+  }
   return (
     <textarea
       value={text}
       rows={1}
       aria-label={tr("Företagets namn")}
+      onFocus={() => setEditing(true)}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
@@ -264,6 +291,7 @@ function EditableName({ value, onSave }: { value: string; onSave: (v: string) =>
         }
       }}
       onBlur={() => {
+        setEditing(false);
         const t = text.trim();
         if (!t) return setText(value);
         if (t !== value) onSave(t);
@@ -283,19 +311,28 @@ function AutoText({
   singleLine = false,
 }: {
   value: string;
-  onSave: (v: string | null) => Promise<void> | void;
+  /** Svarar med felmeddelandet om det inte gick */
+  onSave: (v: string | null) => Promise<string | undefined>;
   label: string;
   placeholder: string;
   className: string;
   singleLine?: boolean;
 }) {
   const [text, setText] = useState(value);
+  const [editing, setEditing] = useState(false);
+  // Samma som för namnet: en kollegas ändring visas så länge du inte skriver
+  const [seen, setSeen] = useState(value);
+  if (seen !== value && !editing) {
+    setSeen(value);
+    setText(value);
+  }
   return (
     <textarea
       value={text}
       rows={1}
       aria-label={label}
       placeholder={placeholder}
+      onFocus={() => setEditing(true)}
       onChange={(e) => setText(singleLine ? e.target.value.replace(/\n/g, " ") : e.target.value)}
       onKeyDown={(e) => {
         if (singleLine && e.key === "Enter") {
@@ -303,9 +340,12 @@ function AutoText({
           e.currentTarget.blur();
         }
       }}
-      onBlur={() => {
+      onBlur={async () => {
+        setEditing(false);
         const t = text.trim();
-        if (t !== value.trim()) onSave(t || null);
+        if (t === value.trim()) return;
+        // Gick det inte att spara läggs texten tillbaka, så att den inte behöver skrivas om
+        if (await onSave(t || null)) setText((cur) => (cur === value ? text : cur));
       }}
       className={`field-sizing-content placeholder:text-muted ${className}`}
     />
@@ -313,7 +353,7 @@ function AutoText({
 }
 
 /** Nästa steg och när: det viktigaste i ett prospekt, så det ligger högst upp. */
-function NextStep({ prospect: p, today, onPatch }: { prospect: Prospect; today: string; onPatch: (c: ProspectPatch) => Promise<void> }) {
+function NextStep({ prospect: p, today, onPatch }: { prospect: Prospect; today: string; onPatch: (c: ProspectPatch) => Promise<string | undefined> }) {
   const tr = useT();
   const label = useDayLabel();
   const overdue = p.follow_up_on != null && p.follow_up_on < today;
@@ -343,11 +383,11 @@ function NextStep({ prospect: p, today, onPatch }: { prospect: Prospect; today: 
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[23px] text-xs">
         <span className="text-muted">{tr("Följ upp")}</span>
-        <input
-          type="date"
-          value={p.follow_up_on ?? ""}
-          onChange={(e) => onPatch({ follow_up_on: e.target.value || null })}
-          aria-label={tr("Följ upp")}
+        <DateInput
+          key={p.follow_up_on ?? "none"}
+          value={p.follow_up_on}
+          onSave={(follow_up_on) => onPatch({ follow_up_on })}
+          label={tr("Följ upp")}
           className={`h-7 rounded-md border border-transparent bg-transparent px-1 text-xs outline-none hover:border-line focus:border-primary ${
             p.follow_up_on ? (overdue ? "text-alert" : "text-ink") : "text-muted"
           }`}
@@ -377,6 +417,44 @@ function NextStep({ prospect: p, today, onPatch }: { prospect: Prospect; today: 
   );
 }
 
+/** Datumfält: ett val i kalendern sparas direkt, det man skriver först när man lämnar fältet eller trycker Enter. */
+function DateInput({ value, onSave, label, className }: { value: string | null; onSave: (d: string | null) => void; label: string; className: string }) {
+  const [draft, setDraft] = useState(value ?? "");
+  const typing = useRef(false);
+  return (
+    <input
+      type="date"
+      value={draft}
+      aria-label={label}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        else if (e.key === "Escape" && typing.current) {
+          e.preventDefault(); // avbryter bara det skrivna, panelen står kvar
+          e.stopPropagation();
+          typing.current = false;
+          e.currentTarget.value = value ?? "";
+          setDraft(value ?? "");
+        } else if (e.key !== "Tab") typing.current = true;
+      }}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (!typing.current && e.target.value !== (value ?? "")) onSave(e.target.value || null);
+      }}
+      onBlur={(e) => {
+        if (!typing.current) return;
+        typing.current = false;
+        // Halvskrivet datum: tillbaka till det som gällde
+        if (e.target.validity.badInput || (draft && draft < "1900")) {
+          e.target.value = value ?? "";
+          return setDraft(value ?? "");
+        }
+        if (draft !== (value ?? "")) onSave(draft || null);
+      }}
+      className={className}
+    />
+  );
+}
+
 // ---------- Kontakter ----------
 
 type Draft = { id?: string; name: string; title: string; email: string; phone: string };
@@ -388,7 +466,7 @@ function Contacts({ prospect: p, onLocal }: { prospect: Prospect; onLocal: (chan
   const list = p.contacts;
 
   async function save(d: Draft): Promise<string | void> {
-    const res = await saveContact(p.id, { id: d.id, name: d.name, title: d.title || null, email: d.email || null, phone: d.phone || null }, list.length);
+    const res = await safeAction(saveContact(p.id, { id: d.id, name: d.name, title: d.title || null, email: d.email || null, phone: d.phone || null }, list.length));
     if (res.error || !res.id) return res.error ?? tr("Kontakten kunde inte sparas.");
     const saved: ProspectContact = { id: res.id, name: d.name.trim(), title: d.title.trim() || null, email: d.email.trim() || null, phone: d.phone.trim() || null };
     onLocal({ contacts: d.id ? list.map((c) => (c.id === d.id ? saved : c)) : [...list, saved] });
@@ -450,7 +528,7 @@ function Contacts({ prospect: p, onLocal }: { prospect: Prospect; onLocal: (chan
                   type="button"
                   onClick={async () => {
                     onLocal({ contacts: list.filter((x) => x.id !== c.id) });
-                    const res = await deleteContact(p.id, c.id);
+                    const res = await safeAction(deleteContact(p.id, c.id));
                     if (res.error) onLocal({ contacts: list });
                   }}
                   aria-label={tr("Ta bort {name}", { name: c.name || c.email || "" })}
@@ -531,8 +609,8 @@ function Composer({ onSave }: { onSave: (kind: ActivityKind, body: string) => Pr
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const input = useRef<HTMLTextAreaElement>(null);
-  const submit = () =>
-    body.trim() &&
+  const submit = () => {
+    if (pending || !body.trim()) return;
     startTransition(async () => {
       const err = await onSave(kind, body);
       if (err) return setError(err);
@@ -540,6 +618,7 @@ function Composer({ onSave }: { onSave: (kind: ActivityKind, body: string) => Pr
       setError(null);
       setKind("anteckning");
     });
+  };
   return (
     <form
       className="mt-3 rounded-xl border border-line bg-surface p-3 focus-within:border-primary"
@@ -728,7 +807,7 @@ function Convert({
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const res = await convertProspect(p.id, { name, code });
+          const res = await safeAction(convertProspect(p.id, { name, code }));
           if (res.error && !res.projectId) return setError(res.error);
           setError(res.error ?? null);
           setDone(true);
@@ -770,7 +849,7 @@ function Convert({
   );
 }
 
-function ValueInput({ value, onSave }: { value: number | null; onSave: (v: number | null) => Promise<void> }) {
+function ValueInput({ value, onSave }: { value: number | null; onSave: (v: number | null) => Promise<unknown> }) {
   const locale = dateLocale(useLocale());
   const show = (v: number | null) => (v == null ? "" : Math.round(v).toLocaleString(locale));
   const [text, setText] = useState(show(value));
@@ -796,7 +875,7 @@ function ValueInput({ value, onSave }: { value: number | null; onSave: (v: numbe
   );
 }
 
-function WebsiteInput({ value, onSave }: { value: string | null; onSave: (v: string | null) => Promise<void> }) {
+function WebsiteInput({ value, onSave }: { value: string | null; onSave: (v: string | null) => Promise<unknown> }) {
   const tr = useT();
   const [text, setText] = useState(value ?? "");
   return (
@@ -836,22 +915,25 @@ function DeleteProspect({ id, onDeleted }: { id: string; onDeleted: () => void }
   const tr = useT();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const { asking, confirm } = useConfirmClick();
   return (
     <div className="mt-10 border-t border-line pt-4">
       <button
         type="button"
         disabled={pending}
         onClick={() =>
-          startTransition(async () => {
-            const res = await deleteProspect(id);
-            if (res.error) return setError(res.error);
-            onDeleted();
-          })
+          confirm(id, () =>
+            startTransition(async () => {
+              const res = await safeAction(deleteProspect(id));
+              if (res.error) return setError(res.error);
+              onDeleted();
+            }),
+          )
         }
-        className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-subtle hover:text-alert"
+        className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-subtle hover:text-alert ${asking ? "text-alert" : "text-muted"}`}
       >
         <Trash2 size={13} aria-hidden />
-        {tr("Ta bort prospekt")}
+        {asking ? tr("Klicka igen för att ta bort") : tr("Ta bort prospekt")}
       </button>
       {error && <p className="mt-2 text-xs text-alert">{error}</p>}
     </div>

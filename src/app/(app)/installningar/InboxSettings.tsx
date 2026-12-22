@@ -1,5 +1,6 @@
 "use client";
 
+import { safeAction } from "@/lib/safeAction";
 import { useState, useTransition } from "react";
 import { saveInboxPrefs } from "@/lib/actions/inbox";
 import { Notice } from "@/components/Notice";
@@ -26,7 +27,7 @@ export function InboxSettings({ off: initial, locale = "sv" }: { off: string[]; 
     if (!next.delete(key)) next.add(key);
     setOff(next);
     startTransition(async () => {
-      const res = await saveInboxPrefs([...next]);
+      const res = await safeAction(saveInboxPrefs([...next]));
       if (res.error) {
         setError(res.error);
         setOff(prev);

@@ -18,6 +18,7 @@ import { Notice } from "@/components/Notice";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale } from "@/lib/i18n";
 import { holidayName } from "@/lib/holidays";
+import { safeAction } from "@/lib/safeAction";
 
 /** Snabbt = skriv allt på en rad, Manuellt = de vanliga fälten. Det senaste valet sparas i webbläsaren. */
 type Mode = "quick" | "manual";
@@ -237,7 +238,7 @@ export function TimeEntryPanel({
     if (!taskId && !comment.trim()) return fail(tr("Fyll i antingen ärende eller kommentar."));
     const input = { date, projectId, taskId: taskId || null, subprojectId: subprojectId || null, hours, comment, workTypeId: workTypeId || null };
     startTransition(async () => {
-      const res = editing ? await updateTimeEntry(editing.id, input) : await createTimeEntry(input);
+      const res = editing ? await safeAction(updateTimeEntry(editing.id, input)) : await safeAction(createTimeEntry(input));
       if (res.error) return setError(res.error);
       notifyTimeSaved(date);
       onSaved?.();
@@ -248,7 +249,7 @@ export function TimeEntryPanel({
   const remove = () =>
     startTransition(async () => {
       if (!editing) return;
-      const res = await deleteTimeEntry(editing.id);
+      const res = await safeAction(deleteTimeEntry(editing.id));
       if (res.error) return setError(res.error);
       notifyTimeSaved(date); // menyraden och veckomålet ska veta om att tid försvann
       if (box) return box.onRemoved?.();
@@ -648,7 +649,7 @@ export function TimeEntryPanel({
         <label className="block">
           <span className="block text-xs text-ink-2">{tr("Tid")}</span>
           <span className="mt-1 block">
-            <HoursField value={time} onChange={setTime} inputRef={hoursInput} required requireQuarters />
+            <HoursField value={time} onChange={(v) => (setTime(v), pin("time"))} inputRef={hoursInput} required requireQuarters />
           </span>
         </label>
 

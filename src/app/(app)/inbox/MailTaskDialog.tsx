@@ -7,6 +7,7 @@ import type { InboxData, InboxItem } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { zonedToUtc } from "@/lib/timezone";
 import { t, type Locale } from "@/lib/i18n";
+import { safeAction } from "@/lib/safeAction";
 
 type Mail = Extract<InboxItem, { kind: "mail" }>;
 
@@ -63,13 +64,13 @@ export function MailTaskDialog({
           const f = new FormData(e.currentTarget);
           const projectId = (f.get("project") as string) || null;
           startTransition(async () => {
-            const res = await createTaskFromMail({
+            const res = await safeAction(createTaskFromMail({
               messageId: mail.id.replace(/^mail-/, ""),
               title: String(f.get("title") ?? ""),
               projectId,
               assigneeId: plan ? null : data.me,
               plan: plan ? { date, start_at: zonedToUtc(date, start, tz), end_at: zonedToUtc(date, end, tz) } : undefined,
-            });
+            }));
             if (res.error) return setError(t(locale, res.error));
             onDone(plan ? t(locale, "Mejlet ligger nu i veckoplanen.") : t(locale, "Ärendet är skapat."), plan ? "/veckoplan" : "/braden");
             dialog.current?.close();

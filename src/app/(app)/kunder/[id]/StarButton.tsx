@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Star } from "lucide-react";
 import { setProjectStar } from "../actions";
 import { clearStarOverride, setStarOverride } from "@/lib/starStore";
+import { safeAction } from "@/lib/safeAction";
 
 /** Stjärna efter projektnamnet: markerade projekt hamnar i sidomenyn under Projekt. */
 export function StarButton({ projectId, name, starred: initial }: { projectId: string; name: string; starred: boolean }) {
@@ -25,7 +26,7 @@ export function StarButton({ projectId, name, starred: initial }: { projectId: s
           setStarred(next);
           setStarOverride(projectId, name, next); // sidomenyn uppdateras direkt
           startTransition(async () => {
-            const res = await setProjectStar(projectId, next);
+            const res = await safeAction(setProjectStar(projectId, next));
             if (res.error) {
               setStarred(!next);
               clearStarOverride(projectId);

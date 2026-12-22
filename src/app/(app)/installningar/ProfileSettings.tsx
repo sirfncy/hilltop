@@ -1,5 +1,6 @@
 "use client";
 
+import { safeAction } from "@/lib/safeAction";
 import { useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { AvatarUpload } from "@/components/AvatarUpload";
@@ -41,10 +42,17 @@ export function ProfileSettings({
   const [role, setRole] = useState<WorkRole>(workRole ?? WORK_ROLES[0]);
   const [rSaved, setRSaved] = useState(false);
   const [rPending, rStart] = useTransition();
+  const [rError, setRError] = useState<string | null>(null);
   const saveWorkRole = (next: WorkRole) => {
+    const before = role;
     setRole(next);
+    setRError(null);
     rStart(async () => {
-      await setMyWorkRole(next);
+      const res = await safeAction(setMyWorkRole(next));
+      if (res.error) {
+        setRole(before);
+        return setRError(t(locale, res.error));
+      }
       setRSaved(true);
       setTimeout(() => setRSaved(false), 2000);
     });
@@ -56,7 +64,7 @@ export function ProfileSettings({
     e.preventDefault();
     setBError(null);
     bStart(async () => {
-      const res = await setMyBirthday(month ? Number(month) : null, day ? Number(day) : null);
+      const res = await safeAction(setMyBirthday(month ? Number(month) : null, day ? Number(day) : null));
       if (res.error) return setBError(t(locale, res.error));
       setBSaved(true);
       setTimeout(() => setBSaved(false), 2000);
@@ -68,7 +76,7 @@ export function ProfileSettings({
     e.preventDefault();
     setError(null);
     start(async () => {
-      const res = await setMyName(value);
+      const res = await safeAction(setMyName(value));
       if (res.error) return setError(res.error);
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
@@ -185,6 +193,9 @@ export function ProfileSettings({
               </span>
             )}
           </div>
+          {rError && (
+            <Notice tone="error" className="mt-2">{rError}</Notice>
+          )}
         </>
       )}
     </section>

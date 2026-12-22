@@ -7,10 +7,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { claudeWithTools, type ClaudeMessage } from "@/lib/ai/claude";
 import { mondayOf } from "@/lib/support";
-import { shiftISODate } from "@/lib/timezone";
+import { dateInTz, dayRangeUtc, shiftISODate } from "@/lib/timezone";
+import { getTimeZone } from "@/lib/timezone-server";
+import { fetchAll } from "@/lib/supabase/fetchAll";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
-type Ctx = { db: Db; userId: string; today: string };
+type Ctx = { db: Db; userId: string; today: string; tz: string };
+type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
 type Args = Record<string, unknown>;
 
 const STATUS: Record<string, string> = { inbox: "Inkorg", todo: "Att göra", in_progress: "Pågår", done: "Klart" };
@@ -18,16 +21,22 @@ const PRIORITY: Record<string, string> = { high: "hög", medium: "normal", low: 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 100) : undefined);
-const date = (v: unknown) => (typeof v === "string" && DATE.test(v) ? v : undefined);
+/** Bara riktiga datum: 2026-02-31 och 2026-13-01 räknas inte */
+const date = (v: unknown) => {
+  if (typeof v !== "string" || !DATE.test(v)) return undefined;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v ? v : undefined;
+};
 /** Söktext till ilike: %, _ och \ ska matcha sig själva */
-const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+const like = (s: string) => `%${escapeLike(s)}%`;
 const fmt = (h: number) => String(Math.round(h * 100) / 100).replace(".", ",");
 
 /** Projekt som matchar namn eller nyckel (bara de personen ser). */
 async function projectIds(ctx: Ctx, name: string) {
   const [byName, byCode] = await Promise.all([
     ctx.db.from("projects").select("id").ilike("name", like(name)).limit(20),
-    ctx.db.from("projects").select("id").ilike("code", name).limit(5),
+    ctx.db.from("projects").select("id").ilike("code", escapeLike(name)).limit(5),
   ]);
   return [...new Set([...(byName.data ?? []), ...(byCode.data ?? [])].map((p) => p.id as string))];
 }
@@ -137,8 +146,8 @@ async function searchTasks(ctx: Ctx, a: Args): Promise<string> {
   if (a.forsenade === true) q = q.neq("status", "done").lt("due_date", ctx.today);
   if (date(a.deadline_fran)) q = q.gte("due_date", date(a.deadline_fran)!);
   if (date(a.deadline_till)) q = q.lte("due_date", date(a.deadline_till)!);
-  if (date(a.klart_fran)) q = q.gte("completed_at", `${date(a.klart_fran)}T00:00:00Z`);
-  if (date(a.klart_till)) q = q.lte("completed_at", `${date(a.klart_till)}T23:59:59Z`);
+  if (date(a.klart_fran)) q = q.gte("completed_at", dayRangeUtc(date(a.klart_fran)!, ctx.tz).from);
+  if (date(a.klart_till)) q = q.lt("completed_at", dayRangeUtc(date(a.klart_till)!, ctx.tz).to);
   if (typeof a.support === "boolean") q = q.eq("is_support", a.support);
 
   const { data, error } = await q.order("due_date", { ascending: true, nullsFirst: false }).order("updated_at", { ascending: false }).limit(40);
@@ -156,7 +165,7 @@ async function searchTasks(ctx: Ctx, a: Args): Promise<string> {
       p?.name ?? "",
       t.due_date ? `deadline ${t.due_date}` : "",
       t.estimate_hours != null ? `estimat ${fmt(Number(t.estimate_hours))} h` : "",
-      t.completed_at ? `klart ${String(t.completed_at).slice(0, 10)}` : "",
+      t.completed_at ? `klart ${dateInTz(t.completed_at as string, ctx.tz)}` : "",
       t.is_support ? "support" : "",
       `länk /kunder/${t.project_id}?arende=${t.id}`,
     ]
@@ -174,9 +183,12 @@ async function listProjects(ctx: Ctx, a: Args): Promise<string> {
   if (error) return "Projekten kunde inte hämtas.";
   if (!data?.length) return "Inga projekt.";
   const ids = data.map((p) => p.id as string);
-  const { data: open } = await ctx.db.from("tasks").select("project_id").in("project_id", ids).neq("status", "done").is("parent_id", null).eq("is_event", false);
+  const { data: open, error: openError } = await fetchAll<{ project_id: string }>((from, to) =>
+    ctx.db.from("tasks").select("project_id").in("project_id", ids).neq("status", "done").is("parent_id", null).eq("is_event", false).order("id").range(from, to),
+  );
+  if (openError) return "Projekten kunde inte hämtas.";
   const count = new Map<string, number>();
-  for (const t of open ?? []) count.set(t.project_id as string, (count.get(t.project_id as string) ?? 0) + 1);
+  for (const t of open) count.set(t.project_id, (count.get(t.project_id) ?? 0) + 1);
   return data.map((p) => `${p.name}${p.code ? ` (${p.code})` : ""} · ${p.status} · ${count.get(p.id) ?? 0} öppna ärenden · länk /kunder/${p.id}`).join("\n");
 }
 
@@ -191,28 +203,40 @@ async function timeSummary(ctx: Ctx, a: Args): Promise<string> {
   const to = date(a.till);
   if (!from || !to || from > to) return "Ange fran och till som YYYY-MM-DD.";
   if (to > shiftISODate(from, 400)) return "Perioden får vara högst drygt ett år.";
-  let q = ctx.db
-    .from("time_entries")
-    .select("date, hours, user_id, project_id, task_id, profiles!time_entries_user_id_fkey(full_name), projects(name), tasks(number, title, projects(code))")
-    .neq("status", "dismissed")
-    .gte("date", from)
-    .lte("date", to)
-    .limit(5000);
+  let users: string[] | null = null;
+  let projects: string[] | null = null;
   const person = str(a.person);
   if (person) {
     const ids = await personIds(ctx, person);
     if (!ids.length) return `Hittade ingen som heter "${person}".`;
-    q = q.in("user_id", ids);
+    users = ids;
   }
   const project = str(a.projekt);
   if (project) {
     const ids = await projectIds(ctx, project);
     if (!ids.length) return `Hittade inget projekt som heter "${project}".`;
-    q = q.in("project_id", ids);
+    projects = ids;
   }
-  const { data, error } = await q;
+  // Alla sidor: annars kapas svaret vid 1000 rader och summorna blir för låga
+  type Entry = {
+    hours: number | string;
+    profiles: { full_name: string | null } | null;
+    projects: { name: string } | null;
+    tasks: { number: number | null; title: string; projects: { code: string | null } | null } | null;
+  };
+  const { data, error } = await fetchAll<Entry>((start, end) => {
+    let q = ctx.db
+      .from("time_entries")
+      .select("hours, profiles!time_entries_user_id_fkey(full_name), projects(name), tasks(number, title, projects(code))")
+      .neq("status", "dismissed")
+      .gte("date", from)
+      .lte("date", to);
+    if (users) q = q.in("user_id", users);
+    if (projects) q = q.in("project_id", projects);
+    return q.order("id").range(start, end) as unknown as Page<Entry>;
+  });
   if (error) return "Tiden kunde inte hämtas.";
-  if (!data?.length) return `Ingen tid som du får se mellan ${from} och ${to}.`;
+  if (!data.length) return `Ingen tid som du får se mellan ${from} och ${to}.`;
   const add = (m: Map<string, number>, k: string, h: number) => m.set(k, (m.get(k) ?? 0) + h);
   const byPerson = new Map<string, number>();
   const byProject = new Map<string, number>();
@@ -221,9 +245,9 @@ async function timeSummary(ctx: Ctx, a: Args): Promise<string> {
   for (const e of data) {
     const h = Number(e.hours);
     total += h;
-    add(byPerson, (e.profiles as unknown as { full_name: string | null } | null)?.full_name ?? "Okänd", h);
-    add(byProject, (e.projects as unknown as { name: string } | null)?.name ?? "Utan projekt", h);
-    const t = e.tasks as unknown as { number: number | null; title: string; projects: { code: string | null } | null } | null;
+    add(byPerson, e.profiles?.full_name ?? "Okänd", h);
+    add(byProject, e.projects?.name ?? "Utan projekt", h);
+    const t = e.tasks;
     if (t) add(byTask, `${t.projects?.code && t.number ? `${t.projects.code}-${t.number} ` : ""}${t.title}`, h);
   }
   const list = (m: Map<string, number>, max: number) =>
@@ -279,7 +303,7 @@ export type AskTurn = { q: string; a: string };
 
 /** Svarar på en fråga. history = tidigare frågor och svar i samma ruta (för följdfrågor). */
 export async function answerQuestion(db: Db, userId: string, today: string, question: string, history: AskTurn[]): Promise<string | null> {
-  const ctx: Ctx = { db, userId, today };
+  const ctx: Ctx = { db, userId, today, tz: await getTimeZone() };
   const weekday = new Date(`${today}T12:00:00Z`).toLocaleDateString("sv-SE", { weekday: "long", timeZone: "UTC" });
   const messages: ClaudeMessage[] = [];
   for (const turn of history.slice(-4)) {

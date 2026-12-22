@@ -36,7 +36,9 @@ export async function GET(request: NextRequest) {
   }
 
   const refreshToken = data.session?.provider_refresh_token;
-  if (refreshToken) {
+  // Kalender och mejl används bara av teamet: en kunds Google-nyckel sparas aldrig
+  const { data: profile } = refreshToken ? await supabase.from("profiles").select("user_type").eq("id", user.id).maybeSingle() : { data: null };
+  if (refreshToken && profile && profile.user_type !== "kund") {
     // Går kopplingen inte att spara (t.ex. saknad krypteringsnyckel) ska inloggningen ändå gå igenom
     try {
       const { error: connError } = await supabase.from("google_connections").upsert({

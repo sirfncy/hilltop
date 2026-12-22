@@ -11,6 +11,7 @@ import { dragSpan, packLanes, spreadHours, weekAt, type AllocationGroup } from "
 import type { AllocationItem, AllocationPerson, AllocationView, AllocationWeek } from "@/lib/data/allocation";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 /** 7.25 → "7,3", 8 → "8" */
 const num = (h: number) => String(Math.round(h * 10) / 10).replace(".", ",");
@@ -168,6 +169,7 @@ export function AllocationGrid({ view, isAdmin, canManage = isAdmin }: { view: A
             setOpen(null);
           }}
           onClose={() => setOpen(null)}
+          onError={setError}
         />
       )}
 
@@ -293,7 +295,7 @@ function BlockLanes({
       onError(null);
       startTransition(async () => {
         setSaved({ key: g.key, span });
-        const res = await moveBlock(g.anchorId, weeks[span.first].start);
+        const res = await safeAction(moveBlock(g.anchorId, weeks[span.first].start));
         if (res.error) onError(res.error);
       });
       return;
@@ -302,7 +304,7 @@ function BlockLanes({
     onError(null);
     startTransition(async () => {
       setSaved({ key: g.key, span });
-      const res = await resizeBlock(g.anchorId, weeks[span.first].start, weeks[span.last].start);
+      const res = await safeAction(resizeBlock(g.anchorId, weeks[span.first].start, weeks[span.last].start));
       if (res.error) onError(res.error);
     });
   }
@@ -595,6 +597,7 @@ function CellPopover({
   canManage,
   onBlock,
   onClose,
+  onError,
 }: {
   open: Open;
   items: AllocationItem[];
@@ -603,6 +606,8 @@ function CellPopover({
   canManage: boolean;
   onBlock: () => void;
   onClose: () => void;
+  /** Fel som kommer efter att rutan stängts visas ovanför rutnätet */
+  onError: (error: string | null) => void;
 }) {
   const tr = useT();
   const { person, week, rect } = open;
@@ -619,7 +624,7 @@ function CellPopover({
   /** Tar bort kunden från veckan: både sprinttiden och de estimerade timmarna */
   async function removeProject(i: AllocationItem): Promise<{ error?: string }> {
     if (i.sprint > 0) {
-      const res = await saveSprintHours(person.id, i.projectId, week.start, null);
+      const res = await safeAction(saveSprintHours(person.id, i.projectId, week.start, null));
       if (res.error) return res;
     }
     return setBlockHours(i, 0);
@@ -642,7 +647,7 @@ function CellPopover({
       const keep = Math.min(b.hours, left);
       left -= keep;
       if (Math.abs(keep - b.hours) < 0.01) continue;
-      const res = await updateBlock(b.id, keep); // 0 tar bort allokeringen
+      const res = await safeAction(updateBlock(b.id, keep)); // 0 tar bort allokeringen
       if (res.error) return res;
     }
     return {};
@@ -651,27 +656,34 @@ function CellPopover({
   // Stäng vid klick utanför, Esc eller när sidan rullas (rutan flyttar sig då)
   useEffect(() => {
     const outside = (e: Event) => !ref.current?.contains(e.target as Node);
+    // Timmar sparas när fältet lämnas: lämna det först, annars försvinner det man nyss skrev. Esc avbryter i stället.
+    const saveAndClose = () => {
+      if (ref.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      onClose();
+    };
     // Klick på en annan ruta byter i stället för att stänga
-    const down = (e: MouseEvent) => outside(e) && !(e.target as Element).closest?.("[data-alloc-cell]") && onClose();
-    const scroll = (e: Event) => outside(e) && onClose();
+    const down = (e: MouseEvent) => outside(e) && !(e.target as Element).closest?.("[data-alloc-cell]") && saveAndClose();
+    const scroll = (e: Event) => outside(e) && saveAndClose();
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key);
     document.addEventListener("scroll", scroll, true);
-    window.addEventListener("resize", onClose);
+    window.addEventListener("resize", saveAndClose);
     return () => {
       document.removeEventListener("mousedown", down);
       document.removeEventListener("keydown", key);
       document.removeEventListener("scroll", scroll, true);
-      window.removeEventListener("resize", onClose);
+      window.removeEventListener("resize", saveAndClose);
     };
   }, [onClose]);
 
   function run(task: () => Promise<{ error?: string }>) {
     setError(null);
     startTransition(async () => {
-      const res = await task();
-      if (res.error) setError(res.error);
+      const res = await safeAction(task());
+      if (!res.error) return;
+      if (ref.current) setError(res.error);
+      else onError(res.error);
     });
   }
 
@@ -837,7 +849,7 @@ function BlockDialog({
     if (!(h > 0)) return setError(tr("Ange timmar."));
     setError(null);
     startTransition(async () => {
-      const res = await addBlock({ userId: personId, projectId, weeks: [initial.week], hoursPerWeek: h, note, taskId: taskId || null });
+      const res = await safeAction(addBlock({ userId: personId, projectId, weeks: [initial.week], hoursPerWeek: h, note, taskId: taskId || null }));
       if (res.error) setError(res.error);
       else onClose();
     });

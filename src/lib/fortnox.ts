@@ -1,3 +1,4 @@
+import { safeFetch } from "@/lib/safeFetch";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 
@@ -78,7 +79,8 @@ function explain(code: number | null, message: string): string {
 type TokenResponse = { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string; error_description?: string };
 
 async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
-  const res = await fetch(`${AUTH_BASE}/token`, {
+  // Nätverksfel och tidsgräns ger 504 = "svarar inte just nu". Kopplingen räknas då inte som utgången.
+  const res = await safeFetch(`${AUTH_BASE}/token`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -97,7 +99,7 @@ export const exchangeFortnoxCode = (code: string, origin: string) =>
 
 /** Gör refresh token ogiltig hos Fortnox (när admin kopplar från). */
 export async function revokeFortnox(refreshToken: string) {
-  await fetch(`${AUTH_BASE}/revoke`, {
+  await safeFetch(`${AUTH_BASE}/revoke`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -105,7 +107,7 @@ export async function revokeFortnox(refreshToken: string) {
     },
     body: new URLSearchParams({ token_type_hint: "refresh_token", token: refreshToken }),
     cache: "no-store",
-  }).catch(() => {});
+  });
 }
 
 /* ---------- Kopplingen i databasen ---------- */
@@ -226,21 +228,28 @@ async function accessToken(force = false): Promise<string> {
       await db
         .from("fortnox_connection")
         .update({ refresh_lock_until: null, ...(invalid ? { last_error: token.error_description ?? token.error ?? "invalid_grant" } : {}) })
-        .eq("id", 1);
+        .eq("id", 1)
+        // Har admin hunnit koppla om under tiden ska den nya kopplingen inte märkas som trasig
+        .eq("refresh_token", row.refresh_token);
       throw new FortnoxError(invalid ? "Fortnox-kopplingen har gått ut – koppla Fortnox igen" : "Fortnox svarar inte just nu – försök igen om en stund", 0, null, invalid);
     }
-    await db
-      .from("fortnox_connection")
-      .update({
-        access_token: encryptSecret(token.access_token),
-        refresh_token: encryptSecret(token.refresh_token),
-        expires_at: new Date(Date.now() + (token.expires_in ?? 3600) * 1000).toISOString(),
-        scope: token.scope ?? row.scope,
-        refreshed_at: new Date().toISOString(),
-        refresh_lock_until: null,
-        last_error: null,
-      })
-      .eq("id", 1);
+    // Den gamla nyckeln är förbrukad nu: går den nya inte att spara är kopplingen förlorad. Försök därför flera gånger.
+    const next = {
+      access_token: encryptSecret(token.access_token),
+      refresh_token: encryptSecret(token.refresh_token),
+      expires_at: new Date(Date.now() + (token.expires_in ?? 3600) * 1000).toISOString(),
+      scope: token.scope ?? row.scope,
+      refreshed_at: new Date().toISOString(),
+      refresh_lock_until: null,
+      last_error: null,
+    };
+    for (let i = 0; ; i++) {
+      const { error } = await db.from("fortnox_connection").update(next).eq("id", 1).eq("refresh_token", row.refresh_token);
+      if (!error) break;
+      console.error("Fortnox: den nya nyckeln kunde inte sparas:", error.message);
+      if (i >= 3) break;
+      await sleep(300 * (i + 1));
+    }
     return token.access_token;
   }
   throw new FortnoxError("Fortnox svarar inte just nu – försök igen om en stund");
@@ -258,7 +267,8 @@ export async function fortnoxFetch<T>(path: string, init: { method?: string; bod
   let token = init.token ?? (await accessToken());
   let renewed = Boolean(init.token);
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(`${API_BASE}${path}`, {
+    // 20 s: att skapa en faktura kan ta en stund. Bryts det hittar nästa försök fakturan via sin referens.
+    const res = await safeFetch(`${API_BASE}${path}`, {
       method: init.method ?? "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -267,7 +277,8 @@ export async function fortnoxFetch<T>(path: string, init: { method?: string; bod
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",
-    });
+    }, 20_000);
+    if (res.status === 504) throw new FortnoxError("Fortnox svarar inte just nu – försök igen om en stund", 504);
     if (res.status === 429) {
       await sleep(1500 * (attempt + 1));
       continue;
@@ -351,13 +362,17 @@ export async function fortnoxArticleExists(number: string): Promise<boolean> {
   }
 }
 
-/** Fakturan som redan skapats från Hilltop (samma referens), så att den inte skapas två gånger. */
-export async function findFortnoxInvoice(reference: string): Promise<string | null> {
+/** Fakturan som redan skapats från Hilltop (samma referens), så att den inte skapas två gånger. `net` = belopp före moms. */
+export async function findFortnoxInvoice(reference: string): Promise<{ number: string; net: number | null } | null> {
   const res = await fortnoxFetch<{ Invoices?: { DocumentNumber?: string | number; ExternalInvoiceReference1?: string }[] }>(
     `/invoices?${new URLSearchParams({ externalinvoicereference1: reference, limit: "10" })}`,
   );
   const hit = (res.Invoices ?? []).find((i) => i.ExternalInvoiceReference1 === reference);
-  return hit?.DocumentNumber != null ? String(hit.DocumentNumber) : null;
+  if (hit?.DocumentNumber == null) return null;
+  const number = String(hit.DocumentNumber);
+  const full = await fortnoxFetch<{ Invoice?: { Net?: number | string } }>(`/invoices/${encodeURIComponent(number)}`);
+  const net = Number(full.Invoice?.Net ?? NaN);
+  return { number, net: Number.isFinite(net) ? net : null };
 }
 
 export async function createFortnoxInvoice(invoice: Record<string, unknown>): Promise<string> {

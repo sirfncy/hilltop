@@ -9,6 +9,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { Avatar } from "./AssigneeMenu";
 import { ImageCropDialog } from "./ImageCropDialog";
 import { useT } from "./LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 /** Profilbild som går att klicka på för att byta. Man beskär själv; bilden krymps och sparas som liten WebP i Supabase Storage (avatars/<användar-id>/…). */
 export function AvatarUpload({ userId, name, src, size = "md" }: { userId: string; name: string | null; src?: string | null; size?: "md" | "lg" | "xl" }) {
@@ -42,7 +43,7 @@ export function AvatarUpload({ userId, name, src, size = "md" }: { userId: strin
       setBusy(false);
       return setError(tr("Bilden kunde inte laddas upp."));
     }
-    const res = await setAvatarUrl(userId, url);
+    const res = await safeAction(setAvatarUrl(userId, url));
     setBusy(false);
     if (res.error) return setError(res.error);
     router.refresh();

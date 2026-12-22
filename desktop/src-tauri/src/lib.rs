@@ -11,6 +11,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::image::Image;
@@ -22,7 +23,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 const HOST: &str = "hilltop.oddhill.se";
 const HOME: &str = "https://hilltop.oddhill.se";
@@ -74,6 +75,8 @@ pub fn run() {
                 .build(),
         )
         .manage(PendingUpdate::default())
+        .manage(DownloadedUpdate::default())
+        .manage(PageLoaded::default())
         .manage(Downloads::default())
         .manage(LastPage::default())
         .manage(Quick::default())
@@ -182,7 +185,12 @@ fn run_script(app: &AppHandle, script: &str) {
     }
 }
 
+/// Öppnar en adress i datorns egna program. Bara webb, mejl och telefon – aldrig filer eller andra program
 fn open_outside(app: &AppHandle, url: &str) {
+    let allowed = url.parse::<Url>().is_ok_and(|u| matches!(u.scheme(), "http" | "https" | "mailto" | "tel"));
+    if !allowed {
+        return;
+    }
     let _ = app.opener().open_url(url, None::<&str>);
 }
 
@@ -199,7 +207,7 @@ fn build_window(app: &AppHandle) -> tauri::Result<()> {
             if is_ours(url) {
                 match url.path() {
                     // "Starta om" efter en uppdatering (src/components/DesktopUpdate.tsx)
-                    "/__app/restart" => nav.restart(),
+                    "/__app/restart" => restart_with_update(&nav),
                     // Google tillåter inte inloggning i appen – den sker i webbläsaren
                     "/auth/desktop/browser" => {
                         open_outside(&nav, url.as_str());
@@ -232,11 +240,61 @@ fn build_window(app: &AppHandle) -> tauri::Result<()> {
         .on_download(|webview, event| on_download(webview.app_handle(), event))
         .on_page_load(|window, payload| {
             if payload.event() == PageLoadEvent::Finished {
+                if is_ours(payload.url()) {
+                    window.state::<PageLoaded>().0.store(true, Ordering::Relaxed);
+                }
                 tell_page_about_update(window.app_handle(), &window);
             }
         })
         .build()?;
+    watch_connection(app.clone());
     Ok(())
+}
+
+// ---------------------------------------------------------------- utan uppkoppling
+
+/// true när Hilltop har visats minst en gång i fönstret
+#[derive(Default)]
+struct PageLoaded(AtomicBool);
+
+const OFFLINE_PAGE: &str = "data:text/html;charset=utf-8,%3C!doctype%20html%3E%3Chtml%20lang%3D%22sv%22%3E%3Cbody%20style%3D%22margin%3A0%3Bheight%3A100vh%3Bdisplay%3Agrid%3Bplace-items%3Acenter%3Bfont-family%3Asystem-ui%3Btext-align%3Acenter%22%3E%3Cdiv%3E%3Ch1%20style%3D%22font-size%3A20px%22%3EIngen%20uppkoppling%3C%2Fh1%3E%3Cp%3EHilltop%20%C3%B6ppnas%20automatiskt%20n%C3%A4r%20internet%20fungerar%20igen.%3C%2Fp%3E%3C%2Fdiv%3E%3C%2Fbody%3E%3C%2Fhtml%3E";
+
+/// Startar appen utan internet blir fönstret annars bara vitt. Har Hilltop inte visats efter en stund och
+/// servern inte går att nå visas en förklaring, och sidan öppnas av sig själv när uppkopplingen är tillbaka.
+fn watch_connection(app: AppHandle) {
+    let loaded = |app: &AppHandle| app.state::<PageLoaded>().0.load(Ordering::Relaxed);
+    if loaded(&app) {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        let mut told = false;
+        while !loaded(&app) {
+            let online = tauri::async_runtime::spawn_blocking(reachable).await.unwrap_or(true);
+            if online {
+                if told {
+                    if let Some(window) = main_window(&app) {
+                        let _ = window.navigate(start_page(&app));
+                    }
+                }
+                return;
+            }
+            if !told {
+                if let (Some(window), Ok(page)) = (main_window(&app), OFFLINE_PAGE.parse::<Url>()) {
+                    let _ = window.navigate(page);
+                }
+                told = true;
+            }
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        }
+    });
+}
+
+fn reachable() -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    (HOST, 443)
+        .to_socket_addrs()
+        .is_ok_and(|mut addresses| addresses.any(|a| TcpStream::connect_timeout(&a, Duration::from_secs(4)).is_ok()))
 }
 
 // ---------------------------------------------------------------- senaste sidan
@@ -733,6 +791,20 @@ fn quick_resize(app: AppHandle, height: f64) {
 #[derive(Default)]
 struct PendingUpdate(Mutex<Option<String>>);
 
+/// Windows: den nedladdade versionen. Installationen stänger appen, så den körs först när man trycker "Starta om"
+#[derive(Default)]
+struct DownloadedUpdate(Mutex<Option<(Update, Vec<u8>)>>);
+
+fn restart_with_update(app: &AppHandle) -> ! {
+    let downloaded = app.state::<DownloadedUpdate>().0.lock().ok().and_then(|mut d| d.take());
+    if let Some((update, bytes)) = downloaded {
+        if let Err(err) = update.install(bytes) {
+            eprintln!("Hilltop-uppdatering: {err}");
+        }
+    }
+    app.restart()
+}
+
 /// Berättar för sidan att en ny version väntar: window.__HILLTOP_UPDATE__ + händelsen
 /// "hilltop-update-ready". Sidan visar då "Starta om", som går till /__app/restart (fångas ovan).
 fn tell_page_about_update(app: &AppHandle, window: &WebviewWindow) {
@@ -747,7 +819,8 @@ fn tell_page_about_update(app: &AppHandle, window: &WebviewWindow) {
 
 /// Letar efter en ny version vid start och sedan var sjätte timme (download/latest.json på
 /// hilltop.oddhill.se). En ny version laddas ner och installeras i bakgrunden; sedan visar Hilltop
-/// "Starta om". Startar man inte om används den nya versionen nästa gång appen startar.
+/// "Starta om". På Mac används den nya versionen annars nästa gång appen startar; på Windows installeras den
+/// först när man trycker "Starta om".
 fn watch_for_updates(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(5)).await;
@@ -767,7 +840,14 @@ async fn install_update(app: &AppHandle) -> tauri_plugin_updater::Result<bool> {
     let Some(update) = app.updater()?.check().await? else {
         return Ok(false);
     };
-    update.download_and_install(|_, _| {}, || {}).await?;
+    let bytes = update.download(|_, _| {}, || {}).await?;
+    if cfg!(windows) {
+        if let Ok(mut downloaded) = app.state::<DownloadedUpdate>().0.lock() {
+            *downloaded = Some((update.clone(), bytes));
+        }
+    } else {
+        update.install(bytes)?;
+    }
     if let Ok(mut pending) = app.state::<PendingUpdate>().0.lock() {
         *pending = Some(update.version.clone());
     }

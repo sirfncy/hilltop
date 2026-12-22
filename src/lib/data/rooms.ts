@@ -16,13 +16,3 @@ export async function getRooms(): Promise<RoomRow[]> {
   if (error) console.error("getRooms:", error.message);
   return (data ?? []) as RoomRow[];
 }
-
-export type RoomSyncStatus = { count: number; syncedAt: string | null };
-
-/** När rummen senast hämtades från Google. */
-export async function getRoomSyncStatus(): Promise<RoomSyncStatus> {
-  if (!isSupabaseConfigured) return { count: DEMO_ROOMS.length, syncedAt: null };
-  const supabase = await createClient();
-  const { data } = await supabase.from("room_sync").select("room_count, synced_at").maybeSingle();
-  return { count: data?.room_count ?? 0, syncedAt: data?.synced_at ?? null };
-}

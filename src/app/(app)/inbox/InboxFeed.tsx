@@ -23,6 +23,7 @@ import { useInboxGoogle } from "./InboxGoogle";
 import { decideAbsence } from "@/lib/actions/absence";
 import { ABSENCE_STYLE, type AbsenceKind } from "@/lib/absence";
 import type { AwayCluster } from "@/lib/data/birthday";
+import { safeAction } from "@/lib/safeAction";
 
 const TONE = {
   task: "bg-leaf-100 text-leaf-900",
@@ -254,7 +255,7 @@ export function InboxFeed({ data, locale, claude = false }: { data: InboxData; l
   const clearIds = (ids: string[]) => {
     addCleared(ids);
     startTransition(async () => {
-      const res = await deleteNotifications(ids.map((id) => id.replace(/^n-/, "")));
+      const res = await safeAction(deleteNotifications(ids.map((id) => id.replace(/^n-/, ""))));
       if (res.error) {
         setError(res.error);
         undoCleared(ids);
@@ -265,7 +266,7 @@ export function InboxFeed({ data, locale, claude = false }: { data: InboxData; l
   const hide = (id: string) => {
     addCleared([id]);
     startTransition(async () => {
-      const res = await hideInboxItem(id);
+      const res = await safeAction(hideInboxItem(id));
       if (res.error) {
         setError(res.error);
         undoCleared([id]);
@@ -656,7 +657,7 @@ function NotificationRow({ n, at, locale, onClear, onSeen }: { n: AppNotificatio
   const decide = (approve: boolean, reason?: string) =>
     new Promise<string | null>((resolve) =>
       startDeciding(async () => {
-        const res = await decideAbsence(abs!.id, approve, reason);
+        const res = await safeAction(decideAbsence(abs!.id, approve, reason));
         if (res.error) setError(res.error);
         else {
           setError(null);
@@ -818,7 +819,7 @@ function InviteRow({ item, locale, onHide }: { item: Extract<InboxItem, { kind: 
   const when = `${formatInTz(item.start, tz, { weekday: "short", day: "numeric", month: "short" }, dateLocale(locale))} ${clock(item.start, tz)}${item.end ? `–${clock(item.end, tz)}` : ""}`;
   const answer = (r: "accepted" | "tentative" | "declined") =>
     startTransition(async () => {
-      const res = await respondToInvite(item.eventId, r);
+      const res = await safeAction(respondToInvite(item.eventId, r));
       if (res.error) setError(res.error);
       else {
         setError(null);

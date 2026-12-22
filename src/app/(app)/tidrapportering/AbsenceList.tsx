@@ -9,6 +9,7 @@ import { ABSENCE_LABEL, ABSENCE_STATUS_LABEL, ABSENCE_STYLE, longDate, type Abse
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { RollingNumber } from "@/components/RollingNumber";
+import { safeAction } from "@/lib/safeAction";
 
 const short = (iso: string, locale: Locale) => new Date(iso + "T12:00").toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short" });
 export const absenceRange = (a: Absence, locale: Locale = "sv") =>
@@ -203,7 +204,7 @@ function MineRow({ item, todayISO }: { item: Absence; todayISO: string }) {
   const canRemove = item.status === "pending" || (selfApproved && !past);
   const remove = () =>
     startTransition(async () => {
-      const res = await cancelAbsence(item.id);
+      const res = await safeAction(cancelAbsence(item.id));
       if (res.error) setError(res.error);
       else setGone(true);
     });
@@ -241,7 +242,7 @@ function DecideRow({ item }: { item: Absence }) {
   const [pending, startTransition] = useTransition();
   const decide = (approve: boolean) =>
     startTransition(async () => {
-      const res = await decideAbsence(item.id, approve);
+      const res = await safeAction(decideAbsence(item.id, approve));
       if (res.error) setError(res.error);
       else setDone(approve ? tr("Godkänd") : tr("Nekad"));
     });

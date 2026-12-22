@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { CalendarHeart } from "lucide-react";
 import { saveHalfDayBeforeHoliday } from "@/lib/actions/settings";
 import { useT } from "@/components/LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 /** Admin: dagen före en röd dag är en halv arbetsdag – andra halvan fylls i automatiskt. */
 export function HalfDayBeforeHolidaySetting({ enabled }: { enabled: boolean }) {
@@ -16,7 +17,7 @@ export function HalfDayBeforeHolidaySetting({ enabled }: { enabled: boolean }) {
     const next = !value;
     setValue(next);
     startTransition(async () => {
-      const res = await saveHalfDayBeforeHoliday(next);
+      const res = await safeAction(saveHalfDayBeforeHoliday(next));
       if (res.error) setValue(!next);
       setMsg(res.error ? { text: res.error } : { text: tr("Sparat."), ok: true });
     });

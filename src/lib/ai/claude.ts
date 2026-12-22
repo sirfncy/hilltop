@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from "@/lib/safeFetch";
+
 /**
  * Gemensamt för alla anrop till Claude (Anthropics API): vilken modell och ansträngning varje uppgift får,
  * om Claude är påslaget, och själva anropet med mellanlagring (prompt caching).
@@ -5,6 +7,9 @@
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 export const anthropicConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
+
+/** Längsta väntan på ett svar från Claude. */
+const CLAUDE_TIMEOUT_MS = 90_000;
 
 /**
  * Modell och ansträngning per uppgift – alltid den billigaste som klarar uppgiften.
@@ -72,7 +77,7 @@ export async function askClaude(
   const fallback = !model.startsWith("claude-haiku");
 
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
+    const res = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -90,7 +95,7 @@ export async function askClaude(
         ...(fallback ? { fallbacks: "default" } : {}),
       }),
       cache: "no-store",
-    });
+    }, CLAUDE_TIMEOUT_MS);
     if (!res.ok) {
       const err = (await res.json().catch(() => null)) as { error?: { type?: string } } | null;
       console.error(`Claude (${task}) svarade ${res.status} (${err?.error?.type ?? "okänt fel"})`);
@@ -132,7 +137,7 @@ export async function claudeWithTools(
   const { model, effort } = CLAUDE_TASKS[task];
   const fallback = !model.startsWith("claude-haiku");
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
+    const res = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -151,7 +156,7 @@ export async function claudeWithTools(
         ...(fallback ? { fallbacks: "default" } : {}),
       }),
       cache: "no-store",
-    });
+    }, CLAUDE_TIMEOUT_MS);
     if (!res.ok) {
       const err = (await res.json().catch(() => null)) as { error?: { type?: string; message?: string } } | null;
       console.error(`Claude (${task}) svarade ${res.status} (${err?.error?.type ?? "okänt fel"}${process.env.NODE_ENV !== "production" ? `: ${err?.error?.message}` : ""})`);

@@ -20,6 +20,7 @@ import { clockInTz, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useT } from "@/components/LocaleProvider";
+import { actionErrorText, safeAction } from "@/lib/safeAction";
 
 const START_HOUR = 8;
 const END_HOUR = 18;
@@ -187,12 +188,34 @@ export function WeekView({
     setEnds((e) => ({ ...e, [id]: endISO }));
     setError(null);
     startTransition(async () => {
-      const res = await resizePlannedTask(id, endISO);
+      const res = await safeAction(resizePlannedTask(id, endISO));
       if (res.error) {
         setEnds((e) => Object.fromEntries(Object.entries(e).filter(([key]) => key !== id)));
         setError(res.error);
       }
     });
+  }
+  /** Klar med att ändra längden (släppt musen eller Shift): spara den nya sluttiden. */
+  function finishResize(id: string) {
+    if (resizing?.id !== id) return;
+    setResizing(null);
+    // Bara ett klick: rör inget (ett ärende som slutar efter 18 skulle annars kortas)
+    if (!resizing.moved) return;
+    // Kortet visar redan den nya tiden – jämför med den som gällde innan
+    saveEnd(id, zonedToUtc(resizing.date, toTime(resizing.endH), tz), ends[id] ?? tasks.find((x) => x.id === id)?.end_at ?? null);
+  }
+  /** Shift + pil upp/ned: en kvart kortare eller längre, samma steg som när man drar. */
+  function resizeByKey(e: React.KeyboardEvent, id: string, date: string, startH: number, endH: number) {
+    if (e.key === "Escape" && resizing?.id === id) {
+      e.preventDefault();
+      return setResizing(null);
+    }
+    if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const now = resizing?.id === id ? resizing.endH : Math.min(endH, END_HOUR);
+    const step = e.key === "ArrowDown" ? Math.floor(now * 4 + 0.001) + 1 : Math.ceil(now * 4 - 0.001) - 1;
+    const next = Math.min(Math.max(step / 4, startH + 0.25), END_HOUR);
+    if (next !== now) setResizing({ id, date, startH, endH: next, moved: true });
   }
   /** Tiden som ska visas: det man drar just nu, annars det man nyss sparat, annars serverns. */
   const withEnd = (task: Task): Task => {
@@ -205,7 +228,7 @@ export function WeekView({
     setError(null);
     if (demo) return; // demoläge: bara på skärmen
     startTransition(async () => {
-      const res = await setPlannerDone(
+      const res = await safeAction(setPlannerDone(
         t.source === "calendar" && t.id.startsWith("gcal-")
           ? {
               kind: "event",
@@ -219,7 +242,7 @@ export function WeekView({
           : { kind: "task", taskId: t.id },
         done,
         registerDate,
-      );
+      ));
       if (res.error) {
         setOverrides((o) => ({ ...o, [t.id]: !done }));
         setError(res.error);
@@ -245,13 +268,14 @@ export function WeekView({
       title: t.title,
     });
   };
-  const card = (t: Task, timed = false, short = false) => (
+  const card = (t: Task, timed = false, short = false, resizable = false) => (
     <TaskCard
       key={t.id}
       task={t}
       done={isDone(t)}
       timed={timed}
       short={short}
+      resizable={resizable}
       onToggle={(d) => onToggle(t, d)}
       onOpen={t.is_event && t.start_at ? () => openMeeting(t) : undefined}
     />
@@ -410,6 +434,7 @@ export function WeekView({
                   const to = endH < startH ? END_HOUR : Math.min(Math.max(endH, from), END_HOUR);
                   const top = (from - START_HOUR) * HOUR_PX;
                   const height = Math.max((to - from) * HOUR_PX, 24);
+                  const canResize = !t.is_event && !isEvent(t.id) && startH >= START_HOUR;
                   return (
                     <div
                       key={t.id}
@@ -422,12 +447,16 @@ export function WeekView({
                       }}
                       data-card
                       onClick={(e) => e.stopPropagation()}
+                      // Kortets kryssruta har fokus: Shift + pil ändrar längden, och den sparas när Shift släpps
+                      onKeyDown={canResize && endH > startH ? (e) => resizeByKey(e, t.id, d.iso, startH, endH) : undefined}
+                      onKeyUp={(e) => e.key === "Shift" && finishResize(t.id)}
+                      onBlur={() => finishResize(t.id)}
                     >
-                      {card(t, true, endH - startH < 0.75)}
+                      {card(t, true, endH - startH < 0.75, canResize)}
                       {/* Egna ärenden: dra i nederkanten för att göra tiden längre eller kortare (i kvartar) */}
-                      {!t.is_event && !isEvent(t.id) && startH >= START_HOUR && (
+                      {canResize && (
                         <div
-                          title={tr("Dra för att ändra tiden")}
+                          title={tr("Dra för att ändra tiden, eller Shift + pil upp/ned")}
                           className="group/resize absolute inset-x-0.5 -bottom-1 z-10 flex h-2.5 cursor-ns-resize touch-none items-center justify-center"
                           onClick={(e) => e.stopPropagation()}
                           onPointerDown={(e) => {
@@ -446,15 +475,7 @@ export function WeekView({
                             const next = Math.min(Math.max(at, resizing.startH + 0.25), END_HOUR);
                             if (next !== resizing.endH) setResizing({ ...resizing, endH: next, moved: true });
                           }}
-                          onPointerUp={() => {
-                            if (resizing?.id !== t.id) return;
-                            // Bara ett klick: rör inget (ett ärende som slutar efter 18 skulle annars kortas)
-                            if (!resizing.moved) return setResizing(null);
-                            const endISO = zonedToUtc(resizing.date, toTime(resizing.endH), tz);
-                            setResizing(null);
-                            // t har redan den dragna tiden – jämför med den som gällde innan
-                            saveEnd(t.id, endISO, ends[t.id] ?? tasks.find((x) => x.id === t.id)?.end_at ?? null);
-                          }}
+                          onPointerUp={() => finishResize(t.id)}
                           onPointerCancel={() => setResizing(null)}
                         >
                           <span className={`h-[3px] w-6 rounded-full bg-primary transition-opacity ${resizing?.id === t.id ? "opacity-100" : "opacity-0 group-hover/resize:opacity-70"}`} aria-hidden />
@@ -656,6 +677,7 @@ function TaskCard({
   done,
   timed,
   short,
+  resizable = false,
   onToggle,
   onOpen,
 }: {
@@ -663,6 +685,8 @@ function TaskCard({
   done: boolean;
   timed?: boolean;
   short?: boolean;
+  /** Längden går att ändra med Shift + pil upp/ned när kryssrutan har fokus */
+  resizable?: boolean;
   onToggle: (done: boolean) => void;
   /** Möten: klick på kortet (utom kryssrutan) öppnar mötet */
   onOpen?: () => void;
@@ -698,6 +722,8 @@ function TaskCard({
         onChange={(e) => onToggle(e.target.checked)}
         className={`size-3.5! shrink-0 cursor-pointer accent-primary ${short ? "" : "mt-px"}`}
         aria-label={tr("{title} klar", { title: task.title })}
+        aria-keyshortcuts={resizable ? "Shift+ArrowUp Shift+ArrowDown" : undefined}
+        title={resizable ? tr("Shift + pil upp/ned ändrar längden") : undefined}
       />
       <div className="min-w-0" title={task.title}>
         <div className={`leading-snug ${short ? "truncate" : ""} ${done ? "line-through" : "font-medium"}`}>
@@ -755,6 +781,9 @@ function NewTaskDialog({
       getPlannable().then((res) => {
         setItems(res.items);
         setLoadError(res.error ?? null);
+      }).catch((e) => {
+        setItems([]);
+        setLoadError(actionErrorText(e));
       });
     }
   }
@@ -785,27 +814,27 @@ function NewTaskDialog({
             if (!picked) return setError(t(locale, "Välj vilket ärende som ska läggas in."));
             const chosen = picked;
             startTransition(async () => {
-              const res = await scheduleExisting({
+              const res = await safeAction(scheduleExisting({
                 kind: chosen.kind,
                 id: chosen.id,
                 date,
                 start_at: zonedToUtc(date, start, tz),
                 end_at: zonedToUtc(date, end, tz),
-              });
+              }));
               if (res.error) return setError(res.error);
               dialog.current?.close();
             });
             return;
           }
           startTransition(async () => {
-            const res = await createPlannedTask({
+            const res = await safeAction(createPlannedTask({
               title: String(f.get("title") ?? ""),
               projectId: (f.get("project") as string) || null,
               date,
               start_at: zonedToUtc(date, start, tz),
               end_at: zonedToUtc(date, end, tz),
               todoId: draft.todo?.id,
-            });
+            }));
             if (res.error) return setError(res.error);
             dialog.current?.close();
           });

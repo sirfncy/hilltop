@@ -20,6 +20,7 @@ import type { Person } from "@/lib/types";
 import { FollowUpChip, StatusDot, StatusPicker } from "./ProspectBits";
 import { ProspectPanel } from "./ProspectPanel";
 import { RollingNumber } from "@/components/RollingNumber";
+import { safeAction } from "@/lib/safeAction";
 
 type DropTarget = { status: ProspectStatus; index: number };
 type View = "board" | "list";
@@ -105,27 +106,28 @@ export function ProspectBoard({
   const due = items.filter(isDue);
   const overdue = due.filter((p) => p.follow_up_on! < today).length;
 
-  /** Ändrar ett prospekt direkt i vyn och sparar sedan. Går det fel återställs det. */
-  async function patch(id: string, change: ProspectPatch) {
+  /** Ändrar ett prospekt direkt i vyn och sparar sedan. Går det fel återställs det, och felet är svaret. */
+  async function patch(id: string, change: ProspectPatch): Promise<string | undefined> {
     const before = items.find((p) => p.id === id);
     if (!before) return;
     setItems((cur) => cur.map((p) => (p.id === id ? { ...p, ...change } : p)));
-    const res = await updateProspect(id, change);
+    const res = await safeAction(updateProspect(id, change));
     if (res.error) {
       setItems((cur) => cur.map((p) => (p.id === id ? { ...p, ...pick(before, change) } : p)));
       setError(res.error);
     } else setError(null);
+    return res.error;
   }
 
   /** Byter status (från listan eller panelen): läggs sist i den nya kolumnen */
-  function setStatus(id: string, status: ProspectStatus): Promise<void> {
+  function setStatus(id: string, status: ProspectStatus): Promise<string | undefined> {
     const p = items.find((x) => x.id === id);
-    if (!p || p.status === status) return Promise.resolve();
+    if (!p || p.status === status) return Promise.resolve(undefined);
     return dropAt(p, { status, index: inColumn(status).length });
   }
 
-  /** Lägger kortet på en plats i en kolumn. Klart när flytten är sparad. */
-  function dropAt(card: Prospect, to: DropTarget): Promise<void> {
+  /** Lägger kortet på en plats i en kolumn. Klart när flytten är sparad (svaret är felet, om det inte gick). */
+  async function dropAt(card: Prospect, to: DropTarget): Promise<string | undefined> {
     const current = inColumn(to.status);
     const oldIndex = current.findIndex((p) => p.id === card.id);
     // to.index gäller det som syns (kan vara filtrerat) – översätt till hela kolumnen
@@ -140,7 +142,7 @@ export function ProspectBoard({
     const before = new Map(items.filter((p) => updated.has(p.id)).map((p) => [p.id, p]));
     if (oldIndex === index && card.status === to.status) {
       reset();
-      return Promise.resolve();
+      return;
     }
 
     setItems((cur) => cur.map((p) => updated.get(p.id) ?? p));
@@ -151,12 +153,19 @@ export function ProspectBoard({
       setConvertFor(card.id);
       setOpenId(card.id);
     }
-    return moveProspect(card.id, to.status, column.map((p) => p.id)).then((res) => {
-      if (res.error) {
-        setItems((cur) => cur.map((p) => before.get(p.id) ?? p));
-        setError(res.error);
-      }
-    });
+    const res = await safeAction(moveProspect(card.id, to.status, column.map((p) => p.id)));
+    if (res.error) {
+      // Bara platsen backas, så att annat som hann ändras på korten står kvar
+      setItems((cur) =>
+        cur.map((p) => {
+          const old = before.get(p.id);
+          return old ? { ...p, status: old.status, sort_order: old.sort_order } : p;
+        }),
+      );
+      setConvertFor((id) => (id === card.id ? null : id));
+      setError(res.error);
+    }
+    return res.error;
   }
 
   function reset() {
@@ -176,7 +185,7 @@ export function ProspectBoard({
   }
 
   async function add(name: string, status: ProspectStatus, openAfter = false): Promise<string | void> {
-    const res = await createProspect(name, status);
+    const res = await safeAction(createProspect(name, status));
     if (res.error || !res.id) return res.error ?? tr("Prospektet kunde inte sparas.");
     setError(null);
     const first = inColumn(status)[0];
@@ -509,7 +518,7 @@ function AddInline({ onAdd }: { onAdd: (name: string) => Promise<string | void> 
       className="mx-2 mb-2 rounded-lg border border-line bg-surface p-2 shadow-card"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!name.trim()) return;
+        if (pending || !name.trim()) return;
         startTransition(async () => {
           const err = await onAdd(name);
           if (err) return setError(err);
@@ -559,6 +568,7 @@ function NewProspect({ onCreate }: { onCreate: (name: string) => Promise<string 
           className="absolute right-0 z-30 mt-2 w-80 rounded-xl border border-line bg-surface p-4 shadow-lg"
           onSubmit={(e) => {
             e.preventDefault();
+            if (pending) return;
             startTransition(async () => {
               const err = await onCreate(name);
               if (err) return setError(err);

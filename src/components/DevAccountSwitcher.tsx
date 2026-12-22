@@ -9,6 +9,7 @@ import type { Profile } from "@/lib/types";
 import { Avatar } from "./AssigneeMenu";
 import { useClickOutside } from "./TaskBits";
 import { useT } from "./LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 const ROLE: Record<Profile["role"], string> = {
   admin: "Admin",
@@ -43,7 +44,7 @@ export function DevAccountSwitcher({
   const run = (id: string) =>
     startTransition(async () => {
       setError(null);
-      const res = await (demo ? setDemoPersona(id) : switchAccount(id));
+      const res = await safeAction<{ error?: string }>(demo ? setDemoPersona(id) : switchAccount(id));
       if (res.error) return setError(res.error);
       setOpen(false);
       router.refresh();

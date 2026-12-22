@@ -12,6 +12,7 @@ import { formatHoursBilling, formatMoney, fortnoxReady, invoiceIssues, type Fort
 import { approveInvoices, markInvoicesSent } from "@/lib/actions/billing";
 import { sendInvoicesToFortnox, type SendResult } from "@/lib/actions/fortnox";
 import { ChangeVsPrevious, Chip } from "./BillingBits";
+import { safeAction } from "@/lib/safeAction";
 
 type Mode = "granska" | "godkanda" | "skickade";
 
@@ -95,7 +96,7 @@ export function InvoiceList({
   const approve = () => {
     begin("approve");
     startTransition(async () => {
-      const res = await approveInvoices(approvable.map((i) => i.id));
+      const res = await safeAction(approveInvoices(approvable.map((i) => i.id)));
       if (res.error) setError(res.error);
       if (res.count) {
         setSelected(new Set());
@@ -107,7 +108,7 @@ export function InvoiceList({
   const markSent = () => {
     begin("mark");
     startTransition(async () => {
-      const res = await markInvoicesSent(chosen.map((i) => i.id));
+      const res = await safeAction(markInvoicesSent(chosen.map((i) => i.id)));
       if (res.error) setError(res.error);
       else {
         setSelected(new Set());
@@ -120,7 +121,7 @@ export function InvoiceList({
   const send = () => {
     begin("send");
     startTransition(async () => {
-      const res = await sendInvoicesToFortnox(sendable.map((i) => i.id));
+      const res = await safeAction(sendInvoicesToFortnox(sendable.map((i) => i.id)));
       if (res.error) {
         setError(res.error);
         return;

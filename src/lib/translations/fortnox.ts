@@ -73,4 +73,6 @@ export const fortnox: Record<string, string> = {
   "Kunden kunde inte hämtas från Fortnox.": "The customer could not be fetched from Fortnox.",
   "Artikeln kunde inte kontrolleras i Fortnox.": "The article could not be checked in Fortnox.",
   "Fortnox kunde inte kopplas från.": "Fortnox could not be disconnected.",
+  "Fakturan finns redan i Fortnox med ett annat belopp. Makulera den där eller öppna fakturan här och rätta den.":
+    "The invoice already exists in Fortnox with a different amount. Cancel it there, or open the invoice here and correct it.",
 };

@@ -14,6 +14,7 @@ import { setHiddenNav } from "@/lib/actions/prospects";
 import { WORK_ROLE_LABEL } from "@/lib/workTypes";
 import type { AppRole, WorkRole } from "@/lib/types";
 import type { AdminUser } from "@/lib/settings";
+import { safeAction } from "@/lib/safeAction";
 
 /**
  * En person under Användare: vem det är, och vilka delar av sidomenyn personen ser.
@@ -38,7 +39,7 @@ export function UserPanel({ user, meId, onClose: onCloseProp }: { user: AdminUse
     setHidden(next);
     setSaved(false);
     startTransition(async () => {
-      const res = await setHiddenNav(user.id, next);
+      const res = await safeAction(setHiddenNav(user.id, next));
       if (res.error) {
         setHidden(before);
         setError(res.error);

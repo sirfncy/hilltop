@@ -1,11 +1,14 @@
+import { safeFetch } from "@/lib/safeFetch";
 import { CODE_STATUS_LABEL, codeStatus, type GitLink } from "@/lib/gitStatus";
 import { appOriginForLinks } from "@/lib/appOrigin";
 import { canSeeProject, canSeeTask, visibleTasks, TASK_COLUMNS, type McpContext, type TaskRow } from "./access";
-import { clockInTz, dateInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
+import { clockInTz, dateInTz, dayRangeUtc, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { getGoogleAccessToken } from "@/lib/google";
 import { revalidatePath } from "next/cache";
 import { createClient as createUserClient } from "@/lib/supabase/server";
 import { asUser } from "./asUser";
+import { CUSTOMER_ASSIGNEE, CUSTOMER_NOTE_SHARE, CUSTOMER_PLANNING, CUSTOMER_SUPPORT_DELETE, mayAssign, noteHasProject } from "./customerGuard";
+import { fetchAll } from "@/lib/supabase/fetchAll";
 import { APP_ACTION_TOOLS } from "./appActions";
 import { addProjectDocument, addProjectMember, planNextSprint, removeProjectMember, setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
 import { createSubproject, renameProject, updateProjectCode, updateProjectSettings, updateSubproject } from "@/app/(app)/kunder/actions";
@@ -147,7 +150,7 @@ async function calendarEvents(ctx: McpContext, fromIso: string, toIso: string) {
     const token = await getGoogleAccessToken(ctx.db as unknown as Parameters<typeof getGoogleAccessToken>[0], ctx.userId);
     if (!token) return [];
     const params = new URLSearchParams({ timeMin: fromIso, timeMax: toIso, singleEvents: "true", orderBy: "startTime", maxResults: "250" });
-    const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+    const res = await safeFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
@@ -182,7 +185,8 @@ async function visibleNotes(ctx: McpContext, opts: { projectId?: string; query?:
   const parts = [`author_id.eq.${ctx.userId}`, `mentions.cs.{${ctx.userId}}`];
   if (ctx.isAdmin) parts.push("shared.eq.true");
   else {
-    parts.push("and(shared.eq.true,project_id.is.null)");
+    // Teamets delade anteckningar utan projekt är bara för personalen
+    if (!ctx.isCustomer) parts.push("and(shared.eq.true,project_id.is.null)");
     if (ctx.memberProjectIds.length) parts.push(`and(shared.eq.true,project_id.in.(${ctx.memberProjectIds.join(",")}))`);
   }
   let q = ctx.db.from("notes").select("id, author_id, project_id, body, shared, updated_at").or(parts.join(",")).order("updated_at", { ascending: false }).limit(opts.limit);
@@ -719,6 +723,7 @@ export const TOOLS: Tool[] = [
         }
         assigneeId = fuzzy[0].id;
       }
+      if (!(await mayAssign(ctx, project.id, assigneeId))) return fail(CUSTOMER_ASSIGNEE);
 
       const columns = await projectColumns(ctx, project.id);
       const first = columns[0];
@@ -1157,6 +1162,15 @@ export const TOOLS: Tool[] = [
         if (none(planned)) {
           patch.start_at = null;
           patch.end_at = null;
+        } else {
+          // Har ärendet en tid följer den med till nya dagen: samma klockslag och längd
+          const { data: slot, error: slotError } = await ctx.db.from("tasks").select("start_at, end_at").eq("id", t.id).maybeSingle();
+          if (slotError) return fail("Ärendet kunde inte sparas.");
+          if (slot?.start_at) {
+            const start = zonedToUtc(planned, clockIn(slot.start_at as string, ctx.timeZone), ctx.timeZone);
+            patch.start_at = start;
+            patch.end_at = slot.end_at ? new Date(Date.parse(start) + Date.parse(slot.end_at as string) - Date.parse(slot.start_at as string)).toISOString() : null;
+          }
         }
         changed.push("planerad dag");
       }
@@ -1199,6 +1213,7 @@ export const TOOLS: Tool[] = [
           if (hits.length > 1) return fail(`Flera matchar ”${assignee}”. Fråga vem som avses.`, hits.map((p) => p.full_name ?? p.email));
           patch.assignee_id = hits[0].id;
         }
+        if (!(await mayAssign(ctx, t.project_id, patch.assignee_id as string | null))) return fail(CUSTOMER_ASSIGNEE);
         if (patch.assignee_id) {
           patch.assigned_by = ctx.userId;
           patch.assigned_at = new Date().toISOString();
@@ -1760,15 +1775,18 @@ export const TOOLS: Tool[] = [
       const from = str(args.from) ?? `${today.slice(0, 8)}01`;
       const to = str(args.to) ?? today;
       if (!isValidDate(from) || !isValidDate(to)) return fail("Ange datum som YYYY-MM-DD.");
-      const [{ data: subs }, { data: period }, { data: allTime }, { data: invoices }] = await Promise.all([
+      // All godkänd tid hämtas sida för sida, annars kapas den vid 1000 rader och summorna blir för låga
+      type TimeRow = { date: string; hours: number; billable: boolean | null; subproject_id: string | null };
+      const [{ data: subs }, { data: allTime, error: timeError }, { data: invoices }] = await Promise.all([
         ctx.db.from("subprojects").select("id, name, hourly_rate, budget, active").eq("project_id", p.id).is("deleted_at", null).order("name"),
-        ctx.db.from("time_entries").select("hours, billable, subproject_id").eq("project_id", p.id).eq("status", "approved").gte("date", from).lte("date", to),
-        ctx.db.from("time_entries").select("hours, billable, subproject_id").eq("project_id", p.id).eq("status", "approved"),
+        fetchAll<TimeRow>((a, b) => ctx.db.from("time_entries").select("date, hours, billable, subproject_id").eq("project_id", p.id).eq("status", "approved").order("id").range(a, b)),
         ctx.db.from("invoices").select("period_start, period_end, status, amount, invoice_date, fortnox_document_number").eq("project_id", p.id).order("period_end", { ascending: false }).limit(12),
       ]);
+      if (timeError) return fail("Tiden kunde inte hämtas.");
+      const period = allTime.filter((r) => r.date >= from && r.date <= to);
       const rate = proj?.hourly_rate == null ? null : Number(proj.hourly_rate);
-      const sumH = (rows: { hours: number }[] | null | undefined, pred: (r: { hours: number; billable: boolean | null; subproject_id: string | null }) => boolean = () => true) =>
-        Math.round((rows ?? []).filter((r) => pred(r as never)).reduce((n, r) => n + Number(r.hours), 0) * 100) / 100;
+      const sumH = (rows: TimeRow[], pred: (r: TimeRow) => boolean = () => true) =>
+        Math.round(rows.filter(pred).reduce((n, r) => n + Number(r.hours), 0) * 100) / 100;
       return ok(`Ekonomi för ${p.name}.`, {
         hourly_rate_kr: rate,
         billable_customer: proj?.billable !== false,
@@ -1851,7 +1869,7 @@ export const TOOLS: Tool[] = [
     async run(ctx, args) {
       const id = str(args.id);
       if (!id || !UUID.test(id)) return fail("Ange tidsförslagets id från pending_time.");
-      const { data: entry } = await ctx.db.from("time_entries").select("id, project_id, hours, description, locked").eq("id", id).eq("user_id", ctx.userId).eq("status", "pending").maybeSingle();
+      const { data: entry } = await ctx.db.from("time_entries").select("id, project_id, task_id, hours, description, locked").eq("id", id).eq("user_id", ctx.userId).eq("status", "pending").maybeSingle();
       if (!entry) return fail("Hittar inget väntande tidsförslag med det id:t.");
       if (args.dismiss === true) {
         const { error } = await ctx.db.from("time_entries").update({ status: "dismissed" }).eq("id", id);
@@ -1876,13 +1894,26 @@ export const TOOLS: Tool[] = [
         if (!hit) return fail(`${project.name} har flera delprojekt – ange vilket.`, (subs ?? []).map((s) => s.name));
         subprojectId = hit.id;
       }
+      // Byts projektet får ärendet bara följa med om det hör dit. Titeln blir annars kommentar, så att det syns vad tiden gäller
+      let taskId = entry.task_id as string | null;
+      let description = str(args.note)?.slice(0, 500) ?? (entry.description as string | null);
+      if (taskId && project.id !== entry.project_id) {
+        const { data: task, error: taskError } = await ctx.db.from("tasks").select("project_id, title").eq("id", taskId).maybeSingle();
+        if (taskError) return fail("Tiden kunde inte godkännas.");
+        // Egna ärenden utan kund får ligga kvar, som i appen
+        if (!task || (task.project_id && task.project_id !== project.id)) {
+          taskId = null;
+          description ||= task ? String(task.title).slice(0, 500) : null;
+        }
+      }
       const { error } = await ctx.db
         .from("time_entries")
         .update({
           project_id: project.id,
+          task_id: taskId,
           subproject_id: subprojectId,
           hours,
-          description: str(args.note)?.slice(0, 500) ?? entry.description,
+          description,
           billable: proj?.billable !== false,
           status: "approved",
         })
@@ -2036,7 +2067,9 @@ export const TOOLS: Tool[] = [
       return asUser(ctx, async () => {
         const db = await createUserClient();
         const find = async () =>
-          (await db.from("subprojects").select("id, name").eq("project_id", p.found.id).is("deleted_at", null).ilike("name", name)).data?.[0];
+          (await db.from("subprojects").select("id, name").eq("project_id", p.found.id).is("deleted_at", null).ilike("name", likeText(name))).data?.find(
+            (s) => s.name.toLowerCase() === name.toLowerCase(), // hela namnet, så att "Webb" inte ändrar "Webbplats"
+          );
         let sub = await find();
         let created = false;
         if (!sub) {
@@ -2088,6 +2121,7 @@ export const TOOLS: Tool[] = [
     async run(ctx, args) {
       const t = await taskArg(ctx, args.task);
       if ("error" in t) return t.error;
+      if (ctx.isCustomer && t.found.is_support) return fail(CUSTOMER_SUPPORT_DELETE);
       return asUser(ctx, async () => {
         const r = await deleteTask(t.found.id);
         return r.error ? fail(r.error) : ok(`”${t.found.title}” är borttaget.`);
@@ -2119,6 +2153,7 @@ export const TOOLS: Tool[] = [
         if ("error" in person) return person.error;
         assignee = person.found.id;
       }
+      if (!(await mayAssign(ctx, t.found.project_id, assignee))) return fail(CUSTOMER_ASSIGNEE);
       return asUser(ctx, async () => {
         const r = await createSubtask(t.found.id, {
           title: str(args.title) ?? "",
@@ -2187,7 +2222,8 @@ export const TOOLS: Tool[] = [
       const color = str(args.color) as EpicColor | undefined;
       return asUser(ctx, async () => {
         const db = await createUserClient();
-        const { data: hit } = await db.from("epics").select("id").eq("project_id", p.found.id).ilike("name", name).maybeSingle();
+        const { data: epics } = await db.from("epics").select("id, name").eq("project_id", p.found.id).ilike("name", likeText(name));
+        const hit = epics?.find((e) => e.name.toLowerCase() === name.toLowerCase());
         if (!hit) {
           const r = await createEpic(p.found.id, name, color ?? "yellow");
           return r.error ? fail(r.error) : ok(`Epicen ${name} är skapad hos ${p.found.name}.`);
@@ -2213,6 +2249,7 @@ export const TOOLS: Tool[] = [
       additionalProperties: false,
     },
     async run(ctx, args) {
+      if (ctx.isCustomer) return fail(CUSTOMER_PLANNING);
       const t = await taskArg(ctx, args.task);
       if ("error" in t) return t.error;
       const projectId = t.found.project_id;
@@ -2641,6 +2678,7 @@ export const TOOLS: Tool[] = [
     async run(ctx, args) {
       const id = str(args.id);
       if (!id || !UUID.test(id)) return fail("Ange anteckningens id från notes.");
+      if (ctx.isCustomer && args.shared === true && args.delete !== true && !(await noteHasProject(ctx, id))) return fail(CUSTOMER_NOTE_SHARE);
       return asUser(ctx, async () => {
         if (args.delete === true) {
           const r = await deleteNote(id);

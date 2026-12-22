@@ -74,15 +74,10 @@ export async function sendInvoicesToFortnox(invoiceIds: string[]): Promise<Resul
 
   const results: SendResult[] = [];
   for (const id of invoiceIds) {
-    const inv = await getInvoice(id).catch(() => null);
-    const name = inv?.project_name ?? tr("Faktura");
-    if (!inv || inv.status !== "klar") {
+    const before = await getInvoice(id).catch(() => null);
+    const name = before?.project_name ?? tr("Faktura");
+    if (!before || before.status !== "klar") {
       results.push({ id, name, error: tr("Fakturan är inte godkänd") });
-      continue;
-    }
-    const blocking = invoiceIssues(inv);
-    if (blocking.length) {
-      results.push({ id, name, error: tr(blocking[0]) });
       continue;
     }
     const { data: claimed, error: claimError } = await supabase.rpc("invoice_fortnox_claim", { p_invoice: id });
@@ -91,9 +86,19 @@ export async function sendInvoicesToFortnox(invoiceIds: string[]): Promise<Resul
       continue;
     }
     try {
+      // Läses om nu när fakturan är låst för sändning, så att det som skickas är det som gäller just nu
+      const inv = await getInvoice(id);
+      if (!inv || inv.status !== "klar") throw new FortnoxError("Fakturan är inte godkänd");
+      const blocking = invoiceIssues(inv);
+      if (blocking.length) throw new FortnoxError(blocking[0]);
       // Skapad tidigare (t.ex. om förra försöket bröts)? Då används den i stället för att skapa en till.
       const existing = await findFortnoxInvoice(inv.id);
-      const documentNumber = existing ?? (await createFortnoxInvoice(toFortnoxInvoice(inv, { ...lookups, articleNumber, ourReference: inv.manager_name, today })));
+      // Har fakturan ändrats sedan dess stämmer inte beloppen: stanna i stället för att markera fel belopp som skickat
+      const net = inv.rows.reduce((sum, r) => sum + r.quantity * (r.unit_price ?? 0), 0);
+      if (existing?.net != null && Math.abs(existing.net - net) > 1) {
+        throw new FortnoxError("Fakturan finns redan i Fortnox med ett annat belopp. Makulera den där eller öppna fakturan här och rätta den.");
+      }
+      const documentNumber = existing?.number ?? (await createFortnoxInvoice(toFortnoxInvoice(inv, { ...lookups, articleNumber, ourReference: inv.manager_name, today })));
       const { error: saveError } = await supabase.rpc("invoice_fortnox_result", { p_invoice: id, p_document_number: documentNumber, p_error: null });
       if (saveError) {
         // Fakturan finns i Fortnox men Hilltop vet inte om det – nästa försök hittar den och skapar ingen dubblett

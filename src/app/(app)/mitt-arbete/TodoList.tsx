@@ -6,6 +6,7 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { addInboxTodo, deleteInboxTodo, moveInboxTodo, planInboxTodo, setInboxTodoDone } from "@/lib/actions/inbox";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { t, type Locale } from "@/lib/i18n";
+import { safeAction } from "@/lib/safeAction";
 
 type Project = { id: string; name: string; code: string | null };
 
@@ -39,8 +40,11 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     setTodos([...todos, { id: tempId, title, done: false, position: Date.now() / 1000 }]);
     setText("");
     startTransition(async () => {
-      const res = await addInboxTodo(title);
-      if (res.error || !res.id) fail(res.error ?? t(locale, "Kunde inte spara."), () => setTodos((cur) => cur.filter((x) => x.id !== tempId)));
+      const res = await safeAction(addInboxTodo(title));
+      if (res.error || !res.id) fail(res.error ?? t(locale, "Kunde inte spara."), () => {
+        setTodos((cur) => cur.filter((x) => x.id !== tempId));
+        setText((cur) => cur || title); // texten tillbaka i fältet, så att den inte behöver skrivas om
+      });
       else {
         setError(null);
         setTodos((cur) => cur.map((x) => (x.id === tempId ? { ...x, id: res.id! } : x)));
@@ -51,28 +55,30 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
   const unsaved = (id: string) => id.startsWith("tmp-");
   const toggle = (todo: InboxTodo) => {
     if (unsaved(todo.id)) return;
-    const prev = todos;
     const set = (done: boolean) => setTodos((cur) => cur.map((x) => (x.id === todo.id ? { ...x, done } : x)));
     set(!todo.done);
     if (!todo.done) setFresh(todo.id);
-    startTransition(async () => fail((await setInboxTodoDone(todo.id, !todo.done)).error, () => setTodos(prev)));
+    startTransition(async () => fail((await safeAction(setInboxTodoDone(todo.id, !todo.done))).error, () => set(todo.done)));
   };
-  const remove = (id: string) => {
-    if (unsaved(id)) return;
+  /** Tar bort raden ur listan. Svaret lägger tillbaka den – annat som hunnit ändras under tiden ligger kvar. */
+  const take = (id: string) => {
     const at = todos.findIndex((x) => x.id === id);
     const removed = todos[at];
-    if (!removed) return;
-    setTodos(todos.filter((x) => x.id !== id));
-    // Går det fel läggs bara den här uppgiften tillbaka – annat som hunnit ändras under tiden ligger kvar
-    const putBack = () => setTodos((cur) => (cur.some((x) => x.id === id) ? cur : [...cur.slice(0, at), removed, ...cur.slice(at)]));
-    startTransition(async () => fail((await deleteInboxTodo(id)).error, putBack));
+    if (!removed) return null;
+    setTodos((cur) => cur.filter((x) => x.id !== id));
+    return () => setTodos((cur) => (cur.some((x) => x.id === id) ? cur : [...cur.slice(0, at), removed, ...cur.slice(at)]));
+  };
+  const remove = (id: string) => {
+    const putBack = unsaved(id) ? null : take(id);
+    if (!putBack) return;
+    startTransition(async () => fail((await safeAction(deleteInboxTodo(id))).error, putBack));
   };
   const plan = (id: string, projectId: string) => {
     if (!projectId || unsaved(id)) return;
-    const prev = todos;
+    const putBack = take(id);
+    if (!putBack) return;
     setPlanning(null);
-    setTodos(todos.filter((x) => x.id !== id));
-    startTransition(async () => fail((await planInboxTodo(id, projectId)).error, () => setTodos(prev)));
+    startTransition(async () => fail((await safeAction(planInboxTodo(id, projectId))).error, putBack));
   };
 
   // En lista i din egen ordning. En avbockad uppgift ligger kvar där den låg (den rensas vid midnatt).
@@ -94,9 +100,10 @@ export function TodoList({ initial, projects, locale }: { initial: InboxTodo[]; 
     const before = rest[at - 1]?.position;
     const after = rest[at]?.position;
     const position = before == null ? (after == null ? 0 : after - 1) : after == null ? before + 1 : (before + after) / 2;
-    const prev = todos;
-    setTodos(todos.map((x) => (x.id === id ? { ...x, position } : x)));
-    startTransition(async () => fail((await moveInboxTodo(id, position)).error, () => setTodos(prev)));
+    const from = list.find((x) => x.id === id)?.position ?? 0;
+    const place = (position: number) => setTodos((cur) => cur.map((x) => (x.id === id ? { ...x, position } : x)));
+    place(position);
+    startTransition(async () => fail((await safeAction(moveInboxTodo(id, position))).error, () => place(from)));
   };
 
   return (

@@ -13,13 +13,14 @@ import type { AdminUser } from "@/lib/settings";
 import { Notice } from "@/components/Notice";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, formatInTz } from "@/lib/timezone";
+import { safeAction } from "@/lib/safeAction";
 
 function useRun() {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const run = (action: () => Promise<{ error?: string }>) =>
     startTransition(async () => {
-      const res = await action();
+      const res = await safeAction(action());
       setError(res.error ?? null);
     });
   return { error, pending, run };

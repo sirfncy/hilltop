@@ -8,6 +8,7 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { addProjectMember, removeProjectMember } from "@/lib/actions/projectExtras";
 import type { Person } from "@/lib/types";
 import { Notice } from "@/components/Notice";
+import { safeAction } from "@/lib/safeAction";
 
 /** Vilka som är med i projektet. Bara medlemmar (och admin) ser projektet. */
 export function ProjectMembers({ projectId, members, others, meId, canManage = true }: { projectId: string; members: Person[]; others: Person[]; meId: string | null; /** Kunder kan inte ändra medlemmar */ canManage?: boolean }) {
@@ -18,7 +19,7 @@ export function ProjectMembers({ projectId, members, others, meId, canManage = t
 
   const run = (action: () => Promise<{ error?: string }>) =>
     startTransition(async () => {
-      const res = await action();
+      const res = await safeAction(action());
       setError(res.error ?? null);
     });
 

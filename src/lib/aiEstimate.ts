@@ -4,6 +4,7 @@
  * en människa ändrar estimatet. Körs i bakgrunden efter att ärendet har skapats (`after`), med den
  * inloggades egen session – Claude ser bara ärenden och tidssummor som personen själv får se.
  */
+import { fetchIn } from "@/lib/supabase/fetchAll";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { askClaude, claudeEnabled } from "@/lib/ai/claude";
@@ -42,7 +43,7 @@ async function history(supabase: Db): Promise<string | null> {
   const ids = done.map((t) => t.id);
   const { data: subs } = await supabase.from("tasks").select("id, parent_id").in("parent_id", ids);
   const parentOf = new Map((subs ?? []).map((s) => [s.id as string, s.parent_id as string]));
-  const { data: totals } = await supabase.rpc("task_time_totals", { task_ids: [...ids, ...parentOf.keys()] });
+  const { data: totals } = await fetchIn([...ids, ...parentOf.keys()], (chunk) => supabase.rpc("task_time_totals", { task_ids: chunk }), 500);
   const spent = new Map<string, number>();
   for (const row of (totals ?? []) as { task_id: string; hours: number | string }[]) {
     const id = parentOf.get(row.task_id) ?? row.task_id;

@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { serviceConfigured } from "@/lib/supabase/service";
 
 /**
  * Personliga API-nycklar för Claude-kopplingen (MCP).
@@ -19,25 +18,18 @@ export function hashToken(token: string) {
   return createHash("sha256").update(token, "utf8").digest("hex");
 }
 
-export type ApiTokenInfo = {
-  id: string;
-  name: string;
-  created_at: string;
-  last_used_at: string | null;
-};
+export type ClaudeConnectionInfo = { id: string; name: string; created_at: string; last_used_at: string | null };
 
-export type ClaudeConnectionStatus = "demo" | "missing-key" | "ready";
-
-/** Data till <ClaudeConnection>: om kopplingen går att använda + mina nycklar. */
-export async function getClaudeConnection(): Promise<{ status: ClaudeConnectionStatus; tokens: ApiTokenInfo[] }> {
-  if (!isSupabaseConfigured) return { status: "demo", tokens: [] };
+/** Mina kopplingar till Claude (utan nycklarna) – visas under Profilinställningar. */
+export async function getClaudeConnections(): Promise<ClaudeConnectionInfo[]> {
+  if (!isSupabaseConfigured) {
+    return [
+      { id: "demo-1", name: "Claude", created_at: "2026-10-05T08:00:00Z", last_used_at: "2026-12-01T09:00:00Z" },
+      { id: "demo-2", name: "Claude Code", created_at: "2026-11-12T08:00:00Z", last_used_at: null },
+    ];
+  }
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("api_tokens")
-    .select("id, name, created_at, last_used_at")
-    .order("created_at", { ascending: false });
-  return {
-    status: serviceConfigured ? "ready" : "missing-key",
-    tokens: (data ?? []) as ApiTokenInfo[],
-  };
+  const { data, error } = await supabase.from("api_tokens").select("id, name, created_at, last_used_at").order("created_at", { ascending: false });
+  if (error) console.error("getClaudeConnections:", error.message);
+  return (data ?? []) as ClaudeConnectionInfo[];
 }

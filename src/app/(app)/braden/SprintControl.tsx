@@ -8,6 +8,7 @@ import { t, type Locale } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
 import { SprintPickModal } from "./SprintPickModal";
 import { SprintReportDialog } from "@/components/SprintReport";
+import { safeAction } from "@/lib/safeAction";
 
 
 /**
@@ -42,7 +43,7 @@ export function SprintControl({
 
   const run = (action: () => Promise<{ error?: string }>) =>
     startTransition(async () => {
-      const res = await action();
+      const res = await safeAction(action());
       setError(res.error ?? null);
     });
 
@@ -58,7 +59,7 @@ export function SprintControl({
           disabled={pending}
           onClick={() =>
             run(async () => {
-              const res = await closeSprint(sprint.id);
+              const res = await safeAction(closeSprint(sprint.id));
               if (!res.error) setReportId(sprint.id);
               return res;
             })

@@ -1,5 +1,6 @@
 "use server";
 
+import { safeFetch } from "@/lib/safeFetch";
 import { revalidatePath } from "next/cache";
 import { cancelMeetingEvent, createMeeting, getBusy, getGoogleAccessToken, getMeetingEvent, getMeetingRooms, googleConfigured, updateMeetingEvent, type BusyResult, type MeetingRoom } from "@/lib/google";
 import { forgetInboxGoogleCache } from "@/lib/data/inbox";
@@ -305,8 +306,8 @@ export async function busyRooms(input: {
 export type SoonMeet = { id: string; title: string; start: string; link: string };
 
 /**
- * Nästa digitala möte som börjar inom 10 minuter (eller just har börjat), för Meet-notisen i Inbox.
- * Anropas en gång i minuten från webbläsaren. null = inget möte på gång.
+ * Nästa digitala möte som börjar inom 17 minuter (eller just har börjat), för Meet-notisen i Inbox.
+ * Webbläsaren frågar var femte minut och väntar själv in rätt minut (MeetReminder). null = inget möte på gång.
  */
 export async function nextMeet(): Promise<SoonMeet | null> {
   if (!isSupabaseConfigured || !googleConfigured) return null;
@@ -317,12 +318,12 @@ export async function nextMeet(): Promise<SoonMeet | null> {
   const now = Date.now();
   const params = new URLSearchParams({
     timeMin: new Date(now).toISOString(),
-    timeMax: new Date(now + 10 * 60_000).toISOString(),
+    timeMax: new Date(now + 17 * 60_000).toISOString(),
     singleEvents: "true",
     orderBy: "startTime",
     maxResults: "10",
   });
-  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+  const res = await safeFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });

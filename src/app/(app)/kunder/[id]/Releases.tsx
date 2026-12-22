@@ -10,6 +10,7 @@ import { SearchSelect } from "@/components/SearchSelect";
 import { createRelease, deleteRelease, markReleased, refreshReleaseNotes, setTaskRelease, updateRelease } from "@/lib/actions/releases";
 import type { Release, ReleaseStatus, ReleaseTaskOption } from "@/lib/data/releases";
 import { Notice } from "@/components/Notice";
+import { safeAction } from "@/lib/safeAction";
 
 type Run = (action: () => Promise<{ error?: string }>) => void;
 
@@ -87,7 +88,7 @@ export function Releases({
 
   const run: Run = (action) =>
     startTransition(async () => {
-      const res = await action();
+      const res = await safeAction(action());
       setError(res.error ?? null);
     });
 
@@ -200,7 +201,7 @@ function ReleaseDetails({ release, free, run, claude }: { release: Release; free
   /** Lägg till / ta bort ett ärende – och låt sedan Claude skriva om texten i bakgrunden. */
   const changeTasks = (action: () => Promise<{ error?: string }>) =>
     run(async () => {
-      const res = await action();
+      const res = await safeAction(action());
       if (!res.error && claudeMayWrite) startWriting(() => refreshReleaseNotes(release.id).then(() => undefined, () => undefined));
       return res;
     });
@@ -400,7 +401,7 @@ function NewReleasePanel({
   const save = () =>
     startSaving(async () => {
       if (!name.trim()) return setError(tr("Ge releasen ett namn."));
-      const res = await createRelease(projectId, { name, release_date: date || null, notes, taskIds: [...picked] });
+      const res = await safeAction(createRelease(projectId, { name, release_date: date || null, notes, taskIds: [...picked] }));
       if (res.error) return setError(res.error);
       onClose();
     });

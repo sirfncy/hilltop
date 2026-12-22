@@ -19,7 +19,7 @@ import { formatHours } from "@/lib/format";
 import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Priority, Sprint, TaskRef } from "@/lib/types";
 import { SprintControl } from "./SprintControl";
 import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
-import { setTaskBacklog, setTaskSprint } from "@/lib/actions/projectExtras";
+import { setTaskBacklog, setTaskSprint, setTasksBacklog, setTasksSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { useTaskSelection } from "@/lib/hooks/useTaskSelection";
 import type { TaskMenuAction } from "@/components/TaskMenu";
@@ -27,6 +27,7 @@ import { Notice } from "@/components/Notice";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
+import { safeAction } from "@/lib/safeAction";
 
 type DropTarget = { columnKey: string; index: number };
 
@@ -191,7 +192,7 @@ export function KanbanBoard({
     reset();
 
     startTransition(async () => {
-      const res = await moveCard(card.id, realColumnId, sameColumn.map((c) => c.id));
+      const res = await safeAction(moveCard(card.id, realColumnId, sameColumn.map((c) => c.id)));
       if (res.error) {
         if (!res.moved) setCards((cur) => cur.map((c) => before.get(c.id) ?? c));
         setError(res.error);
@@ -204,17 +205,23 @@ export function KanbanBoard({
     setTarget(null);
   }
 
-  async function sendToBacklog(card: BoardCard) {
-    const res = sprintMode ? await setTaskSprint(card.project_id, card.id, null) : await setTaskBacklog(card.project_id, card.id, true);
-    if (res.error) return setError(res.error);
-    setError(null);
-    setCards((prev) => prev.filter((c) => c.id !== card.id));
+  /** Alla valda i ett anrop. De som gick försvinner från brädet, de som inte gick ligger kvar och felet visas. */
+  async function sendToBacklog(targets: BoardCard[]) {
+    const res = await safeAction(
+      sprintMode
+        ? setTasksSprint(targets.map((c) => ({ id: c.id, projectId: c.project_id, sprintId: null })))
+        : setTasksBacklog(targets.map((c) => ({ id: c.id, projectId: c.project_id, inBacklog: true }))),
+    );
+    setError(res.error ?? null);
+    const stays = new Set(res.error ? (res.failed ?? targets.map((c) => c.id)) : []);
+    const gone = new Set(targets.map((c) => c.id).filter((id) => !stays.has(id)));
+    setCards((prev) => prev.filter((c) => !gone.has(c.id)));
   }
 
   // Högerklicksmenyn: samma på korten och i tabellen
   const backlogAction = (targets: BoardCard[]): TaskMenuAction[] =>
     targets.every((c) => (sprintMode ? c.sprint_id != null : true))
-      ? [{ label: t(locale, "Skicka till backlog"), icon: <Undo2 size={14} aria-hidden />, onPick: () => targets.forEach((c) => void sendToBacklog(c)) }]
+      ? [{ label: t(locale, "Skicka till backlog"), icon: <Undo2 size={14} aria-hidden />, onPick: () => void sendToBacklog(targets) }]
       : [];
   // Korten går att markera flera åt gången (Cmd/Ctrl- eller Skift-klick), i kolumnernas ordning
   const { selected, select, bar, openMenu } = useTaskSelection({
@@ -242,7 +249,7 @@ export function KanbanBoard({
   });
 
   async function add(column: BoardColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {    const realColumnId = column.byProject[projectId];
-    const res = await createCard(realColumnId, title, { assignee_id, estimate_hours });
+    const res = await safeAction(createCard(realColumnId, title, { assignee_id, estimate_hours }));
     if (res.error || !res.id) return res.error ?? t(locale, "Kortet kunde inte sparas.");
     setError(null);
     const assignee = people.find((p) => p.id === assignee_id);
@@ -795,7 +802,7 @@ function ImportTask({
 
   async function pick(task: PrepTask) {
     setOpen(false);
-    const res = sprint ? await setTaskSprint(projectId, task.id, sprint.id) : await setTaskBacklog(projectId, task.id, false);
+    const res = sprint ? await safeAction(setTaskSprint(projectId, task.id, sprint.id)) : await safeAction(setTaskBacklog(projectId, task.id, false));
     if (res.error) return onError(res.error);
     onImported(task);
   }

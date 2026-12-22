@@ -16,6 +16,7 @@ import {
   updateSubproject,
 } from "../actions";
 import { Notice } from "@/components/Notice";
+import { safeAction } from "@/lib/safeAction";
 
 type Run = (action: () => Promise<{ error?: string }>) => void;
 
@@ -101,7 +102,7 @@ function SettingsPanel({
 
   const run: Run = (action) =>
     startTransition(async () => {
-      const res = await action();
+      const res = await safeAction(action());
       setError(res.error ?? null);
     });
 
@@ -112,7 +113,7 @@ function SettingsPanel({
   const save = (patch: Parameters<typeof updateProjectSettings>[1]) =>
     startSave(async () => {
       patchCurrent(patch);
-      const res = await updateProjectSettings(project.id, patch);
+      const res = await safeAction(updateProjectSettings(project.id, patch));
       setError(res.error ?? null);
     });
 
@@ -264,7 +265,7 @@ function CodeField({ projectId, code }: { projectId: string; code: string | null
   const save = () => {
     if (value === (code ?? "")) return setError(null);
     startTransition(async () => {
-      const res = await updateProjectCode(projectId, value);
+      const res = await safeAction(updateProjectCode(projectId, value));
       setError(res.error ?? null);
     });
   };

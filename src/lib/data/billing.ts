@@ -226,7 +226,7 @@ export const getInvoiceIndex = cache(async (): Promise<InvoiceIndexItem[]> => {
 export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
   if (!isSupabaseConfigured) return demoInvoice(id);
   const supabase = await createClient();
-  const [{ data: inv, error }, { meta, names }, { data: rows }, entries, me] = await Promise.all([
+  const [{ data: inv, error }, { meta, names }, { data: rows, error: rowsError }, entries, me] = await Promise.all([
     supabase.from("invoices").select(INVOICE_COLUMNS).eq("id", id).maybeSingle(),
     lookups(),
     supabase.from("invoice_rows").select("id, kind, position, description, quantity, unit, unit_price, subproject_id").eq("invoice_id", id).order("position"),
@@ -237,17 +237,20 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
     console.error("getInvoice:", error.message);
     throw new Error("Fakturan kunde inte hämtas.");
   }
+  // En faktura utan rader eller tid ska inte kunna visas (eller skickas) för att läsningen misslyckades
+  if (rowsError || entries.error) throw new Error(`getInvoice: ${rowsError?.message ?? entries.error?.message}`);
   if (!inv) return null;
   const r = inv as unknown as InvoiceDbRow;
   const [held, settings, subRates, summary] = await Promise.all([
     r.status === "utkast" && r.project_id
       ? supabase.from("time_entries").select(ENTRY_COLUMNS).eq("project_id", r.project_id).eq("billing_hold", true).is("invoice_id", null).eq("status", "approved").eq("billable", true).lte("date", r.period_end ?? "9999-12-31").limit(500)
-      : Promise.resolve({ data: [] as EntryDb[] }),
+      : Promise.resolve({ data: [] as EntryDb[], error: null }),
     r.project_id ? getBillingSettings(r.project_id) : Promise.resolve(null),
     subprojectRates(r.project_id),
     // Egen fråga, så att fakturan går att öppna även innan kolumnerna finns i databasen
     supabase.from("invoices").select("summary_text, summary_edited").eq("id", id).maybeSingle().then((res) => (res.error ? { data: null } : res)),
   ]);
+  if (held.error) throw new Error(`getInvoice held: ${held.error.message}`);
   const project = r.project_id ? meta.get(r.project_id) : undefined;
   const mapEntry = (e: EntryDb) => toEntry(e, project?.hourly_rate ?? null, subRates);
   return {
@@ -326,7 +329,9 @@ function toEntry(e: EntryDb, projectRate: number | null, subRates: Map<string, n
 export async function getBillingSettings(projectId: string): Promise<BillingSettings> {
   if (!isSupabaseConfigured) return projectId === "webb" ? { ...EMPTY_BILLING_SETTINGS, fortnox_customer_number: "1042", your_reference: "Lina Kund" } : EMPTY_BILLING_SETTINGS;
   const supabase = await createClient();
-  const { data } = await supabase.from("project_billing").select("*").eq("project_id", projectId).maybeSingle();
+  const { data, error } = await supabase.from("project_billing").select("*").eq("project_id", projectId).maybeSingle();
+  // Tomma fält vid läsfel hade kunnat sparas över de riktiga uppgifterna
+  if (error) throw new Error(`getBillingSettings: ${error.message}`);
   return data ? toSettings(data) : EMPTY_BILLING_SETTINGS;
 }
 

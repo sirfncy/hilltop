@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Pencil } from "lucide-react";
 import { renameProject } from "../actions";
 import { Notice } from "@/components/Notice";
+import { safeAction } from "@/lib/safeAction";
 
 /** Projektnamnet som rubrik. Admin och projektledare kan klicka och byta namn. */
 export function ProjectName({ projectId, name, canEdit }: { projectId: string; name: string; canEdit: boolean }) {
@@ -26,7 +27,7 @@ export function ProjectName({ projectId, name, canEdit }: { projectId: string; n
     const before = shown;
     setShown(clean);
     startTransition(async () => {
-      const res = await renameProject(projectId, clean);
+      const res = await safeAction(renameProject(projectId, clean));
       if (res.error) {
         setShown(before);
         setText(before);

@@ -14,6 +14,7 @@ import { approveTime, createTimeEntry, dismissTime } from "@/lib/actions/planner
 import { CustomerSelect } from "./CustomerSelect";
 import { isQuarter, parseHours } from "@/components/HoursField";
 import { useT } from "@/components/LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 export type WeekDay = {
   name: string;
@@ -210,7 +211,7 @@ function AwayRow({ item, todayISO, dailyHours }: { item: Absence; todayISO: stri
   const canRemove = item.status === "pending" || (selfApproved && !past);
   const remove = () =>
     startTransition(async () => {
-      const res = await cancelAbsence(item.id);
+      const res = await safeAction(cancelAbsence(item.id));
       if (res.error) setError(res.error);
       else setGone(true);
     });
@@ -281,8 +282,8 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
       if (!isQuarter(value)) return setError(tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …"));
       if (subprojects.length > 1 && !chosenSub) return setError(tr("Välj vilket projekt tiden gäller."));
       const res = isPending
-        ? await approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }), subprojectId: chosenSub || null, workTypeId })
-        : await createTimeEntry({ date: s!.date, projectId: s!.project_id, taskId: s!.task_id, subprojectId: chosenSub || null, hours: value, comment: "", workTypeId });
+        ? await safeAction(approveTime(p!.id, { hours: value, ...(needsProject && { projectId: chosenProjectId }), subprojectId: chosenSub || null, workTypeId }))
+        : await safeAction(createTimeEntry({ date: s!.date, projectId: s!.project_id, taskId: s!.task_id, subprojectId: chosenSub || null, hours: value, comment: "", workTypeId }));
       if (res.error) return setError(res.error);
       notifyTimeSaved(isPending ? p!.date : s!.date);
       onDone();
@@ -291,7 +292,7 @@ function SuggestionRow({ row, projects, workTypeId, onDone }: { row: SuggestionD
   const dismiss = () =>
     startTransition(async () => {
       if (isPending) {
-        const res = await dismissTime(p!.id);
+        const res = await safeAction(dismissTime(p!.id));
         if (res.error) return setError(res.error);
       }
       onDone();

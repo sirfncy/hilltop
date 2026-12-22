@@ -12,6 +12,7 @@ import { t, type Locale } from "@/lib/i18n";
 import { startSprint } from "@/lib/actions/sprints";
 import { getSprintPrep, saveSprintPrep, type PrepColumn, type PrepTask } from "@/lib/actions/sprintPrep";
 import type { Person, Sprint } from "@/lib/types";
+import { safeAction } from "@/lib/safeAction";
 
 type Zone = "sprint" | "backlog";
 
@@ -115,11 +116,11 @@ export function SprintPickModal({
 
   const done = () =>
     startTransition(async () => {
-      const saved = await saveSprintPrep(projectId, selected === NEW ? null : selected, name, endsOn || null, sprintTasks.map((x) => x.id));
+      const saved = await safeAction(saveSprintPrep(projectId, selected === NEW ? null : selected, name, endsOn || null, sprintTasks.map((x) => x.id)));
       if (saved.error || !saved.id) return setError(saved.error ?? t(locale, "Sprinten kunde inte sparas."));
       // Finns flera förberedda sprintar måste vi säga vilken som ska startas
       const several = planned.length + (selected === NEW ? 1 : 0) > 1;
-      const res = await startSprint(projectId, name, endsOn || null, several ? saved.id : undefined);
+      const res = await safeAction(startSprint(projectId, name, endsOn || null, several ? saved.id : undefined));
       if (res.error) return setError(res.error);
       onClose();
     });

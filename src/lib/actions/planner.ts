@@ -9,6 +9,7 @@ import { addDays, toISODate } from "@/lib/week";
 import type { Task } from "@/lib/types";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getT } from "@/lib/locale";
+import { sendEmailsSoon } from "@/lib/email/notifications";
 
 type Result = { error?: string };
 
@@ -94,6 +95,8 @@ export async function setPlannerDone(
       .eq("id", task.id)
       .select("id");
     if (error || !data?.length) return { error: tr("Ärendet kunde inte uppdateras.") };
+    // Statusbytet kan ge notiser (t.ex. kundens mejl när ett supportärende löses) – skicka direkt, som på brädet
+    sendEmailsSoon();
 
     entry = {
       source_key: `task:${task.id}`,
@@ -487,7 +490,7 @@ export async function approveTime(
   if (!isSupabaseConfigured) return { error: tr(DEMO) };
   const { supabase, user } = await requireUser();
   // Varje tidspost måste höra till ett projekt innan den godkänns
-  const { data: current } = await supabase.from("time_entries").select("project_id, subproject_id, work_type_id").eq("id", id).eq("user_id", user.id).maybeSingle();
+  const { data: current } = await supabase.from("time_entries").select("project_id, subproject_id, work_type_id, task_id, description").eq("id", id).eq("user_id", user.id).maybeSingle();
   const projectId = input.projectId !== undefined ? input.projectId : (current?.project_id ?? null);
   if (!projectId) return { error: tr("Välj ett projekt innan du godkänner.") };
   // Projekt med subprojekt: tiden måste hamna på ett av dem (annars faktureras den med fel timpris)
@@ -496,6 +499,20 @@ export async function approveTime(
     supabase.from("projects").select("billable").eq("id", projectId).maybeSingle(),
   ]);
   if (!project) return { error: tr("Hittade inte projektet.") };
+  // Ärendet måste höra till det valda projektet. Valt ärende i fel projekt nekas; ett ärende som bara låg kvar
+  // på förslaget när projektet byttes släpps, och titeln blir kommentar så att det syns vad tiden gäller.
+  const projectChanged = projectId !== (current?.project_id ?? null);
+  let dropTask: { task_id: null; description?: string } | null = null;
+  const taskId = input.taskId !== undefined ? input.taskId : projectChanged ? (current?.task_id ?? null) : null;
+  if (taskId) {
+    const { data: task, error: taskError } = await supabase.from("tasks").select("project_id, title").eq("id", taskId).maybeSingle();
+    if (taskError) return { error: tr("Tiden kunde inte godkännas.") };
+    // Egna ärenden utan kund får ligga kvar: tiden räknas på ärendet men hör till projektet
+    if (!task || (task.project_id && task.project_id !== projectId)) {
+      if (input.taskId) return { error: tr("Ärendet hör inte till projektet.") };
+      dropTask = { task_id: null, ...(!current?.description && task && { description: String(task.title).slice(0, 500) }) };
+    }
+  }
   const subIds = (subs ?? []).map((sp) => sp.id as string);
   if (input.subprojectId && !subIds.includes(input.subprojectId)) return { error: tr("Subprojektet hör inte till projektet.") };
   // Annars: behåll det som redan står på förslaget, om det fortfarande gäller samma projekt
@@ -512,6 +529,7 @@ export async function approveTime(
       billable: (project as { billable?: boolean }).billable !== false,
       ...(input.projectId !== undefined && { project_id: input.projectId }),
       ...(input.taskId !== undefined && { task_id: input.taskId }),
+      ...dropTask,
       subproject_id: subIds.length ? subprojectId : null,
       ...(!current?.work_type_id && input.workTypeId && { work_type_id: input.workTypeId }),
     })

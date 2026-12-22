@@ -197,6 +197,8 @@ export type BoardView = {
   plannedSprint?: Sprint | null;
   /** Antal sprintar projektet haft – för att föreslå namn på nästa */
   sprintCount: number;
+  /** Ärendena i `cards` som ligger på brädet just nu (med includeClosedSprints innehåller `cards` alla) */
+  onBoardIds: string[];
 };
 
 export type Person = {

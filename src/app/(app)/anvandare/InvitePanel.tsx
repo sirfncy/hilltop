@@ -10,6 +10,7 @@ import { Notice } from "@/components/Notice";
 import { WORK_ROLE_LABEL, WORK_ROLES } from "@/lib/workTypes";
 import type { AppRole, WorkRole } from "@/lib/types";
 import { HIDEABLE_NAV } from "@/lib/navigation";
+import { safeAction } from "@/lib/safeAction";
 
 const field = "mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-primary";
 
@@ -68,7 +69,7 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const res = await inviteUser({
+          const res = await safeAction(inviteUser({
             email,
             fullName: name,
             company,
@@ -77,7 +78,7 @@ function InvitePanel({ canInvite, projects, onClose: onCloseProp }: { canInvite:
             projectId: userType === "kund" ? projectId : undefined,
             workRole: userType === "anstalld" ? workRole : undefined,
             hiddenNav: userType === "anstalld" ? hiddenNav.filter((h) => navItems.some((i) => i.href === h)) : undefined,
-          });
+          }));
           if (res.error) return setError(res.error);
           setError(null);
           setSent(email.trim());

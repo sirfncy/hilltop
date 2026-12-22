@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Clock } from "lucide-react";
 import { saveWeeklyHours } from "@/lib/actions/settings";
 import { useT } from "@/components/LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 /** Admin: hur många timmar en arbetsvecka är. */
 export function WeeklyHoursSetting({ hours }: { hours: number }) {
@@ -16,7 +17,7 @@ export function WeeklyHoursSetting({ hours }: { hours: number }) {
     const n = Number(value.replace(",", "."));
     if (n === hours) return;
     startTransition(async () => {
-      const res = await saveWeeklyHours(n);
+      const res = await safeAction(saveWeeklyHours(n));
       setMsg(res.error ? { text: res.error } : { text: tr("Sparat."), ok: true });
     });
   };

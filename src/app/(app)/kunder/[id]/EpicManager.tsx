@@ -8,6 +8,7 @@ import { createEpic, deleteEpic, updateEpic } from "@/lib/actions/tasks";
 import { DEFAULT_EPIC_COLOR, epicColor, type EpicColor } from "@/lib/epicColors";
 import type { Epic } from "@/lib/types";
 import { Notice } from "@/components/Notice";
+import { safeAction } from "@/lib/safeAction";
 
 /**
  * Lista med projektets epics: byt namn, färg eller ta bort (admin/projektledare),
@@ -31,7 +32,7 @@ export function EpicManager({
 
   const run = (action: () => Promise<{ error?: string }>) =>
     startTransition(async () => {
-      const res = await action();
+      const res = await safeAction(action());
       setError(res.error ?? null);
     });
 

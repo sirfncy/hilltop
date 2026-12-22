@@ -1,3 +1,4 @@
+import { safeFetch } from "@/lib/safeFetch";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getGoogleAccessToken } from "@/lib/google";
 
@@ -26,7 +27,7 @@ async function getAll<T>(token: string, path: string, key: string): Promise<T[] 
   const out: T[] = [];
   let pageToken = "";
   for (let i = 0; i < 20; i++) {
-    const res = await fetch(`${BASE}/${path}?maxResults=500${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`, {
+    const res = await safeFetch(`${BASE}/${path}?maxResults=500${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

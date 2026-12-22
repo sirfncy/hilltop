@@ -6,13 +6,14 @@ import { setTaskSprint, setTasksBacklog, setTasksSprint } from "@/lib/actions/pr
 import type { EpicColor } from "@/lib/epicColors";
 import type { BoardCard, Epic, Person, StatusColumn, TaskDetail, TaskRef } from "@/lib/types";
 import { useT } from "@/components/LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 /**
  * Samlar ändringar som görs i samma ögonblick (flera markerade ärenden) till ett enda anrop till
  * servern. Annars hämtas sidan om en gång per ärende, och de som inte hunnit sparas hoppar tillbaka
  * till sitt gamla värde en stund. Svaret per ärende: felmeddelandet, eller inget om det gick bra.
  */
-function useBatch<T extends { id: string }>(send: (items: T[]) => Promise<ManyResult>, failText: string) {
+function useBatch<T extends { id: string }>(send: (items: T[]) => Promise<ManyResult>) {
   const queue = useRef<{ item: T; done: (error?: string) => void }[]>([]);
   return useCallback(
     (item: T) =>
@@ -22,14 +23,14 @@ function useBatch<T extends { id: string }>(send: (items: T[]) => Promise<ManyRe
         queueMicrotask(async () => {
           const batch = queue.current;
           queue.current = [];
-          const res = await send(batch.map((b) => b.item)).catch((): ManyResult => ({ error: failText }));
+          const res = await safeAction(send(batch.map((b) => b.item)));
           const failed = (b: (typeof batch)[number]) => Boolean(res.error && (!res.failed || res.failed.includes(b.item.id)));
           // De som gick bra först, så att ett fel inte hinner suddas ut av ett lyckat ärende i samma omgång
           for (const b of batch) if (!failed(b)) b.done();
           for (const b of batch) if (failed(b)) b.done(res.error);
         });
       }),
-    [send, failText],
+    [send],
   );
 }
 
@@ -49,15 +50,15 @@ export function useTaskCards(
   const [epics, setEpics] = useState(serverEpics);
   const [prevServerEpics, setPrevServerEpics] = useState(serverEpics);
   const [error, setError] = useState<string | null>(null);
-  const failText = tr("Något gick fel. Försök igen.");
-  const savePatch = useBatch(updateTasks, failText);
-  const saveMove = useBatch(moveTasksToColumns, failText);
-  const saveSprint = useBatch(setTasksSprint, failText);
-  const saveBacklog = useBatch(setTasksBacklog, failText);
+  const savePatch = useBatch(updateTasks);
+  const saveMove = useBatch(moveTasksToColumns);
+  const saveSprint = useBatch(setTasksSprint);
+  const saveBacklog = useBatch(setTasksBacklog);
   /** Efter en sparning: kortet tillbaka och felet visas om det inte gick. */
   const settle = (failed: string | undefined, before: BoardCard | undefined) => {
     if (failed) restore(before);
     setError(failed ?? null);
+    return failed;
   };
 
   // Ny data från servern (efter sparning) ersätter den lokala kopian.
@@ -102,7 +103,7 @@ export function useTaskCards(
             },
       ),
     );
-    settle(await savePatch({ id: cardId, patch: change }), before);
+    return settle(await savePatch({ id: cardId, patch: change }), before);
   }
 
   /** Byter status = flyttar kortet sist i vald kolumn. */
@@ -114,7 +115,7 @@ export function useTaskCards(
         c.id !== cardId ? c : { ...c, board_column_id: column.id, sort_order: last + 1, status: column.task_status ?? c.status },
       );
     });
-    settle(await saveMove({ id: cardId, columnId: column.id }), before);
+    return settle(await saveMove({ id: cardId, columnId: column.id }), before);
   }
 
   /** Flyttar ett ärende till en sprint (null = backloggen). Aktiv sprint = brädet. */
@@ -122,7 +123,7 @@ export function useTaskCards(
     const card = cards.find((c) => c.id === cardId);
     if (!card) return;
     setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, sprint_id: sprintId } : c)));
-    settle(await saveSprint({ id: cardId, projectId: card.project_id, sprintId }), card);
+    return settle(await saveSprint({ id: cardId, projectId: card.project_id, sprintId }), card);
   }
 
   /** Löpande kunder: flyttar ett ärende mellan brädet och backloggen. */
@@ -130,11 +131,11 @@ export function useTaskCards(
     const card = cards.find((c) => c.id === cardId);
     if (!card) return;
     setCards((prev) => prev.map((c) => (c.id === cardId ? { ...c, in_backlog: inBacklog } : c)));
-    settle(await saveBacklog({ id: cardId, projectId: card.project_id, inBacklog }), card);
+    return settle(await saveBacklog({ id: cardId, projectId: card.project_id, inBacklog }), card);
   }
 
   async function addEpic(projectId: string, name: string, color?: EpicColor): Promise<Epic | null> {
-    const res = await createEpic(projectId, name, color);
+    const res = await safeAction(createEpic(projectId, name, color));
     if (res.error || !res.epic) {
       setError(res.error ?? tr("Epicen kunde inte skapas."));
       return null;
@@ -159,27 +160,29 @@ export function useTaskCards(
     setOpenId(ref.id);
   }
 
-  /** Props till TaskPanel för det öppna ärendet. */
+  /** Sparade ett ärende utanför listan: tillbaka till det gamla och visa felet om det inte gick. */
+  const settleStub = (failed: string | undefined, before: BoardCard) => {
+    if (failed) setStub((s) => (s?.id === before.id ? before : s));
+    setError(failed ?? null);
+    return failed;
+  };
+
+  /** Props till TaskPanel för det öppna ärendet. Svaren är felmeddelandet, eller inget om det gick bra. */
   const panel = openCard && {
     card: openCard,
     onPatch: async (change: TaskPatch) => {
       if (openCard !== stub) return patch(openCard.id, change);
       setStub({ ...openCard, ...change } as BoardCard);
-      const res = await updateTask(openCard.id, change);
-      if (res.error) setError(res.error);
+      return settleStub((await safeAction(updateTask(openCard.id, change))).error, openCard);
     },
     onMove: async (column: StatusColumn) => {
       if (openCard !== stub) return move(openCard.id, column);
-      const previous = openCard;
       setStub({ ...openCard, status: column.task_status ?? openCard.status, board_column_id: column.id || openCard.board_column_id });
       // Riktig kolumn: flytta dit (så "Pågår" blir pågår). Annars bara klar/inte klar.
       const res = column.id
-        ? await moveTaskToColumn(openCard.id, column.id)
-        : await setSubtaskDone(openCard.id, column.task_status === "done");
-      if (res.error) {
-        setStub(previous);
-        setError(res.error);
-      }
+        ? await safeAction(moveTaskToColumn(openCard.id, column.id))
+        : await safeAction(setSubtaskDone(openCard.id, column.task_status === "done"));
+      return settleStub(res.error, openCard);
     },
     onOpenTask: (ref: TaskRef) => openTask(ref),
     // Deluppgifter och länkade ärenden öppnas från en kort rad – fyll på med det riktiga när ärendet har hämtats
@@ -193,8 +196,8 @@ export function useTaskCards(
     },
     onSetSprint: async (sprintId: string | null) => {
       if (openCard !== stub) return setSprint(openCard.id, sprintId);
-      const res = await setTaskSprint(openCard.project_id, openCard.id, sprintId);
-      if (res.error) setError(res.error);
+      const res = await safeAction(setTaskSprint(openCard.project_id, openCard.id, sprintId));
+      return settleStub(res.error, openCard);
     },
     onClose: () => {
       setOpenId(null);

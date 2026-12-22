@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AtSign, Bold, Code, Hash, Italic, List, ListOrdered, Quote, Strikethrough, type LucideIcon } from "lucide-react";
 import { searchTasks } from "@/lib/actions/tasks";
@@ -257,6 +257,11 @@ export function CommentEditor({
     focus: () => editor.current?.focus(),
   }));
 
+  // Markeringen i texten sparas när fokus går till knappraden, så att en knapp påverkar rätt text
+  const selection = useRef<Range | null>(null);
+  const [tool, setTool] = useState(0); // knappen i raden som nås med Tab (pilarna byter)
+  const listId = useId();
+
   const personMatches = query?.trigger === "@" ? people.filter((p) => nameOf(p).toLowerCase().includes(query.text.toLowerCase())).slice(0, 6) : [];
   const matches: Candidate[] =
     query?.trigger === "#"
@@ -352,7 +357,16 @@ export function CommentEditor({
   }
 
   function run(cmd: string) {
-    editor.current?.focus();
+    const kept = selection.current;
+    selection.current = null;
+    if (document.activeElement !== editor.current) {
+      editor.current?.focus();
+      if (kept && editor.current?.contains(kept.commonAncestorContainer)) {
+        const sel = document.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(kept);
+      }
+    }
     if (cmd === "code") {
       const sel = document.getSelection();
       const node = sel?.anchorNode;
@@ -396,7 +410,16 @@ export function CommentEditor({
   }
 
   return (
-    <div className={`relative rounded-lg border bg-surface transition-colors ${desc ? "mt-2" : ""} ${focused ? "border-primary" : "border-line"}`}>
+    <div
+      className={`relative rounded-lg border bg-surface transition-colors ${desc ? "mt-2" : ""} ${focused ? "border-primary" : "border-line"}`}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        // Fokus går mellan texten och knapparna: fältet är fortfarande i bruk
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        setFocused(false);
+        onBlur?.();
+      }}
+    >
       <div className="relative">
         {empty && (
           <span className={`pointer-events-none absolute text-muted ${desc ? "left-3 top-2.5 text-sm leading-relaxed" : "left-4 top-3 text-base leading-7 sm:text-[15px]"}`}>
@@ -411,11 +434,13 @@ export function CommentEditor({
           contentEditable
           suppressContentEditableWarning
           style={minHeight ? { minHeight: minHeight - 2 } : undefined}
-          onFocus={() => setFocused(true)}
-          onBlur={() => {
-            setFocused(false);
+          aria-autocomplete="list"
+          aria-controls={query && matches.length ? listId : undefined}
+          aria-activedescendant={query && active < matches.length ? `${listId}-${active}` : undefined}
+          onBlur={(e) => {
+            const sel = document.getSelection();
+            selection.current = sel?.rangeCount && e.currentTarget.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
             setTimeout(() => setQuery(null), 120);
-            onBlur?.();
           }}
           onInput={() => {
             changed();
@@ -470,16 +495,36 @@ export function CommentEditor({
       </div>
 
       {/* Formatering – knapparna tar inte fokus, så markeringen i texten finns kvar */}
-      <div className={desc ? "absolute bottom-full right-0 mb-2 flex items-center gap-0.5" : "flex items-center gap-0.5 border-t border-line px-2 py-1"}>
-        {TOOLS.map((t) => (
+      <div
+        role="toolbar"
+        aria-label={tr("Formatering")}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            editor.current?.focus();
+            return;
+          }
+          const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!step) return;
+          e.preventDefault();
+          const next = (tool + step + TOOLS.length) % TOOLS.length;
+          setTool(next);
+          e.currentTarget.querySelectorAll("button")[next]?.focus();
+        }}
+        className={desc ? "absolute bottom-full right-0 mb-2 flex items-center gap-0.5" : "flex items-center gap-0.5 border-t border-line px-2 py-1"}
+      >
+        {TOOLS.map((t, i) => (
           <button
             key={t.cmd}
             type="button"
-            tabIndex={-1}
+            tabIndex={i === tool ? 0 : -1}
             onMouseDown={(e) => {
               e.preventDefault();
               run(t.cmd);
             }}
+            // Enter/mellanslag och skärmläsare ger ett klick utan mustryck (detail 0)
+            onClick={(e) => e.detail === 0 && run(t.cmd)}
             aria-label={tr(t.label)}
             aria-pressed={activeTools.has(t.cmd)}
             title={t.key ? `${tr(t.label)} (⌘${t.key})` : tr(t.label)}
@@ -495,6 +540,7 @@ export function CommentEditor({
         listPos &&
         createPortal(
           <ul
+            id={listId}
             role="listbox"
             aria-label={query.trigger === "#" ? tr("Länka ett ärende") : tr("Nämn en person")}
             style={listPos}
@@ -503,6 +549,7 @@ export function CommentEditor({
             {matches.map((c, i) => (
               <li
                 key={c.id}
+                id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === active}
                 onMouseDown={(e) => {

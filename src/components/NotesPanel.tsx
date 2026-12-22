@@ -10,6 +10,7 @@ import { useLocale, useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
 import { dateLocale } from "@/lib/i18n";
+import { safeAction } from "@/lib/safeAction";
 
 type View = { kind: "list" } | { kind: "note"; id: string };
 
@@ -247,13 +248,14 @@ function Composer({
   }, [focusKey]);
 
   const save = () =>
+    !pending &&
     startTransition(async () => {
       const body = draft.trim();
       if (!body || !data) return;
       const mentions = findMentions(body, data.people);
       let id = `local-${Date.now()}`;
       if (!data.demo) {
-        const res = await createNote({ body, projectId: projectId || null, shared, mentions });
+        const res = await safeAction(createNote({ body, projectId: projectId || null, shared, mentions }));
         if (res.error || !res.id) return setError(res.error ?? tr("Anteckningen kunde inte sparas."));
         id = res.id;
       }
@@ -394,7 +396,7 @@ function NoteView({
     savedRef.current = { body, mentions };
     setStatus("saving");
     if (!data.demo) {
-      const res = await updateNote(note.id, body, mentions, mentions.filter((m) => !before.has(m)));
+      const res = await safeAction(updateNote(note.id, body, mentions, mentions.filter((m) => !before.has(m))));
       if (res.error) {
         // Inte sparat: nästa försök (eller när anteckningen stängs) ska försöka igen
         if (savedRef.current.body === body) savedRef.current = previous;
@@ -410,7 +412,7 @@ function NoteView({
   const toggleShared = () =>
     startTransition(async () => {
       if (!data.demo) {
-        const res = await setNoteShared(note.id, !note.shared);
+        const res = await safeAction(setNoteShared(note.id, !note.shared));
         if (res.error) return onError(res.error);
       }
       onChange({ ...note, shared: !note.shared });
@@ -419,7 +421,7 @@ function NoteView({
   const remove = () =>
     startTransition(async () => {
       if (!data.demo) {
-        const res = await deleteNote(note.id);
+        const res = await safeAction(deleteNote(note.id));
         if (res.error) return onError(res.error);
       }
       // Inget att spara när den är borta: markera det som står i fältet som redan sparat

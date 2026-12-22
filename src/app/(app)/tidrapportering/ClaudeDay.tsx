@@ -12,6 +12,7 @@ import { clockInTz, shiftISODate } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import type { PanelStart } from "./TimeEntryPanel";
 import { TimeEntryPanel } from "@/components/LazyPanels";
+import { safeAction } from "@/lib/safeAction";
 
 type Saved = DaySummaryResult & { at: number };
 
@@ -107,7 +108,7 @@ function ClaudeDayPanel({
   const ask = useCallback(
     (day: string) =>
       startTransition(async () => {
-        onSaved(day, await getDaySummary(day));
+        onSaved(day, await safeAction(getDaySummary(day)));
       }),
     [onSaved],
   );
@@ -123,7 +124,7 @@ function ClaudeDayPanel({
     setCreating(id);
     setCreateError(null);
     startTransition(async () => {
-      const res = await createSuggestedTask(n.project_id, n.title);
+      const res = await safeAction(createSuggestedTask(n.project_id, n.title));
       setCreating(null);
       if (res.error || !res.taskId) return setCreateError(tr(res.error ?? "Ärendet kunde inte skapas."));
       onPick({ date, projectId: n.project_id, taskId: res.taskId });

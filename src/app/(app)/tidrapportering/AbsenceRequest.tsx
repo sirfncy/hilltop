@@ -10,6 +10,7 @@ import { DatePicker } from "@/components/DatePicker";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
 import { OPEN_ABSENCE } from "@/lib/dockEvents";
+import { safeAction } from "@/lib/safeAction";
 
 const KINDS: { value: AbsenceKind; hint: string }[] = [
   { value: "semester", hint: "Betald semester" },
@@ -100,7 +101,7 @@ function Panel({ todayISO, dailyHours, vacation, onClose: onCloseProp }: { today
     const h = fullDay ? null : Number(hours.replace(",", ".").replace(/h$/, "").trim());
     if (!fullDay && (!h || !Number.isFinite(h))) return setError(tr("Skriv hur många timmar per dag, t.ex. 4."));
     startTransition(async () => {
-      const res = await requestAbsence({ kind, startDate: start, endDate: end, hoursPerDay: h, note });
+      const res = await safeAction(requestAbsence({ kind, startDate: start, endDate: end, hoursPerDay: h, note }));
       if (res.error) return setError(res.error);
       setSent(true);
     });

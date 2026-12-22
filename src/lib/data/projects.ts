@@ -11,6 +11,8 @@ import type { BoardCard, BoardColumn, BoardView, Epic, Project, ProjectSummary, 
 import { fetchAll, fetchIn } from "@/lib/supabase/fetchAll";
 
 const ASSIGNEE = "profiles!tasks_assignee_id_fkey(full_name)";
+const CARD_COLUMNS =
+  "id, number, jira_issue_key, title, project_id, board_column_id, sort_order, list_order, in_backlog, status, source, estimate_hours, due_date, assignee_id, epic_id, sprint_id, priority, ai_generated, estimate_by_ai, created_at, completed_at, created_by, is_support, support_type, support_url, sla_due_at, first_response_at, started_at, resolved_at" as const;
 
 const taskKey = (code: string | null | undefined, number: number | null, jiraKey?: string | null) =>
   jiraKey ?? (code && number ? `${code}-${number}` : null);
@@ -151,7 +153,7 @@ export async function getBoardView(
   const realIds = sorted.flatMap((c) => Object.values(c.byProject));
   const projectIds = Object.keys(codeByProject);
   // Epics, ärenden och sprintar hämtas samtidigt
-  const [{ data: epicRows }, { data: tasks, error: taskError }, { data: sprintRows }] = await Promise.all([
+  const [{ data: epicRows }, { data: tasks, error: taskError }, { data: sprintRows, error: sprintError }] = await Promise.all([
     projectIds.length
       ? supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name")
       : Promise.resolve({ data: [] }),
@@ -161,8 +163,8 @@ export async function getBoardView(
           supabase
             .from("tasks")
             .select(
-              // "*" så att sidan fungerar även innan nya kolumner (t.ex. list_order) finns
-              `*, sprints!tasks_sprint_id_fkey(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
+              // Bara det korten visar – beskrivningarna kan vara långa och behövs först när ärendet öppnas
+              `${CARD_COLUMNS}, sprints!tasks_sprint_id_fkey(status), epics(name), task_reads(user_id, seen_at), ${ASSIGNEE}`,
             )
             .in("board_column_id", realIds)
             .is("parent_id", null)
@@ -173,9 +175,11 @@ export async function getBoardView(
       : Promise.resolve({ data: [], error: null }),
     projectIds.length
       ? supabase.from("sprints").select("id, project_id, name, starts_on, ends_on, status").in("project_id", projectIds).order("starts_on", { ascending: true, nullsFirst: false })
-      : Promise.resolve({ data: [] }),
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  if (taskError) console.error("getBoardView tasks:", taskError.message);
+  // Hellre felsidan än ett tomt bräde (epics är bara etiketter och får saknas)
+  if (taskError) throw new Error(`getBoardView tasks: ${taskError.message}`);
+  if (sprintError) throw new Error(`getBoardView sprints: ${sprintError.message}`);
   const epics = (epicRows ?? []) as Epic[];
   const sprints = (sprintRows ?? []) as (Sprint & { status: string; project_id: string })[];
   const activeIds = new Set(sprints.filter((sp) => sp.status === "active").map((sp) => sp.id));
@@ -192,8 +196,7 @@ export async function getBoardView(
 
   // Brädet = den startade sprinten. Löpande projekt visar allt utom backloggen, och klart försvinner vid midnatt.
   // Ett sprintprojekt utan startad sprint har ett tomt bräde: förberedda sprintar och backloggen syns under Backlog.
-  const visibleTasks = (tasks ?? []).filter((t) => {
-    if (includeClosedSprints) return true;
+  const boardTasks = (tasks ?? []).filter((t) => {
     if (continuous.has(t.project_id)) {
       if (t.in_backlog) return false;
       if ((t.sprints as unknown as { status: string } | null)?.status === "closed") return false;
@@ -203,6 +206,8 @@ export async function getBoardView(
     return false;
   });
 
+  const visibleTasks = includeClosedSprints ? (tasks ?? []) : boardTasks;
+
   // Registrerad tid per ärende (summor för alla personer) och deluppgifter – samtidigt
   const timeByTask = new Map<string, number>();
   const subsByTask = new Map<string, BoardCard["subtasks"]>();
@@ -210,7 +215,7 @@ export async function getBoardView(
   if (visibleTasks.length) {
     const ids = visibleTasks.map((t) => t.id);
     const [{ data: totals, error: timeError }, { data: subRows }, { data: commentRows }] = await Promise.all([
-      supabase.rpc("task_time_totals", { task_ids: ids }),
+      fetchIn(ids, (chunk) => supabase.rpc("task_time_totals", { task_ids: chunk }), 500),
       fetchIn(ids, (chunk) => supabase.from("tasks").select("id, parent_id, status, estimate_hours").in("parent_id", chunk)),
       fetchIn(ids, (chunk) => supabase.from("task_comments").select("task_id").in("task_id", chunk)),
     ]);
@@ -228,7 +233,7 @@ export async function getBoardView(
     const subIds = (subRows ?? []).map((s) => s.id);
     if (subIds.length) {
       const parentOf = new Map((subRows ?? []).map((s) => [s.id, s.parent_id!]));
-      const { data: subTotals } = await supabase.rpc("task_time_totals", { task_ids: subIds });
+      const { data: subTotals } = await fetchIn(subIds, (chunk) => supabase.rpc("task_time_totals", { task_ids: chunk }), 500);
       for (const row of (subTotals ?? []) as { task_id: string; hours: number | string }[]) {
         const agg = subsByTask.get(parentOf.get(row.task_id)!);
         if (agg) agg.spent = (agg.spent ?? 0) + Number(row.hours);
@@ -266,7 +271,7 @@ export async function getBoardView(
     support: supportInfoFromRow(t),
   }));
 
-  return { columns: sorted, cards, epics, activeSprint, plannedSprint, sprintCount: projectId ? sprints.filter((sp) => sp.project_id === projectId).length : 0 };
+  return { columns: sorted, cards, epics, activeSprint, plannedSprint, sprintCount: projectId ? sprints.filter((sp) => sp.project_id === projectId).length : 0, onBoardIds: boardTasks.map((t) => t.id) };
 }
 
 // ---------------------------------------------------------------------
@@ -439,6 +444,7 @@ function demoBoardView(projectId: string | null, list = false): BoardView {
     epics: projects.flatMap((p) => p.epics),
     activeSprint: hasSprint ? DEMO_SPRINT : null,
     sprintCount: hasSprint ? 12 : 0,
+    onBoardIds: cards.filter((c) => !c.in_backlog).map((c) => c.id),
   };
 }
 

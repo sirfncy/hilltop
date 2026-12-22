@@ -184,7 +184,16 @@ export const core: Record<string, string> = {
   "Du är inloggad som": "You are signed in as",
   "Claude får se dina projekt och ärenden, rapportera din tid och flytta ärenden – med samma rättigheter som du har i Hilltop.":
     "Claude can see your projects and tasks, log your time and move tasks – with the same permissions you have in Hilltop.",
-  "Du kan när som helst koppla från i Claude under Inställningar → Connectors.": "You can disconnect at any time in Claude under Settings → Connectors.",
+  "Du kan när som helst koppla från under Profilinställningar i Hilltop.": "You can disconnect at any time under Profile settings in Hilltop.",
+  // Profilinställningar: kopplingar till Claude
+  "Kopplingar till Claude": "Claude connections",
+  "Här är de Claude-appar som kommer åt Hilltop som du. Koppla från dem du inte känner igen eller inte använder.":
+    "These Claude apps can access Hilltop as you. Disconnect any you don't recognize or no longer use.",
+  "Kopplad {date}": "Connected {date}",
+  "senast använd {date}": "last used {date}",
+  "aldrig använd": "never used",
+  "Koppla från alla": "Disconnect all",
+  "Klicka igen för att koppla från": "Click again to disconnect",
   Tillåt: "Allow",
   Avbryt: "Cancel",
   Kopplad: "Connected",

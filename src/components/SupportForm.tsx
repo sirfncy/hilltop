@@ -7,6 +7,7 @@ import { PRIORITY_HINT, SUPPORT_TYPES, shortDuration } from "@/lib/support";
 import type { Priority, SupportType } from "@/lib/types";
 import { PRIORITY_LABEL, PriorityIcon } from "./TaskBits";
 import { useT } from "./LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 const PRIORITIES: Priority[] = ["high", "medium", "low"];
 
@@ -40,10 +41,11 @@ export function SupportForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (pending) return;
     if (!type) return setError(tr("Välj vad ärendet gäller."));
     setPending(true);
     setError(null);
-    const res = await createSupportTicket({ projectId, type, title, description, priority, url });
+    const res = await safeAction(createSupportTicket({ projectId, type, title, description, priority, url }));
     setPending(false);
     if (res.error || !res.id) return setError(res.error ?? tr("Ärendet kunde inte skickas. Försök igen."));
     setDone({ id: res.id, key: res.key ?? null });

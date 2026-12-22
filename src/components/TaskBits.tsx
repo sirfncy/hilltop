@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { returnFocusTo, useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { Check, ChevronDown, Link as LinkIcon, Sparkles, X } from "lucide-react";
 import { resolveTaskKeys, searchTasks } from "@/lib/actions/tasks";
@@ -251,6 +251,8 @@ export function MentionTextarea({
 
   const parts = splitMentions(value, people);
   const mirror = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const listOpen = query !== null && matches.length > 0;
 
   return (
     <div className="relative">
@@ -282,6 +284,10 @@ export function MentionTextarea({
           rest.onScroll?.(e);
         }}
         ref={ref}
+        // Skärmläsaren läser upp det markerade förslaget medan fokus stannar i fältet
+        aria-autocomplete="list"
+        aria-controls={listOpen ? listId : undefined}
+        aria-activedescendant={listOpen && active < matches.length ? `${listId}-${active}` : undefined}
         value={value}
         onChange={(e) => {
           onValueChange(e.target.value);
@@ -314,6 +320,7 @@ export function MentionTextarea({
       />
       {query && matches.length > 0 && (
         <ul
+          id={listId}
           role="listbox"
           aria-label={query.trigger === "#" ? tr("Länka ett ärende") : tr("Nämn en person")}
           className={`absolute left-0 z-40 w-64 ${listBelow ? "top-full mt-1" : "bottom-full mb-1"} rounded-lg border border-line bg-surface p-1 shadow-lg`}
@@ -321,6 +328,7 @@ export function MentionTextarea({
           {matches.map((c, i) => (
             <li
               key={c.id}
+              id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
               onMouseDown={(e) => {
@@ -358,9 +366,8 @@ function useTaskKeys(text: string, enabled: boolean): Map<string, ResolvedTask |
       .then((found) => {
         for (const k of list) keyCache.set(k, found[k] ?? null);
       })
-      .catch(() => {
-        for (const k of list) keyCache.set(k, null);
-      })
+      // Gick inte att slå upp: spara inget, så att nycklarna söks på nytt nästa gång texten visas
+      .catch(() => {})
       .finally(() => alive && bump((n) => n + 1));
     return () => {
       alive = false;

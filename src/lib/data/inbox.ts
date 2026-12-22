@@ -1,3 +1,4 @@
+import { safeFetch } from "@/lib/safeFetch";
 import { cache } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient, getAuth } from "@/lib/supabase/server";
@@ -130,7 +131,7 @@ async function invites(token: string, now: Date, tr: Tr): Promise<InboxItem[]> {
     orderBy: "startTime",
     maxResults: "100",
   });
-  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+  const res = await safeFetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
@@ -185,7 +186,7 @@ const CALENDAR_MAIL =
 async function mail(token: string, tr: Tr): Promise<{ items: InboxItem[]; problem: MailProblem | null }> {
   const base = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
   const headers = { Authorization: `Bearer ${token}` };
-  const list = await fetch(`${base}?${new URLSearchParams({ q: "is:unread newer_than:7d -filename:ics", labelIds: "INBOX", maxResults: "15" })}`, { headers, cache: "no-store" });
+  const list = await safeFetch(`${base}?${new URLSearchParams({ q: "is:unread newer_than:7d -filename:ics", labelIds: "INBOX", maxResults: "15" })}`, { headers, cache: "no-store" });
   if (!list.ok) {
     // 403 kan betyda att Gmail API är avstängt i Google Cloud eller att kopplingen saknar mejlbehörighet
     const body = (await list.json().catch(() => null)) as { error?: { details?: { reason?: string }[]; status?: string } } | null;
@@ -196,7 +197,7 @@ async function mail(token: string, tr: Tr): Promise<{ items: InboxItem[]; proble
   const meta = new URLSearchParams([["format", "metadata"], ["metadataHeaders", "From"], ["metadataHeaders", "Subject"]]);
   const full = await Promise.all(
     messages.map(async (m) => {
-      const r = await fetch(`${base}/${encodeURIComponent(m.id)}?${meta}`, { headers, cache: "no-store" });
+      const r = await safeFetch(`${base}/${encodeURIComponent(m.id)}?${meta}`, { headers, cache: "no-store" });
       return r.ok ? ((await r.json()) as { id: string; snippet?: string; internalDate?: string; payload?: { headers?: { name: string; value: string }[] } }) : null;
     }),
   );

@@ -1,5 +1,6 @@
 "use server";
 
+import { fetchIn } from "@/lib/supabase/fetchAll";
 import { getCurrentProfile } from "@/lib/auth";
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
@@ -73,7 +74,7 @@ export async function getSprintPrep(projectId: string): Promise<PrepData> {
     for (const s of subs ?? []) subHours.set(s.parent_id!, (subHours.get(s.parent_id!) ?? 0) + Number(s.estimate_hours ?? 0));
     // Registrerad tid på ärendet och dess deluppgifter räknas på ärendet
     const parentOf = new Map((subs ?? []).map((s) => [s.id, s.parent_id!]));
-    const { data: totals } = await supabase.rpc("task_time_totals", { task_ids: [...ids, ...parentOf.keys()] });
+    const { data: totals } = await fetchIn([...ids, ...parentOf.keys()], (chunk) => supabase.rpc("task_time_totals", { task_ids: chunk }), 500);
     for (const row of (totals ?? []) as { task_id: string; hours: number | string }[]) {
       const id = parentOf.get(row.task_id) ?? row.task_id;
       spent.set(id, (spent.get(id) ?? 0) + Number(row.hours));

@@ -11,6 +11,7 @@ import { disconnectFortnox, saveFortnoxArticle } from "@/lib/actions/fortnox";
 import { setBillingStart } from "@/lib/actions/billing";
 import { DatePicker } from "@/components/DatePicker";
 import { Field } from "./BillingBits";
+import { safeAction } from "@/lib/safeAction";
 
 const input = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-primary";
 const primaryBtn =
@@ -73,7 +74,7 @@ function SettingsPanel({
     startTransition(async () => {
       setError(null);
       setSaved(false);
-      const res = await saveFortnoxArticle(article);
+      const res = await safeAction(saveFortnoxArticle(article));
       if (res.error) setError(res.error);
       else setSaved(true);
     });
@@ -81,7 +82,7 @@ function SettingsPanel({
   const disconnect = () =>
     startTransition(async () => {
       setError(null);
-      const res = await disconnectFortnox();
+      const res = await safeAction(disconnectFortnox());
       if (res.error) setError(res.error);
       else onClose();
     });
@@ -93,7 +94,7 @@ function SettingsPanel({
       setError(null);
       const prev = start;
       setStart(iso);
-      const res = await setBillingStart(iso);
+      const res = await safeAction(setBillingStart(iso));
       if (res.error) {
         setError(res.error);
         setStart(prev);

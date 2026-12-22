@@ -8,6 +8,7 @@ import { setProjectIcon } from "@/app/(app)/kunder/actions";
 import { IMAGE_MAX_SOURCE_MB, uploadAvatarImage } from "@/lib/imageCrop";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { ImageCropDialog } from "./ImageCropDialog";
+import { safeAction } from "@/lib/safeAction";
 const SIZE = { sm: "size-7 text-xs", md: "size-5 text-[10px]", lg: "size-11 text-base" } as const;
 
 /** Rund projektikon: bilden, eller projektets första bokstav om det inte finns någon. */
@@ -56,7 +57,7 @@ export function ProjectIconUpload({ projectId, userId, name, src }: { projectId:
       setBusy(false);
       return setError(tr("Bilden kunde inte laddas upp."));
     }
-    const res = await setProjectIcon(projectId, url);
+    const res = await safeAction(setProjectIcon(projectId, url));
     setBusy(false);
     if (res.error) return setError(res.error);
     router.refresh();

@@ -17,6 +17,8 @@ import { discardTaskTimer, getMyTimers, pauseTaskTimer, startTaskTimer, stopTask
 import { getQuickTimeOptions, type QuickTimeOptions } from "@/lib/actions/quickTime";
 import { OPEN_NOTE, TIMERS_CHANGED, notifyTimersChanged } from "@/lib/dockEvents";
 import type { ActiveTimer, AppRole } from "@/lib/types";
+import { safeAction } from "@/lib/safeAction";
+import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 
 /* ---------- Anteckningspanelen: öppen eller stängd, sparat i webbläsaren ---------- */
 
@@ -504,11 +506,12 @@ function TimerItem({
   const [askProject, setAskProject] = useState(false);
   const [subprojectId, setSubprojectId] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const { asking, confirm } = useConfirmClick();
   const isRunning = timer.status === "running";
 
   const run = async (action: () => Promise<{ error?: string }>) => {
     setBusy(true);
-    const res = await action();
+    const res = await safeAction(action());
     setBusy(false);
     if (res.error) return setError(res.error);
     setError(null);
@@ -517,7 +520,7 @@ function TimerItem({
 
   // Klar: tiden sparas – säg till appen, så att konfettin kan visas om veckans mål nås
   const stopAndLog = async (sub: string | null) => {
-    const res = await stopTaskTimer(timer.task_id, sub);
+    const res = await safeAction(stopTaskTimer(timer.task_id, sub));
     if (!res.error) notifyTimeSaved();
     return res;
   };
@@ -558,10 +561,10 @@ function TimerItem({
         <button
           type="button"
           disabled={busy}
-          onClick={() => void run(() => discardTaskTimer(timer.task_id).then(() => ({})))}
-          aria-label={tr("Ta bort klockan utan att logga tid")}
+          onClick={() => confirm(timer.task_id, () => void run(() => discardTaskTimer(timer.task_id)))}
+          aria-label={asking ? tr("Klicka igen för att ta bort") : tr("Ta bort klockan utan att logga tid")}
           title={tr("Ta bort klockan utan att logga tid")}
-          className="grid size-9 place-items-center rounded-full text-muted hover:bg-subtle hover:text-alert"
+          className={`grid size-9 place-items-center rounded-full hover:bg-subtle hover:text-alert ${asking ? "bg-subtle text-alert" : "text-muted"}`}
         >
           <X size={17} />
         </button>
@@ -597,6 +600,7 @@ function TimerItem({
           ))}
         </select>
       )}
+      {asking && <p role="status" className="mt-1.5 text-xs text-alert">{tr("Klicka igen för att ta bort klockan. Tiden loggas inte.")}</p>}
       {error && <p className="mt-1.5 text-xs text-alert">{error}</p>}
     </li>
   );

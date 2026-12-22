@@ -1,5 +1,6 @@
 "use server";
 
+import { safeFetch } from "@/lib/safeFetch";
 import { after } from "next/server";
 import { autoEstimateTask } from "@/lib/aiEstimate";
 import { getT } from "@/lib/locale";
@@ -35,11 +36,11 @@ export async function respondToInvite(eventId: string, response: "accepted" | "t
   if (!token) return { error: tr("Koppla Google under Inställningar först.") };
   const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`;
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-  const got = await fetch(url, { headers, cache: "no-store" });
+  const got = await safeFetch(url, { headers, cache: "no-store" });
   if (!got.ok) return { error: tr("Mötet hittades inte.") };
   const event = (await got.json()) as { attendees?: { self?: boolean; responseStatus?: string }[] };
   const attendees = (event.attendees ?? []).map((a) => (a.self ? { ...a, responseStatus: response } : a));
-  const res = await fetch(`${url}?sendUpdates=all`, { method: "PATCH", headers, body: JSON.stringify({ attendees }) });
+  const res = await safeFetch(`${url}?sendUpdates=all`, { method: "PATCH", headers, body: JSON.stringify({ attendees }) });
   if (!res.ok) {
     console.error("respondToInvite:", res.status, await res.text());
     return { error: res.status === 403 ? tr("Koppla om Google under Inställningar för att få svara.") : tr("Svaret kunde inte skickas.") };
@@ -56,7 +57,9 @@ export async function markInboxSeen(id: string): Promise<Result> {
   const supabase = await createClient();
   const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
-  const { data } = await supabase.from("user_settings").select("inbox_seen").maybeSingle();
+  const { data, error: readError } = await supabase.from("user_settings").select("inbox_seen").maybeSingle();
+  // Utan den gamla listan skulle allt du redan sett skrivas över
+  if (readError) return { error: tr("Kunde inte spara.") };
   const current = Array.isArray(data?.inbox_seen) ? (data!.inbox_seen as string[]) : [];
   if (current.includes(id)) return {};
   // Inbox visar bara färska saker, så listan behöver bara minnas de senaste
@@ -76,7 +79,8 @@ export async function hideInboxItem(id: string): Promise<Result> {
   const supabase = await createClient();
   const auth = await getAuth();
   if (!auth.user) return { error: tr("Inte inloggad.") };
-  const { data } = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
+  const { data, error: readError } = await supabase.from("user_settings").select("inbox_hidden").maybeSingle();
+  if (readError) return { error: tr("Kunde inte dölja.") };
   const current = Array.isArray(data?.inbox_hidden) ? (data!.inbox_hidden as string[]) : [];
   // Mejlen i Inbox är högst en vecka gamla, så listan behöver bara minnas de senaste
   const next = [...current.filter((x) => x !== id), id].slice(-300);
@@ -115,7 +119,7 @@ function htmlToText(html: string) {
 
 /** Hämtar mejlets text (ren text, annars HTML omvandlad) så att den kan sparas i ärendet. */
 async function mailText(token: string, messageId: string) {
-  const res = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=full`, {
+  const res = await safeFetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=full`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });

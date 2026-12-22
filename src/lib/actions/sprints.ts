@@ -1,5 +1,6 @@
 "use server";
 
+import { fetchIn } from "@/lib/supabase/fetchAll";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -120,7 +121,7 @@ export async function getSprintReport(sprintId: string): Promise<SprintReport | 
   if (ids.length) {
     const { data: subs } = await supabase.from("tasks").select("id, parent_id").in("parent_id", ids);
     const parentOf = new Map((subs ?? []).map((s) => [s.id, s.parent_id!]));
-    const { data: totals } = await supabase.rpc("task_time_totals", { task_ids: [...ids, ...parentOf.keys()] });
+    const { data: totals } = await fetchIn([...ids, ...parentOf.keys()], (chunk) => supabase.rpc("task_time_totals", { task_ids: chunk }), 500);
     for (const row of (totals ?? []) as { task_id: string; hours: number | string }[]) {
       const id = parentOf.get(row.task_id) ?? row.task_id;
       spent.set(id, (spent.get(id) ?? 0) + Number(row.hours));

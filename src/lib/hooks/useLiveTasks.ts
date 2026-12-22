@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 /**
@@ -29,7 +28,8 @@ export function useLiveTasks(projectId: string | null, paused = false) {
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    const supabase = createClient();
+    let stopped = false;
+    let stop: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const refresh = () => {
@@ -49,15 +49,24 @@ export function useLiveTasks(projectId: string | null, paused = false) {
       if (document.visibilityState === "visible" && pending.current) refresh();
     };
 
-    const channel = supabase
-      .channel(`tasks:${projectId ?? "alla"}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "tasks", ...(projectId && { filter: `project_id=eq.${projectId}` }) }, onChange)
-      .subscribe();
+    // Databasbiblioteket laddas efter att sidan visats, så att brädet inte väntar på det
+    import("@/lib/supabase/client")
+      .then(({ createClient }) => {
+        if (stopped) return;
+        const supabase = createClient();
+        const channel = supabase
+          .channel(`tasks:${projectId ?? "alla"}`)
+          .on("postgres_changes", { event: "*", schema: "public", table: "tasks", ...(projectId && { filter: `project_id=eq.${projectId}` }) }, onChange)
+          .subscribe();
+        stop = () => supabase.removeChannel(channel);
+      })
+      .catch(() => {}); // utan uppkoppling: listan uppdateras nästa gång sidan laddas
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      stopped = true;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
-      supabase.removeChannel(channel);
+      stop?.();
     };
   }, [projectId, router]);
 }

@@ -5,7 +5,7 @@ import { CloudDecoration } from "@/components/CloudDecoration";
 import { Notice } from "@/components/Notice";
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/i18n";
-import { getClient } from "@/lib/mcp/oauth";
+import { getClient, isAllowedRedirectUri } from "@/lib/mcp/oauth";
 import { serviceConfigured } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
 import { decide } from "./actions";
@@ -42,7 +42,8 @@ async function Consent({ searchParams }: { searchParams: Promise<Params> }) {
     one("response_type") === "code" &&
     one("code_challenge") &&
     one("code_challenge_method") === "S256" &&
-    client.redirect_uris.includes(one("redirect_uri"));
+    client.redirect_uris.includes(one("redirect_uri")) &&
+    isAllowedRedirectUri(one("redirect_uri"));
   if (!valid) {
     return <Notice tone="error">{t(locale, "Länken till kopplingen är ogiltig. Börja om från Claude.")}</Notice>;
   }
@@ -75,7 +76,7 @@ async function Consent({ searchParams }: { searchParams: Promise<Params> }) {
         </p>
       </div>
       <p className="mt-3 text-xs text-muted">{t(locale, "Godkänn bara om du själv startade kopplingen från Claude. Kommer länken från någon annan: tryck Avbryt.")}</p>
-      <p className="mt-2 text-xs text-muted">{t(locale, "Du kan när som helst koppla från i Claude under Inställningar → Connectors.")}</p>
+      <p className="mt-2 text-xs text-muted">{t(locale, "Du kan när som helst koppla från under Profilinställningar i Hilltop.")}</p>
       <div className="mt-6 flex gap-3">
         <button
           name="decision"

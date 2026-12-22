@@ -129,9 +129,9 @@ function toCodeMap(rows: GitRow[]) {
  * Projektets releaser med sina ärenden och hur många som är klara. Demoläge: [].
  * Skicka in `tasks` från getReleaseTasks om du redan hämtat dem, så görs bara en fråga till.
  */
-export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[]): Promise<Release[]> {
+export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[] | Promise<ReleaseTaskOption[]>): Promise<Release[]> {
   if (!isSupabaseConfigured) {
-    const list = tasks ?? (await getReleaseTasks(projectId));
+    const list = await (tasks ?? getReleaseTasks(projectId));
     const defs = DEMO_RELEASES[projectId] ?? [];
     return defs
       .map((d) => {

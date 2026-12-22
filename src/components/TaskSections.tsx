@@ -23,6 +23,8 @@ import { useClickOutside } from "./TaskBits";
 import { useTimeZone } from "./TimeZoneProvider";
 import { todayInTz } from "@/lib/timezone";
 import { useT } from "./LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
+import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 
 const heading = "text-sm font-medium text-ink";
 
@@ -69,6 +71,7 @@ export function Subtasks({
   const tr = useT();
   const setAdding = onAddingChange;
   const [error, setError] = useState<string | null>(null);
+  const { asking, confirm } = useConfirmClick();
   const done = items.filter((s) => s.status === "done").length;
   const hours = items.reduce((s, t) => s + (t.estimate_hours ?? 0), 0);
 
@@ -77,7 +80,7 @@ export function Subtasks({
   const toggle = async (s: TaskRef) => {
     const next = s.status === "done" ? "todo" : "done";
     onChange(items.map((i) => (i.id === s.id ? { ...i, status: next } : i)));
-    const res = await setSubtaskDone(s.id, next === "done");
+    const res = await safeAction(setSubtaskDone(s.id, next === "done"));
     if (res.error) {
       setError(res.error);
       onChange(items);
@@ -87,7 +90,7 @@ export function Subtasks({
   // Byt ansvarig direkt på raden (sparas, och backas om det inte gick)
   const assign = async (s: TaskRef, assigneeId: string | null) => {
     onChange(items.map((i) => (i.id === s.id ? { ...i, assignee_id: assigneeId } : i)));
-    const res = await updateTask(s.id, { assignee_id: assigneeId });
+    const res = await safeAction(updateTask(s.id, { assignee_id: assigneeId }));
     if (res.error) {
       setError(res.error);
       onChange(items);
@@ -121,18 +124,20 @@ export function Subtasks({
               <AssigneeMenu people={people} value={s.assignee_id ?? null} onChange={(id) => assign(s, id)} />
               <button
                 type="button"
-                aria-label={tr("Ta bort {name}", { name: s.title })}
-                onClick={async () => {
-                  onChange(items.filter((i) => i.id !== s.id));
-                  const res = await deleteTask(s.id);
-                  if (res.error) {
-                    setError(res.error);
-                    onChange(items);
-                  }
-                }}
-                className="rounded p-0.5 text-muted opacity-0 hover:text-alert focus:opacity-100 group-hover:opacity-100"
+                aria-label={asking === s.id ? tr("Klicka igen för att ta bort") : tr("Ta bort {name}", { name: s.title })}
+                onClick={() =>
+                  confirm(s.id, async () => {
+                    onChange(items.filter((i) => i.id !== s.id));
+                    const res = await safeAction(deleteTask(s.id));
+                    setError(res.error ?? null);
+                    if (res.error) onChange(items);
+                  })
+                }
+                className={`rounded p-0.5 hover:text-alert focus:opacity-100 group-hover:opacity-100 ${
+                  asking === s.id ? "shrink-0 text-xs text-alert" : "text-muted opacity-0"
+                }`}
               >
-                <X size={14} />
+                {asking === s.id ? tr("Klicka igen för att ta bort") : <X size={14} />}
               </button>
             </li>
           ))}
@@ -147,7 +152,7 @@ export function Subtasks({
             placeholder={tr("Ny deluppgift – estimat är valfritt")}
             onCancel={() => setAdding(false)}
             onCreate={async (input) => {
-              const res = await createSubtask(taskId, input);
+              const res = await safeAction(createSubtask(taskId, input));
               if (res.error || !res.task) return res.error ?? tr("Kunde inte skapas.");
               onChange([...items, res.task]);
             }}
@@ -189,7 +194,7 @@ export function Checklist({
   const save = async (next: ChecklistItem[], run: () => Promise<{ error?: string }>, undo: (now: ChecklistItem[]) => ChecklistItem[]) => {
     latest.current = next;
     onChange(next);
-    const res = await run().catch(() => ({ error: tr("Något gick fel. Försök igen.") }));
+    const res = await safeAction(run());
     setError(res.error ?? null);
     if (res.error) {
       latest.current = undo(latest.current);
@@ -201,7 +206,7 @@ export function Checklist({
     const clean = text.trim();
     if (!clean) return setAdding(false);
     setText("");
-    const res = await addChecklistItem(taskId, clean).catch(() => ({ error: tr("Något gick fel. Försök igen."), item: undefined }));
+    const res = await safeAction(addChecklistItem(taskId, clean));
     if (res.item) {
       latest.current = [...latest.current, res.item];
       onChange(latest.current);
@@ -309,7 +314,8 @@ export function LinkedTasks({
 }) {
   const tr = useT();
   const setPicking = onPickingChange;
-  if (items.length === 0 && !picking) return null;
+  const [error, setError] = useState<string | null>(null);
+  if (items.length === 0 && !picking && !error) return null;
 
   return (
     <section className="mt-6">
@@ -324,9 +330,11 @@ export function LinkedTasks({
               <button
                 type="button"
                 aria-label={tr("Ta bort länken till {title}", { title: t.title })}
-                onClick={() => {
+                onClick={async () => {
                   onChange(items.filter((i) => i.id !== t.id));
-                  unlinkTasks(taskId, t.id);
+                  const res = await safeAction(unlinkTasks(taskId, t.id));
+                  setError(res.error ?? null);
+                  if (res.error) onChange(items);
                 }}
                 className="rounded p-0.5 text-muted opacity-0 hover:text-alert focus:opacity-100 group-hover:opacity-100"
               >
@@ -344,11 +352,13 @@ export function LinkedTasks({
           onPick={async (t) => {
             setPicking(false);
             onChange([...items, t]);
-            const res = await linkTasks(taskId, t.id);
+            const res = await safeAction(linkTasks(taskId, t.id));
+            setError(res.error ?? null);
             if (res.error) onChange(items);
           }}
         />
       ) : null}
+      {error && <p role="alert" className="mt-1 text-xs text-alert">{error}</p>}
     </section>
   );
 }
@@ -383,7 +393,7 @@ function TaskPicker({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       const id = ++latest.current;
-      const found = await searchTasks(q, undefined, projectId);
+      const found = await searchTasks(q, undefined, projectId).catch(() => []);
       if (id !== latest.current) return;
       setResults(found.filter((t) => !excludeIds.includes(t.id)));
       setActive(0);
@@ -471,8 +481,14 @@ export function DeadlineInput({ value, onSave }: { value: string | null; onSave:
     setDraft(value ?? "");
   }
 
+  // Esc avbryter: fältet lämnas utan att spara det som hann skrivas
+  const cancelled = useRef(false);
   const commit = () => {
     setEditing(false);
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
     if (!draft.trim()) {
       if (value) onSave(null);
       return;
@@ -497,8 +513,11 @@ export function DeadlineInput({ value, onSave }: { value: string | null; onSave:
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
             if (e.key === "Escape") {
+              e.preventDefault(); // panelen runt om ska inte stängas av samma tryck
+              e.stopPropagation();
               setDraft(value ?? "");
-              setEditing(false);
+              cancelled.current = true;
+              e.currentTarget.blur();
             }
           }}
           aria-label={tr("Deadline")}

@@ -13,6 +13,8 @@ import { DesignSettings } from "./DesignSettings";
 import { ProfileSettings } from "./ProfileSettings";
 import { getCurrentProfile } from "@/lib/auth";
 import { getMyBirthday } from "@/lib/data/birthday";
+import { getClaudeConnections } from "@/lib/mcp/tokens";
+import { ClaudeConnections } from "./ClaudeConnections";
 import { getLocale } from "@/lib/locale";
 import { t as tr, type Locale } from "@/lib/i18n";
 import { LanguageSettings } from "./LanguageSettings";
@@ -82,7 +84,7 @@ async function Settings({ searchParams }: Pick<PageProps<"/installningar">, "sea
 }
 
 async function Profile({ locale }: { locale: Locale }) {
-  const [profile, birthday] = await Promise.all([getCurrentProfile(), getMyBirthday()]);
+  const [profile, birthday, claude] = await Promise.all([getCurrentProfile(), getMyBirthday(), getClaudeConnections()]);
   if (!profile) return null;
   return (
     <div className="space-y-10">
@@ -96,6 +98,7 @@ async function Profile({ locale }: { locale: Locale }) {
         locale={locale}
       />
       <LanguageSettings locale={locale} />
+      {claude.length > 0 && <ClaudeConnections connections={claude} />}
     </div>
   );
 }

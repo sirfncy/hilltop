@@ -6,6 +6,7 @@ import { addTaskDocument, deleteTaskDocument } from "@/lib/actions/tasks";
 import type { TaskDocument } from "@/lib/types";
 import { useClickOutside } from "./TaskBits";
 import { useT } from "./LocaleProvider";
+import { safeAction } from "@/lib/safeAction";
 
 const DOC_ICON = { doc: FileText, sheet: FileSpreadsheet, slides: Presentation, other: Link2 };
 
@@ -65,7 +66,8 @@ export function TaskLinks({
   taskId: string;
   figmaUrl: string | null;
   documents: TaskDocument[];
-  onFigmaChange: (url: string | null) => Promise<void>;
+  /** Svarar med felmeddelandet om det inte gick (panelen visar det) */
+  onFigmaChange: (url: string | null) => Promise<string | undefined>;
   onDocumentsChange: (docs: TaskDocument[]) => void;
   /** Vilken länk som läggs till just nu (styrs av plus-menyn) */
   adding: "figma" | "doc" | null;
@@ -88,7 +90,7 @@ export function TaskLinks({
               title={tr("Öppna i Figma")}
               hint={figmaName(figmaUrl)}
               url={figmaUrl}
-              onRemove={readOnly ? undefined : () => onFigmaChange(null)}
+              onRemove={readOnly ? undefined : async () => setError((await onFigmaChange(null)) ?? null)}
             />
           )}
           {documents.map((d) => {
@@ -101,7 +103,7 @@ export function TaskLinks({
                 url={d.url}
                 onRemove={readOnly ? undefined : async () => {
                   onDocumentsChange(documents.filter((x) => x.id !== d.id));
-                  const res = await deleteTaskDocument(d.id);
+                  const res = await safeAction(deleteTaskDocument(d.id));
                   if (res.error) {
                     setError(res.error);
                     onDocumentsChange(documents);
@@ -115,15 +117,24 @@ export function TaskLinks({
 
       {adding && !readOnly && (
         <LinkInput
+          key={adding}
           kind={adding}
-          onCancel={() => onAddingChange(null)}
-          onSave={async (url) => {
-            onAddingChange(null);
+          onCancel={() => {
             setError(null);
-            if (adding === "figma") return onFigmaChange(url);
-            const res = await addTaskDocument(taskId, url);
-            if (res.error || !res.document) return setError(res.error ?? tr("Länken kunde inte sparas."));
-            onDocumentsChange([...documents, res.document]);
+            onAddingChange(null);
+          }}
+          // Fältet står kvar med adressen i tills den är sparad
+          onSave={async (url) => {
+            setError(null);
+            if (adding === "figma") {
+              const failed = await onFigmaChange(url);
+              if (failed) return setError(failed);
+            } else {
+              const res = await safeAction(addTaskDocument(taskId, url));
+              if (res.error || !res.document) return setError(res.error ?? tr("Länken kunde inte sparas."));
+              onDocumentsChange([...documents, res.document]);
+            }
+            onAddingChange(null);
           }}
         />
       )}
@@ -176,23 +187,35 @@ function LinkRow({ icon, title, hint, url, onRemove }: { icon: React.ReactNode; 
   );
 }
 
-function LinkInput({ kind, onSave, onCancel }: { kind: "figma" | "doc"; onSave: (url: string) => void; onCancel: () => void }) {
+function LinkInput({ kind, onSave, onCancel }: { kind: "figma" | "doc"; onSave: (url: string) => Promise<void>; onCancel: () => void }) {
   const tr = useT();
   const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const cancelled = useRef(false);
+  const save = async () => {
+    if (cancelled.current || saving) return;
+    if (!text.trim()) return onCancel();
+    setSaving(true);
+    await onSave(text.trim());
+    setSaving(false);
+  };
   return (
     <input
       autoFocus
+      readOnly={saving}
+      aria-busy={saving}
       value={text}
       onChange={(e) => setText(e.target.value)}
-      onBlur={() => (text.trim() ? onSave(text.trim()) : onCancel())}
+      onBlur={() => void save()}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
           e.currentTarget.blur();
         }
         if (e.key === "Escape") {
+          e.preventDefault(); // panelen runt om ska inte stängas av samma tryck
           e.stopPropagation();
-          setText("");
+          cancelled.current = true;
           onCancel();
         }
       }}

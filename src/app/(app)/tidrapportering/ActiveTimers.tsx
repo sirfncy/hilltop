@@ -9,6 +9,8 @@ import type { ActiveTimer } from "@/lib/types";
 import type { ProjectWithTasks } from "@/lib/data/time";
 import { useT } from "@/components/LocaleProvider";
 import { notifyTimersChanged } from "@/lib/dockEvents";
+import { safeAction } from "@/lib/safeAction";
+import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 
 /** Sekunder till en tickande klocka: "12:34" eller "1:02:03" efter en timme. */
 function formatElapsed(totalSeconds: number) {
@@ -47,12 +49,21 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
   const [stopping, setStopping] = useState(false);
   const [subprojectId, setSubprojectId] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const { asking, confirm } = useConfirmClick();
 
   const elapsed = timer.accumulated_seconds + (timer.status === "running" && timer.started_at && now ? Math.max(0, (now - new Date(timer.started_at).getTime()) / 1000) : 0);
 
+  const run = async (action: Promise<{ error?: string }>) => {
+    setBusy(true);
+    const res = await safeAction(action);
+    setBusy(false);
+    setError(res.error ?? null);
+    notifyTimersChanged();
+  };
+
   const stop = async () => {
     setBusy(true);
-    const res = await stopTaskTimer(timer.task_id, subprojectId || null);
+    const res = await safeAction(stopTaskTimer(timer.task_id, subprojectId || null));
     setBusy(false);
     notifyTimersChanged();
     if (res.error) return setError(res.error);
@@ -113,12 +124,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
             <button
               type="button"
               disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                await pauseTaskTimer(timer.task_id);
-                setBusy(false);
-                notifyTimersChanged();
-              }}
+              onClick={() => void run(pauseTaskTimer(timer.task_id))}
               aria-label={tr("Pausa klockan")}
               title={tr("Pausa klockan")}
               className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
@@ -129,12 +135,7 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
             <button
               type="button"
               disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                await startTaskTimer(timer.task_id);
-                setBusy(false);
-                notifyTimersChanged();
-              }}
+              onClick={() => void run(startTaskTimer(timer.task_id))}
               aria-label={tr("Återuppta klockan")}
               title={tr("Återuppta klockan")}
               className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
@@ -155,21 +156,17 @@ function TimerRow({ timer, now, subprojects }: { timer: ActiveTimer; now: number
           <button
             type="button"
             disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              await discardTaskTimer(timer.task_id);
-              setBusy(false);
-              notifyTimersChanged();
-            }}
-            aria-label={tr("Ta bort klockan utan att logga tid")}
+            onClick={() => confirm(timer.task_id, () => void run(discardTaskTimer(timer.task_id)))}
+            aria-label={asking ? tr("Klicka igen för att ta bort") : tr("Ta bort klockan utan att logga tid")}
             title={tr("Ta bort klockan utan att logga tid")}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
+            className={`flex h-7 w-7 items-center justify-center rounded-md hover:bg-subtle ${asking ? "bg-subtle text-alert" : "text-muted hover:text-ink"}`}
           >
             <X size={14} />
           </button>
         </>
       )}
-      {error && <p className="mt-1 w-full text-xs text-alert">{error}</p>}
+      {asking && <p role="status" className="mt-1 w-full text-xs text-alert">{tr("Klicka igen för att ta bort klockan. Tiden loggas inte.")}</p>}
+      {error && <p role="alert" className="mt-1 w-full text-xs text-alert">{error}</p>}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { sendEmailsSoon } from "@/lib/email/notifications";
+import { canAssign } from "@/lib/customerRules";
 import { suggestTimeOnDone } from "@/lib/actions/tasks";
 
 /** `moved: true` = kortet flyttades även om något annat (t.ex. ordningen) misslyckades. */
@@ -30,10 +31,13 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
   const { supabase } = await requireUser();
 
   const [{ data: column }, { data: before }] = await Promise.all([
-    supabase.from("board_columns").select("task_status").eq("id", toColumnId).single(),
-    supabase.from("tasks").select("status").eq("id", cardId).maybeSingle(),
+    supabase.from("board_columns").select("task_status, boards(project_id)").eq("id", toColumnId).maybeSingle(),
+    supabase.from("tasks").select("status, project_id").eq("id", cardId).maybeSingle(),
   ]);
-  const status = column?.task_status ?? null;
+  // Kolumnen måste höra till ärendets eget projekt – annars försvinner kortet från sitt bräde
+  const columnProject = (column?.boards as unknown as { project_id: string | null } | null)?.project_id;
+  if (!column || (before && before.project_id !== columnProject)) return { error: tr("Kolumnen finns inte.") };
+  const status = column.task_status ?? null;
   const moved = await supabase
     .from("tasks")
     .update({
@@ -52,6 +56,8 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
     orderedIds.map((id, i) => supabase.from("tasks").update({ sort_order: i }).eq("id", id)),
   );
   if (status === "done" && before?.status !== "done") await suggestTimeOnDone(cardId);
+  // Statusbyte kan ge notiser (t.ex. till kunden när ett supportärende är löst) – skicka direkt
+  if (status && status !== before?.status) sendEmailsSoon();
 
   revalidatePath("/braden");
   revalidatePath("/kunder", "layout");
@@ -80,6 +86,7 @@ export async function createCard(
   if (!column) return { error: tr("Kolumnen finns inte.") };
 
   const projectId = (column.boards as unknown as { project_id: string | null } | null)?.project_id ?? null;
+  if (!(await canAssign(projectId, extra.assignee_id))) return { error: tr("Personen är inte med i projektet.") };
   // Nya ärenden hamnar i pågående sprint – annars i den förberedda
   const { data: sprints } = projectId
     ? await supabase.from("sprints").select("id, status").eq("project_id", projectId).in("status", ["active", "planned"]).order("starts_on", { ascending: true, nullsFirst: false })
