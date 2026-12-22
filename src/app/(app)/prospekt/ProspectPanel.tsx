@@ -14,7 +14,8 @@ import { useTimeZone } from "@/components/TimeZoneProvider";
 import { dateLocale } from "@/lib/i18n";
 import { formatInTz } from "@/lib/timezone";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { activitiesFor, forgetActivities } from "./activityCache";
+import { activitiesAhead } from "@/lib/ahead";
+import { read } from "@/lib/read";
 import { addActivity, convertProspect, deleteActivity, deleteContact, deleteProspect, saveContact } from "@/lib/actions/prospects";
 import {
   ACTIVITY_KINDS,
@@ -87,14 +88,13 @@ export function ProspectPanel({
   };
 
   async function reload() {
-    forgetActivities(p.id);
-    const res = await activitiesFor(p.id).catch(() => null);
+    const res = await read("loadActivities", p.id).catch(() => null);
     if (res?.activities) setActivities(res.activities);
     else setLoadFailed(true);
   }
   useEffect(() => {
     let live = true;
-    activitiesFor(p.id)
+    (activitiesAhead.take(p.id) ?? read("loadActivities", p.id))
       .then((res) => {
         if (!live) return;
         if (res.activities) setActivities(res.activities);

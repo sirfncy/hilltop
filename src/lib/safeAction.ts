@@ -1,7 +1,7 @@
 import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
-import * as Sentry from "@sentry/nextjs";
 import { t } from "@/lib/i18n";
 import { trackSave } from "@/lib/saves";
+import { reportToSentry } from "@/lib/sentry";
 import { reloadIfStaleVersion } from "@/lib/staleVersion";
 
 /** Gör ett kastat fel till en text att visa. Nexts egna redirect/notFound kastas vidare. */
@@ -13,7 +13,7 @@ export function actionErrorText(error: unknown): string {
     return t(locale, "Hilltop har uppdaterats. Kopiera det du skrivit, ladda om sidan och försök igen.");
   }
   console.error(error);
-  Sentry.captureException(error);
+  void reportToSentry(error);
   return t(locale, "Det gick inte att nå Hilltop. Kontrollera uppkopplingen och försök igen.");
 }
 

@@ -9,6 +9,7 @@ import { Avatar } from "@/components/AssigneeMenu";
 import { Notice } from "@/components/Notice";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
+import { taskAhead } from "@/lib/ahead";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { customerStatus } from "@/lib/support";
 import { formatInTz } from "@/lib/timezone";
@@ -129,7 +130,7 @@ function Row({ ticket: t, onOpen }: { ticket: SupportTicket; onOpen: () => void 
   const waiting = t.status !== "done" && t.status !== "in_progress" && !t.support.started_at && t.support.sla_due_at;
 
   return (
-    <li className="relative flex items-center gap-3.5 px-5 py-4 transition-colors hover:bg-subtle">
+    <li {...taskAhead.hover(t.id)} className="relative flex items-center gap-3.5 px-5 py-4 transition-colors hover:bg-subtle">
       {/* Den som skickade in ärendet */}
       <span title={t.support.reporter_name ?? undefined}>
         <Avatar name={t.support.reporter_name} src={t.support.reporter_avatar} size="md" />

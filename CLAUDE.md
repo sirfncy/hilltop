@@ -20,5 +20,6 @@
 - Hämta i webbläsaren med `read("…")` (`src/lib/read.ts`), aldrig med en serveråtgärd: Next kör serveråtgärder en i taget.
   Spara med `safeAction(…)`. Kundsidans delar delar på två frågor (`src/lib/data/projectRow.ts`) – lägg till fält där
   i stället för en egen fråga.
+  Rader och kort som öppnar ett ärende får `{...taskAhead.hover(id)}` (`src/lib/ahead.ts`), så är det hämtat vid klicket.
 - Utan env-variabler körs appen i demoläge (`isSupabaseConfigured`) – behåll det.
 - Verifiera med `npm run build` och en skärmdump innan du säger att något är klart.

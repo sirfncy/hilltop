@@ -8,7 +8,7 @@ import type { BoardCard, Priority, StatusColumn, Task } from "@/lib/types";
  */
 export const CARD = `
   id, number, jira_issue_key, title, project_id, board_column_id, sort_order, list_order, in_backlog, status, source,
-  estimate_hours, due_date, assignee_id, epic_id, sprint_id, priority, ai_generated, estimate_by_ai,
+  estimate_hours, due_date, assignee_id, epic_id, sprint_id, priority, ai_generated, estimate_by_ai, updated_at,
   assignee:profiles!tasks_assignee_id_fkey(full_name),
   epic:epics(name),
   sprint:sprints!tasks_sprint_id_fkey(status),
@@ -25,6 +25,7 @@ export type CardRow = Pick<
   priority: Priority | "urgent";
   ai_generated: boolean;
   estimate_by_ai: boolean;
+  updated_at: string;
   assignee: { full_name: string | null } | null;
   epic: { name: string } | null;
   sprint: { status: string } | null;
@@ -61,6 +62,7 @@ export function toCard(t: CardRow, code: string | null | undefined, hours: Map<s
     priority: t.priority === "urgent" ? "high" : t.priority,
     ai_generated: t.ai_generated,
     estimate_by_ai: t.estimate_by_ai,
+    updated_at: t.updated_at,
     subtasks: {
       total: t.subtasks.length,
       done: t.subtasks.filter((s) => s.status === "done").length,

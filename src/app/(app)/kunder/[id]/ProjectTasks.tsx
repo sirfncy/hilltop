@@ -80,7 +80,7 @@ export function ProjectTasks({
   // Sprintrapport som visas (stängda sprintar under Avslutade)
   const [reportId, setReportId] = useState<string | null>(null);
   // Ändringar som andra gör syns direkt (pausas medan du drar ett ärende)
-  useLiveTasks(projectId, dragId != null);
+  useLiveTasks(projectId, cards, dragId != null);
   const openId = panel?.card.id ?? null;
   const editing = { people, epics, patch, move, addEpic };
 

@@ -15,6 +15,7 @@ import { SketchBars, SketchDonut } from "@/components/SketchCharts";
 import { Notice } from "@/components/Notice";
 import { useT, useLocale } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
+import { taskAhead } from "@/lib/ahead";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { SUPPORT_TYPES, addDaysISO, isoWeek, mondayOf, shortDuration } from "@/lib/support";
 import { setSupportWeek, updateSupportSettings } from "@/lib/actions/support";
@@ -400,7 +401,7 @@ function TicketRow({
   onMove: (column: StatusColumn) => void;
 }) {
   return (
-    <li className={`${ROW} group relative py-3 transition-colors hover:bg-subtle`}>
+    <li {...taskAhead.hover(t.id)} className={`${ROW} group relative py-3 transition-colors hover:bg-subtle`}>
       <PriorityIcon priority={t.priority} />
       <button type="button" onClick={onOpen} className="min-w-0 text-left text-sm after:absolute after:inset-0 md:truncate">
         {t.key && <span className="block text-xs text-muted md:mr-2 md:inline md:text-sm">{t.key}</span>}

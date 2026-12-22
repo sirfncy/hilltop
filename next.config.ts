@@ -83,6 +83,8 @@ export default withSentryConfig(nextConfig, {
   silent: !process.env.CI,
   telemetry: false,
   widenClientFileUpload: true,
+  // Sidbyten rapporteras bara vid prestandamätning, som är avstängd (nedan)
+  suppressOnRouterTransitionStartWarning: true,
   // Bara felrapporter: prestandamätning och felsökningstexter tas bort ur koden som laddas
   bundleSizeOptimizations: { excludeTracing: true, excludeDebugStatements: true },
 });

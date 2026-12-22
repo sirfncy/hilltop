@@ -21,19 +21,23 @@ import { getRecentHits, searchEverything } from "@/lib/actions/search";
 import { getReminderStatus } from "@/lib/actions/settings";
 import { getSprintPrep } from "@/lib/actions/sprintPrep";
 import { getSprintReport } from "@/lib/actions/sprints";
-import { getMyTimers, getProjectColumns, getTaskDetail, resolveTaskKeys, searchTasks } from "@/lib/actions/tasks";
+import { loadActivities } from "@/lib/actions/prospects";
+import { getMyTimers, getProjectColumns, getTaskDetail, markTaskSeen, resolveTaskKeys, searchTasks } from "@/lib/actions/tasks";
 import { getWeekGoalStatus } from "@/lib/actions/weekGoal";
 
 /** Svaret skickas som text (JSON). Datum, Map och Set skulle bli fel på vägen – då säger kompilatorn ifrån här. */
-type Sendable = string | number | boolean | null | undefined | Sendable[] | { [key: string]: Sendable };
+type Sendable = string | number | boolean | null | undefined | void | Sendable[] | { [key: string]: Sendable };
 
 export const READS = {
   // Ärenden
   getTaskDetail,
+  markTaskSeen,
   getMyTimers,
   getProjectColumns,
   searchTasks,
   resolveTaskKeys,
+  // Prospekt
+  loadActivities,
   // Sök, skapa och anteckningar
   searchEverything,
   getRecentHits,

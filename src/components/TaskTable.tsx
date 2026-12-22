@@ -9,6 +9,7 @@ import { SeenIcon, formatSeen } from "@/components/Seen";
 import { AiBadge, AiEstimateMark, PriorityMenu, useClickOutside } from "@/components/TaskBits";
 import { TASK_STATUS } from "@/components/TaskChip";
 import { useTimeZone } from "@/components/TimeZoneProvider";
+import { taskAhead } from "@/lib/ahead";
 import type { TaskPatch } from "@/lib/actions/tasks";
 import { read } from "@/lib/read";
 import type { EpicColor } from "@/lib/epicColors";
@@ -262,6 +263,7 @@ export function TaskRow({
       role="button"
       tabIndex={0}
       data-task-nav
+      {...taskAhead.hover(t.id)}
       aria-label={`${t.key ?? ""} ${t.title}. ${tr("Öppna")}`}
       data-selected={selected || undefined}
       onMouseDown={(e) => {

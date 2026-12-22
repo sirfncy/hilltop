@@ -13,6 +13,7 @@ import { TaskColumnsHeader, TaskList, TaskRow, type TaskEditing } from "@/compon
 import { QuickCreate, type QuickTask } from "@/components/QuickCreate";
 import { AiBadge, AiEstimateMark, PRIORITY_LABEL, PriorityIcon, useClickOutside } from "@/components/TaskBits";
 import { SlaBadge } from "@/components/SupportBits";
+import { taskAhead } from "@/lib/ahead";
 import { useLiveTasks } from "@/lib/hooks/useLiveTasks";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
@@ -86,7 +87,7 @@ export function KanbanBoard({
   const [, startTransition] = useTransition();
   const [view, setView] = useState<"board" | "table">("board");
   // Ändringar som andra gör syns direkt (pausas medan du drar ett kort)
-  useLiveTasks(projectId, dragId != null);
+  useLiveTasks(projectId, cards, dragId != null);
 
   // Kom ihåg vald vy (läses efter första rendern så att servern och webbläsaren visar samma sak)
   useEffect(() => {
@@ -564,6 +565,7 @@ function Card({
       tabIndex={0}
       data-card-id={card.id}
       data-task-nav
+      {...taskAhead.hover(card.id)}
       aria-label={`${card.key ? card.key + " " : ""}${card.title}. ${t(locale, "Öppna")}`}
       aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
       title={t(locale, "Alt + pil vänster/höger flyttar kortet")}

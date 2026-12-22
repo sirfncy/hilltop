@@ -123,6 +123,8 @@ export type BoardCard = {
   estimate_by_ai?: boolean;
   /** Deluppgifter: antal, klara, estimat och registrerad tid (spent) */
   subtasks: { total: number; done: number; hours: number; spent?: number };
+  /** När ärendet senast ändrades (ISO) – sätts av databasen, saknas på kort som inte hunnit sparas */
+  updated_at?: string;
   /** När ärendet skapades (ISO) och antal kommentarer – visas i tabellvyn */
   created_at?: string;
   comment_count?: number;

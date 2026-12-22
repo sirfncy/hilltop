@@ -1,5 +1,6 @@
 "use client";
 
+import { taskAhead } from "@/lib/ahead";
 import { notifyTimeSaved } from "@/lib/timeSaved";
 import { notifyTimersChanged } from "@/lib/dockEvents";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
@@ -293,8 +294,10 @@ export function TaskPanel({
   useEffect(() => {
     let alive = true;
     const isNewer = askInOrder();
-    // Ett anrop: hämtar ärendet och markerar det som sett
-    read("getTaskDetail", card.id, { markSeen: true })
+    // Oftast hämtades ärendet redan när pekaren stannade på det. Annars: ett anrop som hämtar och markerar det som sett
+    const early = taskAhead.take(card.id);
+    if (early) void read("markTaskSeen", card.id).catch(() => {});
+    (early ?? read("getTaskDetail", card.id, { markSeen: true }))
       .then((d) => {
         if (!alive || !isNewer()) return;
         setDetail(d);
