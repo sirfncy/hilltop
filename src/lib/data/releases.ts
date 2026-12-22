@@ -1,11 +1,10 @@
-import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getBoardView } from "./projects";
 import type { Task } from "@/lib/types";
 import { demoReleaseNotes } from "@/lib/releaseNotes";
 import { codeStatus, type CodeStatus } from "@/lib/gitStatus";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { fetchAll } from "@/lib/supabase/fetchAll";
+import { taskKey } from "./cards";
+import { projectRow, projectTasks } from "./projectRow";
+import { demoBoardView } from "./projectsDemo";
 
 export type ReleaseStatus = "unreleased" | "released" | "archived";
 
@@ -40,18 +39,6 @@ export type Release = {
 /** Projektets ärenden (utan deluppgifter), med vilken release de ligger i. Används av väljaren i Releases. */
 export type ReleaseTaskOption = ReleaseTask & { release_id: string | null };
 
-type TaskRow = {
-  id: string;
-  number: number | null;
-  title: string;
-  status: Task["status"];
-  release_id: string | null;
-  jira_issue_key: string | null;
-  projects: { code: string | null } | null;
-};
-
-const keyOf = (t: TaskRow) => t.jira_issue_key ?? (t.projects?.code && t.number ? `${t.projects.code}-${t.number}` : null);
-
 /** Ej släppta först (närmast datum överst), sedan släppta (senast överst), arkiverade sist. */
 function sortReleases(a: Release, b: Release) {
   const rank = { unreleased: 0, released: 1, archived: 2 } as const;
@@ -67,107 +54,33 @@ function sortReleases(a: Release, b: Release) {
   return (b.released_at ?? b.created_at).localeCompare(a.released_at ?? a.created_at);
 }
 
-/** Alla ärenden i projektet (inte deluppgifter), med release_id. Demoläge: []. */
+/** Alla ärenden i projektet (inte deluppgifter), med release_id och var koden ligger. */
 export async function getReleaseTasks(projectId: string): Promise<ReleaseTaskOption[]> {
   if (!isSupabaseConfigured) {
-    const { cards } = await getBoardView(projectId);
+    const { cards } = demoBoardView(projectId);
     return cards.map((c, i) => ({ id: c.id, key: c.key, title: c.title, status: c.status, code: DEMO_CODE[i % DEMO_CODE.length], release_id: demoReleaseOf(projectId, i) }));
   }
-  const supabase = await createClient();
-  // Ärendena och deras kodläge (GitHub) hämtas samtidigt
-  const [{ data, error }, code] = await Promise.all([
-    fetchAll((from, to) =>
-      supabase
-        .from("tasks")
-        .select("id, number, title, status, release_id, jira_issue_key, projects(code)")
-        .eq("project_id", projectId)
-        .is("parent_id", null)
-        .order("number", { ascending: true })
-        .order("id")
-        .range(from, to),
-    ),
-    codeForProject(supabase, projectId),
-  ]);
-  if (error) {
-    console.error("getReleaseTasks:", error.message);
-    return [];
-  }
-  const rows = data as unknown as TaskRow[];
-  return rows.map((t) => ({
-    id: t.id,
-    key: keyOf(t),
-    title: t.title,
-    status: t.status,
-    code: code.get(t.id) ?? null,
-    release_id: t.release_id,
-  }));
+  const [project, tasks] = await Promise.all([projectRow(projectId), projectTasks(projectId)]);
+  return [...tasks]
+    .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
+    .map((t) => ({ id: t.id, key: taskKey(t, project?.code), title: t.title, status: t.status, code: codeStatus(t.git), release_id: t.release_id }));
 }
 
-/** Kodläget för alla ärenden hos kunden, i en fråga (utan att först behöva ärendenas id). */
-async function codeForProject(db: SupabaseClient, projectId: string): Promise<Map<string, CodeStatus>> {
-  const { data } = await fetchAll((from, to) =>
-    db.from("task_git_links").select("task_id, kind, state, environment, tasks!inner(project_id)").eq("tasks.project_id", projectId).order("id").range(from, to),
-  );
-  return toCodeMap((data ?? []) as GitRow[]);
-}
-
-type GitRow = { task_id: string; kind: "branch" | "pull_request" | "commit"; state: "open" | "merged" | "closed" | null; environment: "staging" | "production" | null };
-
-function toCodeMap(rows: GitRow[]) {
-  const out = new Map<string, CodeStatus>();
-  const byTask = new Map<string, GitRow[]>();
-  for (const l of rows) byTask.set(l.task_id, [...(byTask.get(l.task_id) ?? []), l]);
-  for (const [id, links] of byTask) {
-    const s = codeStatus(links);
-    if (s) out.set(id, s);
-  }
-  return out;
-}
-
-
-/**
- * Projektets releaser med sina ärenden och hur många som är klara. Demoläge: [].
- * Skicka in `tasks` från getReleaseTasks om du redan hämtat dem, så görs bara en fråga till.
- */
-export async function getReleases(projectId: string, tasks?: ReleaseTaskOption[] | Promise<ReleaseTaskOption[]>): Promise<Release[]> {
+/** Projektets releaser med sina ärenden och hur många som är klara. */
+export async function getReleases(projectId: string): Promise<Release[]> {
+  const all = await getReleaseTasks(projectId);
+  const withTasks = (r: Omit<Release, "tasks" | "done" | "total">): Release => {
+    const tasks = all.filter((t) => t.release_id === r.id);
+    return { ...r, tasks, total: tasks.length, done: tasks.filter((t) => t.status === "done").length };
+  };
   if (!isSupabaseConfigured) {
-    const list = await (tasks ?? getReleaseTasks(projectId));
-    const defs = DEMO_RELEASES[projectId] ?? [];
-    return defs
-      .map((d) => {
-        const included = list.filter((t) => t.release_id === d.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status, code: t.code }));
-        // Demoläge: som om Claude redan skrivit texten utifrån ärendena
-        const notes = included.length ? demoReleaseNotes(included.map((t) => t.title)) : null;
-        return { ...d, project_id: projectId, notes, notes_auto: Boolean(notes), created_at: "2026-11-01T09:00:00Z", tasks: included, total: included.length, done: included.filter((t) => t.status === "done").length };
-      })
+    return (DEMO_RELEASES[projectId] ?? [])
+      .map((d) => withTasks({ ...d, project_id: projectId, notes: null, notes_auto: false, created_at: "2026-11-01T09:00:00Z" }))
+      // Som om Claude redan skrivit texten utifrån ärendena
+      .map((r) => (r.total ? { ...r, notes: demoReleaseNotes(r.tasks.map((t) => t.title)), notes_auto: true } : r))
       .sort(sortReleases);
   }
-  const supabase = await createClient();
-  const [{ data, error }, list] = await Promise.all([
-    supabase
-      .from("releases")
-      // "*" så att sidan fungerar även innan kolumnen notes_auto finns
-      .select("*")
-      .eq("project_id", projectId),
-    tasks ? Promise.resolve(tasks) : getReleaseTasks(projectId),
-  ]);
-  if (error) {
-    console.error("getReleases:", error.message);
-    return [];
-  }
-
-  return (data as Omit<Release, "tasks" | "done" | "total">[])
-    .map((r) => {
-      const included = list.filter((t) => t.release_id === r.id).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status, code: t.code }));
-      return {
-        ...r,
-        notes_auto: Boolean((r as { notes_auto?: boolean }).notes_auto),
-        tasks: included,
-        total: included.length,
-        done: included.filter((t) => t.status === "done").length,
-      };
-    })
-    .sort(sortReleases);
+  return ((await projectRow(projectId))?.releases ?? []).map(withTasks).sort(sortReleases);
 }
 
 // Exempeldata (demoläge): vilka ärenden (efter plats på brädet) som hör till vilken release

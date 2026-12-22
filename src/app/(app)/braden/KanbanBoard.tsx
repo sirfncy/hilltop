@@ -16,9 +16,9 @@ import { SlaBadge } from "@/components/SupportBits";
 import { useLiveTasks } from "@/lib/hooks/useLiveTasks";
 import { useTaskCards } from "@/lib/hooks/useTaskCards";
 import { formatHours } from "@/lib/format";
-import type { BoardCard, BoardColumn, Epic, Person, ProjectSummary, Priority, Sprint, TaskRef } from "@/lib/types";
+import type { BoardCard, Epic, Person, Priority, Sprint, StatusColumn, TaskRef } from "@/lib/types";
 import { SprintControl } from "./SprintControl";
-import { getSprintPrep, type PrepTask } from "@/lib/actions/sprintPrep";
+import type { PrepTask } from "@/lib/actions/sprintPrep";
 import { setTaskBacklog, setTaskSprint, setTasksBacklog, setTasksSprint } from "@/lib/actions/projectExtras";
 import { createCard, moveCard } from "./actions";
 import { useTaskSelection } from "@/lib/hooks/useTaskSelection";
@@ -27,9 +27,10 @@ import { Notice } from "@/components/Notice";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 
-type DropTarget = { columnKey: string; index: number };
+type DropTarget = { columnId: string; index: number };
 
 /**
  * Brädet för ett projekt: kanban med dra-och-släpp, eller en tabell. Samma sökning och filter i båda.
@@ -39,7 +40,6 @@ export function KanbanBoard({
   columns,
   cards: serverCards,
   projectId,
-  projects,
   people,
   epics: serverEpics,
   activeSprint,
@@ -53,10 +53,9 @@ export function KanbanBoard({
   locale,
   initialOpen = null,
 }: {
-  columns: BoardColumn[];
+  columns: StatusColumn[];
   cards: BoardCard[];
   projectId: string;
-  projects: Pick<ProjectSummary, "id" | "name" | "code">[];
   people: Person[];
   epics: Epic[];
   activeSprint: Sprint | null;
@@ -78,8 +77,8 @@ export function KanbanBoard({
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<DropTarget | null>(null);
   // dragover skickas hela tiden medan man drar – rita bara om när målet faktiskt flyttar sig
-  const moveTarget = (columnKey: DropTarget["columnKey"], index: number) =>
-    setTarget((prev) => (prev && prev.columnKey === columnKey && prev.index === index ? prev : { columnKey, index }));
+  const moveTarget = (columnId: string, index: number) =>
+    setTarget((prev) => (prev && prev.columnId === columnId && prev.index === index ? prev : { columnId, index }));
   const [epicFilter, setEpicFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   // Valda personer. Tom = alla. "none" = ej tilldelade.
@@ -87,7 +86,7 @@ export function KanbanBoard({
   const [, startTransition] = useTransition();
   const [view, setView] = useState<"board" | "table">("board");
   // Ändringar som andra gör syns direkt (pausas medan du drar ett kort)
-  useLiveTasks(projectId ?? null, dragId != null);
+  useLiveTasks(projectId, dragId != null);
 
   // Kom ihåg vald vy (läses efter första rendern så att servern och webbläsaren visar samma sak)
   useEffect(() => {
@@ -103,12 +102,10 @@ export function KanbanBoard({
   const importTarget = sprintMode ? (activeSprint ?? plannedSprint) : null;
   // Sprintprojekt utan startad sprint: brädet är tomt och nya ärenden skapas i backloggen, inte här
   const noSprint = sprintMode && !activeSprint;
-  // Riktigt kolumn-id → kolumn i vyn
-  const keyOf = new Map(columns.flatMap((c) => Object.values(c.byProject).map((id) => [id, c.key] as const)));
 
-  const inColumn = (columnKey: string, list = cards) =>
-    list
-      .filter((c) => keyOf.get(c.board_column_id) === columnKey)
+  const inColumn = (columnId: string) =>
+    cards
+      .filter((c) => c.board_column_id === columnId)
       .sort((a, b) => a.sort_order - b.sort_order || (a.key ?? "").localeCompare(b.key ?? ""));
 
   const visible = (c: BoardCard) =>
@@ -118,7 +115,7 @@ export function KanbanBoard({
     (personFilter.size === 0 || personFilter.has(c.assignee_id ?? "none"));
 
   // Det som visas (filtrerat)
-  const shown = (columnKey: string) => inColumn(columnKey).filter(visible);
+  const shown = (columnId: string) => inColumn(columnId).filter(visible);
 
   // Tid för det som syns på brädet
   const shownCards = cards.filter(visible);
@@ -131,10 +128,8 @@ export function KanbanBoard({
   // Personer som har ärenden på brädet
   const assigned = new Set(cards.map((c) => c.assignee_id ?? "none"));
 
-  const codeOf = new Map(projects.map((p) => [p.id, p.code]));
-  const epicOptions = epics
-    .filter((e) => !projectId || e.project_id === projectId)
-    .map((e) => ({ value: e.id, label: e.name, hint: projectId ? null : codeOf.get(e.project_id) }));
+  // Ett ärende från en annan kund kan ligga öppet i panelen och få en ny epic – den hör inte hemma här
+  const epicOptions = epics.filter((e) => e.project_id === projectId).map((e) => ({ value: e.id, label: e.name }));
   const priorityOptions = (["high", "medium", "low"] as Priority[]).map((p) => ({ value: p, label: t(locale, PRIORITY_LABEL[p]) }));
 
   function drop() {
@@ -145,27 +140,20 @@ export function KanbanBoard({
 
   /** Tangentbord: Alt + pil vänster/höger flyttar kortet sist i grannkolumnen. */
   function moveByKey(card: BoardCard, step: -1 | 1) {
-    const from = columns.findIndex((c) => c.key === keyOf.get(card.board_column_id));
+    const from = columns.findIndex((c) => c.id === card.board_column_id);
     const to = columns[from + step];
     if (from === -1 || !to) return;
-    dropAt(card, { columnKey: to.key, index: shown(to.key).length });
+    dropAt(card, { columnId: to.id, index: shown(to.id).length });
     // Behåll fokus på kortet i den nya kolumnen
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-card-id="${card.id}"]`)?.focus());
   }
 
   function dropAt(card: BoardCard, target: DropTarget) {
-
-    const column = columns.find((c) => c.key === target.columnKey)!;
-    const realColumnId = column.byProject[card.project_id];
-    if (!realColumnId) {
-      setError(t(locale, "Projektet har ingen kolumn som heter ”{name}”.", { name: column.name }));
-      return reset();
-    }
-
-    const current = inColumn(column.key);
+    const column = columns.find((c) => c.id === target.columnId)!;
+    const current = inColumn(column.id);
     const oldIndex = current.findIndex((c) => c.id === card.id);
     // target.index gäller det som syns (kan vara filtrerat) – översätt till hela kolumnen
-    const seen = shown(column.key);
+    const seen = shown(column.id);
     const anchor = seen[target.index];
     const last = seen[seen.length - 1];
     const wanted = anchor
@@ -177,13 +165,10 @@ export function KanbanBoard({
     const destination = current.filter((c) => c.id !== card.id);
     destination.splice(index, 0, {
       ...card,
-      board_column_id: realColumnId,
+      board_column_id: column.id,
       status: column.task_status ?? card.status,
     });
-
-    // Ordningen sparas per riktig kolumn (kort från andra projekt rörs inte)
-    const sameColumn = destination.filter((c) => c.board_column_id === realColumnId);
-    const updated = new Map(sameColumn.map((c, i) => [c.id, { ...c, sort_order: i }]));
+    const updated = new Map(destination.map((c, i) => [c.id, { ...c, sort_order: i }]));
 
     // Bara korten den här flytten rör återställs om den misslyckas
     const before = new Map(cards.filter((c) => updated.has(c.id)).map((c) => [c.id, c]));
@@ -192,7 +177,7 @@ export function KanbanBoard({
     reset();
 
     startTransition(async () => {
-      const res = await safeAction(moveCard(card.id, realColumnId, sameColumn.map((c) => c.id)));
+      const res = await safeAction(moveCard(card.id, column.id, destination.map((c) => c.id)));
       if (res.error) {
         if (!res.moved) setCards((cur) => cur.map((c) => before.get(c.id) ?? c));
         setError(res.error);
@@ -226,7 +211,7 @@ export function KanbanBoard({
   // Korten går att markera flera åt gången (Cmd/Ctrl- eller Skift-klick), i kolumnernas ordning
   const { selected, select, bar, openMenu } = useTaskSelection({
     cards,
-    visibleIds: view === "board" && !noSprint ? columns.flatMap((column) => shown(column.key).map((c) => c.id)) : [],
+    visibleIds: view === "board" && !noSprint ? columns.flatMap((column) => shown(column.id).map((c) => c.id)) : [],
     people,
     patch,
     move,
@@ -248,8 +233,8 @@ export function KanbanBoard({
       )),
   });
 
-  async function add(column: BoardColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {    const realColumnId = column.byProject[projectId];
-    const res = await safeAction(createCard(realColumnId, title, { assignee_id, estimate_hours }));
+  async function add(column: StatusColumn, { title, assignee_id, estimate_hours }: QuickTask): Promise<string | void> {
+    const res = await safeAction(createCard(column.id, title, { assignee_id, estimate_hours }));
     if (res.error || !res.id) return res.error ?? t(locale, "Kortet kunde inte sparas.");
     setError(null);
     const assignee = people.find((p) => p.id === assignee_id);
@@ -260,8 +245,8 @@ export function KanbanBoard({
         key: res.key ?? null,
         title: title.trim(),
         project_id: projectId,
-        board_column_id: realColumnId,
-        sort_order: prev.filter((c) => c.board_column_id === realColumnId).length,
+        board_column_id: column.id,
+        sort_order: prev.filter((c) => c.board_column_id === column.id).length,
         list_order: null,
         status: column.task_status ?? "todo",
         source: "manual",
@@ -285,9 +270,8 @@ export function KanbanBoard({
 
   const todoColumn = columns.find((c) => c.task_status === "todo");
 
-  function importedToBoard(column: BoardColumn, sprint: Sprint | null, task: PrepTask) {
+  function importedToBoard(column: StatusColumn, sprint: Sprint | null, task: PrepTask) {
     // Kortet kommer in från servern när sidan uppdateras; visa det direkt också
-    const realColumnId = column.byProject[projectId];
     const assignee = people.find((p) => p.id === task.assignee_id);
     setCards((prev) =>
       prev.some((c) => c.id === task.id)
@@ -299,8 +283,8 @@ export function KanbanBoard({
               key: task.key,
               title: task.title,
               project_id: projectId,
-              board_column_id: realColumnId,
-              sort_order: prev.filter((c) => c.board_column_id === realColumnId).length,
+              board_column_id: column.id,
+              sort_order: prev.filter((c) => c.board_column_id === column.id).length,
               list_order: null,
               status: "todo",
               source: "manual",
@@ -412,7 +396,6 @@ export function KanbanBoard({
         <BoardTable
           cards={shownCards}
           columns={columns}
-          keyOf={keyOf}
           editing={{ people, epics, patch, move, addEpic }}
           openId={panel?.card.id ?? null}
           onOpen={(id) => setOpenId(id)}
@@ -433,11 +416,11 @@ export function KanbanBoard({
 
       {!noSprint && view === "board" && <div className="flex min-h-0 flex-1 gap-4 overflow-x-auto pb-2">
         {columns.map((column) => {
-          const list = shown(column.key);
-          const isTarget = target?.columnKey === column.key;
+          const list = shown(column.id);
+          const isTarget = target?.columnId === column.id;
           return (
             <section
-              key={column.key}
+              key={column.id}
               aria-label={column.name}
               className="flex w-72 shrink-0 flex-col rounded-xl bg-subtle"
               onDragOver={(e) => {
@@ -445,7 +428,7 @@ export function KanbanBoard({
                 e.preventDefault();
                 // Över tom yta i kolumnen = lägg sist
                 if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.dropzone) {
-                  moveTarget(column.key, list.length);
+                  moveTarget(column.id, list.length);
                 }
               }}
               onDrop={(e) => {
@@ -474,7 +457,7 @@ export function KanbanBoard({
                       e.stopPropagation();
                       const rect = e.currentTarget.getBoundingClientRect();
                       const after = e.clientY > rect.top + rect.height / 2;
-                      moveTarget(column.key, after ? i + 1 : i);
+                      moveTarget(column.id, after ? i + 1 : i);
                     }}
                   >
                     {isTarget && target.index === i && <DropLine />}
@@ -702,7 +685,7 @@ function AddCard({ people, meId, onAdd }: { people: Person[]; meId: string | nul
   );
 }
 
-function StatusDot({ status }: { status: BoardColumn["task_status"] }) {
+function StatusDot({ status }: { status: StatusColumn["task_status"] }) {
   const tone =
     status === "done" ? "bg-leaf-700" : status === "in_progress" ? "bg-sun-700" : "border border-line-strong bg-surface";
   return <span className={`size-2 rounded-full ${tone}`} aria-hidden />;
@@ -717,7 +700,6 @@ function DropLine() {
 function BoardTable({
   cards,
   columns,
-  keyOf,
   editing,
   openId,
   onOpen,
@@ -727,8 +709,7 @@ function BoardTable({
 }: {
   footer?: React.ReactNode;
   cards: BoardCard[];
-  columns: BoardColumn[];
-  keyOf: Map<string, string>;
+  columns: StatusColumn[];
   editing: TaskEditing;
   openId: string | null;
   onOpen: (id: string) => void;
@@ -736,12 +717,8 @@ function BoardTable({
   menuExtra: (card: BoardCard) => TaskMenuAction[];
 }) {
   const tr = useT();
-  const order = new Map(columns.map((c, i) => [c.key, i]));
-  const rows = [...cards].sort(
-    (a, b) =>
-      (order.get(keyOf.get(a.board_column_id) ?? "") ?? 0) - (order.get(keyOf.get(b.board_column_id) ?? "") ?? 0) ||
-      a.sort_order - b.sort_order,
-  );
+  const order = new Map(columns.map((c, i) => [c.id, i]));
+  const rows = [...cards].sort((a, b) => (order.get(a.board_column_id) ?? 0) - (order.get(b.board_column_id) ?? 0) || a.sort_order - b.sort_order);
   const { selected, select, bar, openMenu } = useTaskSelection({
     cards,
     visibleIds: rows.map((c) => c.id),
@@ -796,7 +773,7 @@ function ImportTask({
     setOpen(true);
     setQuery("");
     // Går hämtningen inte igenom visas en tom lista i stället för evigt "Hämtar…"
-    const prep = await getSprintPrep(projectId).catch(() => null);
+    const prep = await read("getSprintPrep", projectId).catch(() => null);
     setList((prep?.backlog ?? []).filter((t) => (sprint ? !t.sprint_id : t.in_backlog)));
   }
 

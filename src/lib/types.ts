@@ -18,6 +18,8 @@ export type Profile = {
   theme_mode?: "light" | "dark" | "auto" | null;
   theme_accent?: "blue" | "green" | "yellow" | null;
   locale?: "sv" | "en" | null;
+  /** Menyval som admin har dolt för personen, t.ex. "/fakturering" */
+  hidden_nav?: string[] | null;
 };
 
 export type WorkType = { id: string; key: string; name: string };
@@ -89,15 +91,6 @@ export type ProjectTask = {
 
 export type Project = ProjectSummary & ProjectSettings;
 
-/** En kolumn i brädvyn. I "alla projekt" slås kolumner med samma namn ihop. */
-export type BoardColumn = {
-  key: string;
-  name: string;
-  task_status: Task["status"] | null;
-  /** Riktigt kolumn-id per projekt-id */
-  byProject: Record<string, string>;
-};
-
 export type Priority = "low" | "medium" | "high";
 
 export type BoardCard = {
@@ -128,7 +121,6 @@ export type BoardCard = {
   ai_generated: boolean;
   /** Estimatet är Claudes förslag (visas med en liten ikon tills någon ändrar det) */
   estimate_by_ai?: boolean;
-  /** Deluppgifter: antal, antal klara och summa estimat */
   /** Deluppgifter: antal, klara, estimat och registrerad tid (spent) */
   subtasks: { total: number; done: number; hours: number; spent?: number };
   /** När ärendet skapades (ISO) och antal kommentarer – visas i tabellvyn */
@@ -188,16 +180,16 @@ export type Epic = {
 };
 
 export type BoardView = {
-  columns: BoardColumn[];
+  columns: StatusColumn[];
   cards: BoardCard[];
   epics: Epic[];
-  /** Pågående sprint (bara när ett projekt är valt) */
+  /** Pågående sprint */
   activeSprint: Sprint | null;
   /** Kommande sprint som ligger först (visas på brädet tills den startas) */
   plannedSprint?: Sprint | null;
   /** Antal sprintar projektet haft – för att föreslå namn på nästa */
   sprintCount: number;
-  /** Ärendena i `cards` som ligger på brädet just nu (med includeClosedSprints innehåller `cards` alla) */
+  /** Ärendena i `cards` som ligger på brädet just nu */
   onBoardIds: string[];
 };
 
@@ -272,7 +264,7 @@ export type TaskDetail = {
   /** Projektets aktiva sprint (för "Skicka till aktivt bräde") */
   active_sprint_id: string | null;
   /** Aktiva delprojekt – finns fler än ett måste man välja vilket vid tidregistrering */
-  subprojects: Subproject[];
+  subprojects: { id: string; name: string }[];
   /** Det aktiva delprojekt du senast registrerade tid på hos kunden – förväljs vid nästa registrering */
   last_subproject_id: string | null;
   /** Vilka som har öppnat ärendet (inte du själv) */

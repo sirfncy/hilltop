@@ -19,7 +19,7 @@ export const getPeople = cache(async (): Promise<Person[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, full_name, email, avatar_url")
+    .select("id, full_name, email, avatar_url, user_type")
     .eq("active", true)
     .order("full_name", { ascending: true });
 

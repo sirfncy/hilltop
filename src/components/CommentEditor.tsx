@@ -3,7 +3,7 @@
 import { useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AtSign, Bold, Code, Hash, Italic, List, ListOrdered, Quote, Strikethrough, type LucideIcon } from "lucide-react";
-import { searchTasks } from "@/lib/actions/tasks";
+import { read } from "@/lib/read";
 import type { Person, TaskRef } from "@/lib/types";
 import { TASK_STATUS } from "./TaskChip";
 import { useT } from "./LocaleProvider";
@@ -274,7 +274,7 @@ export function CommentEditor({
     if (taskQuery === null) return;
     let alive = true;
     const id = setTimeout(() => {
-      searchTasks(taskQuery, excludeTaskId)
+      read("searchTasks", taskQuery, excludeTaskId)
         .then((found) => alive && setTaskMatches(found.filter((t) => t.key)))
         .catch(() => alive && setTaskMatches([]));
     }, 150);

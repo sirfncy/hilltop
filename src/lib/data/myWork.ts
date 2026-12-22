@@ -1,14 +1,16 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { getBoardView } from "./projects";
 import type { BoardCard, Epic } from "@/lib/types";
-import { fetchIn } from "@/lib/supabase/fetchAll";
+import { CARD, isOnBoard, timeTotals, toCard, type CardRow } from "./cards";
+import { demoBoardView } from "./projectsDemo";
 
 export type MyWorkCard = BoardCard & {
   project_name: string;
   /** true = ärendet ligger på ett bräde (startad sprint / löpande kund, utom backloggen) */
   on_board: boolean;
 };
+
+type Row = CardRow & { projects: { name: string; code: string | null; work_mode: string } | null };
 
 /**
  * Alla aktiva (ej klara) ärenden som ligger på en person, i alla projekt – även pausade.
@@ -17,74 +19,31 @@ export type MyWorkCard = BoardCard & {
 export async function getMyWork(userId: string | null): Promise<{ cards: MyWorkCard[]; epics: Epic[] }> {
   if (!isSupabaseConfigured) {
     // Demoläge: ärenden från demobrädet, några markerade som "senare"
-    const view = await getBoardView(null);
+    const view = demoBoardView(null);
     const mine = view.cards.filter((c) => c.status !== "done" && (userId === null ? !c.assignee_id : c.assignee_name === "Anna Berg"));
     const names: Record<string, string> = { internt: "Internt", webb: "Kund AB", app: "Fjällstugan", bank: "Nordbanken", brand: "Lindgrens" };
     return { cards: mine.map((c, i) => ({ ...c, project_name: names[c.project_id] ?? "—", on_board: i % 3 !== 2 })), epics: view.epics };
   }
 
   const supabase = await createClient();
-  const base = supabase
-    .from("tasks")
-    .select("*, projects(name, code, work_mode), sprints!tasks_sprint_id_fkey(status), epics(name), task_reads(user_id, seen_at), profiles!tasks_assignee_id_fkey(full_name)");
-  const { data: tasks, error } = await (userId ? base.eq("assignee_id", userId) : base.is("assignee_id", null).is("parent_id", null))
+  const base = supabase.from("tasks").select(`${CARD}, projects(name, code, work_mode)`);
+  const { data, error } = await (userId ? base.eq("assignee_id", userId) : base.is("assignee_id", null).is("parent_id", null))
     .neq("status", "done")
     .eq("is_event", false)
-    .not("project_id", "is", null);
+    .not("project_id", "is", null)
+    .overrideTypes<Row[], { merge: false }>();
   // Hellre felsidan än en tom lista som ser ut som att inget finns att göra
   if (error) throw new Error(`getMyWork: ${error.message}`);
-  const list = tasks ?? [];
-  const ids = list.map((t) => t.id);
-  const projectIds = [...new Set(list.map((t) => t.project_id as string))];
 
-  const [{ data: epicRows }, { data: totals }, { data: subRows }] = await Promise.all([
-    projectIds.length ? supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name") : Promise.resolve({ data: [] }),
-    fetchIn(ids, (chunk) => supabase.rpc("task_time_totals", { task_ids: chunk }), 500),
-    fetchIn(ids, (chunk) => supabase.from("tasks").select("parent_id, status, estimate_hours").in("parent_id", chunk)),
+  const projectIds = [...new Set(data.map((t) => t.project_id))];
+  const [{ data: epicRows }, hours] = await Promise.all([
+    projectIds.length ? supabase.from("epics").select("id, project_id, name, color").in("project_id", projectIds).order("name") : { data: [] },
+    timeTotals(supabase, data),
   ]);
-  const time = new Map(((totals ?? []) as { task_id: string; hours: number | string }[]).map((r) => [r.task_id, Number(r.hours)]));
-  const subs = new Map<string, BoardCard["subtasks"]>();
-  for (const s of subRows ?? []) {
-    const agg = subs.get(s.parent_id!) ?? { total: 0, done: 0, hours: 0 };
-    agg.total += 1;
-    if (s.status === "done") agg.done += 1;
-    agg.hours += Number(s.estimate_hours ?? 0);
-    subs.set(s.parent_id!, agg);
-  }
-
-  const cards = list.map((t): MyWorkCard => {
-    const project = t.projects as unknown as { name: string; code: string | null } | null;
-    const sprintStatus = (t.sprints as unknown as { status: string } | null)?.status;
-    // Samma regel som brädet (getBoardView): kunder med sprintar visar bara den startade sprinten
-    // Löpande kunder: det som ligger i backloggen är inte på brädet
-    const continuous = (t.projects as unknown as { work_mode?: string } | null)?.work_mode === "continuous";
-    const inScope = continuous ? !t.in_backlog && sprintStatus !== "closed" : sprintStatus === "active";
-    return {
-      id: t.id,
-      key: t.jira_issue_key ?? (project?.code && t.number ? `${project.code}-${t.number}` : null),
-      title: t.title,
-      project_id: t.project_id,
-      project_name: project?.name ?? "—",
-      board_column_id: t.board_column_id,
-      sort_order: t.sort_order,
-      list_order: t.list_order ?? t.number ?? null,
-      status: t.status,
-      source: t.source,
-      estimate_hours: t.estimate_hours,
-      due_date: t.due_date,
-      assignee_id: t.assignee_id,
-      assignee_name: (t.profiles as unknown as { full_name: string | null } | null)?.full_name ?? null,
-      epic_id: t.epic_id,
-      epic_name: (t.epics as unknown as { name: string } | null)?.name ?? null,
-      assignee_seen_at: (t.task_reads as { user_id: string; seen_at: string }[] | null)?.find((r) => r.user_id === t.assignee_id)?.seen_at ?? null,
-      time_spent: time.get(t.id) ?? 0,
-      sprint_id: t.sprint_id,
-      priority: (t.priority === "urgent" ? "high" : (t.priority ?? "medium")) as BoardCard["priority"],
-      ai_generated: Boolean(t.ai_generated),
-      estimate_by_ai: Boolean(t.estimate_by_ai),
-      subtasks: subs.get(t.id) ?? { total: 0, done: 0, hours: 0 },
-      on_board: t.board_column_id != null && inScope,
-    };
-  });
+  const cards = data.map((t): MyWorkCard => ({
+    ...toCard(t, t.projects?.code, hours),
+    project_name: t.projects?.name ?? "—",
+    on_board: t.board_column_id != null && isOnBoard(t, t.projects?.work_mode),
+  }));
   return { cards, epics: (epicRows ?? []) as Epic[] };
 }

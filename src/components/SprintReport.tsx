@@ -4,7 +4,8 @@ import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { X } from "lucide-react";
-import { getSprintReport, type SprintReport, type SprintReportTask } from "@/lib/actions/sprints";
+import type { SprintReport, SprintReportTask } from "@/lib/actions/sprints";
+import { read } from "@/lib/read";
 import { formatHours } from "@/lib/format";
 import { dateLocale } from "@/lib/i18n";
 import { Avatar } from "./AssigneeMenu";
@@ -29,7 +30,7 @@ export function SprintReportDialog({ sprintId, onClose }: { sprintId: string; on
 
   useEffect(() => {
     let alive = true;
-    getSprintReport(sprintId)
+    read("getSprintReport", sprintId)
       .then((r) => alive && setReport(r))
       .catch(() => alive && setReport(null));
     return () => {

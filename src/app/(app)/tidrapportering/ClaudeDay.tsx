@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Plus, RotateCw, Sparkles, X } from "lucide-react";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useTimeZone } from "@/components/TimeZoneProvider";
-import { createSuggestedTask, getDaySummary } from "@/lib/actions/daySummary";
+import { createSuggestedTask } from "@/lib/actions/daySummary";
 import type { DaySummaryResult, SummaryNewTask } from "@/lib/daySummary";
 import type { ProjectWithTasks } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
@@ -12,7 +12,8 @@ import { clockInTz, shiftISODate } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import type { PanelStart } from "./TimeEntryPanel";
 import { TimeEntryPanel } from "@/components/LazyPanels";
-import { safeAction } from "@/lib/safeAction";
+import { read } from "@/lib/read";
+import { safeAction, safely } from "@/lib/safeAction";
 
 type Saved = DaySummaryResult & { at: number };
 
@@ -108,7 +109,7 @@ function ClaudeDayPanel({
   const ask = useCallback(
     (day: string) =>
       startTransition(async () => {
-        onSaved(day, await safeAction(getDaySummary(day)));
+        onSaved(day, await safely(read("getDaySummary", day)));
       }),
     [onSaved],
   );

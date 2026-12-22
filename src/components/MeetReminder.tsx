@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { nextMeet, type SoonMeet } from "@/lib/actions/meetings";
+import type { SoonMeet } from "@/lib/actions/meetings";
 import { setInboxUnread } from "@/lib/inboxUnreadStore";
-import { reloadIfStaleVersion } from "@/lib/staleVersion";
+import { read } from "@/lib/read";
 import { useT } from "./LocaleProvider";
 import { systemNotify } from "@/lib/desktop";
 
@@ -52,11 +52,11 @@ export function MeetReminder() {
       }
       busy = true;
       try {
-        const meet = await nextMeet();
+        const meet = await read("nextMeet");
         clearTimeout(announceTimer);
         if (meet) announceTimer = setTimeout(() => announce(meet), Math.max(0, Date.parse(meet.start) - BEFORE_MS - Date.now()));
-      } catch (e) {
-        reloadIfStaleVersion(e);
+      } catch {
+        /* utloggad eller nätverksfel – försök igen om fem minuter */
       } finally {
         busy = false;
       }

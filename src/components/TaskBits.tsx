@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { returnFocusTo, useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { Check, ChevronDown, Link as LinkIcon, Sparkles, X } from "lucide-react";
-import { resolveTaskKeys, searchTasks } from "@/lib/actions/tasks";
+import { read } from "@/lib/read";
 import type { Person, Priority, TaskRef } from "@/lib/types";
 import { TaskChip } from "./TaskChip";
 import { useT } from "./LocaleProvider";
@@ -205,7 +205,7 @@ export function MentionTextarea({
     if (!linkTasks || query?.trigger !== "#") return;
     let alive = true;
     const id = setTimeout(() => {
-      searchTasks(query.text, excludeTaskId)
+      read("searchTasks", query.text, excludeTaskId)
         .then((found) => alive && setTaskMatches(found))
         .catch(() => alive && setTaskMatches([]));
     }, 150);
@@ -362,7 +362,7 @@ function useTaskKeys(text: string, enabled: boolean): Map<string, ResolvedTask |
     if (!missing) return;
     const list = missing.split(",");
     let alive = true;
-    resolveTaskKeys(list)
+    read("resolveTaskKeys", list)
       .then((found) => {
         for (const k of list) keyCache.set(k, found[k] ?? null);
       })

@@ -6,13 +6,14 @@ import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { Check, MapPin, Video, X } from "lucide-react";
 import { Avatar } from "@/components/AssigneeMenu";
 import { SearchSelect } from "@/components/SearchSelect";
-import { busyRooms, cancelMeeting, checkAvailability, listMeetingRooms, loadMeeting, sendMeetingInvite, updateMeeting, type Availability } from "@/lib/actions/meetings";
+import { cancelMeeting, sendMeetingInvite, updateMeeting, type Availability } from "@/lib/actions/meetings";
 import type { MeetingRoom } from "@/lib/google";
 import type { Person } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { todayInTz, zonedToUtc } from "@/lib/timezone";
+import { read } from "@/lib/read";
 import { actionErrorText, safeAction } from "@/lib/safeAction";
 import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 
@@ -97,7 +98,7 @@ export function MeetingDialog({
     if (!eventId) return;
     let alive = true;
     const failed = (e: unknown) => ({ error: actionErrorText(e) });
-    loadMeeting(eventId).catch(failed).then((m) => {
+    read("loadMeeting", eventId).catch(failed).then((m) => {
       if (!alive) return;
       if ("error" in m) {
         setError(m.error);
@@ -136,7 +137,7 @@ export function MeetingDialog({
   useEffect(() => {
     if (online || rooms) return;
     let alive = true;
-    listMeetingRooms()
+    read("listMeetingRooms")
       .then((r) => alive && setRooms(r))
       .catch((e) => alive && setError(actionErrorText(e))); // rummen hämtas igen nästa gång "På plats" väljs
     return () => {
@@ -152,7 +153,7 @@ export function MeetingDialog({
     const timer = setTimeout(() => {
       const list = attendeeKey ? attendeeKey.split(",") : [];
       if (list.length === 0 && !roomToCheck) return setAvailability(null);
-      checkAvailability({ date, start, end, attendees: list, roomId: roomToCheck, ignore: original })
+      read("checkAvailability", { date, start, end, attendees: list, roomId: roomToCheck, ignore: original })
         .then((a) => alive && setAvailability(a))
         .catch(() => alive && setAvailability(null)); // okänt – visa inget hellre än något gammalt
     }, 400);
@@ -170,7 +171,7 @@ export function MeetingDialog({
     let alive = true;
     const timer = setTimeout(() => {
       const [d, s, e] = timeKey.split(" ");
-      busyRooms({ date: d, start: s, end: e, roomIds: roomIdsKey.split(","), ignore: original }).then(
+      read("busyRooms", { date: d, start: s, end: e, roomIds: roomIdsKey.split(","), ignore: original }).then(
         (ids) => alive && setTaken(ids ? { key: timeKey, ids: new Set(ids) } : null),
         () => alive && setTaken(null),
       );

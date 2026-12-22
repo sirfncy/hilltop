@@ -72,12 +72,19 @@ export async function getTodos(): Promise<InboxTodo[]> {
       done: false,
       position: i + 1,
     }));
-  const supabase = await createClient();
+  const [supabase, tz] = await Promise.all([createClient(), getTimeZone()]);
   // Klara snabbuppgifter rensas vid midnatt: allt som bockades av före dagens början (din tidszon) tas bort.
-  // Tiden de gav ligger kvar som förslag i tidrapporten.
-  const startOfToday = dayRangeUtc(todayInTz(await getTimeZone()), await getTimeZone()).from;
-  await supabase.from("inbox_todos").delete().eq("done", true).lt("done_at", startOfToday);
-  const { data } = await supabase.from("inbox_todos").select("id, title, done, position").order("position", { ascending: true }).order("created_at", { ascending: true });
+  // Tiden de gav ligger kvar som förslag i tidrapporten. Listan hoppar själv över dem, så den väntar inte på rensningen.
+  const startOfToday = dayRangeUtc(todayInTz(tz), tz).from;
+  const [{ data }] = await Promise.all([
+    supabase
+      .from("inbox_todos")
+      .select("id, title, done, position")
+      .or(`done.is.false,done_at.is.null,done_at.gte."${startOfToday}"`)
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: true }),
+    supabase.from("inbox_todos").delete().eq("done", true).lt("done_at", startOfToday),
+  ]);
   return (data ?? []).map((t) => ({ ...t, position: Number(t.position) })) as InboxTodo[];
 }
 

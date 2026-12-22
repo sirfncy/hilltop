@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Search } from "lucide-react";
 import { useT } from "@/components/LocaleProvider";
 import { Spinner } from "@/components/Spinner";
-import { checkFortnoxCustomer, findFortnoxCustomers } from "@/lib/actions/fortnox";
 import type { FortnoxCustomer } from "@/lib/fortnox";
-import { safeAction } from "@/lib/safeAction";
+import { read } from "@/lib/read";
+import { safely } from "@/lib/safeAction";
 
 const input = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-primary";
 const btn = "inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink-2 hover:bg-subtle hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
@@ -42,7 +42,7 @@ export function FortnoxCustomerField({
   const search = (q: string) => {
     const n = ++seq.current;
     startSearch(async () => {
-      const res = await safeAction(findFortnoxCustomers(q));
+      const res = await safely(read("findFortnoxCustomers", q));
       if (n !== seq.current) return;
       setError(res.error ?? null);
       setHits(res.customers ?? []);
@@ -61,7 +61,7 @@ export function FortnoxCustomerField({
       setFound(null);
       return;
     }
-    const res = await safeAction(checkFortnoxCustomer(number));
+    const res = await safely(read("checkFortnoxCustomer", number));
     if (!res.error) setFound({ number: number.trim(), customer: res.customer ?? null });
   };
 

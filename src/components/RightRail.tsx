@@ -1,7 +1,6 @@
 "use client";
 
 import { notifyTimeSaved } from "@/lib/timeSaved";
-import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -13,10 +12,11 @@ import { SearchMenu } from "./SearchMenu";
 import { NotesPanel } from "./NotesPanel";
 import { useLocale, useT } from "./LocaleProvider";
 import { TimeEntryPanel } from "./LazyPanels";
-import { discardTaskTimer, getMyTimers, pauseTaskTimer, startTaskTimer, stopTaskTimer } from "@/lib/actions/tasks";
-import { getQuickTimeOptions, type QuickTimeOptions } from "@/lib/actions/quickTime";
+import { discardTaskTimer, pauseTaskTimer, startTaskTimer, stopTaskTimer } from "@/lib/actions/tasks";
+import type { QuickTimeOptions } from "@/lib/actions/quickTime";
 import { OPEN_NOTE, TIMERS_CHANGED, notifyTimersChanged } from "@/lib/dockEvents";
 import type { ActiveTimer, AppRole } from "@/lib/types";
+import { answersInOrder, read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 
@@ -295,12 +295,13 @@ function TimeButton() {
   const [saved, setSaved] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
 
+  const [askInOrder] = useState(answersInOrder);
   const loadTimers = useCallback(() => {
-    getMyTimers()
-      .then(setTimers)
-      // En flik från en äldre version laddas om (annars skulle den fråga efter en funktion som inte finns)
-      .catch((e) => reloadIfStaleVersion(e));
-  }, []);
+    const isNewer = askInOrder();
+    read("getMyTimers")
+      .then((list) => isNewer() && setTimers(list))
+      .catch(() => {}); // utan nät står klockorna kvar som de var
+  }, [askInOrder]);
 
   // Klockorna hämtas vid start, när fönstret får fokus eller fliken visas igen, och när något
   // i appen ändrat dem. Varje minut bara om en klocka går och fliken syns (den kan ha stoppats på en annan enhet).
@@ -339,7 +340,7 @@ function TimeButton() {
   const optionsRef = useRef<QuickTimeOptions | null>(null);
   const inflight = useRef<Promise<QuickTimeOptions> | null>(null);
   const refreshOptions = useCallback(() => {
-    inflight.current ??= getQuickTimeOptions()
+    inflight.current ??= read("getQuickTimeOptions")
       .then((o) => {
         optionsRef.current = o;
         setOptions(o);

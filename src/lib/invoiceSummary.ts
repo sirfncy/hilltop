@@ -78,6 +78,9 @@ export async function ensureInvoiceSummaryFor(invoiceId: string): Promise<Summar
 
   const res = await askClaude("invoiceSummary", { system: SUMMARY_SYSTEM, input, maxTokens: 1500 });
   if (!res.text) return state;
+  // Har underlaget ändrats medan Claude skrev är en nyare text redan på väg
+  const now = await getInvoice(invoiceId).catch(() => null);
+  if (!now || fingerprint(invoiceSummaryInput(now)) !== basis) return state;
   const text = clip(res.text, 1000);
   // Bara om ingen hann ändra texten under tiden
   const { data: saved } = await supabase

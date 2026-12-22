@@ -9,8 +9,7 @@ import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, Video, X } from "lucide-react";
 import type { InboxTodo } from "@/lib/data/inbox";
 import { PageHeader } from "@/components/PageHeader";
-import { createPlannedTask, getPlannable, loadWeekEvents, resizePlannedTask, scheduleExisting, setPlannerDone, type PlannableItem } from "@/lib/actions/planner";
-import { reloadIfStaleVersion } from "@/lib/staleVersion";
+import { createPlannedTask, resizePlannedTask, scheduleExisting, setPlannerDone, type PlannableItem } from "@/lib/actions/planner";
 import type { Person, Task } from "@/lib/types";
 import { ABSENCE_LABEL, ABSENCE_STYLE, type Absence } from "@/lib/absence";
 import { MeetingDialog } from "./MeetingDialog";
@@ -20,6 +19,7 @@ import { clockInTz, todayInTz, zonedToUtc } from "@/lib/timezone";
 import { dateLocale, t, type Locale } from "@/lib/i18n";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useT } from "@/components/LocaleProvider";
+import { read } from "@/lib/read";
 import { actionErrorText, safeAction } from "@/lib/safeAction";
 
 const START_HOUR = 8;
@@ -134,9 +134,9 @@ export function WeekView({
   useEffect(() => {
     if (demo || !weekStartISO) return;
     let active = true;
-    loadWeekEvents(weekStartISO)
+    read("loadWeekEvents", weekStartISO)
       .then((list) => active && setEvents(list))
-      .catch((e) => reloadIfStaleVersion(e));
+      .catch(() => {}); // utan nät visas den senaste listan
     return () => {
       active = false;
     };
@@ -778,7 +778,7 @@ function NewTaskDialog({
     setMode(next);
     setError(null);
     if (next === "existing" && items === null) {
-      getPlannable().then((res) => {
+      read("getPlannable").then((res) => {
         setItems(res.items);
         setLoadError(res.error ?? null);
       }).catch((e) => {

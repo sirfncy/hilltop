@@ -17,5 +17,8 @@
   Använd `src/lib/timezone.ts` (`todayInTz`, `todayDateInTz`, `formatInTz`, `clockInTz`, `zonedToUtc`, `dayRangeUtc`),
   `getTimeZone()` på servern och `useTimeZone()` i klientkomponenter. Aldrig `new Date()` som "idag", aldrig
   hårdkodad `Europe/Stockholm`. I SQL: `public.user_today()` i stället för `current_date`.
+- Hämta i webbläsaren med `read("…")` (`src/lib/read.ts`), aldrig med en serveråtgärd: Next kör serveråtgärder en i taget.
+  Spara med `safeAction(…)`. Kundsidans delar delar på två frågor (`src/lib/data/projectRow.ts`) – lägg till fält där
+  i stället för en egen fråga.
 - Utan env-variabler körs appen i demoläge (`isSupabaseConfigured`) – behåll det.
 - Verifiera med `npm run build` och en skärmdump innan du säger att något är klart.

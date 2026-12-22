@@ -12,7 +12,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
  * `paused` (t.ex. medan ett kort dras) skjuter upp omhämtningen tills det är klart.
  * Är fliken dold hämtas sidan om först när man kommer tillbaka.
  */
-export function useLiveTasks(projectId: string | null, paused = false) {
+export function useLiveTasks(projectId: string, paused = false) {
   const router = useRouter();
   const pausedRef = useRef(paused);
   const pending = useRef(false);
@@ -55,8 +55,8 @@ export function useLiveTasks(projectId: string | null, paused = false) {
         if (stopped) return;
         const supabase = createClient();
         const channel = supabase
-          .channel(`tasks:${projectId ?? "alla"}`)
-          .on("postgres_changes", { event: "*", schema: "public", table: "tasks", ...(projectId && { filter: `project_id=eq.${projectId}` }) }, onChange)
+          .channel(`tasks:${projectId}`)
+          .on("postgres_changes", { event: "*", schema: "public", table: "tasks", filter: `project_id=eq.${projectId}` }, onChange)
           .subscribe();
         stop = () => supabase.removeChannel(channel);
       })

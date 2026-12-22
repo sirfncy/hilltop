@@ -20,22 +20,24 @@ export function demoReleaseNotes(titles: string[]): string {
     .join("\n")}`;
 }
 
-/** Skriver texten för en release utifrån dess ärenden. "none" = inga ärenden, null = Claude svarade inte. */
-async function draft(releaseId: string): Promise<string | "none" | null> {
-  const supabase = await createClient();
-  const [{ data: release }, { data: tasks }] = await Promise.all([
-    supabase.from("releases").select("name").eq("id", releaseId).maybeSingle(),
-    supabase
-      .from("tasks")
-      .select("number, title, status, description, jira_issue_key, projects(code)")
-      .eq("release_id", releaseId)
-      .is("parent_id", null)
-      .order("number")
-      .limit(80),
-  ]);
-  if (!release) return null;
-  if (!tasks?.length) return "none";
-  const lines = [`<release>${String(release.name).slice(0, 200)}</release>`, "<arenden>"];
+type Db = Awaited<ReturnType<typeof createClient>>;
+
+/** Ärendena i en release (utan deluppgifter). null = de gick inte att hämta. */
+async function releaseTasks(supabase: Db, releaseId: string) {
+  const { data } = await supabase
+    .from("tasks")
+    .select("id, number, title, status, description, jira_issue_key, projects(code)")
+    .eq("release_id", releaseId)
+    .is("parent_id", null)
+    .order("number")
+    .limit(80);
+  return data;
+}
+type ReleaseTasks = NonNullable<Awaited<ReturnType<typeof releaseTasks>>>;
+
+/** Claudes text om ärendena, null om Claude inte svarade. */
+async function draft(name: string, tasks: ReleaseTasks): Promise<string | null> {
+  const lines = [`<release>${name.slice(0, 200)}</release>`, "<arenden>"];
   for (const t of tasks) {
     const code = (t.projects as unknown as { code: string | null } | null)?.code;
     const key = t.jira_issue_key ?? (code && t.number ? `${code}-${t.number}` : "");
@@ -54,22 +56,29 @@ async function draft(releaseId: string): Promise<string | "none" | null> {
 export async function autoWriteReleaseNotes(releaseId: string): Promise<{ notes: string | null; auto: boolean } | null> {
   if (!isSupabaseConfigured || !(await claudeEnabled())) return null;
   const supabase = await createClient();
-  // "*" så att det fungerar även innan kolumnen notes_auto finns (då skrivs bara tomma texter)
-  const { data: current } = await supabase.from("releases").select("*").eq("id", releaseId).maybeSingle();
+  const [{ data: current }, tasks] = await Promise.all([
+    supabase.from("releases").select("name, notes, notes_auto").eq("id", releaseId).maybeSingle(),
+    releaseTasks(supabase, releaseId),
+  ]);
   if (!current) return null;
-  const auto = Boolean((current as { notes_auto?: boolean }).notes_auto);
-  const notes = (current.notes as string | null) ?? null;
-  if (notes?.trim() && !auto) return { notes, auto: false };
+  const before = { notes: current.notes as string | null, auto: Boolean(current.notes_auto) };
+  if (!tasks || (before.notes && !before.auto)) return before;
 
-  const text = await draft(releaseId);
-  if (text === null || (text === "none" && !notes)) return { notes, auto };
   // Inga ärenden kvar: Claudes gamla text stämmer inte längre – töm den
-  const next = text === "none" ? null : text;
-  let { error } = await supabase.from("releases").update({ notes: next, notes_auto: next !== null }).eq("id", releaseId);
-  if (error && !("notes_auto" in current)) ({ error } = await supabase.from("releases").update({ notes: next }).eq("id", releaseId));
+  const next = tasks.length ? await draft(String(current.name), tasks) : null;
+  if (!next && (tasks.length || !before.notes)) return before;
+
+  // Har ärenden lagts till eller tagits bort medan Claude skrev är en nyare text redan på väg
+  const idsOf = (list: ReleaseTasks | null) => list?.map((t) => t.id).join();
+  if (idsOf(await releaseTasks(supabase, releaseId)) !== idsOf(tasks)) return before;
+  const { error } = await supabase
+    .from("releases")
+    .update({ notes: next, notes_auto: next !== null })
+    .eq("id", releaseId)
+    .or("notes.is.null,notes_auto.is.true"); // bara om ingen hann skriva en egen text under tiden
   if (error) {
     console.error("autoWriteReleaseNotes:", error.message);
-    return { notes, auto };
+    return before;
   }
   return { notes: next, auto: next !== null };
 }

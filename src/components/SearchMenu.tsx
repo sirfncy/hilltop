@@ -21,7 +21,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { getRecentHits, searchEverything, type SearchCategory, type SearchHit } from "@/lib/actions/search";
+import type { SearchCategory, SearchHit } from "@/lib/actions/search";
+import { read } from "@/lib/read";
 import { canSee, adminNav, mainNav } from "@/lib/navigation";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
@@ -115,7 +116,7 @@ export function SearchMenu({
   // Senast öppnade ärenden – visas innan man hunnit skriva något.
   useEffect(() => {
     if (!open) return;
-    getRecentHits()
+    read("getRecentHits")
       .then(setRecent)
       .catch(() => setRecent([]));
   }, [open]);
@@ -127,7 +128,7 @@ export function SearchMenu({
     const id = ++latest.current;
     if (!q) return;
     const timer = setTimeout(() => {
-      searchEverything(q)
+      read("searchEverything", q)
         .then((res) => id === latest.current && setHits(res))
         .catch(() => id === latest.current && setHits([]))
         .finally(() => id === latest.current && setLoading(false));

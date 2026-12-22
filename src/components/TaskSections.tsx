@@ -8,7 +8,6 @@ import {
   deleteChecklistItem,
   deleteTask,
   linkTasks,
-  searchTasks,
   setSubtaskDone,
   unlinkTasks,
   updateChecklistItem,
@@ -23,6 +22,7 @@ import { useClickOutside } from "./TaskBits";
 import { useTimeZone } from "./TimeZoneProvider";
 import { todayInTz } from "@/lib/timezone";
 import { useT } from "./LocaleProvider";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 
@@ -393,7 +393,7 @@ function TaskPicker({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       const id = ++latest.current;
-      const found = await searchTasks(q, undefined, projectId).catch(() => []);
+      const found = await read("searchTasks", q, undefined, projectId).catch(() => []);
       if (id !== latest.current) return;
       setResults(found.filter((t) => !excludeIds.includes(t.id)));
       setActive(0);

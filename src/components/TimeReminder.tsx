@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { reloadIfStaleVersion } from "@/lib/staleVersion";
 import { useRouter } from "next/navigation";
-import { getReminderStatus } from "@/lib/actions/settings";
+import { read } from "@/lib/read";
 import { isWorkday } from "@/lib/holidays";
 import { clockInTz, todayInTz } from "@/lib/timezone";
 import { useTimeZone } from "./TimeZoneProvider";
@@ -53,7 +52,7 @@ export function TimeReminder() {
 
       busy = true;
       try {
-        const status = await getReminderStatus(today);
+        const status = await read("getReminderStatus", today);
         settings = { enabled: status.enabled, time: status.time };
         if (!status.enabled || clockInTz(new Date(), tz) < status.time) return;
         markShown(key);
@@ -63,9 +62,8 @@ export function TimeReminder() {
           tr("Du har registrerat {logged} av {required} timmar idag.", { logged: fmt(status.logged), required: fmt(status.required) }),
           { path: "/tidrapportering", onClick: () => router.push("/tidrapportering") },
         );
-      } catch (e) {
-        // Fliken är från en äldre version: ladda om. Annars utloggad eller nätverksfel – försök igen nästa minut.
-        reloadIfStaleVersion(e);
+      } catch {
+        /* utloggad eller nätverksfel – försök igen nästa minut */
       } finally {
         busy = false;
       }

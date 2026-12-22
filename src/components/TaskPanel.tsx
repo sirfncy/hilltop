@@ -8,7 +8,6 @@ import { ArrowDownUp, Bell, BellRing, Check, ChevronDown, CornerLeftUp, FileText
 import {
   addComment,
   discardTaskTimer,
-  getTaskDetail,
   notifyMentions,
   pauseTaskTimer,
   quickLogTime,
@@ -43,6 +42,7 @@ import { dateLocale, type Locale } from "@/lib/i18n";
 import { useLocale, useT } from "./LocaleProvider";
 import { setTaskRelease } from "@/lib/actions/releases";
 import { CodeSection, ReleaseSelect } from "./TaskCode";
+import { answersInOrder, read } from "@/lib/read";
 import { actionErrorText, safeAction } from "@/lib/safeAction";
 import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
 import { readDraft, saveDraft } from "@/lib/commentDrafts";
@@ -279,10 +279,12 @@ export function TaskPanel({
   };
   const onPatch = (patch: TaskPatch) => shown(onPatchProp(patch));
   const onMove = async (column: StatusColumn) => void (await shown(onMoveProp(column)));
+  const [askInOrder] = useState(answersInOrder);
   const reload = async () => {
     const id = card.id;
-    const d = await getTaskDetail(id).catch(() => null);
-    if (d && currentId.current === id) {
+    const isNewer = askInOrder();
+    const d = await read("getTaskDetail", id).catch(() => null);
+    if (d && currentId.current === id && isNewer()) {
       setDetail(d);
       onDetailRef.current?.(d);
     }
@@ -290,10 +292,11 @@ export function TaskPanel({
 
   useEffect(() => {
     let alive = true;
+    const isNewer = askInOrder();
     // Ett anrop: hämtar ärendet och markerar det som sett
-    getTaskDetail(card.id, { markSeen: true })
+    read("getTaskDetail", card.id, { markSeen: true })
       .then((d) => {
-        if (!alive) return;
+        if (!alive || !isNewer()) return;
         setDetail(d);
         if (d) onDetailRef.current?.(d);
       })
@@ -304,7 +307,7 @@ export function TaskPanel({
     return () => {
       alive = false;
     };
-  }, [card.id]);
+  }, [card.id, askInOrder]);
 
   // Efter en ny kommentar: scrolla ner (eller upp) till den
   useEffect(() => {

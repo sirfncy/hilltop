@@ -13,7 +13,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="sv" data-accent="blue" className={`${bricolage.variable} h-full antialiased`} suppressHydrationWarning>
+    <html
+      lang="sv"
+      data-accent="blue"
+      data-version={process.env.VERCEL_DEPLOYMENT_ID} // läses av staleVersion.ts
+      className={`${bricolage.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import Link from "next/link";
 import { ArrowUp, Loader2, Sparkles, X } from "lucide-react";
-import { askHilltop } from "@/lib/actions/askHilltop";
+import { read } from "@/lib/read";
 import { useT } from "./LocaleProvider";
 
 type Turn = { q: string; a: string };
@@ -89,7 +89,7 @@ export function AskHilltopPanel({ open, onClose }: { open: boolean; onClose: () 
     setError(null);
     setAsking(q);
     startTransition(async () => {
-      const res = await askHilltop(q, turns).catch(() => ({ error: "Claude kunde inte svara just nu. Försök igen.", answer: undefined }));
+      const res = await read("askHilltop", q, turns).catch(() => ({ error: "Claude kunde inte svara just nu. Försök igen.", answer: undefined }));
       setAsking(null);
       if (res.answer) setTurns((t) => [...t, { q, a: res.answer! }]);
       else {

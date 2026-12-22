@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { getWeekGoalStatus } from "@/lib/actions/weekGoal";
-import { reloadIfStaleVersion } from "@/lib/staleVersion";
+import { read } from "@/lib/read";
 import { TIME_SAVED_EVENT } from "@/lib/timeSaved";
 
 const storageKey = (week: string, scope: string) => `hilltop-veckomal-${scope}${week}`;
@@ -39,7 +38,7 @@ export function WeekGoalConfetti({ scope = "" }: { /** Eget minne för "redan fi
       }
       busy = true;
       try {
-        const status = await getWeekGoalStatus((e as CustomEvent<{ date?: string }>).detail?.date);
+        const status = await read("getWeekGoalStatus", (e as CustomEvent<{ date?: string }>).detail?.date);
         const key = storageKey(status.week, scope);
         if (status.target <= 0 || status.total < status.target) {
           setCelebrated(key, false);
@@ -48,8 +47,8 @@ export function WeekGoalConfetti({ scope = "" }: { /** Eget minne för "redan fi
         if (celebrated(key)) return;
         setCelebrated(key, true);
         rainConfetti();
-      } catch (err) {
-        reloadIfStaleVersion(err);
+      } catch {
+        /* utan nät: ingen konfetti den här gången */
       } finally {
         busy = false;
         if (again) {

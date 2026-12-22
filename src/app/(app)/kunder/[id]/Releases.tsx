@@ -4,12 +4,14 @@ import { useLocale, useT } from "@/components/LocaleProvider";
 import type { Locale } from "@/lib/i18n";
 import { Slideover, useSlideoverClose } from "@/components/Slideover";
 import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Check, ChevronRight, Copy, Link2, Loader2, Plus, Rocket, Search, Sparkles, Trash2, X } from "lucide-react";
 import { CODE_STATUS_LABEL, CODE_STATUS_TONE } from "@/lib/gitStatus";
 import { SearchSelect } from "@/components/SearchSelect";
-import { createRelease, deleteRelease, markReleased, refreshReleaseNotes, setTaskRelease, updateRelease } from "@/lib/actions/releases";
+import { createRelease, deleteRelease, markReleased, setTaskRelease, updateRelease } from "@/lib/actions/releases";
 import type { Release, ReleaseStatus, ReleaseTaskOption } from "@/lib/data/releases";
 import { Notice } from "@/components/Notice";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 
 type Run = (action: () => Promise<{ error?: string }>) => void;
@@ -193,6 +195,7 @@ function ReleaseRow({
 function ReleaseDetails({ release, free, run, claude }: { release: Release; free: ReleaseTaskOption[]; run: Run; claude: boolean }) {
   const tr = useT();
   const locale = useLocale();
+  const router = useRouter();
   const [notes, setNotes] = useState(release.notes ?? "");
   const [writing, startWriting] = useTransition();
   // Claude får skriva om texten när den är tom eller Claudes egen och inte ändrad (inte heller i rutan just nu)
@@ -202,7 +205,11 @@ function ReleaseDetails({ release, free, run, claude }: { release: Release; free
   const changeTasks = (action: () => Promise<{ error?: string }>) =>
     run(async () => {
       const res = await safeAction(action());
-      if (!res.error && claudeMayWrite) startWriting(() => refreshReleaseNotes(release.id).then(() => undefined, () => undefined));
+      if (!res.error && claudeMayWrite)
+        startWriting(async () => {
+          const written = await read("refreshReleaseNotes", release.id).catch(() => null);
+          if (written) startWriting(() => router.refresh()); // "Claude skriver…" står kvar tills den nya texten syns
+        });
       return res;
     });
   const [copied, setCopied] = useState(false);

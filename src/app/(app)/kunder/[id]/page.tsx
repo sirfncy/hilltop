@@ -46,20 +46,19 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
   const tr = await getT();
   const TABS = ["bradet", "backlog", "avslutade", "epics", "releaser", "dokument", "anvandare", "support"] as const;
   const requested = TABS.find((t) => t === flik) ?? "bradet";
-  // Allt hämtas samtidigt. Releaserna behöver sina ärenden, så den hämtningen delas.
-  const releaseTasksPromise = getReleaseTasks(id);
+  // Allt hämtas samtidigt. Det mesta kommer ur två delade frågor (lib/data/projectRow).
   const [project, view, allPeople, role, me, sprints, members, documents, releaseTasks, subprojects, releases, notes, isStarred, openRef] = await Promise.all([
     getProject(id),
-    getBoardView(id, { includeClosedSprints: true }),
+    getBoardView(id),
     getPeople(),
     getMyRole(),
     getCurrentProfile(),
     getProjectSprints(id),
     getProjectMembers(id),
     getProjectDocuments(id),
-    releaseTasksPromise,
+    getReleaseTasks(id),
     getSubprojects(id),
-    getReleases(id, releaseTasksPromise),
+    getReleases(id),
     getProjectNotes(id),
     isProjectStarred(id),
     requested !== "support" && requested !== "bradet" ? null : typeof arende === "string" ? getTaskRef(arende) : null,
@@ -143,7 +142,6 @@ async function ProjectView({ params, searchParams }: Pick<PageProps<"/kunder/[id
                 columns={board.columns}
                 cards={board.cards}
                 projectId={project.id}
-                projects={[{ id: project.id, name: project.name, code: project.code }]}
                 people={people}
                 epics={board.epics}
                 activeSprint={board.activeSprint}

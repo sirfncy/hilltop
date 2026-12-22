@@ -10,8 +10,9 @@ import { PersonFilter, TaskSearch, matchesSearch } from "@/components/PersonFilt
 import { formatHours } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
 import { startSprint } from "@/lib/actions/sprints";
-import { getSprintPrep, saveSprintPrep, type PrepColumn, type PrepTask } from "@/lib/actions/sprintPrep";
+import { saveSprintPrep, type PrepColumn, type PrepTask } from "@/lib/actions/sprintPrep";
 import type { Person, Sprint } from "@/lib/types";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 
 type Zone = "sprint" | "backlog";
@@ -70,7 +71,7 @@ export function SprintPickModal({
 
   useEffect(() => {
     let alive = true;
-    getSprintPrep(projectId).then((d) => {
+    read("getSprintPrep", projectId).then((d) => {
       if (!alive) return;
       setTasks(d.backlog);
       setPlanned(d.planned);

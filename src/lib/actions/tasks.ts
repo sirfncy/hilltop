@@ -3,11 +3,11 @@
 import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
-import { subprojectMoney } from "@/lib/data/money";
-import { getBoardView } from "@/lib/data/projects";
+import { columnsOf, taskKey, type BoardRow } from "@/lib/data/cards";
+import { demoBoardView } from "@/lib/data/projectsDemo";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { EPIC_COLOR_KEYS, type EpicColor } from "@/lib/epicColors";
-import type { ActiveTimer, ChecklistItem, Comment, Epic, Priority, StatusColumn, Subproject, Task, TaskDetail, TaskDocument, TaskEvent, TaskRead, TaskRef } from "@/lib/types";
+import type { ActiveTimer, ChecklistItem, Epic, Priority, StatusColumn, Task, TaskDetail, TaskDocument, TaskEvent, TaskRef } from "@/lib/types";
 import { sendEmailsSoon } from "@/lib/email/notifications";
 import { dateInTz, todayInTz } from "@/lib/timezone";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -145,10 +145,6 @@ async function saveTaskPatch(taskId: string, patch: TaskPatch): Promise<Result> 
   return {};
 }
 
-/**
- * All info om en task, med kommentarer och bilagor. null i demoläge eller om den inte finns.
- * markSeen: markera samtidigt att du har sett ärendet (ett anrop i stället för två).
- */
 /**
  * Snabbregistrerar tid direkt på ärendekortet: idag, på ärendets projekt, med din förvalda
  * arbetstyp. Har projektet delprojekt måste `subprojectId` anges (panelen frågar efter det).
@@ -344,214 +340,186 @@ export async function getMyTimers(): Promise<ActiveTimer[]> {
   });
 }
 
+type Person = { full_name: string | null; email: string | null };
+const PERSON = "full_name, email";
+const nameOf = (p: Person | null) => p?.full_name ?? p?.email ?? null;
+
+/** Allt som ärendepanelen visar, i en enda fråga. Det du inte får se (t.ex. historiken, om du är kund) kommer tillbaka tomt. */
+const DETAIL = `
+  id, number, title, description, status, board_column_id, release_id, estimate_hours, due_date, assignee_id, assigned_at, epic_id,
+  project_id, sprint_id, created_at, created_by, jira_issue_key, priority, figma_url, ai_generated, source,
+  is_support, support_type, support_url, sla_due_at, first_response_at, started_at, resolved_at,
+  assigner:profiles!tasks_assigned_by_fkey(${PERSON}),
+  reporter:profiles!tasks_created_by_fkey(${PERSON}, avatar_url, user_type),
+  parent:parent_id(${REF}),
+  subtasks:tasks!parent_id(${REF}),
+  links_a:task_links!task_links_task_a_fkey(other:tasks!task_links_task_b_fkey(${REF})),
+  links_b:task_links!task_links_task_b_fkey(other:tasks!task_links_task_a_fkey(${REF})),
+  checklist:task_checklist_items(id, text, done, position),
+  documents:task_documents(id, title, url, kind),
+  git:task_git_links(id, repo, kind, ref, title, url, state, environment, updated_at),
+  timers:task_timers(started_at, accumulated_seconds, status),
+  reads:task_reads(user_id, seen_at, profiles!task_reads_user_id_fkey(${PERSON})),
+  watchers:task_watchers(user_id, profiles!task_watchers_user_id_fkey(${PERSON})),
+  events:task_events(id, field, old_value, new_value, created_at, actor:profiles!task_events_actor_id_fkey(${PERSON})),
+  comments:task_comments(
+    id, body, created_at, author_id, profiles!task_comments_author_id_fkey(full_name),
+    comment_attachments(id, path, name, size, mime_type),
+    comment_reactions(user_id, emoji, profiles(full_name))
+  ),
+  project:projects(
+    name, code,
+    boards(board_columns(id, name, position, task_status)),
+    sprints(id),
+    subprojects(id, name),
+    releases(id, name, status),
+    time_entries(subproject_id)
+  )`;
+
+type DetailRow = Pick<
+  TaskDetail,
+  | "id" | "title" | "description" | "status" | "board_column_id" | "release_id" | "estimate_hours" | "due_date" | "assignee_id" | "assigned_at"
+  | "epic_id" | "project_id" | "sprint_id" | "created_at" | "figma_url" | "ai_generated" | "source" | "checklist" | "documents" | "git"
+> & {
+  number: number | null;
+  jira_issue_key: string | null;
+  priority: Priority | "urgent";
+  assigner: Person | null;
+  reporter: (Person & { avatar_url: string | null }) | null;
+  parent: RefRow | null;
+  subtasks: RefRow[];
+  links_a: { other: RefRow | null }[];
+  links_b: { other: RefRow | null }[];
+  timers: NonNullable<TaskDetail["active_timer"]>[];
+  reads: { user_id: string; seen_at: string; profiles: Person | null }[];
+  watchers: { user_id: string; profiles: Person | null }[];
+  events: (Omit<TaskEvent, "actor_name"> & { actor: Person | null })[];
+  comments: {
+    id: string;
+    body: string;
+    created_at: string;
+    author_id: string | null;
+    profiles: { full_name: string | null } | null;
+    comment_attachments: { id: string; path: string; name: string; size: number | null; mime_type: string | null }[];
+    comment_reactions: ReactionRow[];
+  }[];
+  project: {
+    name: string;
+    code: string | null;
+    boards: BoardRow[];
+    sprints: { id: string }[];
+    subprojects: TaskDetail["subprojects"];
+    releases: TaskDetail["releases"];
+    time_entries: { subproject_id: string }[];
+  } | null;
+};
+
+/**
+ * All info om en task, med kommentarer och bilagor. null i demoläge eller om den inte finns.
+ * markSeen: markera samtidigt att du har sett ärendet (ett anrop i stället för två).
+ */
 export async function getTaskDetail(taskId: string, { markSeen = false }: { markSeen?: boolean } = {}): Promise<TaskDetail | null> {
   if (!isSupabaseConfigured) return null;
   const { supabase, user } = await requireUser();
 
-  const { data: task } = await supabase
-    .from("tasks")
-    .select(
-      "id, number, title, description, status, board_column_id, release_id, estimate_hours, due_date, assignee_id, assigned_at, epic_id, project_id, sprint_id, created_at, jira_issue_key, priority, figma_url, ai_generated, source, parent_id, is_support, support_type, support_url, sla_due_at, first_response_at, started_at, resolved_at, created_by, projects(name, code), assigner:profiles!tasks_assigned_by_fkey(full_name, email), reporter:profiles!tasks_created_by_fkey(full_name, email, avatar_url, user_type)",
-    )
-    .eq("id", taskId)
-    .maybeSingle();
-  if (!task) return null;
-  // Registrerad tid – behövs när ärendet öppnas utanför en lista (deluppgift, länkat ärende)
-  const timeTotal = supabase.rpc("task_time_totals", { task_ids: [taskId] });
-  const viewerIsCustomer = (await getCurrentProfile())?.user_type === "kund";
-
-  // Kommentarer, läsningar och statuskolumner hämtas samtidigt – och "sedd" sparas
-  const [
-    { data: comments },
-    { data: readRows },
-    { data: columnRows },
-    ,
-    { data: subRows },
-    { data: checkRows },
-    { data: linkA },
-    { data: linkB },
-    { data: parentRow },
-    { data: docRows },
-    { data: activeSprint },
-    { data: subprojectRows },
-    { data: timerRow },
-    { data: lastEntry },
-    { data: eventRows },
-    { data: watcherRows },
-    { data: releaseRows },
-    { data: gitRows },
-  ] = await Promise.all([
+  const [{ data: task, error }, { data: timeTotals }] = await Promise.all([
     supabase
-      .from("task_comments")
-      .select(
-        "id, body, created_at, author_id, profiles!task_comments_author_id_fkey(full_name), comment_attachments(id, path, name, size, mime_type), comment_reactions(user_id, emoji, profiles(full_name))",
-      )
-      .eq("task_id", taskId)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("task_reads")
-      .select("user_id, seen_at, profiles!task_reads_user_id_fkey(full_name, email)")
-      .eq("task_id", taskId)
-      .neq("user_id", user.id)
-      .order("seen_at", { ascending: false }),
-    task.project_id
-      ? supabase
-          .from("board_columns")
-          .select("id, name, position, task_status, boards!inner(project_id)")
-          .eq("boards.project_id", task.project_id)
-          .order("position", { ascending: true })
-      : Promise.resolve({ data: [] }),
-    markSeen ? markTaskSeen(taskId) : Promise.resolve(),
-    supabase.from("tasks").select(REF).eq("parent_id", taskId).order("created_at"),
-    supabase.from("task_checklist_items").select("id, text, done, position").eq("task_id", taskId).order("position").order("created_at"),
-    supabase.from("task_links").select(`task_b, other:tasks!task_links_task_b_fkey(${REF})`).eq("task_a", taskId),
-    supabase.from("task_links").select(`task_a, other:tasks!task_links_task_a_fkey(${REF})`).eq("task_b", taskId),
-    task.parent_id ? supabase.from("tasks").select(REF).eq("id", task.parent_id).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("task_documents").select("id, title, url, kind").eq("task_id", taskId).order("created_at"),
-    task.project_id
-      ? supabase.from("sprints").select("id").eq("project_id", task.project_id).eq("status", "active").maybeSingle()
-      : Promise.resolve({ data: null }),
-    task.project_id
-      ? supabase.from("subprojects").select("id, project_id, name, active").eq("project_id", task.project_id).eq("active", true).order("name")
-      : Promise.resolve({ data: [] }),
-    supabase.from("task_timers").select("started_at, accumulated_seconds, status").eq("user_id", user.id).eq("task_id", taskId).maybeSingle(),
-    // Projektet du senast registrerade tid på hos den här kunden – förväljs nästa gång
-    task.project_id
-      ? supabase
-          .from("time_entries")
-          .select("subproject_id")
-          .eq("user_id", user.id)
-          .eq("project_id", task.project_id)
-          .not("subproject_id", "is", null)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-    // Historiken visas inte för kunder (databasen lämnar heller inte ut den)
-    viewerIsCustomer
-      ? Promise.resolve({ data: [] })
-      : supabase
-          .from("task_events")
-          .select("id, field, old_value, new_value, created_at, actor:profiles!task_events_actor_id_fkey(full_name, email)")
-          .eq("task_id", taskId)
-          .order("created_at", { ascending: true })
-          .limit(300),
-    supabase.from("task_watchers").select("user_id, profiles!task_watchers_user_id_fkey(full_name, email)").eq("task_id", taskId),
-    task.project_id
-      ? supabase.from("releases").select("id, name, status").eq("project_id", task.project_id).order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] }),
-    // Kunder får inget (databasen lämnar inte ut det)
-    viewerIsCustomer
-      ? Promise.resolve({ data: [] })
-      : supabase.from("task_git_links").select("id, repo, kind, ref, title, url, state, environment, updated_at").eq("task_id", taskId).order("updated_at", { ascending: false }).limit(50),
+      .from("tasks")
+      .select(DETAIL)
+      .eq("id", taskId)
+      .order("created_at", { referencedTable: "subtasks" })
+      .order("position", { referencedTable: "checklist" })
+      .order("created_at", { referencedTable: "checklist" })
+      .order("created_at", { referencedTable: "documents" })
+      .order("updated_at", { referencedTable: "git", ascending: false })
+      .limit(50, { referencedTable: "git" })
+      .eq("timers.user_id", user.id)
+      .neq("reads.user_id", user.id)
+      .order("seen_at", { referencedTable: "reads", ascending: false })
+      .order("created_at", { referencedTable: "events" })
+      .limit(300, { referencedTable: "events" })
+      .order("created_at", { referencedTable: "comments" })
+      .eq("project.sprints.status", "active")
+      .eq("project.subprojects.active", true)
+      .order("name", { referencedTable: "project.subprojects" })
+      .order("created_at", { referencedTable: "project.releases", ascending: false })
+      // Projektet du senast registrerade tid på hos den här kunden – förväljs nästa gång
+      .eq("project.time_entries.user_id", user.id)
+      .not("project.time_entries.subproject_id", "is", null)
+      .order("created_at", { referencedTable: "project.time_entries", ascending: false })
+      .limit(1, { referencedTable: "project.time_entries" })
+      .maybeSingle<DetailRow>(),
+    // Registrerad tid – behövs när ärendet öppnas utanför en lista (deluppgift, länkat ärende)
+    supabase.rpc("task_time_totals", { task_ids: [taskId] }),
+    markSeen && markTaskSeen(taskId),
   ]);
-  const links = [...(linkA ?? []), ...(linkB ?? [])]
-    .map((l) => l.other as unknown as RefRow | null)
-    .filter((t): t is RefRow => Boolean(t))
-    .map(toRef);
-  const reads: TaskRead[] = (readRows ?? []).map((r) => {
-    const p = r.profiles as unknown as { full_name: string | null; email: string | null } | null;
-    return { user_id: r.user_id, seen_at: r.seen_at, name: p ? (p.full_name ?? p.email) : null };
-  });
-  const columns: StatusColumn[] = (columnRows ?? []).map((c) => ({ id: c.id, name: c.name, task_status: c.task_status }));
+  if (error) throw new Error(`getTaskDetail: ${error.message}`);
+  if (!task) return null;
 
-  const files = (comments ?? []).flatMap((c) => c.comment_attachments as { path: string }[]);
-  const urls = new Map<string, string>();
-  // Timpriser hämtas bara för personalen – databasen lämnar aldrig ut dem till kunder
-  const subIds = ((subprojectRows ?? []) as { id: string }[]).map((sp) => sp.id);
-  const subRates = viewerIsCustomer ? new Map() : await subprojectMoney(supabase, subIds);
-  if (files.length) {
-    const { data: signed } = await supabase.storage
-      .from(BUCKET)
-      .createSignedUrls(
-        files.map((f) => f.path),
-        LINK_SECONDS,
-      );
-    signed?.forEach((s) => s.path && s.signedUrl && urls.set(s.path, s.signedUrl));
-  }
+  const { project, reporter } = task;
+  const paths = task.comments.flatMap((c) => c.comment_attachments.map((a) => a.path));
+  const { data: signed } = paths.length ? await supabase.storage.from(BUCKET).createSignedUrls(paths, LINK_SECONDS) : { data: [] };
+  const urls = new Map(signed?.map((s) => [s.path, s.signedUrl]));
+  const subprojects = project?.subprojects ?? [];
+  const lastSubproject = project?.time_entries[0]?.subproject_id;
 
-  const project = task.projects as unknown as { name: string; code: string | null } | null;
   return {
     id: task.id,
-    key: task.jira_issue_key ?? (project?.code && task.number ? `${project.code}-${task.number}` : null),
-    release_id: task.release_id ?? null,
-    releases: (releaseRows ?? []) as TaskDetail["releases"],
-    git: (gitRows ?? []) as TaskDetail["git"],
+    key: taskKey(task, project?.code),
+    release_id: task.release_id,
+    releases: project?.releases ?? [],
+    git: task.git,
     title: task.title,
     description: task.description,
     status: task.status,
     estimate_hours: task.estimate_hours,
     due_date: task.due_date,
     assignee_id: task.assignee_id,
-    assigned_by_name: (() => {
-      const a = task.assigner as unknown as { full_name: string | null; email: string | null } | null;
-      return a ? (a.full_name ?? a.email) : null;
-    })(),
+    assigned_by_name: nameOf(task.assigner),
     assigned_at: task.assigned_at,
     epic_id: task.epic_id,
     project_id: task.project_id,
     project_name: project?.name ?? null,
     created_at: task.created_at,
-    priority: (task.priority === "urgent" ? "high" : task.priority) as Priority,
+    priority: task.priority === "urgent" ? "high" : task.priority,
     figma_url: task.figma_url,
     ai_generated: task.ai_generated,
     source: task.source,
-    parent: parentRow ? toRef(parentRow as unknown as RefRow) : null,
-    subtasks: ((subRows ?? []) as unknown as RefRow[]).map(toRef),
-    checklist: (checkRows ?? []) as ChecklistItem[],
-    links,
-    documents: (docRows ?? []) as TaskDocument[],
+    parent: task.parent && toRef(task.parent),
+    subtasks: task.subtasks.map(toRef),
+    checklist: task.checklist,
+    links: [...task.links_a, ...task.links_b].flatMap(({ other }) => (other ? [toRef(other)] : [])),
+    documents: task.documents,
     sprint_id: task.sprint_id,
-    board_column_id: task.board_column_id ?? null,
-    time_spent: Number(((await timeTotal).data as { hours: number | string }[] | null)?.[0]?.hours ?? 0),
-    active_sprint_id: activeSprint?.id ?? null,
-    // Kunder får aldrig timpriser (de hämtas inte ens)
-    subprojects: ((subprojectRows ?? []) as { id: string }[]).map((sp) => ({ ...sp, hourly_rate: subRates.get(sp.id)?.hourly_rate ?? null })) as Subproject[],
-    last_subproject_id: ((subprojectRows ?? []) as unknown as { id: string }[]).some((sp) => sp.id === lastEntry?.subproject_id) ? (lastEntry?.subproject_id ?? null) : null,
-    active_timer: timerRow ? { status: timerRow.status as "running" | "paused", started_at: timerRow.started_at, accumulated_seconds: timerRow.accumulated_seconds } : null,
-    reads,
-    columns,
+    board_column_id: task.board_column_id,
+    time_spent: Number((timeTotals as { hours: number | string }[] | null)?.[0]?.hours ?? 0),
+    active_sprint_id: project?.sprints[0]?.id ?? null,
+    subprojects,
+    last_subproject_id: subprojects.some((sp) => sp.id === lastSubproject) ? lastSubproject! : null,
+    active_timer: task.timers[0] ?? null,
+    reads: task.reads.map((r) => ({ user_id: r.user_id, seen_at: r.seen_at, name: nameOf(r.profiles) })),
+    columns: columnsOf(project?.boards),
     support: supportInfoFromRow(task),
-    created_by_name: (() => {
-      const r = task.reporter as unknown as { full_name: string | null; email: string | null } | null;
-      return r ? (r.full_name ?? r.email) : null;
-    })(),
-    created_by_avatar: (task.reporter as unknown as { avatar_url?: string | null } | null)?.avatar_url ?? null,
-    history: ((eventRows ?? []) as unknown as { id: number; field: TaskEvent["field"]; old_value: string | null; new_value: string | null; created_at: string; actor: { full_name: string | null; email: string | null } | null }[]).map(
-      (e): TaskEvent => ({
-        id: e.id,
-        field: e.field,
-        old_value: e.old_value,
-        new_value: e.new_value,
-        created_at: e.created_at,
-        actor_name: e.actor ? (e.actor.full_name ?? e.actor.email) : null,
-      }),
-    ),
-    watching: (watcherRows ?? []).some((w) => w.user_id === user.id),
-    watchers: (watcherRows ?? []).map((w) => {
-      const p = w.profiles as unknown as { full_name: string | null; email: string | null } | null;
-      return { id: w.user_id, name: p ? (p.full_name ?? p.email) : null };
-    }),
-    comments: (comments ?? []).map(
-      (c): Comment => ({
-        id: c.id,
-        body: c.body,
-        created_at: c.created_at,
-        author_id: c.author_id,
-        author_name: (c.profiles as unknown as { full_name: string | null } | null)?.full_name ?? null,
-        attachments: (c.comment_attachments as { id: string; path: string; name: string; size: number | null; mime_type: string | null }[]).map(
-          (a) => ({ id: a.id, name: a.name, size: a.size, mime_type: a.mime_type, url: urls.get(a.path) ?? null }),
-        ),
-        reactions: toReactions(
-          (c.comment_reactions ?? []) as unknown as { user_id: string; emoji: string; profiles: { full_name: string | null } | null }[],
-          user.id,
-        ),
-      }),
-    ),
+    created_by_name: nameOf(reporter),
+    created_by_avatar: reporter?.avatar_url ?? null,
+    history: task.events.map(({ actor, ...e }) => ({ ...e, actor_name: nameOf(actor) })),
+    watching: task.watchers.some((w) => w.user_id === user.id),
+    watchers: task.watchers.map((w) => ({ id: w.user_id, name: nameOf(w.profiles) })),
+    comments: task.comments.map((c) => ({
+      id: c.id,
+      body: c.body,
+      created_at: c.created_at,
+      author_id: c.author_id,
+      author_name: c.profiles?.full_name ?? null,
+      attachments: c.comment_attachments.map(({ path, ...a }) => ({ ...a, url: urls.get(path) ?? null })),
+      reactions: toReactions(c.comment_reactions, user.id),
+    })),
   };
 }
 
-function toReactions(rows: { user_id: string; emoji: string; profiles: { full_name: string | null } | null }[], me: string) {
+type ReactionRow = { user_id: string; emoji: string; profiles: { full_name: string | null } | null };
+
+function toReactions(rows: ReactionRow[], me: string) {
   const byEmoji = new Map<string, { count: number; mine: boolean; names: string[] }>();
   for (const r of rows) {
     const e = byEmoji.get(r.emoji) ?? { count: 0, mine: false, names: [] };
@@ -677,10 +645,7 @@ export async function deleteEpic(epicId: string): Promise<Result> {
 
 /** Projektets statuskolumner – används av statusväljaren direkt i listorna. */
 export async function getProjectColumns(projectId: string): Promise<StatusColumn[]> {
-  if (!isSupabaseConfigured) {
-    const { columns } = await getBoardView(null);
-    return columns.map((c) => ({ id: c.byProject[projectId] ?? Object.values(c.byProject)[0] ?? c.key, name: c.name, task_status: c.task_status }));
-  }
+  if (!isSupabaseConfigured) return demoBoardView(projectId).columns;
   const supabase = await createClient();
   const { data } = await supabase
     .from("board_columns")

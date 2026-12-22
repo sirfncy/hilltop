@@ -2,8 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { getNewNotifications } from "@/lib/actions/notifications";
-import { getReminderStatus } from "@/lib/actions/settings";
+import { read } from "@/lib/read";
 import { desktopNotify, isDesktopApp, setDesktopToday } from "@/lib/desktop";
 import { TIME_SAVED_EVENT } from "@/lib/timeSaved";
 import { todayInTz } from "@/lib/timezone";
@@ -52,7 +51,7 @@ export function DesktopBridge({ customer = false }: { customer?: boolean }) {
       if (busy) return;
       busy = true;
       try {
-        const { items, cursor } = await getNewNotifications(localStorage.getItem(CURSOR_KEY));
+        const { items, cursor } = await read("getNewNotifications", localStorage.getItem(CURSOR_KEY));
         localStorage.setItem(CURSOR_KEY, cursor);
         if (items.length > 3) {
           desktopNotify(trRef.current("{n} nya i Inbox", { n: items.length }), items.slice(0, 3).map((i) => i.title).join(" · "));
@@ -73,7 +72,7 @@ export function DesktopBridge({ customer = false }: { customer?: boolean }) {
     if (!isDesktopApp() || customer) return;
     const update = async () => {
       try {
-        const s = await getReminderStatus(todayInTz(tz));
+        const s = await read("getReminderStatus", todayInTz(tz));
         setDesktopToday(`${fmt(s.logged)} h`, trRef.current("Idag: {logged} av {required} h", { logged: fmt(s.logged), required: fmt(s.required) }));
       } catch {
         /* försök igen vid nästa tillfälle */

@@ -203,7 +203,6 @@ export const tasks: Record<string, string> = {
   "Kortet flyttades, men ordningen kunde inte sparas helt.": "The card was moved, but the order couldn't be fully saved.",
   "Kortet kunde inte sparas.": "The card couldn't be saved.",
   "Ingen pågående sprint": "No active sprint",
-  "Projektet har ingen kolumn som heter ”{name}”.": "The project has no column called “{name}”.",
   "Vy": "View",
   "Kanban": "Kanban",
   "Tabell": "Table",

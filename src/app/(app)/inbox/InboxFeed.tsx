@@ -10,7 +10,7 @@ import { ArrowRight, Loader2, AtSign, Baby, Bell, Cake, CalendarOff, CalendarClo
 import { PageHeader } from "@/components/PageHeader";
 import { Notice } from "@/components/Notice";
 import { deleteNotifications, markNotificationsRead, type AppNotification, type NotificationType } from "@/lib/actions/notifications";
-import { autoTaskFromMail, hideInboxItem, markInboxSeen, respondToInvite } from "@/lib/actions/inbox";
+import { hideInboxItem, markInboxSeen, respondToInvite } from "@/lib/actions/inbox";
 import type { InboxData, InboxGoogle, InboxItem, InviteResponse } from "@/lib/data/inbox";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { clockInTz, dateInTz, formatInTz } from "@/lib/timezone";
@@ -23,6 +23,7 @@ import { useInboxGoogle } from "./InboxGoogle";
 import { decideAbsence } from "@/lib/actions/absence";
 import { ABSENCE_STYLE, type AbsenceKind } from "@/lib/absence";
 import type { AwayCluster } from "@/lib/data/birthday";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 
 const TONE = {
@@ -163,6 +164,7 @@ function notificationHref(n: AppNotification) {
 /** Flödet med allt som är relevant för dig. Kugghjulet öppnar en sidopanel där man väljer vad som ska visas. */
 export function InboxFeed({ data, locale, claude = false }: { data: InboxData; locale: Locale; claude?: boolean }) {
   const tz = useTimeZone();
+  const router = useRouter();
   // Mejl och inbjudningar från Google kommer en stund efter resten och sorteras in när de är framme
   const fromGoogle = useInboxGoogle();
   const allItems = useMemo(
@@ -181,7 +183,7 @@ export function InboxFeed({ data, locale, claude = false }: { data: InboxData; l
     if (mode === "plan" || !claude) return setDialog({ mail, mode });
     setDrafting((cur) => new Set([...cur, mail.id]));
     setError(null);
-    void autoTaskFromMail(mail.id.replace(/^mail-/, ""))
+    void read("autoTaskFromMail", mail.id.replace(/^mail-/, ""))
       .then((res) => {
         if (res.manual) return setDialog({ mail, mode });
         if (res.error) return setError(t(locale, res.error));
@@ -191,6 +193,7 @@ export function InboxFeed({ data, locale, claude = false }: { data: InboxData; l
           href: `/kunder/${res.projectId}?arende=${res.taskId}`,
           link: t(locale, "Öppna ärendet"),
         });
+        router.refresh();
       })
       .catch(() => setDialog({ mail, mode }))
       .finally(() => setDrafting((cur) => new Set([...cur].filter((id) => id !== mail.id))));

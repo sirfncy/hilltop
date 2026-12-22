@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check } from "lucide-react";
 import { TimeEntryPanel, type QuickDraft } from "@/app/(app)/tidrapportering/TimeEntryPanel";
-import { getQuickTimeOptions, type QuickTimeOptions } from "@/lib/actions/quickTime";
+import type { QuickTimeOptions } from "@/lib/actions/quickTime";
 import type { TimeEntry } from "@/lib/data/time";
 import { quickWindow } from "@/lib/desktop";
-import { reloadIfStaleVersion } from "@/lib/staleVersion";
+import { read } from "@/lib/read";
 import { useT } from "@/components/LocaleProvider";
 
 declare global {
@@ -41,12 +41,11 @@ export function QuickWindow({ initial }: { initial: QuickTimeOptions }) {
   const latest = useRef(0);
   const refresh = useCallback(() => {
     const mine = ++latest.current;
-    getQuickTimeOptions()
+    read("getQuickTimeOptions")
       .then((next) => {
         if (mine === latest.current) setOptions(next);
       })
-      // Utan nät står de gamla siffrorna kvar. Har Hilltop uppdaterats sedan fönstret laddades laddas det om.
-      .catch((e) => reloadIfStaleVersion(e));
+      .catch(() => {}); // utan nät står de gamla siffrorna kvar
   }, []);
 
   useEffect(() => {

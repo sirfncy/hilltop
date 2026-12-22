@@ -6,12 +6,12 @@ import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 import { useRouter } from "next/navigation";
 import { Plus, Sparkles, Users, X } from "lucide-react";
-import { getCreateOptions } from "@/lib/actions/create";
 import { addInboxTodo } from "@/lib/actions/inbox";
 import { createProjectTask } from "@/lib/actions/projectExtras";
 import { t, type Locale } from "@/lib/i18n";
 import type { Person } from "@/lib/types";
 import { parseHours } from "@/components/HoursField";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 
 type Options = {
@@ -111,7 +111,7 @@ export function CreateMenu({
   useEffect(() => {
     if (!open || options) return;
     let alive = true;
-    getCreateOptions()
+    read("getCreateOptions")
       .then((o) => alive && setOptions(o))
       // Utan nät: tomma listor – att spara ger då ett tydligt fel i stället för att dialogen hänger sig
       .catch(() => alive && setOptions({ projects: [], people: [], epics: [] }));

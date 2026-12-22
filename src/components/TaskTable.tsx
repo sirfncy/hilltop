@@ -9,7 +9,8 @@ import { SeenIcon, formatSeen } from "@/components/Seen";
 import { AiBadge, AiEstimateMark, PriorityMenu, useClickOutside } from "@/components/TaskBits";
 import { TASK_STATUS } from "@/components/TaskChip";
 import { useTimeZone } from "@/components/TimeZoneProvider";
-import { getProjectColumns, type TaskPatch } from "@/lib/actions/tasks";
+import type { TaskPatch } from "@/lib/actions/tasks";
+import { read } from "@/lib/read";
 import type { EpicColor } from "@/lib/epicColors";
 import { formatHours } from "@/lib/format";
 import type { BoardCard, Epic, Person, StatusColumn } from "@/lib/types";
@@ -87,7 +88,7 @@ const columnCache = new Map<string, Promise<StatusColumn[]>>();
 export const loadColumns = (projectId: string) => {
   let p = columnCache.get(projectId);
   if (!p) {
-    p = getProjectColumns(projectId).catch(() => {
+    p = read("getProjectColumns", projectId).catch(() => {
       columnCache.delete(projectId);
       return [];
     });

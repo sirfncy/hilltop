@@ -26,6 +26,20 @@ test("tappar inga rader när servern har lägre tak än sidstorleken", async () 
   assert.equal(data.length, 1234);
 });
 
+test("frågar bara en gång när allt får plats på en sida", async () => {
+  const db = fakeDb(16, 1000);
+  const { data } = await fetchAll(db.query);
+  assert.equal(data.length, 16);
+  assert.equal(db.calls(), 1);
+});
+
+test("tappar inga rader när antalet råkar vara jämnt", async () => {
+  for (const [total, cap] of [[200, 1000], [300, 100], [1000, 1000], [1100, 100]]) {
+    const { data } = await fetchAll(fakeDb(total, cap).query);
+    assert.equal(data.length, total);
+  }
+});
+
 test("tom tabell ger tom lista", async () => {
   const { data } = await fetchAll(fakeDb(0, 1000).query);
   assert.equal(data.length, 0);

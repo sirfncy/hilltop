@@ -33,7 +33,6 @@ import {
   approveInvoice,
   deleteInvoice,
   deleteInvoiceRow,
-  ensureInvoiceSummary,
   invoiceEntriesAction,
   markInvoicesSent,
   refreshInvoice,
@@ -47,6 +46,7 @@ import { sendInvoicesToFortnox } from "@/lib/actions/fortnox";
 import { invoiceRemarks, periodText } from "@/lib/fortnoxInvoice";
 import { Segmented } from "@/components/Segmented";
 import { BillingSettingsPanel, ChangeVsPrevious, Chip, GroupingChoice, StatusChip } from "../BillingBits";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 
 type Run = (action: () => Promise<{ error?: string }>, after?: () => void) => void;
@@ -451,7 +451,7 @@ function Summary({ inv, run, draft, claude }: { inv: InvoiceDetail; run: Run; dr
     let live = true;
     startWriting(async () => {
       // Texten är en hjälp – går anropet fel ligger fakturan kvar som den är
-      const res = await ensureInvoiceSummary(inv.id).catch(() => null);
+      const res = await read("ensureInvoiceSummary", inv.id).catch(() => null);
       if (!live || !res || res.edited) return;
       setSaved(res.text);
       setText((cur) => (cur === (saved ?? "") ? (res.text ?? "") : cur));

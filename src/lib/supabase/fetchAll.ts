@@ -15,8 +15,9 @@ export async function fetchAll<T>(
     if (error) return { data: all, error };
     if (!data?.length) break;
     all.push(...data);
-    // Servern kan ha ett lägre tak än pageSize – därför fortsätter vi från antalet vi faktiskt fått,
-    // och slutar först när en sida kommer tom.
+    // En sida som inte är full är den sista. Men servern kan ha ett lägre tak än pageSize, och ett sådant är
+    // alltid jämnt (500, 100 …) – då fortsätter vi från antalet vi faktiskt fått tills en sida kommer tom.
+    if (data.length < pageSize && data.length % 100 !== 0) break;
   }
   return { data: all, error: null };
 }

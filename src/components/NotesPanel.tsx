@@ -4,12 +4,13 @@ import { onRadioGroupKeyDown, useRadioGroup } from "@/lib/hooks/useRadioGroup";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Building2, Globe, Lock, Search, Trash2, X } from "lucide-react";
 import { MentionText, MentionTextarea, findMentions } from "@/components/TaskBits";
-import { createNote, deleteNote, loadNotesPanel, setNoteShared, updateNote, type NotesPanelData } from "@/lib/actions/notes";
+import { createNote, deleteNote, setNoteShared, updateNote, type NotesPanelData } from "@/lib/actions/notes";
 import type { Note } from "@/lib/data/notes";
 import { useLocale, useT } from "@/components/LocaleProvider";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { formatInTz } from "@/lib/timezone";
 import { dateLocale } from "@/lib/i18n";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 
 type View = { kind: "list" } | { kind: "note"; id: string };
@@ -45,7 +46,7 @@ export function NotesPanel({
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    loadNotesPanel()
+    read("loadNotesPanel")
       .then((d) => {
         if (!alive) return;
         setData(d);
