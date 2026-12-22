@@ -5,6 +5,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { askClaude, claudeEnabled } from "@/lib/ai/claude";
+import { taskKey } from "@/lib/data/cards";
 
 const SYSTEM = `Du skriver release notes på svenska för en webbyrå i verktyget Hilltop.
 Du får releasens namn och de ärenden som ingår (nyckel, titel, status och ibland en kort beskrivning).
@@ -40,7 +41,7 @@ async function draft(name: string, tasks: ReleaseTasks): Promise<string | null> 
   const lines = [`<release>${name.slice(0, 200)}</release>`, "<arenden>"];
   for (const t of tasks) {
     const code = (t.projects as unknown as { code: string | null } | null)?.code;
-    const key = t.jira_issue_key ?? (code && t.number ? `${code}-${t.number}` : "");
+    const key = taskKey(t, code) ?? "";
     const desc = (t.description ?? "").replace(/\s+/g, " ").trim().slice(0, 240);
     lines.push(`- ${key} ${t.title} [${t.status === "done" ? "klar" : "ej klar"}]${desc ? ` – ${desc}` : ""}`);
   }

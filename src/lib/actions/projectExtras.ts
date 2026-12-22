@@ -31,7 +31,6 @@ export async function planNextSprint(projectId: string, name: string, endsOn: st
     .insert({ project_id: projectId, name: name.trim(), ends_on: endsOn, status: "planned" })
     .select("id")
     .single();
-  if (error?.code === "23505") return { error: tr("Kör databasändringen först – just nu går det bara att ha en planerad sprint.") };
   if (error) return { error: tr("Sprinten kunde inte skapas.") };
   refresh(projectId);
   return { id: data?.id };

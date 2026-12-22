@@ -66,9 +66,8 @@ export async function ensureInvoiceSummaryFor(invoiceId: string): Promise<Summar
     getInvoice(invoiceId).catch(() => null),
     supabase.from("invoices").select("summary_text, summary_basis, summary_edited").eq("id", invoiceId).maybeSingle(),
   ]);
-  // Kolumnerna finns inte än (migrationen är inte körd) eller fakturan går inte att se
   if (error || !current || !inv) return null;
-  const state: SummaryState = { text: current.summary_text ?? null, edited: Boolean(current.summary_edited) };
+  const state: SummaryState = { text: current.summary_text ?? null, edited: current.summary_edited };
   if (inv.status !== "utkast" || state.edited) return state;
   if (!inv.rows.length && !inv.entries.length) return state;
 

@@ -110,7 +110,6 @@ export const prospects: Record<string, string> = {
   "Kunder har en egen meny med bara sitt projekt. Där finns inget att välja.": "Customers have their own menu with only their project. There's nothing to choose.",
   "Bara admin kan ändra vad andra ser.": "Only admins can change what others see.",
   "Okänd användare.": "Unknown user.",
-  "Databasändringen för menyval är inte körd än.": "The database change for menu items hasn't been run yet.",
   "Inga prospekt än.": "No prospects yet.",
   "Nästa steg…": "Next step…",
   "Beskrivning…": "Description…",

@@ -2,7 +2,7 @@ import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { AbsenceKind } from "@/lib/absence";
 
-/** Din egen födelsedag som { month, day }. null om den inte är satt (eller om migrationen inte är körd än). */
+/** Din egen födelsedag som { month, day }. null om den inte är satt. */
 export async function getMyBirthday(): Promise<{ month: number; day: number } | null> {
   if (!isSupabaseConfigured) return null;
   const supabase = await createClient();

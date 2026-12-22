@@ -283,7 +283,7 @@ export async function setHiddenNav(userId: string, hidden: string[]): Promise<Re
   const { error } = await supabase.from("profiles").update({ hidden_nav: list }).eq("id", userId);
   if (error) {
     console.error("setHiddenNav:", error.message);
-    return { error: /hidden_nav/.test(error.message) ? tr("Databasändringen för menyval är inte körd än.") : tr("Ändringen kunde inte sparas.") };
+    return { error: tr("Ändringen kunde inte sparas.") };
   }
   revalidatePath("/", "layout");
   return {};

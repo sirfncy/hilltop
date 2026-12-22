@@ -182,7 +182,6 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
   // ärenden hämtas inte – listan skulle annars växa för varje vecka. Rör en sparad tidpost ett äldre ärende
   // visas det ändå i tidpanelen (posten har ärendets namn med sig).
   const since = new Date(Date.now() - DONE_TASKS_DAYS * 86_400_000).toISOString();
-  // "*" så att sidan fungerar även innan kolumnen billable finns
   const [{ data, error }, { data: subRows }, projMoney, subMoney] = await Promise.all([
     // Pausade projekt går inte att registrera tid på
     supabase
@@ -203,7 +202,7 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
     id: p.id,
     name: p.name,
     code: p.code,
-    billable: (p as { billable?: boolean }).billable !== false,
+    billable: p.billable,
     hourly_rate: projMoney.get(p.id)?.hourly_rate ?? null,
     subprojects: (subRows ?? [])
       .filter((sp) => sp.project_id === p.id)

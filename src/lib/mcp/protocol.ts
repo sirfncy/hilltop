@@ -129,7 +129,8 @@ export async function handleMessage(ctx: McpContext, msg: JsonRpcRequest): Promi
           id,
           result: { content: [{ type: "text", text: res.text }], isError: Boolean(res.isError) },
         };
-      } catch {
+      } catch (error) {
+        console.error(`Claude-kopplingen, ${tool.name}:`, error); // syns i Vercels loggar
         return {
           jsonrpc: "2.0",
           id,

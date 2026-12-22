@@ -110,14 +110,18 @@ const DEMO_USERS: AdminUser[] = [
 export async function getAllUsers(): Promise<AdminUser[]> {
   if (!isSupabaseConfigured) return DEMO_USERS;
   const supabase = await createClient();
-  const columns = "id, full_name, email, company, user_type, role, work_role, active, avatar_url";
-  const list = (cols: string) => supabase.from("profiles").select(cols).is("anonymized_at", null).order("active", { ascending: false }).order("full_name");
-  const [first, { data: status }] = await Promise.all([list(`${columns}, hidden_nav`), supabase.rpc("admin_user_status")]);
-  // Innan databasändringen för menyval är körd finns inte hidden_nav – då hämtas resten som förut
-  const { data } = first.error ? await list(columns) : first;
+  const [{ data }, { data: status }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, company, user_type, role, work_role, active, avatar_url, hidden_nav")
+      .is("anonymized_at", null)
+      .order("active", { ascending: false })
+      .order("full_name"),
+    supabase.rpc("admin_user_status"),
+  ]);
   type Status = { id: string; invited_at: string | null; last_sign_in_at: string | null; last_active_at?: string | null };
   const byId = new Map(((status ?? []) as Status[]).map((s) => [s.id, s]));
-  return ((data ?? []) as unknown as (Omit<AdminUser, "invited" | "invited_at" | "last_sign_in_at" | "last_active_at" | "hidden_nav"> & { hidden_nav?: string[] | null })[]).map((u) => {
+  return ((data ?? []) as (Omit<AdminUser, "invited" | "invited_at" | "last_sign_in_at" | "last_active_at" | "hidden_nav"> & { hidden_nav: string[] | null })[]).map((u) => {
     const s = byId.get(u.id);
     return { ...u, hidden_nav: u.hidden_nav ?? [], invited: Boolean(s?.invited_at && !s.last_sign_in_at), invited_at: s?.invited_at ?? null, last_sign_in_at: s?.last_sign_in_at ?? null, last_active_at: s?.last_active_at ?? s?.last_sign_in_at ?? null };
   });

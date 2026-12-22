@@ -227,7 +227,7 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
   if (!isSupabaseConfigured) return demoInvoice(id);
   const supabase = await createClient();
   const [{ data: inv, error }, { meta, names }, { data: rows, error: rowsError }, entries, me] = await Promise.all([
-    supabase.from("invoices").select(INVOICE_COLUMNS).eq("id", id).maybeSingle(),
+    supabase.from("invoices").select(`${INVOICE_COLUMNS}, summary_text, summary_edited`).eq("id", id).maybeSingle(),
     lookups(),
     supabase.from("invoice_rows").select("id, kind, position, description, quantity, unit, unit_price, subproject_id").eq("invoice_id", id).order("position"),
     fetchAll<EntryDb>((from, to) => supabase.from("time_entries").select(ENTRY_COLUMNS).eq("invoice_id", id).order("id").range(from, to) as unknown as PromiseLike<{ data: EntryDb[] | null; error: { message: string } | null }>),
@@ -240,15 +240,13 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
   // En faktura utan rader eller tid ska inte kunna visas (eller skickas) för att läsningen misslyckades
   if (rowsError || entries.error) throw new Error(`getInvoice: ${rowsError?.message ?? entries.error?.message}`);
   if (!inv) return null;
-  const r = inv as unknown as InvoiceDbRow;
-  const [held, settings, subRates, summary] = await Promise.all([
+  const r = inv as unknown as InvoiceDbRow & Pick<InvoiceDetail, "summary_text" | "summary_edited">;
+  const [held, settings, subRates] = await Promise.all([
     r.status === "utkast" && r.project_id
       ? supabase.from("time_entries").select(ENTRY_COLUMNS).eq("project_id", r.project_id).eq("billing_hold", true).is("invoice_id", null).eq("status", "approved").eq("billable", true).lte("date", r.period_end ?? "9999-12-31").limit(500)
       : Promise.resolve({ data: [] as EntryDb[], error: null }),
     r.project_id ? getBillingSettings(r.project_id) : Promise.resolve(null),
     subprojectRates(r.project_id),
-    // Egen fråga, så att fakturan går att öppna även innan kolumnerna finns i databasen
-    supabase.from("invoices").select("summary_text, summary_edited").eq("id", id).maybeSingle().then((res) => (res.error ? { data: null } : res)),
   ]);
   if (held.error) throw new Error(`getInvoice held: ${held.error.message}`);
   const project = r.project_id ? meta.get(r.project_id) : undefined;
@@ -258,8 +256,8 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
     your_reference: r.your_reference,
     order_reference: r.order_reference,
     invoice_text: r.invoice_text,
-    summary_text: (summary.data?.summary_text as string | null | undefined) ?? null,
-    summary_edited: summary.data ? Boolean(summary.data.summary_edited) : null,
+    summary_text: r.summary_text,
+    summary_edited: r.summary_edited,
     grouping: r.grouping,
     payment_terms_days: r.payment_terms_days,
     vat_rate: num(r.vat_rate),

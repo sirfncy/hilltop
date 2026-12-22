@@ -148,7 +148,7 @@ export async function triageSupportTicket(taskId: string, tz: string): Promise<v
       if (process.env.NODE_ENV !== "production") console.error("triageSupportTicket:", error.message);
       return;
     }
-    // Motiveringen – finns inte tabellen än (migrationen inte körd) sparas sorteringen ändå
+    // Motiveringen
     await db.from("support_triage").upsert({
       task_id: taskId,
       note: clip(out.note, 400),

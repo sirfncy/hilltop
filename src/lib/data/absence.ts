@@ -66,7 +66,7 @@ export async function getMyAbsence(weekStart: Date, calendarYear: number): Promi
   };
 }
 
-/** Dina semesterdagar i nuvarande period. null om det inte går att räkna (t.ex. innan migrationen är körd). */
+/** Dina semesterdagar i nuvarande period. null om det inte går att räkna. */
 export async function getMyVacation(): Promise<VacationBalance | null> {
   if (!isSupabaseConfigured) {
     const per = vacationPeriod(todayInTz(await getTimeZone()), DEFAULT_VACATION_MONTH);

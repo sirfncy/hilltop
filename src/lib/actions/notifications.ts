@@ -52,12 +52,12 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
   const auth = await getAuth();
   if (!auth.user) return { items: [], unread: 0 };
   await ensureDeadlineNotifications(supabase, auth.user.id);
-  const base = "id, type, title, body, task_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email, avatar_url)";
-  const query = (sel: string) => supabase.from("notifications").select(sel).eq("user_id", auth.user!.id).order("created_at", { ascending: false }).limit(30);
-  let { data, error } = await query(`${base}, note_id, absence:absence_requests(id, status, decision_note)`);
-  if (error) ({ data, error } = await query(`${base}, note_id, absence:absence_requests(id, status)`)); // innan migrationen för anledning är körd
-  if (error) ({ data, error } = await query(`${base}, absence:absence_requests(id, status)`)); // innan anteckningsmigrationen är körd
-  if (error) ({ data, error } = await query(base)); // innan migrationen för ledighetsnotiser är körd
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("id, type, title, body, task_id, note_id, project_id, created_at, read_at, actor:profiles!notifications_actor_id_fkey(full_name, email, avatar_url), absence:absence_requests(id, status, decision_note)")
+    .eq("user_id", auth.user.id)
+    .order("created_at", { ascending: false })
+    .limit(30);
   if (error || !data) {
     console.error("getNotifications:", error?.message);
     return { items: [], unread: 0 };
@@ -68,12 +68,12 @@ export async function getNotifications(): Promise<{ items: AppNotification[]; un
     title: string;
     body: string | null;
     task_id: string | null;
-    note_id?: string | null;
+    note_id: string | null;
     project_id: string | null;
     created_at: string;
     read_at: string | null;
     actor: unknown;
-    absence?: unknown;
+    absence: unknown;
   };
   const items = (data as unknown as Row[]).map((n) => {
     const a = n.actor as { full_name: string | null; email: string | null; avatar_url: string | null } | null;

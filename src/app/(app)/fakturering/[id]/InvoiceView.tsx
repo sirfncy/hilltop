@@ -283,7 +283,7 @@ export function InvoiceView({
           ) : (
             <>
               <Rows inv={inv} run={run} pending={pending} draft={draft} vat={vat} previous={previous} />
-              {(inv.summary_text || (claude && draft && inv.summary_edited !== null)) && <Summary inv={inv} run={run} draft={draft} claude={claude} />}
+              {(inv.summary_text || (claude && draft)) && <Summary inv={inv} run={run} draft={draft} claude={claude} />}
               <Entries inv={inv} run={run} draft={draft} failed={failed} />
               {draft && inv.held.length > 0 && <Held inv={inv} run={run} />}
             </>
@@ -432,7 +432,7 @@ function Summary({ inv, run, draft, claude }: { inv: InvoiceDetail; run: Run; dr
   const tr = useT();
   const [text, setText] = useState(inv.summary_text ?? "");
   const [saved, setSaved] = useState(inv.summary_text);
-  const [edited, setEdited] = useState(Boolean(inv.summary_edited));
+  const [edited, setEdited] = useState(inv.summary_edited);
   const [writing, startWriting] = useTransition();
   // Följer med när texten ändras utifrån (ny sidladdning)
   const [seen, setSeen] = useState(inv.summary_text);
@@ -440,12 +440,12 @@ function Summary({ inv, run, draft, claude }: { inv: InvoiceDetail; run: Run; dr
     setSeen(inv.summary_text);
     setSaved(inv.summary_text);
     setText(inv.summary_text ?? "");
-    setEdited(Boolean(inv.summary_edited));
+    setEdited(inv.summary_edited);
   }
 
   // Underlaget i kort form – ändras det (tid pausas, timmar justeras, rader läggs till) får Claude skriva om texten
   const basis = `${inv.rows.map((r) => `${r.description}:${r.quantity}`).join("|")}#${inv.entries.map((e) => `${e.id}:${e.invoice_hours ?? e.hours}`).join("|")}`;
-  const auto = draft && claude && !edited && inv.summary_edited !== null;
+  const auto = draft && claude && !edited;
   useEffect(() => {
     if (!auto) return;
     let live = true;

@@ -10,6 +10,7 @@ import type { Task } from "@/lib/types";
 import { getTimeZone } from "@/lib/timezone-server";
 import { getT } from "@/lib/locale";
 import { sendEmailsSoon } from "@/lib/email/notifications";
+import { taskKey } from "@/lib/data/cards";
 
 type Result = { error?: string };
 
@@ -273,7 +274,7 @@ export async function getPlannable(): Promise<{ items: PlannableItem[]; error?: 
         kind: "task",
         id: t.id,
         title: t.title,
-        key: t.jira_issue_key ?? (project?.code && t.number ? `${project.code}-${t.number}` : null),
+        key: taskKey(t, project?.code),
         project: project?.name ?? null,
       };
     }),

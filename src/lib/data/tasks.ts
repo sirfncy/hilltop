@@ -2,6 +2,7 @@ import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
 import type { Task } from "@/lib/types";
+import { taskKey } from "@/lib/data/cards";
 
 /** Hämtar den inloggades tasks för en vecka (mån–fre). */
 export async function getWeekTasks(weekStart: Date): Promise<Task[]> {
@@ -22,8 +23,8 @@ export async function getWeekTasks(weekStart: Date): Promise<Task[]> {
     return [];
   }
   return data.map(({ number, jira_issue_key, projects, ...t }) => {
-    const code = (projects as unknown as { code: string | null } | null)?.code ?? null;
-    return { ...t, key: jira_issue_key ?? (code && number ? `${code}-${number}` : null) } as Task;
+    const code = (projects as unknown as { code: string | null } | null)?.code;
+    return { ...t, key: taskKey({ number, jira_issue_key }, code) } as Task;
   });
 }
 

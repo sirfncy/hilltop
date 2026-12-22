@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getT } from "@/lib/locale";
 import { getCurrentProfile } from "@/lib/auth";
+import { taskKey } from "@/lib/data/cards";
 
 type Result = { error?: string };
 
@@ -106,7 +107,7 @@ export async function getSprintReport(sprintId: string): Promise<SprintReport | 
       const estimate = Number(r.estimate_hours ?? 0) + (subHours.get(r.id) ?? 0);
       return {
         id: r.id,
-        key: r.jira_issue_key ?? (code && r.number ? `${code}-${r.number}` : null),
+        key: taskKey(r, code),
         title: r.title,
         done: r.status === "done",
         estimate: estimate || null,

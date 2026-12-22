@@ -80,15 +80,12 @@ export async function decideAbsence(id: string, approve: boolean, reason?: strin
   const tr = await getT();
   const { supabase, user } = await requireUser();
   const note = !approve && reason?.trim() ? reason.trim().slice(0, 500) : null;
-  const update = (extra: object) =>
-    supabase
-      .from("absence_requests")
-      .update({ status: approve ? "approved" : "rejected", decided_by: user.id, decided_at: new Date().toISOString(), ...extra })
-      .eq("id", id)
-      .eq("status", "pending")
-      .select("id");
-  let { data, error } = await update(note ? { decision_note: note } : {});
-  if (error && note) ({ data, error } = await update({})); // innan migrationen för anledning är körd
+  const { data, error } = await supabase
+    .from("absence_requests")
+    .update({ status: approve ? "approved" : "rejected", decided_by: user.id, decided_at: new Date().toISOString(), ...(note && { decision_note: note }) })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id");
   if (error) return { error: tr("Beslutet kunde inte sparas.") };
   if (!data?.length) return { error: tr("Bara admin kan besluta om ledighet – eller så är den redan beslutad.") };
   // Din notis om ansökan är nu hanterad

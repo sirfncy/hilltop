@@ -136,8 +136,8 @@ export type BillingSettings = {
 export type InvoiceDetail = InvoiceSummary & {
   /** Sammanfattning av månadens arbete till kunden – skrivs av Claude, kan ändras fritt */
   summary_text: string | null;
-  /** En människa har ändrat sammanfattningen – Claude skriver inte över den. null = kolumnerna finns inte än i databasen */
-  summary_edited: boolean | null;
+  /** En människa har ändrat sammanfattningen – Claude skriver inte över den */
+  summary_edited: boolean;
   your_reference: string | null;
   order_reference: string | null;
   invoice_text: string | null;

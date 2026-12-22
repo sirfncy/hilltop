@@ -43,7 +43,7 @@ const toNote = (r: Row): Note => ({
   updated_at: r.updated_at,
 });
 
-/** Alla anteckningar du får se (egna, delade och där du är taggad), senaste först. Tom lista om databasändringen inte är körd. */
+/** Alla anteckningar du får se (egna, delade och där du är taggad), senaste först. */
 export async function getNotes(): Promise<Note[]> {
   if (!isSupabaseConfigured) return DEMO_NOTES;
   const supabase = await createClient();

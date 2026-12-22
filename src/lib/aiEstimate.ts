@@ -89,8 +89,7 @@ export async function autoEstimateTask(taskId: string, db?: Db): Promise<void> {
     if (!Number.isFinite(raw) || raw <= 0) return;
     const hours = Math.min(200, Math.max(0.5, Math.round(raw * 2) / 2));
 
-    // Bara om ingen människa hann sätta ett estimat under tiden. Saknas kolumnen (migrationen inte körd)
-    // sparas inget – ett Claude-estimat utan markering skulle se ut som ett mänskligt.
+    // Bara om ingen människa hann sätta ett estimat under tiden
     const { error } = await supabase
       .from("tasks")
       .update({ estimate_hours: hours, estimate_by_ai: true })

@@ -6,6 +6,7 @@ import { getT } from "@/lib/locale";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { taskKey } from "@/lib/data/cards";
 
 type Result = { error?: string };
 
@@ -87,7 +88,7 @@ export async function getSprintPrep(projectId: string): Promise<PrepData> {
     columns,
     backlog: (tasks ?? []).map((t) => ({
       id: t.id,
-      key: t.jira_issue_key ?? (code && t.number ? `${code}-${t.number}` : null),
+      key: taskKey(t, code),
       title: t.title,
       hours: Number(t.estimate_hours ?? 0) + (subHours.get(t.id) ?? 0),
       assignee_id: t.assignee_id,

@@ -17,6 +17,7 @@ import { clockInTz, dayRangeUtc, shiftISODate, todayInTz, zonedToUtc } from "@/l
 import { getTimeZone } from "@/lib/timezone-server";
 import { getCurrentProfile } from "@/lib/auth";
 import { getT } from "@/lib/locale";
+import { taskKey } from "@/lib/data/cards";
 
 type Tr = Awaited<ReturnType<typeof getT>>;
 
@@ -322,7 +323,7 @@ async function withTasks(items: AppNotification[]): Promise<AppNotification[]> {
     const t = n.task_id ? byId.get(n.task_id) : null;
     if (!t) return n;
     const code = Array.isArray(t.projects) ? t.projects[0]?.code : t.projects?.code;
-    const key = t.jira_issue_key ?? (code && t.number ? `${code}-${t.number}` : null);
+    const key = taskKey(t, code);
     return { ...n, task_title: t.title, task_description: t.description, task_key: key, task_status: t.status };
   });
 }

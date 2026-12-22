@@ -61,7 +61,7 @@ export async function createNote(input: { body: string; projectId: string | null
     .insert({ body: input.body.trim(), project_id: input.projectId, shared: input.shared, mentions })
     .select("id")
     .single();
-  if (error || !data) return { error: tr("Anteckningen kunde inte sparas. Är databasändringen körd?") };
+  if (error || !data) return { error: tr("Anteckningen kunde inte sparas.") };
   await notify(data.id, mentions);
   refresh(input.projectId);
   return { id: data.id };
