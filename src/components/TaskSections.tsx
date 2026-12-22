@@ -22,6 +22,7 @@ import { useClickOutside } from "./TaskBits";
 import { useTimeZone } from "./TimeZoneProvider";
 import { todayInTz } from "@/lib/timezone";
 import { useT } from "./LocaleProvider";
+import { taskAhead } from "@/lib/ahead";
 import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 import { useConfirmClick } from "@/lib/hooks/useConfirmClick";
@@ -111,7 +112,7 @@ export function Subtasks({
       {items.length > 0 && (
         <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
           {items.map((s) => (
-            <li key={s.id} className="group flex items-center gap-2.5 px-3 py-2 text-sm">
+            <li key={s.id} {...taskAhead.hover(s.id)} className="group flex items-center gap-2.5 px-3 py-2 text-sm">
               <DoneBox done={s.status === "done"} label={tr("Klar: {title}", { title: s.title })} onToggle={() => toggle(s)} />
               <button
                 type="button"
@@ -323,7 +324,7 @@ export function LinkedTasks({
       {items.length > 0 && (
         <ul className="mt-2 space-y-1">
           {items.map((t) => (
-            <li key={t.id} className="group flex items-center gap-2 text-sm">
+            <li key={t.id} {...taskAhead.hover(t.id)} className="group flex items-center gap-2 text-sm">
               <div className="flex min-w-0 flex-1">
                 <TaskChip title={t.title} taskKey={t.key} status={t.status} onClick={() => onOpen(t.id)} />
               </div>

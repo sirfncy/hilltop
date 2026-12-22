@@ -368,7 +368,7 @@ export function TaskPanel({
           <div className="flex min-w-0 flex-col md:flex-1 md:border-r md:border-line">
             <div ref={scroller} className="px-4 py-5 sm:px-6 md:flex-1 md:overflow-y-auto">
               {detail?.parent && (
-                <div className="mb-2 flex max-w-full items-center gap-2 text-xs text-muted">
+                <div {...taskAhead.hover(detail.parent.id)} className="mb-2 flex max-w-full items-center gap-2 text-xs text-muted">
                   <CornerLeftUp size={12} className="shrink-0" aria-hidden />
                   <span className="shrink-0">{tr("Deluppgift till")}</span>
                   <TaskChip title={detail.parent.title} taskKey={detail.parent.key} status={detail.parent.status} onClick={() => onOpenTask?.(detail.parent!)} />
