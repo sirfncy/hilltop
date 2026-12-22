@@ -136,7 +136,7 @@ export type ProjectWithTasks = {
   /** Timpris i kr (null = inget satt) */
   hourly_rate: number | null;
   /** Finns subprojekt måste tiden läggas på ett av dem */
-  subprojects: { id: string; name: string; hourly_rate: number | null }[];
+  subprojects: { id: string; name: string; hourly_rate: number | null; non_billable?: boolean | null }[];
   tasks: { id: string; key: string | null; title: string; done: boolean }[];
 };
 
@@ -207,7 +207,7 @@ export async function getProjectsWithTasks(): Promise<ProjectWithTasks[]> {
     hourly_rate: projMoney.get(p.id)?.hourly_rate ?? null,
     subprojects: (subRows ?? [])
       .filter((sp) => sp.project_id === p.id)
-      .map((sp) => ({ id: sp.id, name: sp.name, hourly_rate: subMoney.get(sp.id)?.hourly_rate ?? null })),
+      .map((sp) => ({ id: sp.id, name: sp.name, hourly_rate: subMoney.get(sp.id)?.hourly_rate ?? null, non_billable: subMoney.get(sp.id)?.non_billable ?? null })),
     tasks: ((p.tasks ?? []) as { id: string; number: number | null; title: string; status: string }[])
       .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
       .map((t) => ({

@@ -7,7 +7,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ProjectMoney = { hourly_rate: number | null; budget: number | null; budget_amount: number | null; budget_hours: number | null };
-export type SubprojectMoney = { hourly_rate: number | null; budget: number | null };
+/** non_billable: gällande timpris (eget eller kundens) är 0 kr. Sätts även när beloppen är dolda. */
+export type SubprojectMoney = { hourly_rate: number | null; budget: number | null; non_billable: boolean | null };
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 
@@ -36,5 +37,5 @@ export async function subprojectMoney(supabase: SupabaseClient, ids?: string[]):
     console.error("subprojectMoney:", error.message);
     throw new Error("Timpriserna kunde inte hämtas.");
   }
-  return new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [r.id as string, { hourly_rate: num(r.hourly_rate), budget: num(r.budget) }]));
+  return new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [r.id as string, { hourly_rate: num(r.hourly_rate), budget: num(r.budget), non_billable: typeof r.non_billable === "boolean" ? r.non_billable : null }]));
 }

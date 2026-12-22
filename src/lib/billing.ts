@@ -4,7 +4,8 @@ import { dateLocale, type Locale } from "@/lib/i18n";
 export type BillableProject = {
   billable: boolean;
   hourly_rate: number | null;
-  subprojects: { id: string; hourly_rate: number | null }[];
+  /** non_billable kommer från databasen och stämmer även när timpriserna är dolda för användaren */
+  subprojects: { id: string; hourly_rate: number | null; non_billable?: boolean | null }[];
 };
 
 /** "Ej deb." visas när tiden aldrig faktureras: projektet är inte debiterbart, eller (del)projektets timpris är satt till exakt 0 kr. */
@@ -12,6 +13,7 @@ export function isNonBillable(project: BillableProject | undefined, subprojectId
   if (!project) return false;
   if (!project.billable) return true;
   const sub = subprojectId ? project.subprojects.find((s) => s.id === subprojectId) : null;
+  if (sub?.non_billable != null) return sub.non_billable;
   const rate = sub?.hourly_rate ?? project.hourly_rate;
   return rate === 0;
 }

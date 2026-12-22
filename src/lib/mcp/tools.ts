@@ -1752,7 +1752,7 @@ export const TOOLS: Tool[] = [
   {
     name: "project_finance",
     description:
-      "Ekonomi för en kund: timpris, budget och förbrukning per delprojekt, rapporterade timmar (debiterbara och totalt) och fakturor. Bara admin och kundens projektledare.",
+      "Ekonomi för en kund: timpris, budget och förbrukning per delprojekt, rapporterade timmar (debiterbara och totalt) och fakturor. Bara admin och projektledare.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1770,7 +1770,9 @@ export const TOOLS: Tool[] = [
       if ("error" in res) return res.error;
       const p = res.found;
       const { data: proj } = await ctx.db.from("projects").select("hourly_rate, billable, project_manager_id").eq("id", p.id).maybeSingle();
-      if (!ctx.isAdmin && proj?.project_manager_id !== ctx.userId) return fail("Bara admin och kundens projektledare ser ekonomin.");
+      // Samma regel som can_see_project_money i databasen: admin, kundens projektledare, eller rollen projektledare hos en kund man är med i
+      const mayRead = ctx.isAdmin || proj?.project_manager_id === ctx.userId || (ctx.seesAllTasks && ctx.memberProjectIds.includes(p.id));
+      if (!mayRead) return fail("Bara admin och projektledare ser ekonomin.");
       const today = todayFor(ctx);
       const from = str(args.from) ?? `${today.slice(0, 8)}01`;
       const to = str(args.to) ?? today;

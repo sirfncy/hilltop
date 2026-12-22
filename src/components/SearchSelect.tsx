@@ -70,8 +70,14 @@ export function SearchSelect({
       setMaxHeight(Math.max(96, Math.min(256, bottom - field.bottom - 12)));
     };
     measure();
+    // Rullar man ytan runt om får listan mer eller mindre plats – men rullning i själva listan ändrar inget
+    const scroll = (e: Event) => !list.current?.contains(e.target as Node) && measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    document.addEventListener("scroll", scroll, true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("scroll", scroll, true);
+    };
   }, [open]);
 
   function choose(option: SearchOption) {
