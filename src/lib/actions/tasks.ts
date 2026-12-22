@@ -154,6 +154,11 @@ async function saveTaskPatch(taskId: string, patch: TaskPatch): Promise<Result> 
  * arbetstyp. Har projektet delprojekt måste `subprojectId` anges (panelen frågar efter det).
  */
 export async function quickLogTime(taskId: string, hours: number, subprojectId?: string | null, date?: string): Promise<Result> {
+  return logTaskTime(taskId, hours, subprojectId, date, false);
+}
+
+/** fromTimer: tiden sparas och ärendets klocka tas bort i ett steg, så att samma tid aldrig loggas två gånger. */
+async function logTaskTime(taskId: string, hours: number, subprojectId: string | null | undefined, date: string | undefined, fromTimer: boolean): Promise<Result> {
   const tr = await getT();
   if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return { error: tr("Tiden ska vara mellan 0 och 24 timmar.") };
   if (Math.abs(hours * 4 - Math.round(hours * 4)) > 1e-6) return { error: tr("Tid registreras i kvartar: 0:15, 0:30, 0:45, 1:00 …") };
@@ -176,9 +181,29 @@ export async function quickLogTime(taskId: string, hours: number, subprojectId?:
   const workTypeId = workRole && WORK_ROLE_DEFAULT_TYPE[workRole] ? (workTypes.find((w) => w.key === WORK_ROLE_DEFAULT_TYPE[workRole])?.id ?? null) : null;
   const billable = (task.projects as { billable?: boolean } | null)?.billable !== false;
 
+  const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayInTz(await getTimeZone());
+  if (fromTimer) {
+    const { data: logged, error } = await supabase.rpc("log_task_timer", {
+      p_task: taskId,
+      p_date: day,
+      p_hours: Math.round(hours * 4) / 4,
+      p_subproject: subprojectId ?? null,
+      p_work_type: workTypeId,
+      p_billable: billable,
+    });
+    if (error) {
+      console.error("log_task_timer:", error.message);
+      return { error: tr("Tiden kunde inte sparas.") };
+    }
+    if (!logged) return { error: tr("Klockan är inte igång.") };
+    revalidatePath("/tidrapportering");
+    refresh();
+    return {};
+  }
+
   const { error } = await supabase.from("time_entries").insert({
     user_id: user.id,
-    date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayInTz(await getTimeZone()),
+    date: day,
     project_id: task.project_id,
     subproject_id: subprojectId ?? null,
     task_id: taskId,
@@ -289,12 +314,7 @@ export async function stopTaskTimer(taskId: string, subprojectId?: string | null
   }
   // Gick klockan över midnatt hamnar tiden på dagen den startades (då det mesta av arbetet gjordes)
   const startedDay = row.started_at ? dateInTz(new Date(row.started_at), await getTimeZone()) : undefined;
-  const res = await quickLogTime(taskId, hours, subprojectId, startedDay);
-  if (res.error) return res;
-  const { error: clearError } = await supabase.from("task_timers").delete().eq("user_id", user.id).eq("task_id", taskId);
-  if (clearError) console.error("stopTaskTimer:", clearError.message);
-  revalidatePath("/tidrapportering");
-  return {};
+  return logTaskTime(taskId, hours, subprojectId, startedDay, true);
 }
 
 /** Dina pågående och pausade klockor, med ärendets namn – för listan i Tidrapportering. */
@@ -973,10 +993,8 @@ export async function reorderTasks(projectId: string, changes: { id: string; lis
   const tr = await getT();
   if (!isSupabaseConfigured || changes.length === 0) return {};
   const { supabase } = await requireUser();
-  const results = await Promise.all(
-    changes.map((c) => supabase.from("tasks").update({ list_order: c.list_order }).eq("id", c.id).eq("project_id", projectId)),
-  );
-  if (results.some((r) => r.error)) return { error: tr("Ordningen kunde inte sparas.") };
+  const { error } = await supabase.rpc("save_list_order", { p_project: projectId, p_ids: changes.map((c) => c.id), p_orders: changes.map((c) => c.list_order) });
+  if (error) return { error: tr("Ordningen kunde inte sparas.") };
   revalidatePath(`/kunder/${projectId}`);
   return {};
 }

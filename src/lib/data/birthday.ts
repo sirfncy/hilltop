@@ -8,9 +8,10 @@ export async function getMyBirthday(): Promise<{ month: number; day: number } | 
   const supabase = await createClient();
   const auth = await getAuth();
   if (!auth.user) return null;
-  const { data, error } = await supabase.from("profiles").select("birthday").eq("id", auth.user.id).maybeSingle();
-  if (error || !data?.birthday) return null;
-  const [, m, d] = String(data.birthday).split("-").map(Number);
+  // Födelsedagen går inte att läsa direkt ur profilerna (kunder ser dem) – bara din egen, via my_birthday()
+  const { data, error } = await supabase.rpc("my_birthday");
+  if (error || !data) return null;
+  const [, m, d] = String(data).split("-").map(Number);
   return { month: m, day: d };
 }
 
@@ -23,9 +24,9 @@ export async function getBirthdaysOn(todayISO: string): Promise<Birthday[]> {
   const md = todayISO.slice(5);
   const year = Number(todayISO.slice(0, 4));
   const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-  const { data, error } = await supabase.from("profiles").select("id, full_name, email, avatar_url, birthday").eq("active", true).not("birthday", "is", null);
-  if (error || !data) return [];
-  return data
+  const { data, error } = await supabase.rpc("team_birthdays");
+  if (error || !Array.isArray(data)) return [];
+  return (data as { id: string; full_name: string | null; email: string | null; avatar_url: string | null; birthday: string }[])
     .filter((p) => {
       if (p.id === auth.user?.id) return false;
       const b = String(p.birthday).slice(5);

@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient, serviceConfigured } from "@/lib/supabase/service";
@@ -24,16 +25,19 @@ export async function approveDesktopLogin(state: string) {
     console.error("approveDesktopLogin:", error?.message);
     redirect("/login?fel=google");
   }
+  // Beviset finns bara i adressen som öppnar appen på den här datorn: den som skickat en länk till någon annan
+  // får aldrig se det, och kan därför inte hämta inloggningen även om personen råkar godkänna.
+  const proof = randomBytes(32).toString("base64url");
   // Nyckeln stannar på servern; appen hämtar den med sin kod. Gamla rader städas samtidigt.
   const expired = new Date(Date.now() - DESKTOP_LOGIN_MINUTES * 60_000).toISOString();
   const [{ error: saveError }] = await Promise.all([
-    service.from("desktop_logins").upsert({ state_hash: desktopStateHash(state), token_hash: token, created_at: new Date().toISOString() }),
+    service.from("desktop_logins").upsert({ state_hash: desktopStateHash(state), proof_hash: desktopStateHash(proof), token_hash: token, created_at: new Date().toISOString() }),
     service.from("desktop_logins").delete().lt("created_at", expired),
   ]);
   if (saveError) {
     console.error("approveDesktopLogin:", saveError.message);
     redirect("/login?fel=google");
   }
-  const to = `${DESKTOP_DEEP_LINK}?${new URLSearchParams({ state })}`;
+  const to = `${DESKTOP_DEEP_LINK}?${new URLSearchParams({ state, proof })}`;
   redirect(`/auth/desktop/klart?${new URLSearchParams({ to })}`);
 }

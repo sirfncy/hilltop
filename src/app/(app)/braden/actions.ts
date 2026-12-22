@@ -52,9 +52,7 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
     return { error: tr("Du har inte behörighet att flytta det här kortet.") };
   }
 
-  const results = await Promise.all(
-    orderedIds.map((id, i) => supabase.from("tasks").update({ sort_order: i }).eq("id", id)),
-  );
+  const { error: orderError } = await supabase.rpc("save_card_order", { p_column: toColumnId, p_ids: orderedIds });
   if (status === "done" && before?.status !== "done") await suggestTimeOnDone(cardId);
   // Statusbyte kan ge notiser (t.ex. till kunden när ett supportärende är löst) – skicka direkt
   if (status && status !== before?.status) sendEmailsSoon();
@@ -62,7 +60,7 @@ export async function moveCard(cardId: string, toColumnId: string, orderedIds: s
   revalidatePath("/braden");
   revalidatePath("/kunder", "layout");
   // Kortet är flyttat; brädet laddas om från servern så att skärmen visar den ordning som faktiskt sparades
-  if (results.some((r) => r.error)) return { error: tr("Kortet flyttades, men ordningen kunde inte sparas helt."), moved: true };
+  if (orderError) return { error: tr("Kortet flyttades, men ordningen kunde inte sparas helt."), moved: true };
   return {};
 }
 

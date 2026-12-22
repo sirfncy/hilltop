@@ -9,16 +9,18 @@ import { desktopStateHash } from "@/lib/desktopLoginServer";
 export async function GET(request: NextRequest) {
   const { origin, searchParams } = request.nextUrl;
   const state = searchParams.get("state");
+  const proof = searchParams.get("proof");
   const jar = await cookies();
   const mine = jar.get(DESKTOP_STATE_COOKIE)?.value;
   jar.delete({ name: DESKTOP_STATE_COOKIE, path: "/auth/desktop" });
-  if (!validDesktopState(state) || state !== mine || !serviceConfigured) return NextResponse.redirect(`${origin}/login?fel=google`);
+  if (!validDesktopState(state) || state !== mine || !validDesktopState(proof) || !serviceConfigured) return NextResponse.redirect(`${origin}/login?fel=google`);
 
   // Nyckeln hämtas och tas bort i samma steg, så den kan bara användas en gång
   const { data: rows } = await createServiceClient()
     .from("desktop_logins")
     .delete()
     .eq("state_hash", desktopStateHash(state))
+    .eq("proof_hash", desktopStateHash(proof))
     .gt("created_at", new Date(Date.now() - DESKTOP_LOGIN_MINUTES * 60_000).toISOString())
     .select("token_hash");
   const tokenHash = rows?.[0]?.token_hash as string | undefined;

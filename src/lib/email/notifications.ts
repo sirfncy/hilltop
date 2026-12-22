@@ -39,8 +39,12 @@ const ICON: Record<string, EmailIcon> = {
   absence_cancelled: "absence-cancelled",
 };
 
+/** Så många försök får ett mejl innan det hoppas över (t.ex. en adress som inte finns). */
+const MAX_EMAIL_ATTEMPTS = 5;
+
 type Row = {
   id: string;
+  email_attempts: number;
   user_id: string;
   type: string;
   title: string;
@@ -122,9 +126,12 @@ export async function sendPendingNotificationEmails(): Promise<number> {
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { data, error } = await db
     .from("notifications")
-    .select("id, user_id, type, title, body, task_id, project_id, actor:profiles!notifications_actor_id_fkey(full_name, email)")
+    .select("id, user_id, type, title, body, task_id, project_id, email_attempts, actor:profiles!notifications_actor_id_fkey(full_name, email)")
     .is("emailed_at", null)
     .gte("created_at", since)
+    .lt("email_attempts", MAX_EMAIL_ATTEMPTS)
+    // Nya mejl först, så att de som misslyckats inte blockerar kön
+    .order("email_attempts")
     .order("created_at")
     .limit(100);
   if (error || !data?.length) return 0;
@@ -148,7 +155,7 @@ export async function sendPendingNotificationEmails(): Promise<number> {
     if (!to || p?.email_enabled === false || perType === false) continue;
     if (await sendMail({ to, ...render(n) })) sent++;
     // Misslyckades utskicket: släpp markeringen så att nästa körning (inom 24 h) försöker igen
-    else await db.from("notifications").update({ emailed_at: null }).eq("id", n.id);
+    else await db.from("notifications").update({ emailed_at: null, email_attempts: n.email_attempts + 1 }).eq("id", n.id);
   }
   return sent;
 }

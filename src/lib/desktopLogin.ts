@@ -6,9 +6,10 @@
  * 3. I webbläsaren loggar man in som vanligt (Google eller e-post) och bekräftar sedan på
  *    /auth/desktop/bekrafta att det är man själv som loggar in i appen (samma kontrollkod visas i appen).
  *    Utan det steget kunde vem som helst skicka en länk och bli inloggad som den som klickade.
- *    Först då gör servern en engångsnyckel och sparar den i några minuter (tabellen desktop_logins). Tillbaka till appen går bara koden: hilltop://auth?state=….
+ *    Först då gör servern en engångsnyckel och sparar den i några minuter (tabellen desktop_logins). Tillbaka till appen
+ *    går koden och ett engångsbevis: hilltop://auth?state=…&proof=…. Beviset finns bara på datorn där man godkände.
  *    Nyckeln finns alltså aldrig i någon adress (webbläsarens historik, loggar).
- * 4. Appen öppnar /auth/desktop/finish: koden måste stämma med cookien, nyckeln hämtas och ger inloggningen.
+ * 4. Appen öppnar /auth/desktop/finish: koden måste stämma med cookien och beviset med det sparade, nyckeln hämtas och ger inloggningen.
  */
 /** Så länge gäller en sparad nyckel. */
 export const DESKTOP_LOGIN_MINUTES = 10;
