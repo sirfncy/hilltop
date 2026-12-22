@@ -18,6 +18,7 @@ const AT_ONCE = new Set<Name>([
   "getNewNotifications",
   "nextMeet",
   "loadWeekEvents",
+  "importMeetings",
   "listMeetingRooms",
   "checkAvailability",
   "busyRooms",

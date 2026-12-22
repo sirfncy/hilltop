@@ -140,6 +140,7 @@ const ACTIONS: Record<string, Action> = {
     planner.approveTime,
   ),
   dismissTime: a("Tid", "Tar bort ett tidsförslag", [ID("timeEntryId")], planner.dismissTime),
+  importMeetings: a("Tid", "Hämtar in nya kalendermöten som tidsförslag (true om det kom något nytt)", [], planner.importMeetings),
   getQuickTimeOptions: a("Tid", "Val för snabb tidrapportering (kunder, delprojekt, arbetstyper)", [], quickTime.getQuickTimeOptions),
   getWeekGoalStatus: a("Tid", "Veckans mål: rapporterat mot förväntat", [DATE("date?")], weekGoal.getWeekGoalStatus),
   getReminderStatus: a("Tid", "Påminnelse om tidrapportering för en dag", [DATE("date")], settings.getReminderStatus),

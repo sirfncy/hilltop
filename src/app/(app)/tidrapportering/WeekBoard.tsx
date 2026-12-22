@@ -1,7 +1,8 @@
 "use client";
 
 import { notifyTimeSaved } from "@/lib/timeSaved";
-import { useCallback, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { CalendarClock, CheckCircle2, Lock, MessageSquare, Plus, X } from "lucide-react";
 import type { PendingTime as Pending, ProjectWithTasks, TimeEntry, TimeSuggestion } from "@/lib/data/time";
 import type { WorkType } from "@/lib/types";
@@ -14,6 +15,7 @@ import { approveTime, createTimeEntry, dismissTime } from "@/lib/actions/planner
 import { CustomerSelect } from "./CustomerSelect";
 import { isQuarter, parseHours } from "@/components/HoursField";
 import { useT } from "@/components/LocaleProvider";
+import { read } from "@/lib/read";
 import { safeAction } from "@/lib/safeAction";
 
 export type WeekDay = {
@@ -57,6 +59,14 @@ export function WeekBoard({
   defaultWorkTypeId: string | null;
 }) {
   const tr = useT();
+  const router = useRouter();
+  // Google är långsamt: veckan visas direkt, och nya kalendermöten kommer som förslag strax efter
+  useEffect(() => {
+    read("importMeetings").then(
+      (news) => news && router.refresh(),
+      () => {}, // utan nät kommer de nästa gång
+    );
+  }, [router]);
   const [panel, setPanel] = useState<PanelStart | null>(null);
   const close = useCallback(() => setPanel(null), []);
   const [selectedISO, setSelectedISO] = useState(() => days.find((d) => d.iso === todayISO)?.iso ?? days[0]?.iso);

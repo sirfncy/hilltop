@@ -54,7 +54,7 @@ async function renderProspects(openParam: string | null) {
       <>
         <PageHeader title={tr("Prospekt")} />
         <Notice tone="warning" title={tr("Prospekten kunde inte hämtas")}>
-          {tr("Har databasändringen för prospekt körts? Den finns i supabase/migrations.")}
+          {tr("Försök igen.")}
         </Notice>
       </>
     );

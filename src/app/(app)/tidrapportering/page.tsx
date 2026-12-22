@@ -88,7 +88,7 @@ async function renderTimeWeek({ vecka, ar }: { vecka: string | null; ar: string 
       entriesP,
       projectsOnce(),
       weeklyHoursP,
-      getPendingTime(true),
+      getPendingTime(),
       getCurrentProfile(),
       getMyAbsence(weekStart, year),
       getAbsenceToDecide(),

@@ -36,8 +36,8 @@ const toProspect = (r: Row): Prospect => ({
 });
 
 /**
- * Alla prospekt (anställda ser alla). `null` = tabellen finns inte än (databasändringen är inte körd)
- * eller något gick fel – sidan visar då ett meddelande i stället för en tom tavla.
+ * Alla prospekt (anställda ser alla). `null` = de kunde inte hämtas – sidan visar då ett meddelande i stället för
+ * en tom tavla.
  */
 export async function getProspects(): Promise<Prospect[] | null> {
   if (!isSupabaseConfigured) return DEMO_PROSPECTS;

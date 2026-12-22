@@ -14,7 +14,7 @@ import { autoTaskFromMail } from "@/lib/actions/inbox";
 import { busyRooms, checkAvailability, listMeetingRooms, loadMeeting, nextMeet } from "@/lib/actions/meetings";
 import { loadNotesPanel } from "@/lib/actions/notes";
 import { getNewNotifications } from "@/lib/actions/notifications";
-import { getPlannable, loadWeekEvents } from "@/lib/actions/planner";
+import { getPlannable, importMeetings, loadWeekEvents } from "@/lib/actions/planner";
 import { getQuickTimeOptions } from "@/lib/actions/quickTime";
 import { refreshReleaseNotes } from "@/lib/actions/releases";
 import { getRecentHits, searchEverything } from "@/lib/actions/search";
@@ -53,6 +53,7 @@ export const READS = {
   // Veckoplan och möten (Google Kalender)
   getPlannable,
   loadWeekEvents,
+  importMeetings,
   loadMeeting,
   listMeetingRooms,
   checkAvailability,

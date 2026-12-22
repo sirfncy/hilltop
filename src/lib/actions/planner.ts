@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient, getAuth } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { dayRangeUtc, todayInTz } from "@/lib/timezone";
-import { getCalendarEvents } from "@/lib/google";
+import { getCalendarEvents, getRecentMeetings } from "@/lib/google";
 import { addDays, toISODate } from "@/lib/week";
 import type { Task } from "@/lib/types";
 import { getTimeZone } from "@/lib/timezone-server";
@@ -570,4 +570,38 @@ export async function loadWeekEvents(weekStartISO: string): Promise<Task[]> {
   const tz = await getTimeZone();
   const friday = toISODate(addDays(new Date(`${weekStartISO}T12:00`), 4));
   return getCalendarEvents(new Date(dayRangeUtc(weekStartISO, tz).from), new Date(dayRangeUtc(friday, tz).to)).catch(() => []);
+}
+
+/** När varje persons möten senast hämtades in (minne per serverinstans). */
+const meetingsImportedAt = new Map<string, number>();
+const MEETING_IMPORT_MS = 5 * 60_000;
+
+/**
+ * Kalendermöten (du + minst en till) de senaste 14 dagarna blir tidsförslag, en gång per möte. Google är långsamt och
+ * tillfrågas högst var femte minut. Svarar om det kom något nytt.
+ */
+export async function importMeetings(): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const { supabase, user } = await requireUser();
+  if (Date.now() - (meetingsImportedAt.get(user.id) ?? 0) < MEETING_IMPORT_MS) return false;
+  meetingsImportedAt.set(user.id, Date.now());
+  const now = new Date();
+  const meetings = await getRecentMeetings(addDays(now, -14), now);
+  if (!meetings.length) return false;
+  const { data, error } = await supabase
+    .from("time_entries")
+    .upsert(
+      meetings.map((m) => ({
+        user_id: user.id,
+        date: m.date,
+        hours: m.hours,
+        description: m.title,
+        status: "pending",
+        source_key: `gcal:${m.id}`, // samma nyckel som när du bockar av mötet i veckoplanen
+      })),
+      { onConflict: "user_id,source_key", ignoreDuplicates: true },
+    )
+    .select("id"); // bara de nya kommer tillbaka
+  if (error) console.error("importMeetings:", error.message);
+  return Boolean(data?.length);
 }

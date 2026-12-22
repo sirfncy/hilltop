@@ -27,7 +27,7 @@ export const prospects: Record<string, string> = {
   Imorgon: "Tomorrow",
   "Prospekt finns bara för anställda.": "Prospects are only for employees.",
   "Prospekten kunde inte hämtas": "Prospects couldn't be loaded",
-  "Har databasändringen för prospekt körts? Den finns i supabase/migrations.": "Has the database change for prospects been run? It's in supabase/migrations.",
+  "Försök igen.": "Try again.",
   // Statusar
   Ny: "New",
   Kontaktad: "Contacted",

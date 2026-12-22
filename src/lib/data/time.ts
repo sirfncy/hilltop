@@ -2,7 +2,6 @@ import { createClient, getAuth } from "@/lib/supabase/server";
 import { projectMoney, subprojectMoney } from "@/lib/data/money";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { addDays, toISODate } from "@/lib/week";
-import { getRecentMeetings } from "@/lib/google";
 import { getHalfDayBeforeHoliday } from "@/lib/settings";
 import { isHolidayEve, isWorkday } from "@/lib/holidays";
 import { clockInTz, dateInTz, dayRangeUtc, todayInTz } from "@/lib/timezone";
@@ -267,20 +266,12 @@ function demoPending(today: string): PendingTime[] {
   ];
 }
 
-/**
- * Tidsförslag som väntar på ditt godkännande.
- * Med `sync` hämtas först nya kalendermöten in (långsamt – ett anrop till Google, högst var femte minut); utan går det snabbt.
- */
-export async function getPendingTime(sync = true): Promise<PendingTime[]> {
+/** Tidsförslag som väntar på ditt godkännande. Nya kalendermöten hämtas in efteråt, av WeekBoard (importMeetings). */
+export async function getPendingTime(): Promise<PendingTime[]> {
   if (!isSupabaseConfigured) return demoPending(todayInTz(await getTimeZone()));
   const supabase = await createClient();
   const auth = await getAuth();
   if (!auth.user) return [];
-  // Google får högst drygt en sekund på sig; hinner det inte med kommer mötena med nästa gång sidan öppnas
-  if (sync) {
-    const imported = importMeetings(supabase, auth.user.id).catch((e) => console.error("importMeetings:", e instanceof Error ? e.message : e));
-    await Promise.race([imported, new Promise((r) => setTimeout(r, 1200))]);
-  }
   const { data, error } = await supabase
     .from("time_entries")
     .select("id, date, hours, description, source_key, project_id, task_id, projects(code), tasks(number, title, estimate_hours)")
@@ -309,32 +300,6 @@ export async function getPendingTime(sync = true): Promise<PendingTime[]> {
       needs_hours: Number(e.hours) === 0,
     };
   });
-}
-
-/** Kalendermöten (du + minst en till) de senaste 14 dagarna blir tidsförslag – en gång per möte. */
-/** När kalendermötena senast hämtades in per användare (minne per serverinstans). */
-const meetingsImportedAt = new Map<string, number>();
-const MEETING_IMPORT_MS = 5 * 60_000;
-
-/** Hämtar nya kalendermöten som tidsförslag – högst var femte minut per användare, eftersom Google är långsamt. */
-async function importMeetings(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  if (Date.now() - (meetingsImportedAt.get(userId) ?? 0) < MEETING_IMPORT_MS) return;
-  meetingsImportedAt.set(userId, Date.now());
-  const now = new Date();
-  const meetings = await getRecentMeetings(addDays(now, -14), now);
-  if (!meetings.length) return;
-  const { error } = await supabase.from("time_entries").upsert(
-    meetings.map((m) => ({
-      user_id: userId,
-      date: m.date,
-      hours: m.hours,
-      description: m.title,
-      status: "pending",
-      source_key: `gcal:${m.id}`, // samma nyckel som när du bockar av mötet i veckoplanen
-    })),
-    { onConflict: "user_id,source_key", ignoreDuplicates: true },
-  );
-  if (error) console.error("importMeetings:", error.message);
 }
 
 /* ---------- Översikt: flex, allokering och förslag ---------- */
